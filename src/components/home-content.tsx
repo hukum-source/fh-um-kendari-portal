@@ -109,18 +109,18 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       {current.media_url && <img key={current.id} src={current.media_url} alt="" className="hero-image absolute inset-0 size-full object-cover" />}
       <div className="absolute inset-0 bg-gradient-to-r from-campus-dark via-campus-dark/80 to-campus-dark/20" />
       <div className="absolute inset-0 bg-gradient-to-t from-campus-dark/60 via-transparent to-transparent" />
-      <div className="relative mx-auto flex min-h-[38rem] max-w-portal flex-col justify-center px-4 pb-32 pt-16 sm:min-h-[43rem] sm:px-6 sm:pb-36 lg:px-8">
+      <div className="relative mx-auto flex min-h-[38rem] max-w-portal flex-col justify-center px-4 pb-48 pt-16 sm:min-h-[43rem] sm:px-6 sm:pb-48 lg:px-8">
         <div className="max-w-3xl portal-reveal" key={`content-${current.id}`}>
           <div className="mb-6 h-1 w-16 bg-campus-gold" />
           {current.subtitle && <p className="text-xs font-bold uppercase tracking-[0.18em] text-campus-gold">{current.subtitle}</p>}
-          <h1 className="mt-4 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">{current.title}</h1>
+          <h1 className={`mt-4 break-words font-extrabold leading-tight tracking-tight ${current.title.length > 75 ? "text-2xl sm:text-3xl lg:text-4xl" : "text-4xl sm:text-5xl lg:text-6xl"}`}>{current.title}</h1>
           {current.body && <p className="mt-6 line-clamp-5 max-w-2xl whitespace-pre-wrap text-sm leading-7 text-campus-dark-foreground/70 sm:text-base">{current.body}</p>}
           {current.link_url && <Button asChild className="mt-7 rounded-lg bg-campus-gold text-campus-dark hover:bg-campus-gold/85"><ContentLink item={current}>{current.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}
         </div>
         {items.length > 1 && (
           <div className="absolute bottom-32 left-4 right-4 flex items-center justify-between sm:left-6 sm:right-6 lg:left-8 lg:right-8">
-            <div className="flex gap-2" aria-label="Pilih slide">
-              {items.map((item, index) => <button key={item.id} type="button" aria-label={`Tampilkan slide ${index + 1}`} aria-current={index === active} onClick={() => setActive(index)} className={`h-1.5 rounded-full transition-all ${index === active ? "w-10 bg-campus-red" : "w-5 bg-campus-dark-foreground/35"}`} />)}
+            <div className="mr-4 flex min-w-0 gap-2 overflow-x-auto py-2" aria-label="Pilih slide">
+              {items.map((item, index) => <button key={item.id} type="button" aria-label={`Tampilkan slide ${index + 1}`} aria-current={index === active} onClick={() => setActive(index)} className={`h-1.5 shrink-0 rounded-full transition-all ${index === active ? "w-10 bg-campus-red" : "w-5 bg-campus-dark-foreground/35"}`} />)}
             </div>
             <div className="flex gap-2">
               <Button type="button" size="icon" className="bg-campus-gold text-campus-dark hover:bg-campus-gold/85" aria-label="Slide sebelumnya" onClick={() => setActive((active - 1 + items.length) % items.length)}><ChevronLeft aria-hidden="true" /></Button>

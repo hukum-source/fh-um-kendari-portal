@@ -1,3 +1,4 @@
+import { newsSlideId, resolveNewsSlides } from "./news-slider";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createPublicPortalClient } from "./portal-data.server";
@@ -26,13 +27,24 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
   for (const item of homeResult.data ?? []) {
     if (homeSections.includes(item.section as HomeSection)) home[item.section as HomeSection].push(item);
   }
+  const ids = [...new Set(home.hero.map(item => newsSlideId(item.value)).filter((id): id is string => !!id && /^[0-9a-f-]{36}$/i.test(id)))];
+  const linked = [...(newsResult.data ?? [])];
+  let slideError = false;
+  const missing = ids.filter(id => !linked.some(article => article.id === id));
+  for (let offset = 0; offset < missing.length; offset += 40) {
+    const result = await client.from("news_posts").select(newsListFields)
+      .in("id", missing.slice(offset, offset + 40)).eq("status", "published").lte("published_at", now);
+    if (result.error) slideError = true;
+    linked.push(...(result.data ?? []));
+  }
+  home.hero = resolveNewsSlides(home.hero, linked);
   const banners = (bannerResult.data ?? []).filter((banner) => isBannerActive(banner, new Date(now)));
   return {
     news: newsResult.data ?? [],
     agendas: agendaResult.data ?? [],
     home,
     banners,
-    error: newsResult.error || agendaResult.error || homeResult.error || bannerResult.error ? "Sebagian konten beranda belum dapat dimuat." : null,
+    error: slideError || newsResult.error || agendaResult.error || homeResult.error || bannerResult.error ? "Sebagian konten beranda belum dapat dimuat." : null,
   };
 });
 

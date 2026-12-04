@@ -1,3 +1,4 @@
+import { newsSlideId, newsSlideKey } from "@/lib/news-slider";
 import { ImageUploadField } from "@/components/image-upload-field";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
@@ -65,7 +66,7 @@ const fieldHelp: Record<HomeSection, string> = {
   video: "Gunakan tautan YouTube pada URL tautan. Judul dan deskripsi video dapat diisi pada judul dan isi.",
 };
 
-export function HomeManager({ initialItems, onItemsChange }: { initialItems: HomeRow[]; onItemsChange: (items: HomeRow[]) => void }) {
+export function HomeManager({ initialItems, onItemsChange, news }: { news: Tables<"news_posts">[]; initialItems: HomeRow[]; onItemsChange: (items: HomeRow[]) => void }) {
   const [items, setItems] = useState(initialItems);
   const [draft, setDraft] = useState<HomeDraft | null>(null);
   const [filter, setFilter] = useState<HomeSection | "all">("all");
@@ -77,10 +78,16 @@ export function HomeManager({ initialItems, onItemsChange }: { initialItems: Hom
     .filter((item) => filter === "all" || item.section === filter)
     .sort((a, b) => a.section.localeCompare(b.section) || a.sort_order - b.sort_order);
 
+  const linkedId = draft?.section === "hero" ? newsSlideId(draft.value) : null;
+  const linkedArticle = news.find(article => article.id === linkedId);
   async function submit(status: "draft" | "published") {
     if (!draft) return;
     if (draft.section === "statistics" && !draft.value.trim()) {
       setMessage("Nilai statistik wajib diisi agar tidak menampilkan angka kosong.");
+      return;
+    }
+    if (linkedId && items.some(item => item.id !== draft.id && item.section === "hero" && item.value === draft.value)) {
+      setMessage("Berita ini sudah memiliki slide. Edit slide yang sudah ada.");
       return;
     }
     setSaving(true);
@@ -90,7 +97,7 @@ export function HomeManager({ initialItems, onItemsChange }: { initialItems: Hom
         data: {
           ...(draft.id ? { id: draft.id } : {}),
           section: draft.section,
-          title: draft.title,
+          title: linkedArticle?.title.slice(0, 200) ?? draft.title,
           subtitle: draft.subtitle,
           body: draft.body,
           value: draft.value,
@@ -159,7 +166,7 @@ export function HomeManager({ initialItems, onItemsChange }: { initialItems: Hom
               <article key={row.id} className="flex items-start justify-between gap-3 py-4">
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-primary">{homeSectionLabels[row.section as HomeSection] ?? row.section}</p>
-                  <h4 className="mt-1 font-semibold text-foreground">{row.title}</h4>
+                  <h4 className="mt-1 font-semibold text-foreground">{row.section === "hero" && newsSlideId(row.value) ? "Berita · " + (news.find(article => article.id === newsSlideId(row.value))?.title ?? row.title) : row.title}</h4>
                   <p className="mt-1 text-xs text-muted-foreground">{row.status === "published" ? "Terbit" : "Draf"} · Urutan {row.sort_order}</p>
                 </div>
 <ActionMenu label={row.title} disabled={saving} items={[
@@ -181,11 +188,31 @@ export function HomeManager({ initialItems, onItemsChange }: { initialItems: Hom
           <div className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="home-section">Bagian beranda</Label>
-              <select id="home-section" className="h-9 rounded-md border border-input bg-background px-3 text-sm" value={draft.section} onChange={(event) => setDraft((current) => current && ({ ...current, section: event.target.value as HomeSection }))}>
+              <select id="home-section" className="h-9 rounded-md border border-input bg-background px-3 text-sm" value={draft.section} onChange={(event) => setDraft((current) => current && ({ ...current, section: event.target.value as HomeSection, value: "" }))}>
                 {homeSections.map((section) => <option key={section} value={section}>{homeSectionLabels[section]}</option>)}
               </select>
               <p className="text-xs leading-5 text-muted-foreground">{fieldHelp[draft.section]}</p>
             </div>
+            {draft.section === "hero" && (
+              <div className="grid gap-2">
+                <Label htmlFor="slide-source">Sumber slider</Label>
+                <select id="slide-source" className="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm" value={linkedId ?? ""}
+                  onChange={event => {
+                    const article = news.find(row => row.id === event.target.value);
+                    setDraft({ ...blankItem("hero"), id: draft.id, sort_order: draft.sort_order,
+                      title: article?.title.slice(0, 200) ?? "", value: article ? newsSlideKey(article.id) : "" });
+                  }}>
+                  <option value="">Slide manual</option>
+                  {linkedId && !linkedArticle && <option value={linkedId}>Berita tidak tersedia dalam daftar</option>}
+                  <optgroup label="Pilih berita">
+                    {news.map(article => <option key={article.id} value={article.id}>{article.status === "published" ? "" : "(Draf) "}{article.title}</option>)}
+                  </optgroup>
+                </select>
+                {linkedId && <p className="text-sm text-muted-foreground">Judul, ringkasan, gambar sampul, dan tautan mengikuti berita. Slide hanya tampil selama berita terbit.</p>}
+                {linkedArticle?.cover_image_url && <img src={linkedArticle.cover_image_url} alt="" className="aspect-video w-full rounded-lg object-cover" />}
+              </div>
+            )}
+            {!linkedId && <>
             <div className="grid gap-2">
               <Label htmlFor="home-title">Judul atau nama</Label>
               <Input id="home-title" value={draft.title} maxLength={200} onChange={(event) => setDraft((current) => current && ({ ...current, title: event.target.value }))} />
@@ -224,6 +251,7 @@ export function HomeManager({ initialItems, onItemsChange }: { initialItems: Hom
                 </div>
               </>
             )}
+            </>}
             <div className="grid gap-2">
               <Label htmlFor="home-order">Urutan</Label>
               <Input id="home-order" type="number" value={draft.sort_order} onChange={(event) => setDraft((current) => current && ({ ...current, sort_order: Number(event.target.value) }))} />

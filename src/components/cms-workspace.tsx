@@ -415,9 +415,9 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
         </div>
       )}
 
-      {activeSection === "home" && <HomeManager initialItems={workspace.homeItems} onItemsChange={(homeItems) => setWorkspace((current) => ({ ...current, homeItems }))} />}
+      {activeSection === "home" && <HomeManager news={workspace.news} initialItems={workspace.homeItems} onItemsChange={(homeItems) => setWorkspace((current) => ({ ...current, homeItems }))} />}
 
-      {activeSection === "news" && <NewsManager initialNews={workspace.news} />}
+      {activeSection === "news" && <NewsManager initialNews={workspace.news} onNewsChange={(news) => setWorkspace(current => ({ ...current, news }))} homeItems={workspace.homeItems} onItemsChange={(homeItems) => setWorkspace((current) => ({ ...current, homeItems }))} />}
 
 
       {activeSection === "agendas" && <AgendaManager initialAgendas={workspace.agendas} />}

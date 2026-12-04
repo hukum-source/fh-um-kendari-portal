@@ -1,3 +1,6 @@
+import { GalleryHorizontal } from "lucide-react";
+import { saveHomeContentItem } from "@/lib/home-content.functions";
+import { newsSlideKey } from "@/lib/news-slider";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
@@ -12,11 +15,39 @@ import { PaginationBar, usePagination } from "@/components/paged-list";
 import { ActionMenu } from "@/components/action-menu";
 
 type NewsRow = Tables<"news_posts">;
-export function NewsManager({ initialNews }: { initialNews: NewsRow[] }) {
+type Slide = Tables<"home_content_items">;
+export function NewsManager({ initialNews, homeItems, onItemsChange, onNewsChange }: {
+  initialNews: NewsRow[];
+  onNewsChange: (news: NewsRow[]) => void;
+  homeItems: Slide[];
+  onItemsChange: (items: Slide[]) => void;
+}) {
   const [news, setNews] = useState(initialNews);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const remove = useSavingServerFn(deleteNewsPost);
+  const saveSlide = useSavingServerFn(saveHomeContentItem);
+  const slideFor = (row: NewsRow) => homeItems.find(item => item.section === "hero" && item.value === newsSlideKey(row.id));
+  async function toggleSlide(row: NewsRow) {
+    const slide = slideFor(row);
+    const enabled = slide?.status !== "published";
+    const order = Math.max(0, ...homeItems.filter(item => item.section === "hero").map(item => item.sort_order));
+    setSaving(true);
+    setMessage(null);
+    try {
+      const saved = await saveSlide({ data: {
+        ...(slide ? { id: slide.id } : {}),
+        section: "hero", title: row.title.slice(0, 200), subtitle: "", body: "",
+        value: newsSlideKey(row.id), media_url: null, link_url: null, link_label: "",
+        sort_order: slide?.sort_order ?? Math.min(10000, order + 1),
+        status: enabled ? "published" : "draft",
+      }});
+      onItemsChange([saved, ...homeItems.filter(item => item.id !== saved.id)]);
+      setMessage(enabled ? "Berita ditambahkan ke slider utama. Atur urutan di Bagian beranda. Slide tampil saat berita terbit." : "Slide dinonaktifkan. Berita tetap tersimpan.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Slider belum dapat diperbarui.");
+    } finally { setSaving(false); }
+  }
   const navigate = useNavigate();
   const pager = usePagination(news, 10);
 
@@ -26,7 +57,9 @@ export function NewsManager({ initialNews }: { initialNews: NewsRow[] }) {
     setMessage(null);
     try {
       await remove({ data: { id: row.id } });
-      setNews((current) => current.filter((item) => item.id !== row.id));
+      const remaining = news.filter(item => item.id !== row.id);
+      setNews(remaining);
+      onNewsChange(remaining);
       setMessage("Berita dihapus.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Berita belum dapat dihapus.");
@@ -55,11 +88,13 @@ export function NewsManager({ initialNews }: { initialNews: NewsRow[] }) {
                   <h4 className="font-semibold text-foreground">{row.title}</h4>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {row.status === "published" ? "Terbit" : "Draf"}
+                    {slideFor(row)?.status === "published" && " · Slider utama"}
                     {row.published_at ? ` · ${formatWitaDate(row.published_at)}` : ""}
                   </p>
                 </div>
 <ActionMenu label={row.title} disabled={saving} items={[
                   { label: "Edit", icon: Pencil, onSelect: () => void navigate({ to: "/dashboard/berita/tulis", search: { id: row.id } }) },
+                  { label: slideFor(row)?.status === "published" ? "Nonaktifkan dari slider" : "Jadikan slider utama", icon: GalleryHorizontal, onSelect: () => void toggleSlide(row) },
                   { label: "Lihat berita", icon: Eye, hidden: row.status !== "published", onSelect: () => window.open(`/berita/${row.slug}`, "_blank", "noopener") },
                   { label: "Hapus", icon: Trash2, destructive: true, onSelect: () => void removeNews(row) },
                 ]} />
