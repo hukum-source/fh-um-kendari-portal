@@ -1,3 +1,4 @@
+import { ServiceReportControls } from "@/components/service-report-controls";
 import { useMemo, useState } from "react";
 import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { PaginationBar, usePagination } from "@/components/paged-list";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { supabase } from "@/integrations/supabase/client";
 import { formatWitaDateTime } from "@/lib/portal-dates";
-import { reviewTransitions, serviceConfig, serviceKeys, statusLabels, toCsv, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
+import { reviewTransitions, serviceConfig, serviceKeys, statusLabels, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
 import { deleteServiceRequest, reviewServiceRequest, submitServiceRequest, type ServiceRequestRow } from "@/lib/services.functions";
 
 const serviceIcons: Record<ServiceKey, LucideIcon> = { judul_skripsi: BookOpenCheck, cek_plagiasi: FileCheck2, validasi_jurnal: FileText };
@@ -59,19 +60,6 @@ function Details({ row }: { row: ServiceRequestRow }) {
       {row.file_path && <div><Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => void openFile(row.file_path!)}><Paperclip className="text-campus-gold" /> Buka berkas</Button></div>}
     </dl>
   );
-}
-
-function exportCsv(rows: ServiceRequestRow[], name: string) {
-  const csv = toCsv(rows.map((r, i) => ({
-    No: i + 1, Kode: r.code, Layanan: serviceConfig[r.service].label, Mahasiswa: r.student_name ?? "", NIM: r.student_nim ?? "",
-    Judul: r.title, Status: statusLabels[r.status], Hasil: r.result_value, Catatan: r.admin_note,
-    Diajukan: formatWitaDateTime(r.created_at), Diperbarui: formatWitaDateTime(r.updated_at),
-    ...Object.fromEntries(serviceConfig[r.service].fields.map((f) => [f.label, r.details[f.key] ?? ""])),
-  })));
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url; a.download = `${name}.csv`; a.click();
-  URL.revokeObjectURL(url);
 }
 
 function printRequest(row: ServiceRequestRow) {
@@ -154,6 +142,7 @@ export function StudentServices({ userId, initialRequests }: { userId: string; i
         })}
       </div>
       {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+      <ServiceReportControls scope="mine" />
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
         <Table>
           <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">
@@ -281,7 +270,6 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
     <section aria-labelledby="adm-svc" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h2 id="adm-svc" className="text-lg font-bold text-foreground">Layanan Mahasiswa</h2><p className="text-sm text-muted-foreground">Tinjau pengajuan Judul Skripsi, Cek Plagiasi, dan Validasi Jurnal.</p></div>
-        <Button type="button" variant="outline" className="rounded-full" onClick={() => exportCsv(filtered, `layanan-mahasiswa-${new Date().toISOString().slice(0, 10)}`)}><Download className="text-campus-gold" /> Ekspor Excel</Button>
       </div>
       <div className="flex gap-2 overflow-x-auto rounded-2xl border bg-muted/50 p-1.5">
         {(["all", ...serviceKeys] as const).map((k) => (
@@ -304,6 +292,7 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
           <Input value={query} onChange={(e) => { setQuery(e.target.value); pager.setPage(1); }} placeholder="Cari kode, judul, nama, NIM" aria-label="Cari pengajuan" className="rounded-full pl-9" /></div>
         {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
       </div>
+      <ServiceReportControls scope="admin" service={service} status={status} query={query} />
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
         <Table>
           <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">

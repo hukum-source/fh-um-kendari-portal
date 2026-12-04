@@ -138,3 +138,70 @@ export const deleteServiceRequest = createServerFn({ method: "POST" })
     }
     return { deleted: true };
   });
+
+
+/** Read a fresh report in bounded pages, independent of dashboard pagination. */
+export const serviceReportPage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (input: {
+      scope: "mine" | "admin";
+      service: ServiceKey | "all";
+      status: ServiceStatus | "all";
+      offset: number;
+    }) =>
+      z
+        .object({
+          scope: z.enum(["mine", "admin"]),
+          service: z.union([z.literal("all"), z.enum(serviceKeys)]),
+          status: z.union([z.literal("all"), z.enum(serviceStatuses)]),
+          offset: z.number().int().nonnegative(),
+        })
+        .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    if (data.scope === "admin" && !(await isServiceAdmin(supabase, userId)))
+      throw Error("Akses ditolak.");
+    let query = supabase
+      .from("service_requests")
+      .select(
+        "code,service,student_id,title,details,status,admin_note,result_value,created_at,updated_at",
+        { count: "exact" },
+      );
+    if (data.scope === "mine") query = query.eq("student_id", userId);
+    if (data.service !== "all") query = query.eq("service", data.service);
+    if (data.status !== "all") query = query.eq("status", data.status);
+    const {
+      data: rows,
+      error,
+      count,
+    } = await query
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(data.offset, data.offset + 99);
+    if (error || !rows || count === null)
+      throw Error("Data laporan belum dapat dimuat.");
+    const ids = [...new Set(rows.map((r) => r.student_id))];
+    const { supabaseAdmin } =
+      await import("@/integrations/supabase/client.server");
+    const profiles = ids.length
+      ? await supabaseAdmin
+          .from("profiles")
+          .select("user_id,display_name,nim")
+          .in("user_id", ids)
+      : { data: [], error: null };
+    if (profiles.error) throw Error("Identitas mahasiswa belum dapat dimuat.");
+    const names = new Map((profiles.data ?? []).map((p) => [p.user_id, p]));
+    return {
+      count,
+      rows: rows.map(({ student_id, ...row }) => ({
+        ...row,
+        service: row.service as ServiceKey,
+        status: row.status as ServiceStatus,
+        details: (row.details ?? {}) as Record<string, string>,
+        student_name: names.get(student_id)?.display_name || "Mahasiswa",
+        student_nim: names.get(student_id)?.nim ?? null,
+      })),
+    };
+  });
