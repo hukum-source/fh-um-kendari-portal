@@ -7,7 +7,7 @@ import { listLetters, saveLetter, deleteLetter } from "@/lib/letters.functions";
 type Letter = {
   id: string; letter_number: string; letter_type: string; subject: string; direction: "incoming" | "outgoing";
   recipient_name: string; recipient_identifier: string; body: string; signer_name: string; signer_title: string;
-  document_url: string; disposition_note: string; status: string; issued_at: string | null; created_at: string;
+  document_url: string; disposition_note: string; status: "draft" | "received" | "processed" | "dispositioned" | "approved" | "rejected" | "completed" | "issued" | "revoked"; issued_at: string | null; created_at: string;
 };
 type LetterEvent = { id: string; letter_id: string; event_type: string; note: string; created_at: string };
 type InitialData = Awaited<ReturnType<typeof listLetters>>;
@@ -80,7 +80,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
         <div className="grid gap-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1.5 text-sm font-medium">Arah surat<select value={form.direction} onChange={(event) => update("direction", event.target.value as LetterForm["direction"])} className="h-10 rounded-md border bg-background px-3 font-normal"><option value="incoming">Surat masuk</option><option value="outgoing">Surat keluar</option></select></label>
-            <label className="grid gap-1.5 text-sm font-medium">Status<select value={form.status} onChange={(event) => update("status", event.target.value)} className="h-10 rounded-md border bg-background px-3 font-normal">{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="grid gap-1.5 text-sm font-medium">Status<select value={form.status} onChange={(event) => update("status", event.target.value as LetterForm["status"])} className="h-10 rounded-md border bg-background px-3 font-normal">{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label className="grid gap-1.5 text-sm font-medium">Nomor surat<input value={form.letter_number} onChange={(event) => update("letter_number", event.target.value)} maxLength={120} className="h-10 rounded-md border bg-background px-3 font-normal" placeholder="Nomor surat" /></label>
             <label className="grid gap-1.5 text-sm font-medium">Jenis surat<input value={form.letter_type} onChange={(event) => update("letter_type", event.target.value)} maxLength={120} className="h-10 rounded-md border bg-background px-3 font-normal" placeholder="Undangan, tugas, keputusan…" /></label>
             <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">Perihal<input value={form.subject} onChange={(event) => update("subject", event.target.value)} maxLength={300} className="h-10 rounded-md border bg-background px-3 font-normal" placeholder="Perihal surat" /></label>
