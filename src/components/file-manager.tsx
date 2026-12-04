@@ -85,7 +85,9 @@ export function FileManager({ userId }: { userId: string }) {
   }
 
   async function rename(entry: Entry, folder: boolean) {
-    const name = safeName(window.prompt("Nama baru:", entry.name) ?? "");
+    const input = await promptInput(`Ubah nama ${folder ? "folder" : "berkas"}`, { description: "Masukkan nama baru untuk item ini.", defaultValue: entry.name, placeholder: "Nama baru" });
+    if (input === null) return;
+    const name = safeName(input);
     if (!name || name === entry.name) return;
     try {
       const from = join(current, entry.name);
@@ -101,7 +103,7 @@ export function FileManager({ userId }: { userId: string }) {
   }
 
   async function move(entry: Entry, folder: boolean) {
-    const destination = window.prompt("Path folder tujuan relatif dari penyimpanan Anda. Kosongkan untuk folder utama:", path);
+    const destination = await promptInput("Pindahkan item", { description: "Masukkan path folder tujuan relatif dari penyimpanan Anda. Kosongkan untuk memindahkan ke folder utama.", defaultValue: path, placeholder: "Contoh: Dokumen/Kuliah" });
     if (destination === null) return;
     const parts = destination.split("/").map(safeName).filter(Boolean);
     const targetFolder = join(userId, ...parts);
