@@ -15,6 +15,15 @@ async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: st
   if (!adminResult.data && !superAdminResult.data) throw new Error("Akses ditolak.");
 }
 
+/** Adds https:// when the scheme is missing and upgrades http:// so pasted links like "facebook.com/x" save. */
+function normalizeLink(value: string | null) {
+  const v = (value ?? "").trim();
+  if (!v || v.startsWith("/")) return v || null;
+  if (/^http:\/\//i.test(v)) return "https://" + v.slice(7);
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) return "https://" + v.replace(/^\/+/, "");
+  return v;
+}
+
 function safeHttpsUrl(value: string | null) {
   if (value === null || value.length === 0) return;
   try {
@@ -272,8 +281,17 @@ export const updatePortalIdentity = createServerFn({ method: "POST" })
   .inputValidator((input) => identityInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
+    data.cta_url = normalizeLink(data.cta_url);
     safeHttpsUrl(data.cta_url?.startsWith("/") ? null : data.cta_url);
-    for (const socialLink of data.social_links) safeHttpsUrl(socialLink.url);
+    const socialNames = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube" } as const;
+    data.social_links = data.social_links.map((link) => ({ ...link, url: normalizeLink(link.url) }));
+    for (const socialLink of data.social_links) {
+      try {
+        safeHttpsUrl(socialLink.url);
+      } catch {
+        throw new Error(`Tautan ${socialNames[socialLink.provider]} belum valid. Contoh: https://www.${socialLink.provider}.com/akun-anda`);
+      }
+    }
     if (data.contact_email && data.contact_email.length > 0 && !data.contact_email.includes("@")) {
       throw new Error("Alamat email belum valid.");
     }
