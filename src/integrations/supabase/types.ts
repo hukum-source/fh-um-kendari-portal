@@ -802,8 +802,6 @@ export type Database = {
       service_requests: {
         Row: {
           admin_note: string
-          archived_at: string | null
-          archived_by: string | null
           code: string
           created_at: string
           details: NonNullable<Json>
@@ -821,8 +819,6 @@ export type Database = {
         ComputedFields: never
         Insert: {
           admin_note?: string
-          archived_at?: string | null
-          archived_by?: string | null
           code?: string
           created_at?: string
           details?: NonNullable<Json>
@@ -839,8 +835,6 @@ export type Database = {
         }
         Update: {
           admin_note?: string
-          archived_at?: string | null
-          archived_by?: string | null
           code?: string
           created_at?: string
           details?: NonNullable<Json>
@@ -954,7 +948,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "super_admin" | "admin" | "lecturer" | "tendik" | "student"
+      app_role: "super_admin" | "admin" | "lecturer" | "student"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1082,7 +1076,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["super_admin", "admin", "lecturer", "tendik", "student"],
+      app_role: ["super_admin", "admin", "lecturer", "student"],
     },
   },
 } as const
