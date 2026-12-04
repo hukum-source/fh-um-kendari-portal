@@ -124,6 +124,7 @@ function DashboardPage() {
   const isContentAdmin = roleCanManageContent(state.role);
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
+  const canManagePartners = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
   type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "partners";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon }> = isContentAdmin
