@@ -8,24 +8,31 @@ const services = {
   "judul-skripsi": {
     title: "Pendaftaran Judul Tugas Akhir",
     description: "Pengajuan dan pendaftaran judul tugas akhir atau skripsi.",
-    icon: BookOpenCheck,
+    icon: "book",
   },
   "cek-plagiasi": {
     title: "Cek Plagiasi",
     description: "Layanan pengecekan plagiasi Fakultas Hukum.",
-    icon: FileCheck2,
+    icon: "check",
   },
   "validasi-jurnal": {
     title: "Validasi Jurnal",
     description: "Validasi dan verifikasi publikasi jurnal ilmiah.",
-    icon: FileText,
+    icon: "journal",
   },
   "pendaftaran-ujian": {
     title: "Pendaftaran Ujian",
     description: "Pendaftaran ujian akhir bagi mahasiswa.",
-    icon: GraduationCap,
+    icon: "exam",
   },
 } as const;
+
+const serviceIcons = {
+  book: BookOpenCheck,
+  check: FileCheck2,
+  journal: FileText,
+  exam: GraduationCap,
+};
 
 type ServiceSlug = keyof typeof services;
 
@@ -58,7 +65,7 @@ export const Route = createFileRoute("/layanan/$slug")({
 
 function ServicePage() {
   const { portal, service } = Route.useLoaderData();
-  const Icon = service.icon;
+  const Icon = serviceIcons[service.icon];
   return (
     <PortalShell portal={portal}>
       <main className="mx-auto min-h-[65vh] max-w-4xl px-4 py-10 sm:px-6 sm:py-16">

@@ -11,8 +11,8 @@
 - [x] Kartu publik dan panel dashboard dipercantik dengan aksen marun, bayangan, serta efek interaksi yang menghormati pengurangan gerakan.
 - [x] Data dummy berlabel [CONTOH] ditambahkan pada beranda, laman menu, berita, agenda, dan seluruh tab akademik tanpa identitas resmi fiktif.
 - [x] Foto profil dosen menggunakan unggahan perangkat, pratinjau, penyimpanan privat, serta tautan sementara untuk profil terbit.
-- [ ] Samakan tampilan dan fitur beranda dengan fh.umkendari.ac.id: slider dan statistik, akses cepat, empat layanan, Opini & Artikel, berita utama, mitra, dan galeri video.
+- [x] Tampilan beranda mengikuti fh.umkendari.ac.id: slider dan statistik, tujuh akses cepat resmi, empat halaman informasi layanan, Opini & Artikel dengan pengelolaan dashboard, berita utama, mitra berjalan, dan tiga video resmi.
 - [ ] Layanan mahasiswa: tiga pengajuan, lampiran privat, pemeriksaan, revisi, dan hasil.
 - [ ] Dokumen dan pemantauan: persuratan, QR, trafik, negara pengunjung, dan audit.
 
-Fokus berikutnya: menyelesaikan tampilan dan fitur beranda sesuai situs acuan, lalu melanjutkan tiga layanan mahasiswa dengan lampiran privat, pemeriksaan, revisi, dan hasil.
+Fokus berikutnya: tiga layanan mahasiswa dengan formulir pengajuan, lampiran privat, pemeriksaan, revisi, dan hasil.
