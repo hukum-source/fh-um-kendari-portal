@@ -130,11 +130,11 @@ function AccountActions({ stacked = false }: { stacked?: boolean }) {
     await navigate({ to: "/auth", replace: true });
   }
   if (!ready) return <span className="text-sm text-muted-foreground" aria-live="polite">Memuat akun…</span>;
-  if (!session?.user) return <Button asChild size="sm" className={`portal-gradient rounded-lg text-primary-foreground ${stacked ? "w-full" : ""}`}><Link to="/auth"><LogIn aria-hidden="true" /> Masuk</Link></Button>;
+  if (!session?.user) return <Button asChild size="sm" className={`portal-gradient rounded-lg text-primary-foreground lg:text-[13px] ${stacked ? "w-full" : ""}`}><Link to="/auth"><LogIn aria-hidden="true" /> Masuk</Link></Button>;
   return (
     <div className={stacked ? "grid grid-cols-2 gap-2" : "flex items-center gap-2"}>
-      <Button asChild size="sm" variant="outline"><Link to="/dashboard">Dashboard</Link></Button>
-      <Button size="sm" variant="ghost" onClick={() => void signOut()}>Keluar</Button>
+      <Button asChild size="sm" variant="outline" className="lg:text-[13px]"><Link to="/dashboard">Dashboard</Link></Button>
+      <Button size="sm" variant="ghost" className="lg:text-[13px]" onClick={() => void signOut()}>Keluar</Button>
     </div>
   );
 }
@@ -178,12 +178,12 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
       )}
 
       <header className="portal-header-shadow sticky top-0 z-40 bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-portal items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-portal items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <Link to="/" className="flex min-w-0 items-center gap-3" aria-label={`${institutionName}, beranda`}>
-            <img src={fhUmkendariLogo.url} alt="" className="size-12 shrink-0 object-contain sm:size-14" />
+            <img src={fhUmkendariLogo.url} alt="" className="size-12 shrink-0 object-contain" />
             <span className="min-w-0">
-              <span className="block text-sm font-extrabold uppercase leading-tight tracking-tight text-foreground sm:text-base">{shortName}</span>
-              <span className="block text-[11px] leading-snug text-muted-foreground sm:text-xs">{institutionName}</span>
+              <span className="block text-sm font-extrabold uppercase leading-tight tracking-tight text-foreground">{shortName}</span>
+              <span className="block text-[11px] leading-snug text-muted-foreground">{institutionName}</span>
             </span>
           </Link>
           <nav aria-label="Navigasi utama" className="hidden items-center gap-0.5 lg:flex">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}</nav>
