@@ -81,7 +81,7 @@ export const submitServiceRequest = createServerFn({ method: "POST" })
       supplied.nama_lengkap = profile?.display_name?.trim() || supplied.nama_lengkap || "";
       supplied.nim = profile?.nim?.trim() || supplied.nim || "";
       if (data.service === "cek_plagiasi" && !isPlagiarismAttempt((supplied.plagiasi_ke ?? "").trim())) throw new Error("Plagiasi ke berapa harus berupa bilangan bulat positif.");
-      if (data.service === "judul_skripsi" && !["Skripsi/Tesis", "Jurnal Legal", "Memorandum"].includes((supplied.jenis_tugas_akhir ?? "").trim())) throw new Error("Jenis tugas akhir tidak valid.");
+      if (data.service === "judul_skripsi" && !["Tesis", "Skripsi", "Jurnal", "Legal Memorandum"].includes((supplied.jenis_tugas_akhir ?? "").trim())) throw new Error("Jenis tugas akhir tidak valid.");
     }
     for (const field of config.fields) {
       let value = (supplied[field.key] ?? "").trim().slice(0, field.max ?? 300);
