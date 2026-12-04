@@ -1,4 +1,4 @@
-import { ClipboardList, GraduationCap, Users } from "lucide-react";
+import { ClipboardList, GraduationCap, Users, type LucideIcon } from "lucide-react";
 import { serviceConfig, statusLabels, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
 import type { getPortalOverviewStats } from "@/lib/dashboard.functions";
 
@@ -17,7 +17,7 @@ const serviceOrder: ServiceKey[] = ["judul_skripsi", "cek_plagiasi", "validasi_j
 function MetricCard({ label, value, icon: Icon, description }: {
   label: string;
   value: number;
-  icon: typeof Users;
+  icon: LucideIcon;
   description: string;
 }) {
   return (
