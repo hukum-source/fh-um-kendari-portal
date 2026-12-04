@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -35,11 +35,15 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   loader: async () => {
     const state = await getDashboardState();
     const isContentAdmin = roleCanManageContent(state.role);
-    const workspace = isContentAdmin ? await getCmsWorkspace() : null;
-    const accounts = roleCanManageAccounts(state.role) ? await listPortalAccounts() : null;
-    const lecturerWorkspace = isContentAdmin || state.role === "lecturer" ? await getLecturerWorkspace() : null;
+    // Fetch in parallel so the dashboard loads faster and one slow request cannot hold up the rest.
+    const [workspace, accounts, lecturerWorkspace] = await Promise.all([
+      isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
+      roleCanManageAccounts(state.role) ? listPortalAccounts().catch(() => null) : Promise.resolve(null),
+      isContentAdmin || state.role === "lecturer" ? getLecturerWorkspace() : Promise.resolve(null),
+    ]);
     return { state, workspace, accounts, lecturerWorkspace };
   },
+  errorComponent: DashboardError,
   head: ({ loaderData }) => {
     const roleLabel =
       loaderData?.state.role === "super_admin"
@@ -270,6 +274,22 @@ function DashboardPage() {
           </div>
           </div>
         </main>
+      </div>
+    </div>
+  );
+}
+
+function DashboardError({ reset }: ErrorComponentProps) {
+  const router = useRouter();
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center px-4">
+      <div className="max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm">
+        <h1 className="text-lg font-bold text-foreground">Dashboard belum dapat dimuat</h1>
+        <p className="mt-2 text-sm text-muted-foreground">Koneksi ke server sempat terputus. Silakan coba lagi.</p>
+        <button type="button" onClick={() => { void router.invalidate(); reset(); }}
+          className="portal-gradient mt-5 inline-flex rounded-full px-5 py-2 text-sm font-semibold text-primary-foreground">
+          Coba lagi
+        </button>
       </div>
     </div>
   );
