@@ -121,38 +121,38 @@ function DashboardPage() {
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
   type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters";
-  const items: Array<{ key: DashSection; label: string; icon: LucideIcon }> = isContentAdmin
+  const items: Array<{ key: DashSection; label: string; icon: LucideIcon; group: string }> = isContentAdmin
     ? [
-        { key: "overview", label: "Beranda", icon: LayoutTemplate },
-        { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone },
-        { key: "letters", label: "Persuratan Internal", icon: Mail },
-        { key: "home", label: "Pengelolaan Portal", icon: Globe },
-        { key: "pages", label: "Laman", icon: FileText },
-        { key: "news", label: "Berita", icon: Newspaper },
-        { key: "agendas", label: "Agenda", icon: CalendarDays },
-        { key: "banners", label: "Banner", icon: Image },
-        { key: "lecturers", label: "Dosen", icon: GraduationCap },
-        ...(services ? [{ key: "services" as const, label: "Layanan Mahasiswa", icon: ClipboardList }] : []),
-        { key: "navigation", label: "Menu", icon: LayoutList },
-        { key: "identity", label: "Identitas", icon: Info },
-        { key: "profile", label: "Profil Akun", icon: UserRound },
-        ...(isSuperAdmin && accounts ? [{ key: "accounts" as const, label: "Akun & Peran", icon: Users }] : []),
+        { key: "overview", label: "Beranda", icon: LayoutTemplate, group: "Utama" },
+        { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone, group: "Komunikasi" },
+        { key: "letters", label: "Persuratan Internal", icon: Mail, group: "Komunikasi" },
+        { key: "home", label: "Pengelolaan Portal", icon: Globe, group: "Konten Portal" },
+        { key: "pages", label: "Laman", icon: FileText, group: "Konten Portal" },
+        { key: "news", label: "Berita", icon: Newspaper, group: "Konten Portal" },
+        { key: "agendas", label: "Agenda", icon: CalendarDays, group: "Konten Portal" },
+        { key: "banners", label: "Banner", icon: Image, group: "Konten Portal" },
+        { key: "navigation", label: "Menu Navigasi", icon: LayoutList, group: "Konten Portal" },
+        { key: "identity", label: "Identitas Portal", icon: Info, group: "Konten Portal" },
+        { key: "lecturers", label: "Dosen", icon: GraduationCap, group: "Akademik & Layanan" },
+        ...(services ? [{ key: "services" as const, label: "Layanan Mahasiswa", icon: ClipboardList, group: "Akademik & Layanan" }] : []),
+        { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
+        ...(isSuperAdmin && accounts ? [{ key: "accounts" as const, label: "Akun & Peran", icon: Users, group: "Akun" }] : []),
       ]
     : state.role === "tendik"
       ? [
-          { key: "overview", label: "Ringkasan", icon: Info },
-          { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone },
-          { key: "letters", label: "Persuratan Internal", icon: Mail },
-          { key: "profile", label: "Profil Akun", icon: UserRound },
+          { key: "overview", label: "Ringkasan", icon: Info, group: "Utama" },
+          { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone, group: "Komunikasi" },
+          { key: "letters", label: "Persuratan Internal", icon: Mail, group: "Komunikasi" },
+          { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
         ]
       : state.role
       ? [
-          { key: "overview", label: "Ringkasan", icon: Info },
-          ...(state.role === "student" && services ? [{ key: "services" as const, label: "Layanan Saya", icon: ClipboardList }] : []),
-          ...(state.role === "lecturer" && lecturerWorkspace ? [{ key: "lecturers" as const, label: "Profil Akademik", icon: GraduationCap }] : []),
-          { key: "profile", label: "Profil Akun", icon: UserRound },
+          { key: "overview", label: "Ringkasan", icon: Info, group: "Utama" },
+          ...(state.role === "student" && services ? [{ key: "services" as const, label: "Layanan Saya", icon: ClipboardList, group: "Akademik" }] : []),
+          ...(state.role === "lecturer" && lecturerWorkspace ? [{ key: "lecturers" as const, label: "Profil Akademik", icon: GraduationCap, group: "Akademik" }] : []),
+          { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
         ]
-      : [{ key: "overview", label: "Ringkasan", icon: Info }];
+      : [{ key: "overview", label: "Ringkasan", icon: Info, group: "Utama" }];
   const [active, setActive] = useState<DashSection>(items[0]?.key ?? "overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -179,48 +179,56 @@ function DashboardPage() {
   function SidebarNav({ icons = false }: { icons?: boolean }) {
     return (
       <nav aria-label="Menu dashboard" className="flex flex-col gap-1">
-        {items.map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            type="button"
-            title={icons ? label : undefined}
-            aria-current={active === key ? "page" : undefined}
-            onClick={() => {
-              setActive(key);
-              setMenuOpen(false);
-            }}
-            className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-all ${
-              active === key
-                ? "portal-gradient text-primary-foreground shadow-md"
-                : "text-muted-foreground hover:bg-primary/5 hover:text-primary"
-            }`}
-          >
-            {active === key ? <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-campus-gold" /> : null}
-            <span
-              className={`flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
-                active === key ? "bg-primary-foreground/15 text-campus-gold" : "bg-muted text-primary group-hover:bg-campus-gold/20"
+        {items.map(({ key, label, icon: Icon, group }, index) => (
+          <div key={key}>
+            {index === 0 || items[index - 1]?.group !== group ? (
+              icons
+                ? <div aria-hidden="true" className="mx-2 my-2 border-t" />
+                : <p className={`px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/75 ${index === 0 ? "pt-2" : ""}`}>{group}</p>
+            ) : null}
+            <button
+              type="button"
+              title={icons ? label : undefined}
+              aria-current={active === key ? "page" : undefined}
+              onClick={() => {
+                setActive(key);
+                setMenuOpen(false);
+              }}
+              className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-all duration-150 ${icons ? "justify-center px-1" : ""} ${
+                active === key
+                  ? "portal-gradient text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-primary/5 hover:text-primary"
               }`}
             >
-              <Icon aria-hidden="true" className="size-4" />
-            </span>
-            <span className={icons ? "sr-only" : undefined}>{label}</span>
-          </button>
+              {active === key ? <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-campus-gold" /> : null}
+              <span
+                className={`flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                  active === key ? "bg-primary-foreground/15 text-campus-gold" : "bg-muted/80 text-primary group-hover:bg-campus-gold/20"
+                }`}
+              >
+                <Icon aria-hidden="true" className="size-4" />
+              </span>
+              <span className={icons ? "sr-only" : "min-w-0 truncate"}>{label}</span>
+            </button>
+          </div>
         ))}
         <div className="my-3 border-t" />
         <Link
           to="/"
           title={icons ? "Laman publik" : undefined}
-          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-primary/5 hover:text-primary"
+          className={`flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-primary/5 hover:text-primary ${icons ? "justify-center px-1" : ""}`}
         >
-          <Globe aria-hidden="true" className="size-4 shrink-0" /> <span className={icons ? "sr-only" : undefined}>Laman publik</span>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/80 text-primary"><Globe aria-hidden="true" className="size-4" /></span>
+          <span className={icons ? "sr-only" : undefined}>Laman publik</span>
         </Link>
         <button
           type="button"
           title={icons ? "Keluar" : undefined}
           onClick={() => void signOut()}
-          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive ${icons ? "justify-center px-1" : ""}`}
         >
-          <LogOut aria-hidden="true" className="size-4 shrink-0" /> <span className={icons ? "sr-only" : undefined}>Keluar</span>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/80"><LogOut aria-hidden="true" className="size-4" /></span>
+          <span className={icons ? "sr-only" : undefined}>Keluar</span>
         </button>
       </nav>
     );
