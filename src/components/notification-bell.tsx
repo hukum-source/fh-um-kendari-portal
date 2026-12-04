@@ -3,6 +3,7 @@ import { Bell, CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyNotifications, markNotificationRead } from "@/lib/announcements.functions";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 
 type NotificationItem = {
   id: string;
@@ -40,6 +41,7 @@ export function NotificationBell({ userId }: { userId: string }) {
   }, [refresh, userId]);
 
   const unread = items.filter((item) => !item.read_at).length;
+  const pager = usePagination(items, 8);
 
   async function markRead(id: string) {
     await markNotificationRead({ data: { id } });
@@ -64,11 +66,12 @@ export function NotificationBell({ userId }: { userId: string }) {
             <Button type="button" size="sm" variant="ghost" disabled={unread === 0} onClick={() => void markAllRead()}><CheckCheck className="mr-1 size-4" /> Baca semua</Button>
           </div>
           <div className="max-h-96 overflow-y-auto">
-            {error ? <p role="alert" className="p-4 text-sm text-destructive">{error}</p> : items.length === 0 ? <p className="p-6 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p> : items.map((item) => (
+            {error ? <p role="alert" className="p-4 text-sm text-destructive">{error}</p> : items.length === 0 ? <p className="p-6 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p> : pager.pageItems.map((item) => (
               <a key={item.id} href={item.href} onClick={() => { if (!item.read_at) void markRead(item.id); setOpen(false); }} className={`block border-b px-4 py-3 transition-colors hover:bg-muted/60 ${item.read_at ? "" : "bg-primary/5"}`}>
                 <span className="flex items-start gap-2"><span className={`mt-1.5 size-2 shrink-0 rounded-full ${item.read_at ? "bg-muted" : "bg-primary"}`} /><span className="min-w-0"><strong className="block text-sm">{item.title}</strong><span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{item.body}</span><time className="mt-1 block text-[11px] text-muted-foreground">{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Makassar" }).format(new Date(item.created_at))}</time></span></span>
               </a>
             ))}
+            {!error && <div className="px-3 pb-3"><PaginationBar {...pager} onPage={pager.setPage} label="notifikasi" /></div>}
           </div>
         </section>
       )}
