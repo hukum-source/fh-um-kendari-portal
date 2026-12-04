@@ -22,6 +22,9 @@ import { Route as BeritaSlugRouteImport } from './routes/berita_.$slug'
 import { Route as DosenSlugRouteImport } from './routes/dosen_.$slug'
 import { Route as LamanSlugRouteImport } from './routes/laman.$slug'
 import { Route as LayananSlugRouteImport } from './routes/layanan.$slug'
+import { Route as MediaSplatRouteImport } from './routes/media.$'
+import { Route as AuthenticatedDashboardBeritaTulisRouteImport } from './routes/_authenticated/dashboard_.berita.tulis'
+import { Route as AuthenticatedDashboardLamanTulisRouteImport } from './routes/_authenticated/dashboard_.laman.tulis'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -87,6 +90,23 @@ const LayananSlugRoute = LayananSlugRouteImport.update({
   path: '/layanan/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MediaSplatRoute = MediaSplatRouteImport.update({
+  id: '/media/$',
+  path: '/media/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedDashboardBeritaTulisRoute =
+  AuthenticatedDashboardBeritaTulisRouteImport.update({
+    id: '/dashboard_/berita/tulis',
+    path: '/dashboard/berita/tulis',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedDashboardLamanTulisRoute =
+  AuthenticatedDashboardLamanTulisRouteImport.update({
+    id: '/dashboard_/laman/tulis',
+    path: '/dashboard/laman/tulis',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -101,6 +121,9 @@ export interface FileRoutesByFullPath {
   '/dosen/$slug': typeof DosenSlugRoute
   '/laman/$slug': typeof LamanSlugRoute
   '/layanan/$slug': typeof LayananSlugRoute
+  '/media/$': typeof MediaSplatRoute
+  '/dashboard/berita/tulis': typeof AuthenticatedDashboardBeritaTulisRoute
+  '/dashboard/laman/tulis': typeof AuthenticatedDashboardLamanTulisRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -115,6 +138,9 @@ export interface FileRoutesByTo {
   '/dosen/$slug': typeof DosenSlugRoute
   '/laman/$slug': typeof LamanSlugRoute
   '/layanan/$slug': typeof LayananSlugRoute
+  '/media/$': typeof MediaSplatRoute
+  '/dashboard/berita/tulis': typeof AuthenticatedDashboardBeritaTulisRoute
+  '/dashboard/laman/tulis': typeof AuthenticatedDashboardLamanTulisRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -131,6 +157,9 @@ export interface FileRoutesById {
   '/dosen_/$slug': typeof DosenSlugRoute
   '/laman/$slug': typeof LamanSlugRoute
   '/layanan/$slug': typeof LayananSlugRoute
+  '/media/$': typeof MediaSplatRoute
+  '/_authenticated/dashboard_/berita/tulis': typeof AuthenticatedDashboardBeritaTulisRoute
+  '/_authenticated/dashboard_/laman/tulis': typeof AuthenticatedDashboardLamanTulisRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -147,6 +176,9 @@ export interface FileRouteTypes {
     | '/dosen/$slug'
     | '/laman/$slug'
     | '/layanan/$slug'
+    | '/media/$'
+    | '/dashboard/berita/tulis'
+    | '/dashboard/laman/tulis'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -161,6 +193,9 @@ export interface FileRouteTypes {
     | '/dosen/$slug'
     | '/laman/$slug'
     | '/layanan/$slug'
+    | '/media/$'
+    | '/dashboard/berita/tulis'
+    | '/dashboard/laman/tulis'
   id:
     | '__root__'
     | '/'
@@ -176,6 +211,9 @@ export interface FileRouteTypes {
     | '/dosen_/$slug'
     | '/laman/$slug'
     | '/layanan/$slug'
+    | '/media/$'
+    | '/_authenticated/dashboard_/berita/tulis'
+    | '/_authenticated/dashboard_/laman/tulis'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -191,6 +229,7 @@ export interface RootRouteChildren {
   DosenSlugRoute: typeof DosenSlugRoute
   LamanSlugRoute: typeof LamanSlugRoute
   LayananSlugRoute: typeof LayananSlugRoute
+  MediaSplatRoute: typeof MediaSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -286,15 +325,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayananSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/media/$': {
+      id: '/media/$'
+      path: '/media/$'
+      fullPath: '/media/$'
+      preLoaderRoute: typeof MediaSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/dashboard_/berita/tulis': {
+      id: '/_authenticated/dashboard_/berita/tulis'
+      path: '/dashboard/berita/tulis'
+      fullPath: '/dashboard/berita/tulis'
+      preLoaderRoute: typeof AuthenticatedDashboardBeritaTulisRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dashboard_/laman/tulis': {
+      id: '/_authenticated/dashboard_/laman/tulis'
+      path: '/dashboard/laman/tulis'
+      fullPath: '/dashboard/laman/tulis'
+      preLoaderRoute: typeof AuthenticatedDashboardLamanTulisRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedDashboardBeritaTulisRoute: typeof AuthenticatedDashboardBeritaTulisRoute
+  AuthenticatedDashboardLamanTulisRoute: typeof AuthenticatedDashboardLamanTulisRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedDashboardBeritaTulisRoute:
+    AuthenticatedDashboardBeritaTulisRoute,
+  AuthenticatedDashboardLamanTulisRoute: AuthenticatedDashboardLamanTulisRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -313,6 +378,7 @@ const rootRouteChildren: RootRouteChildren = {
   DosenSlugRoute: DosenSlugRoute,
   LamanSlugRoute: LamanSlugRoute,
   LayananSlugRoute: LayananSlugRoute,
+  MediaSplatRoute: MediaSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

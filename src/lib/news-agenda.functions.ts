@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { cleanBody } from "./rich-text.server";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { resolvePublicationTime } from "./portal-dates";
@@ -30,7 +31,7 @@ const newsInputSchema = z.object({
   title: z.string().trim().min(1).max(200),
   slug: slugSchema,
   summary: z.string().trim().max(800),
-  body: z.string().max(50000),
+  body: z.string().max(200000),
   cover_image_url: optionalHttpsSchema,
   status: z.enum(["draft", "published"]),
 });
@@ -55,7 +56,7 @@ export const saveNewsPost = createServerFn({ method: "POST" })
       title: data.title,
       slug: data.slug,
       summary: data.summary,
-      body: data.body,
+      body: cleanBody(data.body),
       cover_image_url: data.cover_image_url || null,
       status: data.status,
       published_at: resolvePublicationTime(data.status, previousPublishedAt, now),

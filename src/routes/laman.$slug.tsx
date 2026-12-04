@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { RichContent } from "@/components/rich-content";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal, getPublishedPage } from "@/lib/portal.functions";
 
@@ -52,18 +53,15 @@ function PublicPage() {
             <h1 className="mt-3 text-3xl font-bold text-foreground sm:text-4xl">{page.title}</h1>
             {page.summary && <p className="mt-4 text-lg leading-7 text-muted-foreground">{page.summary}</p>}
             <div className="mt-8 border-t pt-6 text-base leading-8 text-foreground">
-              {page.body ? (
-                page.body.split(/\n{2,}/).map((paragraph, index) => (
-                  <p key={`${index}-${paragraph.slice(0, 20)}`} className="mb-5 whitespace-pre-wrap">
-                    {paragraph}
-                  </p>
-                ))
-              ) : (
-                <div className="flex items-center gap-3 text-muted-foreground">
-                  <FileText aria-hidden="true" className="size-5 text-primary" />
-                  <span>Isi laman belum ditambahkan.</span>
-                </div>
-              )}
+              <RichContent
+                body={page.body}
+                empty={
+                  <div className="flex items-center gap-3 text-muted-foreground">
+                    <FileText aria-hidden="true" className="size-5 text-primary" />
+                    <span>Isi laman belum ditambahkan.</span>
+                  </div>
+                }
+              />
             </div>
           </article>
         ) : (

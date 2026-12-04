@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Newspaper } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { RichContent } from "@/components/rich-content";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { getPublishedNews } from "@/lib/public-content.functions";
@@ -55,9 +56,7 @@ function NewsDetailPage() {
             {news.cover_image_url && <img src={news.cover_image_url} alt="" className="mt-8 max-h-[32rem] w-full object-cover" />}
             {news.summary && <p className="mt-8 text-lg leading-8 text-muted-foreground">{news.summary}</p>}
             <div className="mt-8 border-t pt-6 text-base leading-8 text-foreground">
-              {news.body ? news.body.split(/\n{2,}/).map((paragraph, index) => (
-                <p key={`${index}-${paragraph.slice(0, 20)}`} className="mb-5 whitespace-pre-wrap">{paragraph}</p>
-              )) : <p className="text-muted-foreground">Isi berita belum ditambahkan.</p>}
+              <RichContent body={news.body} empty={<p className="text-muted-foreground">Isi berita belum ditambahkan.</p>} />
             </div>
           </article>
         ) : (

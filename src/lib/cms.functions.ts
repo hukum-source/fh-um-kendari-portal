@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { cleanBody } from "./rich-text.server";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { PortalIdentity } from "./portal.functions";
@@ -58,7 +59,7 @@ const pageInputSchema = z.object({
   slug: z.string().trim().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   summary: z.string().max(800),
   cover_image_url: z.string().url().nullable(),
-  body: z.string().max(50000),
+  body: z.string().max(200000),
   status: z.enum(["draft", "published"]),
 });
 
@@ -74,7 +75,7 @@ export const saveCmsPage = createServerFn({ method: "POST" })
       slug: data.slug,
       summary: data.summary,
       cover_image_url: data.cover_image_url,
-      body: data.body,
+      body: cleanBody(data.body),
       status: data.status,
       updated_by: context.userId,
       updated_at: now,

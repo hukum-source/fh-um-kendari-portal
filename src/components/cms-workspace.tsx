@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowDown,
@@ -21,7 +21,6 @@ import {
   deleteNavigationItem,
   getCmsWorkspace,
   reorderNavigationItem,
-  saveCmsPage,
   saveNavigationItem,
   updatePortalIdentity,
 } from "@/lib/cms.functions";
@@ -186,14 +185,12 @@ function toMenuDraft(row: MenuRow): MenuDraft {
 export function CmsWorkspace({ initialData, section, onSectionChange }: { initialData: Workspace; section: SectionKey; onSectionChange: (section: SectionKey) => void }) {
   const [workspace, setWorkspace] = useState(initialData);
   const activeSection = section;
-  const [pageDraft, setPageDraft] = useState<PageDraft | null>(null);
-  const [pagePreview, setPagePreview] = useState(false);
+  const navigate = useNavigate();
   const [menuDraft, setMenuDraft] = useState<MenuDraft | null>(null);
   const [identityDraft, setIdentityDraft] = useState(() => toIdentityDraft(initialData.identity));
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const loadWorkspace = useServerFn(getCmsWorkspace);
-  const savePage = useServerFn(saveCmsPage);
   const removePage = useServerFn(deleteCmsPage);
   const saveMenu = useServerFn(saveNavigationItem);
   const removeMenu = useServerFn(deleteNavigationItem);
@@ -206,46 +203,7 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
   }
 
   function startPageFromMenu(slug: string, title: string) {
-    const existing = workspace.pages.find((page) => page.slug === slug);
-    setPageDraft(
-      existing
-        ? toPageDraft(existing)
-        : {
-            ...blankPage(),
-            title,
-            slug,
-          },
-    );
-    setPagePreview(false);
-    onSectionChange("pages");
-  }
-
-  async function submitPage(status: PageDraft["status"]) {
-    if (!pageDraft) return;
-    setSaving(true);
-    setMessage(null);
-    try {
-      const input = {
-        ...(pageDraft.id ? { id: pageDraft.id } : {}),
-        title: pageDraft.title,
-        slug: pageDraft.slug,
-        summary: pageDraft.summary,
-        cover_image_url: pageDraft.cover_image_url,
-        body: pageDraft.body,
-        status,
-      };
-      const saved = await savePage({ data: input });
-      setWorkspace((current) => ({
-        ...current,
-        pages: [saved, ...current.pages.filter((page) => page.id !== saved.id)],
-      }));
-      setPageDraft(toPageDraft(saved));
-      setMessage(status === "published" ? "Laman diterbitkan." : "Draf laman tersimpan.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Laman belum dapat disimpan.");
-    } finally {
-      setSaving(false);
-    }
+    void navigate({ to: "/dashboard/laman/tulis", search: { slug, title } });
   }
 
   async function removePageById(page: PageRow) {
@@ -254,7 +212,6 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
     try {
       await removePage({ data: { id: page.id } });
       setWorkspace((current) => ({ ...current, pages: current.pages.filter((item) => item.id !== page.id) }));
-      if (pageDraft?.id === page.id) setPageDraft(null);
       setMessage("Laman dihapus.");
     } catch {
       setMessage("Laman belum dapat dihapus.");
@@ -430,12 +387,12 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
       {message && <p role="status" className="mt-4 text-sm text-muted-foreground">{message}</p>}
 
       {activeSection === "pages" && (
-        <div className="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">
+        <div className="mt-6">
           <div>
             <div className="mb-4 flex items-center justify-between gap-4">
               <h3 className="font-semibold text-foreground">Daftar laman</h3>
-              <Button type="button" size="sm" onClick={() => { setPageDraft(blankPage()); setPagePreview(false); }}>
-                <FilePlus2 aria-hidden="true" /> Buat laman
+              <Button asChild size="sm" className="portal-gradient text-primary-foreground">
+                <Link to="/dashboard/laman/tulis" search={{}}><FilePlus2 aria-hidden="true" /> Buat laman</Link>
               </Button>
             </div>
             {workspace.pages.length === 0 ? (
@@ -454,8 +411,8 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
-                      <Button type="button" size="icon" variant="ghost" aria-label={`Edit ${page.title}`} onClick={() => { setPageDraft(toPageDraft(page)); setPagePreview(false); }}>
-                        <Pencil aria-hidden="true" />
+                      <Button asChild size="icon" variant="ghost">
+                        <Link to="/dashboard/laman/tulis" search={{ id: page.id }} aria-label={`Edit ${page.title}`}><Pencil aria-hidden="true" /></Link>
                       </Button>
                       <Button type="button" size="icon" variant="ghost" aria-label={`Hapus ${page.title}`} onClick={() => void removePageById(page)}>
                         <Trash2 aria-hidden="true" />
@@ -467,75 +424,6 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
             )}
           </div>
 
-          {pageDraft && (
-            <div className="border-t pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <h3 className="font-semibold text-foreground">{pageDraft.id ? "Edit laman" : "Laman baru"}</h3>
-                <Button type="button" size="icon" variant="ghost" aria-label="Pratinjau laman" onClick={() => setPagePreview((value) => !value)}>
-                  <Eye aria-hidden="true" />
-                </Button>
-              </div>
-              {pagePreview ? (
-                <article className="border bg-card p-5">
-                  <p className="text-xs font-bold uppercase text-primary">Pratinjau</p>
-                  <h4 className="mt-3 text-xl font-bold text-foreground">{pageDraft.title || "Judul laman"}</h4>
-                  {pageDraft.summary && <p className="mt-2 text-sm text-muted-foreground">{pageDraft.summary}</p>}
-                  <div className="mt-4 whitespace-pre-wrap text-sm leading-7 text-foreground">
-                    {pageDraft.body || "Isi laman belum ditambahkan."}
-                  </div>
-                </article>
-              ) : (
-                <div className="grid gap-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="page-title">Judul laman</Label>
-                    <Input
-                      id="page-title"
-                      value={pageDraft.title}
-                      maxLength={200}
-                      onChange={(event) => setPageDraft((current) => current && ({
-                        ...current,
-                        title: event.target.value,
-                        slug: current.id ? current.slug : slugify(event.target.value),
-                      }))}
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="page-slug">Alamat laman</Label>
-                    <Input
-                      id="page-slug"
-                      value={pageDraft.slug}
-                      maxLength={120}
-                      onChange={(event) => setPageDraft((current) => current && ({ ...current, slug: slugify(event.target.value) }))}
-                    />
-                    <p className="text-xs text-muted-foreground">/laman/{pageDraft.slug || "alamat-laman"}</p>
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="page-summary">Ringkasan</Label>
-                    <Textarea id="page-summary" value={pageDraft.summary} rows={2} maxLength={800} onChange={(event) => setPageDraft((current) => current && ({ ...current, summary: event.target.value }))} />
-                  </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="page-body">Isi laman</Label>
-                    <Textarea id="page-body" value={pageDraft.body} rows={8} maxLength={50000} onChange={(event) => setPageDraft((current) => current && ({ ...current, body: event.target.value }))} />
-                    <p className="text-xs text-muted-foreground">Teks ditampilkan sebagai teks biasa; fitur editor berformat dan lampiran menyusul.</p>
-                  </div>
-                </div>
-              )}
-              <div className="mt-5 flex flex-wrap gap-2">
-                <Button type="button" variant="outline" disabled={saving || !pageDraft.title || !pageDraft.slug} onClick={() => void submitPage("draft")}>
-                  {saving ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Save aria-hidden="true" />}
-                  Simpan draf
-                </Button>
-                <Button type="button" className="portal-gradient text-primary-foreground" disabled={saving || !pageDraft.title || !pageDraft.slug} onClick={() => void submitPage("published")}>
-                  Terbitkan
-                </Button>
-                {pageDraft.status === "published" && pageDraft.slug && (
-                  <Button asChild type="button" variant="ghost">
-                    <Link to="/laman/$slug" params={{ slug: pageDraft.slug }}>Lihat laman</Link>
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       )}
 
