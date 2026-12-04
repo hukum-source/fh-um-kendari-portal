@@ -1,3 +1,4 @@
+import { LanguageSwitch } from "@/lib/language-switch";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -187,7 +188,10 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             </span>
           </Link>
           <nav aria-label="Navigasi utama" className="hidden items-center gap-0.5 lg:flex">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}</nav>
-          <div className="hidden shrink-0 items-center gap-2 lg:flex"><AccountActions /></div>
+          <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+            <LanguageSwitch />
+            <div className="hidden lg:block"><AccountActions /></div>
+          </div>
           <div className="flex shrink-0 items-center lg:hidden">
             <Button size="icon" variant="outline" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
           </div>
