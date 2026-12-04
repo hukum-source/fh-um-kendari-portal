@@ -168,19 +168,6 @@
   display: none;
 }
 
-.footer-nav .nav-link {
-  width: fit-content;
-  padding: 0.2rem 0;
-  color: var(--foreground);
-  font-size: 0.875rem;
-}
-
-.footer-nav .nav-link:hover {
-  background-color: transparent;
-  color: var(--primary);
-  text-decoration: underline;
-}
-
 .menu-dropdown-child .nav-link {
   width: 100%;
   color: var(--foreground);
