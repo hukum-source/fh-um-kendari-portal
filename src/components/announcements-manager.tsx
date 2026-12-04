@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 import { Megaphone, Pencil, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +23,8 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
   const [status, setStatus] = useState<"draft" | "published">("draft");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  const pager = usePagination(items, 10);
 
   function reset() {
     setEditing(null); setTitle(""); setBody(""); setRoles(["student", "lecturer", "tendik", "admin", "super_admin"]); setStatus("draft");
@@ -59,7 +62,7 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
           {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
         </div>
       </section>
-      <section className="space-y-3"><h3 className="font-semibold">Riwayat pengumuman</h3>{items.length === 0 ? <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada pengumuman.</p> : items.map((item) => <article key={item.id} className="rounded-xl border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">{item.title}</h4><span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{item.status === "published" ? "Terbit" : item.status === "archived" ? "Arsip" : "Draf"}</span></div><p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{item.body}</p><p className="mt-2 text-xs text-muted-foreground">Sasaran: {item.audience_roles.map((role) => audiences.find(([value]) => value === role)?.[1] ?? role).join(", ")}</p></div><div className="flex shrink-0 gap-1"><Button type="button" size="icon" variant="ghost" aria-label="Ubah pengumuman" onClick={() => edit(item)}><Pencil className="size-4" /></Button><Button type="button" size="icon" variant="ghost" aria-label="Hapus pengumuman" onClick={() => void remove(item.id)}><Trash2 className="size-4" /></Button></div></div></article>)}</section>
+      <section className="space-y-3"><h3 className="font-semibold">Riwayat pengumuman</h3>{items.length === 0 ? <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada pengumuman.</p> : pager.pageItems.map((item) => <article key={item.id} className="rounded-xl border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">{item.title}</h4><span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{item.status === "published" ? "Terbit" : item.status === "archived" ? "Arsip" : "Draf"}</span></div><p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{item.body}</p><p className="mt-2 text-xs text-muted-foreground">Sasaran: {item.audience_roles.map((role) => audiences.find(([value]) => value === role)?.[1] ?? role).join(", ")}</p></div><div className="flex shrink-0 gap-1"><Button type="button" size="icon" variant="ghost" aria-label="Ubah pengumuman" onClick={() => edit(item)}><Pencil className="size-4" /></Button><Button type="button" size="icon" variant="ghost" aria-label="Hapus pengumuman" onClick={() => void remove(item.id)}><Trash2 className="size-4" /></Button></div></div></article>)}<PaginationBar {...pager} onPage={pager.setPage} label="pengumuman" /></section>
     </div>
   );
 }
