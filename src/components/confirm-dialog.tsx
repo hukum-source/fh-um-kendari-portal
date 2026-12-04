@@ -43,10 +43,10 @@ export function ConfirmHost() {
 
   return (
     <Dialog open={req !== null} onOpenChange={(open) => { if (!open) close(false); }}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="overflow-hidden rounded-2xl border-border/70 p-0 shadow-2xl sm:max-w-md">
         {req && (
-          <form onSubmit={(e) => { e.preventDefault(); close(true); }} className="space-y-4">
-            <DialogHeader className="flex-row items-start gap-3 space-y-0 text-left">
+          <form onSubmit={(e) => { e.preventDefault(); close(true); }} className="space-y-5 p-1">
+            <DialogHeader className="flex-row items-start gap-3 space-y-0 rounded-xl bg-muted/40 p-4 text-left">
               <span className={`flex size-10 shrink-0 items-center justify-center rounded-full ${req.kind === "confirm" && req.destructive ? "bg-destructive/10 text-destructive" : "bg-campus-gold/20 text-primary"}`}>
                 {req.kind === "confirm" ? <AlertTriangle aria-hidden="true" className="size-5" /> : <PenLine aria-hidden="true" className="size-5" />}
               </span>
@@ -56,9 +56,9 @@ export function ConfirmHost() {
               </div>
             </DialogHeader>
             {req.kind === "prompt" && (
-              <Input autoFocus value={value} placeholder={req.placeholder} onChange={(e) => setValue(e.target.value)} aria-label={req.title} />
+              <Input autoFocus value={value} placeholder={req.placeholder} onChange={(e) => setValue(e.target.value)} aria-label={req.title} className="h-11 rounded-xl focus-visible:ring-2" />
             )}
-            <DialogFooter>
+            <DialogFooter className="gap-2 sm:gap-2">
               <Button type="button" variant="outline" onClick={() => close(false)}>Batal</Button>
               {req.kind === "confirm"
                 ? <Button type="submit" autoFocus variant={req.destructive ? "destructive" : "default"} className={req.destructive ? "" : "portal-gradient"}>{req.confirmLabel}</Button>
