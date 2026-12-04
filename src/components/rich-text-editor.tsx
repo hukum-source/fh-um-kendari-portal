@@ -1,3 +1,4 @@
+import { promptInput } from "@/components/confirm-dialog";
 import { useRef, useState, type ReactNode } from "react";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -90,17 +91,17 @@ function Toolbar({ editor, onError }: { editor: Editor; onError: (message: strin
     }
   }
 
-  function setLink() {
+  async function setLink() {
     const previous = (editor.getAttributes("link")["href"] as string | undefined) ?? "https://";
-    const url = window.prompt("Alamat tautan (https://…)", previous);
+    const url = await promptInput("Alamat tautan", { description: "Awali dengan https://, mailto:, atau tel:. Kosongkan untuk menghapus tautan.", defaultValue: previous });
     if (url === null) return;
     if (!url.trim()) return void chain().extendMarkRange("link").unsetLink().run();
     if (!/^(https:\/\/|mailto:|tel:)/.test(url.trim())) return onError("Tautan harus diawali https://, mailto:, atau tel:.");
     chain().extendMarkRange("link").setLink({ href: url.trim(), target: "_blank" }).run();
   }
 
-  function addVideo() {
-    const url = window.prompt("Tempel alamat video YouTube");
+  async function addVideo() {
+    const url = await promptInput("Sisipkan video YouTube", { placeholder: "https://www.youtube.com/watch?v=…" });
     if (!url) return;
     if (!/youtu(\.be|be\.com)\//.test(url)) return onError("Saat ini video yang didukung adalah tautan YouTube.");
     chain().setYoutubeVideo({ src: url.trim() }).run();

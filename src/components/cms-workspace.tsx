@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/confirm-dialog";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -220,7 +221,7 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
   }
 
   async function removePageById(page: PageRow) {
-    if (!window.confirm(`Hapus laman “${page.title}”?`)) return;
+    if (!await confirmAction(`Hapus laman “${page.title}”?`)) return;
     setMessage(null);
     try {
       await removePage({ data: { id: page.id } });
@@ -270,7 +271,7 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
   }
 
   async function removeMenuById(row: MenuRow) {
-    if (!window.confirm(`Hapus menu “${row.label}”?`)) return;
+    if (!await confirmAction(`Hapus menu “${row.label}”?`)) return;
     try {
       await removeMenu({ data: { id: row.id } });
       setWorkspace((current) => ({ ...current, navigation: current.navigation.filter((item) => item.id !== row.id) }));

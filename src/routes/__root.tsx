@@ -1,3 +1,4 @@
+import { ConfirmHost } from "@/components/confirm-dialog";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -139,6 +140,7 @@ function RootComponent() {
       <AuthSessionProvider>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
+        <ConfirmHost />
       </AuthSessionProvider>
     </QueryClientProvider>
   );

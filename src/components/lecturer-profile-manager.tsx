@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/confirm-dialog";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -216,7 +217,7 @@ export function LecturerProfileManager({
   }
 
   async function deleteProfile() {
-    if (!selected || !window.confirm(`Hapus profil ${selected.full_name} beserta seluruh entri akademiknya?`)) return;
+    if (!selected || !await confirmAction(`Hapus profil ${selected.full_name} beserta seluruh entri akademiknya?`)) return;
     setSaving(true);
     setMessage(null);
     try {

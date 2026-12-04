@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { FilePlus2, LoaderCircle, Pencil, Save, Trash2 } from "lucide-react";
@@ -87,7 +88,7 @@ export function BannerManager({ initialBanners, onBannersChange }: { initialBann
   }
 
   async function removeBanner(row: BannerRow) {
-    if (!window.confirm(`Hapus banner “${row.title}”?`)) return;
+    if (!await confirmAction(`Hapus banner “${row.title}”?`)) return;
     setSaving(true);
     setMessage(null);
     try {

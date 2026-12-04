@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ExternalLink, FileUp, LoaderCircle, Pencil, Plus, Send, Trash2 } from "lucide-react";
@@ -146,7 +147,7 @@ export function AcademicEntryManager({
   }
 
   async function deleteEntry(entry: Entry) {
-    if (!window.confirm(`Hapus entri ${entry.title}?`)) return;
+    if (!await confirmAction(`Hapus entri ${entry.title}?`)) return;
     setSaving(true);
     setMessage(null);
     try {

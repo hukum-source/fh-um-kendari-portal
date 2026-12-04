@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -81,7 +82,7 @@ export function AgendaManager({ initialAgendas }: { initialAgendas: AgendaRow[] 
   }
 
   async function removeAgenda(row: AgendaRow) {
-    if (!window.confirm(`Hapus agenda “${row.title}”?`)) return;
+    if (!await confirmAction(`Hapus agenda “${row.title}”?`)) return;
     setSaving(true);
     setMessage(null);
     try {

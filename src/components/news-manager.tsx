@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -19,7 +20,7 @@ export function NewsManager({ initialNews }: { initialNews: NewsRow[] }) {
   const pager = usePagination(news, 10);
 
   async function removeNews(row: NewsRow) {
-    if (!window.confirm(`Hapus berita “${row.title}”?`)) return;
+    if (!await confirmAction(`Hapus berita “${row.title}”?`)) return;
     setSaving(true);
     setMessage(null);
     try {

@@ -35,3 +35,4 @@ use the editor.
 - Put database reads and writes in `createServerFn` handlers; load privileged clients only inside authorized handlers so credentials stay out of browser code.
 - News and page bodies are HTML from the TipTap editor, sanitized server-side with `cleanBody` (src/lib/rich-text.server.ts) on save; old plain-text bodies still render via `RichContent`. Why: rich formatting without XSS.
 - Content images live in the private `content-media` bucket and are served through `/media/$` (public buckets are blocked in this workspace).
+- Confirmations and short inputs use `confirmAction`/`promptInput` from src/components/confirm-dialog.tsx (host mounted in __root), never window.confirm/prompt/alert. Why: consistent portal-styled dialogs.

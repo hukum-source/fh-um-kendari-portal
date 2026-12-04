@@ -1,3 +1,4 @@
+import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { FilePlus2, LoaderCircle, Pencil, Save, Trash2 } from "lucide-react";
@@ -111,7 +112,7 @@ export function HomeManager({ initialItems, onItemsChange }: { initialItems: Hom
   }
 
   async function removeItem(row: HomeRow) {
-    if (!window.confirm(`Hapus konten “${row.title}”?`)) return;
+    if (!await confirmAction(`Hapus konten “${row.title}”?`)) return;
     setSaving(true);
     setMessage(null);
     try {
