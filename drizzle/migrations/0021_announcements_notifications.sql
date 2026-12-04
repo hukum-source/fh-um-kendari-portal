@@ -18,7 +18,7 @@ CREATE INDEX announcements_status_published_idx ON public.announcements (status,
 CREATE TABLE public.notifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   recipient_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  announcement_id uuid REFERENCES public.announcements(id) ON DELETE CASCADE,
+  announcement_id uuid REFERENCES public.announcements(id) ON DELETE SET NULL,
   notification_type text NOT NULL DEFAULT 'announcement',
   title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 180),
   body text NOT NULL DEFAULT '',
@@ -30,7 +30,8 @@ CREATE TABLE public.notifications (
 CREATE INDEX notifications_recipient_unread_idx ON public.notifications (recipient_id, read_at, created_at DESC);
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.announcements TO authenticated;
-GRANT SELECT, UPDATE ON public.notifications TO authenticated;
+GRANT SELECT ON public.notifications TO authenticated;
+GRANT UPDATE (read_at) ON public.notifications TO authenticated;
 GRANT ALL ON public.announcements, public.notifications TO service_role;
 ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
