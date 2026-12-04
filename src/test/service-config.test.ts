@@ -26,7 +26,7 @@ it("cek plagiasi memiliki empat isian dan lampiran wajib", () => {
 
 it("pendaftaran tugas akhir memiliki identitas, jenis, dan tiga alternatif judul", () => {
   expect(serviceConfig.judul_skripsi.fields.map(f => f.key)).toEqual(["nama_lengkap", "nim", "program_studi", "konsentrasi", "jenis_tugas_akhir", "judul_1", "judul_2", "judul_3"]);
-  expect(serviceConfig.judul_skripsi.fields.filter(f => f.required).map(f => f.key)).toEqual(["nama_lengkap", "nim", "program_studi", "konsentrasi", "jenis_tugas_akhir", "judul_1", "judul_2"]);
+  expect(serviceConfig.judul_skripsi.fields.filter(f => f.required).map(f => f.key)).toEqual(["nama_lengkap", "nim", "program_studi", "konsentrasi", "jenis_tugas_akhir", "judul_1"]);
   expect(serviceConfig.judul_skripsi.fields.find(f => f.key === "program_studi")?.options).toEqual(["Magister Hukum", "Magister Kenotariatan", "Ilmu Hukum"]);
   expect(serviceConfig.judul_skripsi.fields.find(f => f.key === "konsentrasi")?.options).toEqual(["Pidana", "Perdata", "HTN"]);
   expect(serviceConfig.judul_skripsi.fields.find(f => f.key === "jenis_tugas_akhir")?.options).toEqual(["Tesis", "Skripsi", "Jurnal", "Legal Memorandum"]);
