@@ -163,15 +163,15 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
     <div className="min-h-screen bg-background text-foreground">
       {hasTopBar && (
         <div className="portal-gradient hidden text-primary-foreground sm:block">
-          <div className="mx-auto flex max-w-portal flex-col gap-1 px-4 py-1 text-[11px] md:flex-row md:items-center md:justify-between sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-1 py-1 pl-6 pr-4 text-[11px] md:flex-row md:items-center md:justify-between lg:pl-[max(2rem,calc((100%_-_var(--container-portal,1200px))/2_+_2rem))]">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
               <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={campusMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" className="size-3.5" />{campusAddress}</a>
               {phoneVisible && identity?.contact_phone && <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" className="size-3.5" />{identity.contact_phone}</a>}
               {emailVisible && identity?.contact_email && <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={`mailto:${identity.contact_email}`}><Mail aria-hidden="true" className="size-3.5" />{identity.contact_email}</a>}
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-              {socialLinks.map((social, socialIndex) => <a key={`${social.provider}-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-7 items-center justify-center rounded-full text-primary-foreground/85 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground"><SocialMark provider={social.provider} /></a>)}
-              {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" className="h-7 rounded-full bg-campus-gold px-4 text-xs font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+              {socialLinks.map((social, socialIndex) => <a key={`${social.provider}-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-7 items-center justify-center rounded-full [&_svg]:size-4 text-primary-foreground/85 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground"><SocialMark provider={social.provider} /></a>)}
+              {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" className="ml-1 h-7 shrink-0 rounded-full bg-campus-gold px-4 text-xs font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
             </div>
           </div>
         </div>
