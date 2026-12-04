@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Portal architecture
+
+- Keep public CMS routes and role-specific dashboard routes in TanStack Start, with Cloud tables enforcing ownership and roles through RLS; this keeps public pages crawlable and access checks server-enforced.
