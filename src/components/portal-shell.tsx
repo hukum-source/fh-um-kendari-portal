@@ -103,14 +103,7 @@ function NavigationLink({ item }: { item: PublicNavigationItem }) {
 function NavigationBranch({ node }: { node: NavigationNode }) {
   if (node.children.length === 0 && node.item.target_type !== "submenu") return <NavigationLink item={node.item} />;
   return (
-    <details className="menu-dropdown" onMouseLeave={(event) => { event.currentTarget.open = false; }}>
-      <summary className="nav-link flex cursor-pointer list-none items-center gap-1">
-        {node.item.label}<ChevronDown aria-hidden="true" className="size-3.5" />
-      </summary>
-      <div className="menu-dropdown-panel">
-        {node.children.map((child) => <div className="menu-dropdown-child" key={child.item.id}><NavigationBranch node={child} /></div>)}
-      </div>
-    </details>
+    
   );
 }
 
@@ -193,13 +186,13 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
               <span className="block text-[11px] leading-snug text-muted-foreground">{institutionName}</span>
             </span>
           </Link>
-          <nav aria-label="Navigasi utama" className="hidden items-center gap-0.5 lg:flex">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<details className="menu-dropdown" onMouseLeave={(event) => { event.currentTarget.open = false; }}><summary className="nav-link flex cursor-pointer list-none items-center gap-1">Profil Fakultas<ChevronDown aria-hidden="true" className="size-3.5" /></summary><div className="menu-dropdown-panel">{[{slug:"sejarah",label:"Sejarah Fakultas"},{slug:"visi-misi",label:"Visi dan Misi"},{slug:"struktur-organisasi",label:"Struktur Organisasi"},{slug:"sambutan-dekan",label:"Sambutan Dekan"},{slug:"profil-prodi-s1",label:"Profil Prodi S1"},{slug:"profil-prodi-s2",label:"Profil Prodi S2"}].map((item) => <div className="menu-dropdown-child" key={item.slug}><Link className="nav-link" to="/laman/$slug" params={{slug:item.slug}}>{item.label}</Link></div>)}</div></details></nav>
+          <nav aria-label="Navigasi utama" className="hidden items-center gap-0.5 lg:flex">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}</nav>
           <div className="hidden shrink-0 lg:block"><AccountActions /></div>
           <div className="flex shrink-0 items-center lg:hidden">
             <Button size="icon" variant="outline" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
           </div>
         </div>
-        {mobileOpen && <nav id="mobile-primary-navigation" aria-label="Navigasi utama" className="max-h-[75vh] overflow-y-auto border-t bg-background px-4 py-3 lg:hidden"><div className="mx-auto flex max-w-portal flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<details className="menu-dropdown"><summary className="nav-link flex cursor-pointer list-none items-center gap-1">Profil Fakultas<ChevronDown aria-hidden="true" className="size-3.5" /></summary><div className="menu-dropdown-panel">{[{slug:"sejarah",label:"Sejarah Fakultas"},{slug:"visi-misi",label:"Visi dan Misi"},{slug:"struktur-organisasi",label:"Struktur Organisasi"},{slug:"sambutan-dekan",label:"Sambutan Dekan"},{slug:"profil-prodi-s1",label:"Profil Prodi S1"},{slug:"profil-prodi-s2",label:"Profil Prodi S2"}].map((item) => <div className="menu-dropdown-child" key={item.slug}><Link className="nav-link" to="/laman/$slug" params={{slug:item.slug}} onClick={() => setMobileOpen(false)}>{item.label}</Link></div>)}</div></details><div className="mt-2 border-t pt-3"><AccountActions stacked /></div></div></nav>}
+        {mobileOpen && <nav id="mobile-primary-navigation" aria-label="Navigasi utama" className="max-h-[75vh] overflow-y-auto border-t bg-background px-4 py-3 lg:hidden"><div className="mx-auto flex max-w-portal flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-2 border-t pt-3"><AccountActions stacked /></div></div></nav>}
         <div aria-hidden="true" className="header-accent" />
       </header>
 
