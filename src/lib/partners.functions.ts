@@ -38,8 +38,8 @@ const partnerSchema = z.object({
   contact_email: z.string().trim().max(200).refine((value) => value === "" || z.string().email().safeParse(value).success, "Format email kontak tidak valid."),
   contact_phone: z.string().trim().max(60),
   agreement_number: z.string().trim().max(160),
-  start_date: z.string().nullable(),
-  end_date: z.string().nullable(),
+  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   status: z.enum(["active", "inactive", "expired"]),
   notes: z.string().trim().max(5000),
 }).refine((value) => !value.start_date || !value.end_date || value.end_date >= value.start_date, {
@@ -54,7 +54,7 @@ export const savePartner = createServerFn({ method: "POST" })
     const db = context.supabase as any;
     await assertPartnerStaff(db, context.userId);
     const { id, ...fields } = data;
-    const row = { ...fields, updated_by: context.userId };
+    const row = { ...fields, updated_by: context.userId, updated_at: new Date().toISOString() };
     const result = id
       ? await db.from("partners").update(row).eq("id", id).select("*").single()
       : await db.from("partners").insert({ ...row, created_by: context.userId }).select("*").single();
