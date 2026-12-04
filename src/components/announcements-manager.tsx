@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Megaphone, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { Megaphone, Pencil, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { listAnnouncements, saveAnnouncement, deleteAnnouncement } from "@/lib/announcements.functions";
