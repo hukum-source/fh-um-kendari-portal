@@ -6,7 +6,7 @@ import { listMyServiceRequests, type ServiceRequestRow } from "@/lib/services.fu
 import { StudentServices } from "@/components/service-requests";
 import type { ServiceKey } from "@/lib/service-config";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, BookOpenCheck, FileCheck2, FileText } from "lucide-react";
+import { ArrowLeft, BookOpenCheck, FileCheck2, FileText, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
@@ -61,8 +61,22 @@ export const Route = createFileRoute("/layanan/$slug")({
       ],
     };
   },
+  pendingMs: 0,
+  pendingComponent: ServicePagePending,
   component: ServicePage,
 });
+
+function ServicePagePending() {
+  return (
+    <main className="mx-auto flex min-h-[65vh] max-w-portal items-center justify-center px-4 py-16" role="status" aria-live="polite">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <LoaderCircle aria-hidden="true" className="size-9 animate-spin text-primary" />
+        <p className="font-medium text-foreground">Membuka layanan…</p>
+        <p className="text-sm text-muted-foreground">Mohon tunggu sebentar.</p>
+      </div>
+    </main>
+  );
+}
 
 function ServicePage() {
   const { portal, service } = Route.useLoaderData();
@@ -90,7 +104,7 @@ function ServicePage() {
 function PublicServiceAccess({ slug, serviceKey }: { slug: string; serviceKey: ServiceKey }) {
   const { session, ready } = useAuthSession();
   const userId = session?.user.id;
-  if (!ready) return <p className="mt-8" role="status">Memeriksa sesi akun…</p>;
+  if (!ready) return <div className="mt-8 flex items-center gap-2 text-sm text-muted-foreground" role="status"><LoaderCircle aria-hidden="true" className="size-4 animate-spin text-primary" /> Memeriksa sesi akun…</div>;
   if (!userId) return <div className="mt-8 space-y-3"><p>Masuk dengan akun mahasiswa untuk mengisi formulir dan melihat riwayat pengajuan.</p><Button asChild><Link to="/auth" search={{ service: slug }}>Masuk untuk mengajukan</Link></Button></div>;
   return <StudentAccess key={userId} userId={userId} serviceKey={serviceKey} />;
 }
@@ -114,6 +128,6 @@ function StudentAccess({ userId, serviceKey }: { userId: string; serviceKey: Ser
     return () => { active = false; };
   }, [userId, getState, getRequests, attempt]);
   return <div className="mt-8">
-    {state.kind === "loading" ? <p role="status">Memuat layanan…</p> : state.kind === "denied" ? <p>Layanan pengajuan hanya tersedia untuk akun mahasiswa.</p> : state.kind === "error" ? <div role="alert"><p>Layanan belum dapat dimuat.</p><Button onClick={() => { setState({ kind: "loading" }); setAttempt((n) => n + 1); }}>Coba lagi</Button></div> : state.kind === "ready" ? <StudentServices userId={userId} initialRequests={state.requests} publicService={serviceKey} profile={state.profile} /> : null}
+    {state.kind === "loading" ? <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-4 py-5 text-sm text-muted-foreground" role="status" aria-live="polite"><LoaderCircle aria-hidden="true" className="size-5 animate-spin text-primary" /> Memuat formulir dan riwayat layanan…</div> : state.kind === "denied" ? <p>Layanan pengajuan hanya tersedia untuk akun mahasiswa.</p> : state.kind === "error" ? <div role="alert"><p>Layanan belum dapat dimuat.</p><Button onClick={() => { setState({ kind: "loading" }); setAttempt((n) => n + 1); }}>Coba lagi</Button></div> : state.kind === "ready" ? <StudentServices userId={userId} initialRequests={state.requests} publicService={serviceKey} profile={state.profile} /> : null}
   </div>;
 }
