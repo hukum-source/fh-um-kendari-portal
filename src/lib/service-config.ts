@@ -26,7 +26,7 @@ export const serviceConfig: Record<ServiceKey, {
       { key: "konsentrasi", label: "Konsentrasi", type: "select", required: true, options: ["Pidana", "Perdata", "HTN"] },
       { key: "jenis_tugas_akhir", label: "Jenis tugas akhir", type: "select", required: true, options: ["Tesis", "Skripsi", "Jurnal", "Legal Memorandum"] },
       { key: "judul_1", label: "Judul 1", type: "textarea", required: true, max: 500 },
-      { key: "judul_2", label: "Judul 2", type: "textarea", required: true, max: 500 },
+      { key: "judul_2", label: "Judul 2 (opsional)", type: "textarea", required: false, max: 500 },
       { key: "judul_3", label: "Judul 3 (opsional)", type: "textarea", required: false, max: 500 },
     ],
   },
