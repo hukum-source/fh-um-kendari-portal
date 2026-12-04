@@ -188,7 +188,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
       {portal.error && <div role="status" className="border-b bg-soft-red px-4 py-2 text-center text-sm text-accent-foreground">{portal.error}</div>}
       {children}
 
-      <footer className="campus-dark-section border-t-4 border-campus-gold bg-campus-dark text-campus-dark-foreground">
+      <footer className="campus-dark-section border-t-2 border-campus-gold bg-campus-dark text-campus-dark-foreground">
         <div className="mx-auto grid max-w-portal gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 sm:py-16 lg:px-8">
           <div>
             <div className="flex items-start gap-3">
