@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ExternalLink, Search, UserRound } from "lucide-react";
+import { ArrowLeft, Award, BadgeCheck, BookMarked, BookOpen, ExternalLink, FileBadge, FlaskConical, GraduationCap, HandHeart, IdCard, Lightbulb, NotebookPen, Newspaper, Scale, Search, UserRound, type LucideIcon } from "lucide-react";
+
+const categoryIcons: Record<string, LucideIcon> = { research: FlaskConical, community_service: HandHeart, books: BookOpen, journals: Newspaper, awards: Award, certifications: FileBadge, intellectual_property: Lightbulb, external_education: GraduationCap };
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -94,13 +96,13 @@ function LecturerDetailPage() {
             <header className="grid gap-6 border-b pb-8 sm:grid-cols-[auto_minmax(0,1fr)]">
               {lecturer.photo_url ? <img src={lecturer.photo_url} alt={`Foto ${lecturer.full_name}`} className="size-40 rounded-sm object-cover sm:size-48" /> : <span className="flex size-40 items-center justify-center rounded-sm bg-muted text-muted-foreground sm:size-48"><UserRound aria-hidden="true" className="size-16" /></span>}
               <div>
-                <p className="text-xs font-bold uppercase text-primary">Profil Dosen</p>
+                <p className="flex items-center gap-1.5 text-xs font-bold uppercase text-primary"><BadgeCheck aria-hidden="true" className="size-4 text-campus-gold" />Profil Dosen</p>
                 <h1 className="mt-2 text-3xl font-bold leading-tight text-foreground sm:text-4xl">{lecturer.full_name}</h1>
                 {lecturer.academic_rank && <p className="mt-2 text-lg text-muted-foreground">{lecturer.academic_rank}</p>}
                 <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
-                  {lecturer.program && <div><dt className="text-xs text-muted-foreground">Program studi</dt><dd className="mt-1 font-medium">{lecturer.program.degree} {lecturer.program.name}</dd></div>}
-                  {lecturer.nidn && <div><dt className="text-xs text-muted-foreground">NIDN</dt><dd className="mt-1 font-medium">{lecturer.nidn}</dd></div>}
-                  {lecturer.expertise && <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">Bidang keahlian</dt><dd className="mt-1 font-medium">{lecturer.expertise}</dd></div>}
+                  {lecturer.program && <div><dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><GraduationCap aria-hidden="true" className="size-3.5 text-primary" />Program studi</dt><dd className="mt-1 font-medium">{lecturer.program.degree} {lecturer.program.name}</dd></div>}
+                  {lecturer.nidn && <div><dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><IdCard aria-hidden="true" className="size-3.5 text-primary" />NIDN</dt><dd className="mt-1 font-medium">{lecturer.nidn}</dd></div>}
+                  {lecturer.expertise && <div className="sm:col-span-2"><dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><Scale aria-hidden="true" className="size-3.5 text-primary" />Bidang keahlian</dt><dd className="mt-1 font-medium">{lecturer.expertise}</dd></div>}
                 </dl>
                 <div className="mt-5 flex flex-wrap gap-2">
                   {([
@@ -112,12 +114,12 @@ function LecturerDetailPage() {
                 </div>
               </div>
             </header>
-            {lecturer.biography && <section className="border-b py-8"><h2 className="text-xl font-semibold">Biografi</h2><p className="mt-3 max-w-5xl whitespace-pre-wrap leading-7 text-muted-foreground">{lecturer.biography}</p></section>}
+            {lecturer.biography && <section className="border-b py-8"><h2 className="flex items-center gap-2 text-xl font-semibold"><NotebookPen aria-hidden="true" className="size-5 text-primary" />Biografi</h2><p className="mt-3 max-w-5xl whitespace-pre-wrap leading-7 text-muted-foreground">{lecturer.biography}</p></section>}
             <section className="py-8" aria-labelledby="academic-record-title">
-              <h2 id="academic-record-title" className="text-2xl font-bold">Rekam Jejak Akademik</h2>
+              <h2 id="academic-record-title" className="flex items-center gap-2 text-2xl font-bold"><BookMarked aria-hidden="true" className="size-6 text-primary" />Rekam Jejak Akademik</h2>
               <p className="mt-2 text-sm text-muted-foreground">Entri terbaru ditampilkan lebih dahulu. Geser deretan tab pada layar ponsel.</p>
               <Tabs defaultValue="research" className="mt-5">
-                <div className="overflow-x-auto"><TabsList className="h-auto w-max justify-start gap-1 rounded-none border-b bg-transparent p-0">{lecturerCategories.map((category) => <TabsTrigger key={category.key} value={category.key} className="rounded-none border-b-2 border-transparent px-3 py-2.5 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">{category.label}</TabsTrigger>)}</TabsList></div>
+                <div className="overflow-x-auto"><TabsList className="h-auto w-max justify-start gap-1 rounded-none border-b bg-transparent p-0">{lecturerCategories.map((category) => <TabsTrigger key={category.key} value={category.key} className="rounded-none border-b-2 border-transparent px-3 py-2.5 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">{(() => { const Icon = categoryIcons[category.key] ?? BookOpen; return <Icon aria-hidden="true" className="size-4 text-campus-gold" />; })()}{category.label}</TabsTrigger>)}</TabsList></div>
                 {lecturerCategories.map((category) => <TabsContent key={category.key} value={category.key}><AcademicTable category={category.key} entries={entries.filter((entry) => entry.category === category.key)} /></TabsContent>)}
               </Tabs>
             </section>
