@@ -37,8 +37,8 @@
   --color-campus-dark: var(--campus-dark);
   --color-campus-dark-foreground: var(--campus-dark-foreground);
   --font-sans: var(--font-interface);
-  /* Lebar maksimum konten portal: halaman tampil penuh di layar besar. */
-  --container-portal: 1600px;
+  /* Batas lebar konten portal pada layar besar. */
+  --container-portal: 1200px;
 }
 
 :root {
