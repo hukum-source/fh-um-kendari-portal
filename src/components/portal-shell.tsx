@@ -143,7 +143,7 @@ function SocialMark({ provider }: { provider: SocialProvider }) {
   return <Music2 aria-hidden="true" />;
 }
 
-function AccountActions() {
+function AccountActions({ stacked = false }: { stacked?: boolean }) {
   const { session, ready } = useAuthSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -161,14 +161,14 @@ function AccountActions() {
 
   if (!session?.user) {
     return (
-      <Button asChild size="sm" className="portal-gradient text-primary-foreground">
+      <Button asChild size="sm" className={`portal-gradient text-primary-foreground ${stacked ? "w-full" : ""}`}>
         <Link to="/auth">Masuk</Link>
       </Button>
     );
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className={stacked ? "grid grid-cols-2 gap-2" : "flex items-center gap-2"}>
       <Button asChild size="sm" variant="outline">
         <Link to="/dashboard">Dashboard</Link>
       </Button>
@@ -254,8 +254,8 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
           <Link to="/" className="flex min-w-0 items-center gap-3" aria-label={`${institutionName}, beranda`}>
             <img src={fhUmkendariLogo.url} alt="" className="size-12 shrink-0 object-contain" />
             <span className="min-w-0">
-              <span className="block truncate text-sm font-bold text-foreground sm:text-base">{shortName}</span>
-              <span className="hidden truncate text-xs text-muted-foreground sm:block">{institutionName}</span>
+              <span className="block text-sm font-bold leading-tight text-foreground sm:text-base">{shortName}</span>
+              <span className="block text-[11px] leading-snug text-muted-foreground sm:text-xs">{institutionName}</span>
             </span>
           </Link>
 
@@ -269,8 +269,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             <AccountActions />
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 lg:hidden">
-            <AccountActions />
+          <div className="flex shrink-0 items-center lg:hidden">
             <Button
               size="icon"
               variant="outline"
@@ -294,6 +293,9 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
               {navigationTree.map((node) => (
                 <NavigationBranch key={node.item.id} node={node} />
               ))}
+              <div className="mt-2 border-t pt-3">
+                <AccountActions stacked />
+              </div>
             </div>
           </nav>
         )}

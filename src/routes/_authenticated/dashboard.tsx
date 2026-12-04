@@ -1,9 +1,23 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { LogOut, UserRound } from "lucide-react";
+import { useState } from "react";
+import {
+  CalendarDays,
+  FileText,
+  Globe,
+  Info,
+  LayoutList,
+  LogOut,
+  Menu,
+  Newspaper,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { AccountsManager } from "@/components/accounts-manager";
-import { CmsWorkspace } from "@/components/cms-workspace";
+import { CmsWorkspace, type SectionKey } from "@/components/cms-workspace";
 import { ProfileEditor } from "@/components/profile-editor";
 import { getDashboardState } from "@/lib/dashboard.functions";
 import { getCmsWorkspace } from "@/lib/cms.functions";
@@ -68,61 +82,144 @@ function DashboardPage() {
             ? "Mahasiswa"
             : "Belum ada peran";
 
+  const isContentAdmin = roleCanManageContent(state.role);
+  const isSuperAdmin = state.role === "super_admin";
+  type DashSection = SectionKey | "accounts" | "profile" | "overview";
+  const items: Array<{ key: DashSection; label: string; icon: LucideIcon }> = isContentAdmin
+    ? [
+        { key: "pages", label: "Laman", icon: FileText },
+        { key: "news", label: "Berita", icon: Newspaper },
+        { key: "agendas", label: "Agenda", icon: CalendarDays },
+        { key: "navigation", label: "Menu", icon: LayoutList },
+        { key: "identity", label: "Identitas", icon: Info },
+        ...(isSuperAdmin && accounts ? [{ key: "accounts" as const, label: "Akun & Peran", icon: Users }] : []),
+      ]
+    : state.role
+      ? [
+          { key: "overview", label: "Ringkasan", icon: Info },
+          { key: "profile", label: "Profil Saya", icon: UserRound },
+        ]
+      : [{ key: "overview", label: "Ringkasan", icon: Info }];
+  const [active, setActive] = useState<DashSection>(items[0]?.key ?? "overview");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const cmsSection: SectionKey | null =
+    active === "pages" || active === "news" || active === "agendas" || active === "navigation" || active === "identity"
+      ? active
+      : null;
+
+  function SidebarNav() {
+    return (
+      <nav aria-label="Menu dashboard" className="flex flex-col gap-1">
+        {items.map(({ key, label, icon: Icon }) => (
+          <button
+            key={key}
+            type="button"
+            aria-current={active === key ? "page" : undefined}
+            onClick={() => {
+              setActive(key);
+              setMenuOpen(false);
+            }}
+            className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+              active === key ? "portal-gradient text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            }`}
+          >
+            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            {label}
+          </button>
+        ))}
+        <div className="my-2 border-t" />
+        <Link
+          to="/"
+          className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          <Globe aria-hidden="true" className="size-4 shrink-0" /> Laman publik
+        </Link>
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className="flex items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        >
+          <LogOut aria-hidden="true" className="size-4 shrink-0" /> Keluar
+        </button>
+      </nav>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-30 border-b bg-card">
+        <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            className="shrink-0 lg:hidden"
+            aria-label="Buka menu dashboard"
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu aria-hidden="true" />
+          </Button>
           <Link to="/" className="flex min-w-0 items-center gap-3">
-            <img src={fhUmkendariLogo.url} alt="" className="size-11 shrink-0 object-contain" />
+            <img src={fhUmkendariLogo.url} alt="" className="size-10 shrink-0 object-contain" />
             <span className="min-w-0">
-              <span className="block truncate font-bold text-foreground">Ruang Kerja Fakultas</span>
+              <span className="block font-bold leading-tight text-foreground">Ruang Kerja Fakultas</span>
               <span className="block truncate text-xs text-muted-foreground">{state.email}</span>
             </span>
           </Link>
-          <Button type="button" variant="outline" size="sm" onClick={() => void signOut()}>
-            <LogOut aria-hidden="true" /> Keluar
-          </Button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold uppercase text-primary">{roleLabel}</p>
-            <h1 className="mt-2 text-3xl font-bold text-foreground">
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetContent side="left" className="w-72 p-4">
+          <SheetHeader className="mb-4 text-left">
+            <SheetTitle>Menu {roleLabel}</SheetTitle>
+          </SheetHeader>
+          <SidebarNav />
+        </SheetContent>
+      </Sheet>
+
+      <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside className="hidden border-r bg-card lg:block">
+          <div className="sticky top-[65px] p-4">
+            <p className="mb-3 px-3 text-xs font-bold uppercase text-primary">{roleLabel}</p>
+            <SidebarNav />
+          </div>
+        </aside>
+
+        <main className="min-w-0 px-4 py-8 sm:px-6 lg:px-8">
+          <div className="mb-8">
+            <p className="text-xs font-bold uppercase text-primary lg:hidden">{roleLabel}</p>
+            <h1 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">
               {state.profile?.display_name ? `Selamat datang, ${state.profile.display_name}` : "Dashboard"}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">Fakultas Hukum Universitas Muhammadiyah Kendari</p>
           </div>
-          <Button asChild variant="ghost">
-            <Link to="/"><UserRound aria-hidden="true" /> Laman publik</Link>
-          </Button>
-        </div>
 
-        {roleCanManageContent(state.role) ? (
-          workspace ? <CmsWorkspace initialData={workspace} /> : <p role="status">Memuat ruang pengelolaan…</p>
-        ) : state.role === "lecturer" ? (
-          <>
-            <div className="mb-8 border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
-              Profil akademik dan data publikasi dikelola di ruang dosen. Informasi pribadi tetap dibatasi pada akun Anda.
-            </div>
+          {isContentAdmin && cmsSection ? (
+            workspace ? (
+              <CmsWorkspace initialData={workspace} section={cmsSection} onSectionChange={setActive} />
+            ) : (
+              <p role="status">Memuat ruang pengelolaan…</p>
+            )
+          ) : active === "accounts" && isSuperAdmin && accounts ? (
+            <AccountsManager initialData={accounts} />
+          ) : active === "profile" ? (
             <ProfileEditor profile={state.profile} />
-          </>
-        ) : state.role === "student" ? (
-          <>
-            <div className="mb-8 border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
-              Pengajuan layanan mahasiswa akan tampil di sini setelah modul layanan tersedia.
+          ) : state.role === "lecturer" ? (
+            <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
+              Profil akademik dan data publikasi dikelola di ruang dosen. Informasi pribadi tetap dibatasi pada akun Anda. Buka menu Profil Saya untuk memperbarui data.
             </div>
-            <ProfileEditor profile={state.profile} />
-          </>
-        ) : (
-          <div role="alert" className="border-l-2 border-destructive bg-muted px-5 py-5 text-sm text-muted-foreground">
-            Akun belum memiliki peran portal. Hubungi pengelola untuk pemeriksaan akses.
-          </div>
-        )}
-
-        {state.role === "super_admin" && accounts && <AccountsManager initialData={accounts} />}
-      </main>
+          ) : state.role === "student" ? (
+            <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
+              Pengajuan layanan mahasiswa akan tampil di sini setelah modul layanan tersedia. Buka menu Profil Saya untuk memperbarui data.
+            </div>
+          ) : (
+            <div role="alert" className="border-l-2 border-destructive bg-muted px-5 py-5 text-sm text-muted-foreground">
+              Akun belum memiliki peran portal. Hubungi pengelola untuk pemeriksaan akses.
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

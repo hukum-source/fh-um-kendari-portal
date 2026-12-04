@@ -32,7 +32,7 @@ import { AgendaManager } from "@/components/agenda-manager";
 type Workspace = Awaited<ReturnType<typeof getCmsWorkspace>>;
 type PageRow = Workspace["pages"][number];
 type MenuRow = Workspace["navigation"][number];
-type SectionKey = "pages" | "news" | "agendas" | "navigation" | "identity";
+export type SectionKey = "pages" | "news" | "agendas" | "navigation" | "identity";
 type PageDraft = {
   id?: string;
   title: string;
@@ -181,9 +181,9 @@ function toMenuDraft(row: MenuRow): MenuDraft {
   };
 }
 
-export function CmsWorkspace({ initialData }: { initialData: Workspace }) {
+export function CmsWorkspace({ initialData, section, onSectionChange }: { initialData: Workspace; section: SectionKey; onSectionChange: (section: SectionKey) => void }) {
   const [workspace, setWorkspace] = useState(initialData);
-  const [activeSection, setActiveSection] = useState<SectionKey>("pages");
+  const activeSection = section;
   const [pageDraft, setPageDraft] = useState<PageDraft | null>(null);
   const [pagePreview, setPagePreview] = useState(false);
   const [menuDraft, setMenuDraft] = useState<MenuDraft | null>(null);
@@ -215,7 +215,7 @@ export function CmsWorkspace({ initialData }: { initialData: Workspace }) {
           },
     );
     setPagePreview(false);
-    setActiveSection("pages");
+    onSectionChange("pages");
   }
 
   async function submitPage(status: PageDraft["status"]) {
@@ -422,27 +422,6 @@ export function CmsWorkspace({ initialData }: { initialData: Workspace }) {
         <div>
           <p className="text-xs font-bold uppercase text-primary">Pengelolaan portal</p>
           <h2 id="cms-title" className="mt-2 text-2xl font-bold text-foreground">Konten Publik</h2>
-        </div>
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Bagian pengelolaan konten">
-          {([
-            ["pages", "Laman"],
-            ["news", "Berita"],
-            ["agendas", "Agenda"],
-            ["navigation", "Menu"],
-            ["identity", "Identitas"],
-          ] as const).map(([key, label]) => (
-            <Button
-              key={key}
-              type="button"
-              size="sm"
-              variant={activeSection === key ? "default" : "outline"}
-              role="tab"
-              aria-selected={activeSection === key}
-              onClick={() => setActiveSection(key)}
-            >
-              {label}
-            </Button>
-          ))}
         </div>
       </div>
 
