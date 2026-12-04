@@ -160,7 +160,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div data-public-portal="" className="min-h-screen bg-background text-foreground">
       <div className="portal-gradient text-primary-foreground">
         <div className="flex flex-col gap-1 py-1 pl-6 pr-4 text-[11px] md:flex-row md:items-center md:justify-between lg:pl-[max(2rem,calc((100%_-_var(--container-portal,1200px))/2_+_2rem))]">
           <div className="hidden flex-wrap items-center gap-x-5 gap-y-1 sm:flex">

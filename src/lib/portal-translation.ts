@@ -1,5 +1,61 @@
 const labels = new Map(
   Object.entries({
+    "Layanan Mahasiswa": "Student Services",
+    "Buka dashboard": "Open dashboard",
+    "Masuk ke portal": "Sign in to the portal",
+    "Pilih berkas": "Choose file",
+    Pengaturan: "Settings",
+    Pengguna: "Users",
+    "Manajemen Akun": "Account Management",
+    "Kelola Akun": "Manage Accounts",
+    "Nama lengkap": "Full name",
+    Nama: "Name",
+    Alamat: "Address",
+    "Nomor telepon": "Phone number",
+    "Kata sandi baru": "New password",
+    "Konfirmasi kata sandi": "Confirm password",
+    "Lupa kata sandi": "Forgot password",
+    "Atur ulang kata sandi": "Reset password",
+    "Masuk dengan Google": "Sign in with Google",
+    "Kembali ke beranda": "Back to home",
+    "Simpan perubahan": "Save changes",
+    Tambah: "Add",
+    Kirim: "Submit",
+    Unggah: "Upload",
+    Lihat: "View",
+    "Edit profil": "Edit profile",
+    Profil: "Profile",
+    Riwayat: "History",
+    Pengajuan: "Requests",
+    Dokumen: "Documents",
+    Judul: "Title",
+    Deskripsi: "Description",
+    Tanggal: "Date",
+    Diterbitkan: "Published",
+    Terbitkan: "Publish",
+    Draf: "Draft",
+    Laman: "Pages",
+    Navigasi: "Navigation",
+    "Pengaturan Portal": "Portal settings",
+    "Ruang Dosen": "Lecturer workspace",
+    "Data Dosen": "Lecturer records",
+    Publikasi: "Publications",
+    Pendidikan: "Education",
+    Penghargaan: "Awards",
+    Sertifikasi: "Certifications",
+    Semua: "All",
+    Aktif: "Active",
+    "Tidak aktif": "Inactive",
+    Peran: "Role",
+    Aksi: "Actions",
+    Berikutnya: "Next",
+    Sebelumnya: "Previous",
+    "Coba lagi": "Try again",
+    "Sedang memuat…": "Loading…",
+    "Memuat akun…": "Loading account…",
+    "Tutup navigasi": "Close navigation",
+    "Buka navigasi": "Open navigation",
+    "Navigasi utama": "Main navigation",
     Beranda: "Home",
     Fakultas: "Faculty",
     "Fakultas Hukum": "Faculty of Law",
@@ -88,7 +144,7 @@ export function translatePage(
   let active = true,
     scheduled = false;
   const cache = new Map<string, Promise<string>>();
-  let queue = Promise.resolve();
+
   function apply(n: Node, k: string) {
     const value = read(n, k);
     if (!value) return;
@@ -122,16 +178,25 @@ export function translatePage(
       put(known);
       return;
     }
-    if (!engine) return;
+    // Only send visible public portal copy. Private routes use local labels.
+    const element = n instanceof Element ? n : n.parentElement;
+    const publicText =
+      element?.closest("[data-public-portal]") ||
+      (element?.tagName === "TITLE" &&
+        document.querySelector("[data-public-portal]"));
+    if (
+      !engine ||
+      !publicText ||
+      element?.closest("form,[data-private],[role=textbox],input,select") ||
+      /https?:\/\/|\S+@\S+\.\S+/.test(raw)
+    )
+      return;
     let p = cache.get(raw);
     if (!p) {
-      p = queue.then(() => (active ? engine(raw) : ""));
-      queue = p.then(
-        () => {},
-        () => {
-          if (active) failed();
-        },
-      );
+      p = engine(raw);
+      void p.catch(() => {
+        if (active) failed();
+      });
       cache.set(raw, p);
       void p.then(
         (s) => {
