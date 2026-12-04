@@ -14,16 +14,20 @@ export const serviceConfig: Record<ServiceKey, {
   fields: ServiceField[];
 }> = {
   judul_skripsi: {
-    label: "Pengajuan Judul Skripsi",
-    titleLabel: "Judul skripsi yang diusulkan",
-    fileLabel: "Proposal singkat / outline (opsional)",
+    label: "Pendaftaran Judul Tugas Akhir",
+    titleLabel: "Judul 1",
+    fileLabel: "Dokumen pendukung (opsional)",
     fileRequired: false,
     resultLabel: "Dosen pembimbing yang ditetapkan",
     fields: [
-      { key: "bidang", label: "Bidang kajian", type: "select", required: true, options: ["Hukum Pidana", "Hukum Perdata", "Hukum Tata Negara", "Hukum Administrasi Negara", "Hukum Internasional", "Hukum Bisnis", "Hukum Islam", "Lainnya"] },
-      { key: "latar_belakang", label: "Latar belakang singkat", type: "textarea", required: true, max: 3000 },
-      { key: "rumusan_masalah", label: "Rumusan masalah", type: "textarea", required: true, max: 2000 },
-      { key: "usulan_pembimbing", label: "Usulan dosen pembimbing (opsional)", type: "text", max: 200 },
+      { key: "nama_lengkap", label: "Nama lengkap", type: "text", required: true, max: 120 },
+      { key: "nim", label: "NIM", type: "text", required: true, max: 32 },
+      { key: "program_studi", label: "Program studi", type: "text", required: true, max: 160 },
+      { key: "konsentrasi", label: "Konsentrasi", type: "text", required: true, max: 200 },
+      { key: "jenis_tugas_akhir", label: "Jenis tugas akhir", type: "select", required: true, options: ["Skripsi/Tesis", "Jurnal Legal", "Memorandum"] },
+      { key: "judul_1", label: "Judul 1", type: "textarea", required: true, max: 500 },
+      { key: "judul_2", label: "Judul 2", type: "textarea", required: true, max: 500 },
+      { key: "judul_3", label: "Judul 3 (opsional)", type: "textarea", required: false, max: 500 },
     ],
   },
   cek_plagiasi: {
