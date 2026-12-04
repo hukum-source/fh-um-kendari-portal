@@ -64,19 +64,19 @@ function AcademicTable({ category, entries }: { category: LecturerCategory; entr
   return (
     <div className="mt-5">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
-        <div className="relative"><Search aria-hidden="true" className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><Input aria-label={`Cari ${definition.label}`} className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Cari ${definition.label.toLowerCase()}`} /></div>
-        <select aria-label={`Filter tahun ${definition.label}`} className="h-9 rounded-md border border-input bg-background px-3 text-sm" value={year} onChange={(event) => setYear(event.target.value)}><option value="">Semua tahun</option>{years.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+        <div className="relative"><Search aria-hidden="true" className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><Input aria-label={`Cari ${definition.label}`} className="rounded-full pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Cari ${definition.label.toLowerCase()}`} /></div>
+        <select aria-label={`Filter tahun ${definition.label}`} className="h-9 rounded-full border border-input bg-background px-4 text-sm" value={year} onChange={(event) => setYear(event.target.value)}><option value="">Semua tahun</option>{years.map((item) => <option key={item} value={item}>{item}</option>)}</select>
       </div>
       {filtered.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">Tidak ada entri yang sesuai.</p> : (
-        <div className="mt-4 overflow-x-auto border">
+        <div className="mt-4 overflow-hidden rounded-2xl border bg-card shadow-sm"><div className="overflow-x-auto">
           <Table>
-            <TableHeader><TableRow><TableHead className="min-w-56">{definition.titleLabel}</TableHead><TableHead>Tahun</TableHead>{visibleFields.map((field) => <TableHead key={field.key} className="min-w-36">{field.label}</TableHead>)}<TableHead>Tautan</TableHead></TableRow></TableHeader>
-            <TableBody>{filtered.map((entry) => {
+            <TableHeader className="portal-gradient [&_th]:h-12 [&_th]:text-xs [&_th]:font-bold [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-primary-foreground"><TableRow className="border-0 hover:bg-transparent"><TableHead className="w-12 text-center">No</TableHead><TableHead className="min-w-56">{definition.titleLabel}</TableHead><TableHead>Tahun</TableHead>{visibleFields.map((field) => <TableHead key={field.key} className="min-w-36">{field.label}</TableHead>)}<TableHead>Tautan</TableHead></TableRow></TableHeader>
+            <TableBody>{filtered.map((entry, index) => {
               const details = entryDetails(entry.details);
-              return <TableRow key={entry.id}><TableCell className="font-medium text-foreground">{entry.title}</TableCell><TableCell>{entry.year ?? "-"}</TableCell>{visibleFields.map((field) => <TableCell key={field.key}>{details[field.key] || "-"}</TableCell>)}<TableCell>{entry.public_url ? <a className="inline-flex items-center gap-1 text-primary hover:underline" href={entry.public_url} target="_blank" rel="noreferrer">Buka <ExternalLink aria-hidden="true" className="size-3.5" /></a> : "-"}</TableCell></TableRow>;
+              return <TableRow key={entry.id} className="align-top transition-colors odd:bg-background even:bg-muted/40 hover:bg-campus-gold/10"><TableCell className="py-4 text-center text-xs font-bold text-muted-foreground">{index + 1}</TableCell><TableCell className="py-4 font-semibold leading-6 text-foreground">{entry.title}</TableCell><TableCell className="py-4">{entry.year ? <span className="inline-flex rounded-full bg-campus-gold/20 px-2.5 py-0.5 text-xs font-bold text-foreground">{entry.year}</span> : "-"}</TableCell>{visibleFields.map((field) => <TableCell key={field.key} className="py-4 text-muted-foreground">{details[field.key] || "-"}</TableCell>)}<TableCell className="py-4">{entry.public_url ? <a className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-3 py-1 text-xs font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground" href={entry.public_url} target="_blank" rel="noreferrer">Buka <ExternalLink aria-hidden="true" className="size-3.5" /></a> : "-"}</TableCell></TableRow>;
             })}</TableBody>
           </Table>
-        </div>
+        </div></div>
       )}
     </div>
   );
