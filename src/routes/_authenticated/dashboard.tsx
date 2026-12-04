@@ -49,7 +49,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
     const canManageAnnouncements = isContentAdmin || state.role === "tendik";
     // Fetch in parallel so the dashboard loads faster and one slow request cannot hold up the rest.
-    const [workspace, accounts, lecturerWorkspace, services, overviewStats] = await Promise.all([
+    const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements] = await Promise.all([
       isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
       roleCanManageAccounts(state.role) ? listPortalAccounts().catch(() => null) : Promise.resolve(null),
       isContentAdmin || state.role === "lecturer" ? getLecturerWorkspace() : Promise.resolve(null),
@@ -113,6 +113,7 @@ function DashboardPage() {
               : "Belum ada peran";
 
   const isContentAdmin = roleCanManageContent(state.role);
+  const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
   type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon }> = isContentAdmin
