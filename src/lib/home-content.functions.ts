@@ -1,3 +1,4 @@
+import { normalizeLink } from "@/lib/link-normalize";
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -48,6 +49,8 @@ export const saveHomeContentItem = createServerFn({ method: "POST" })
   .inputValidator((input) => homeInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
+    data.media_url = normalizeLink(data.media_url);
+    data.link_url = normalizeLink(data.link_url);
     validateUrl(data.media_url, "URL media");
     validateUrl(data.link_url, "URL tautan", true);
     let publishedAt: string | null = null;
@@ -117,6 +120,8 @@ export const saveBanner = createServerFn({ method: "POST" })
   .inputValidator((input) => bannerInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
+    data.image_url = normalizeLink(data.image_url) ?? "";
+    data.link_url = normalizeLink(data.link_url);
     validateUrl(data.image_url, "URL gambar");
     validateUrl(data.link_url, "URL tautan", true);
     if (data.starts_at && data.ends_at && Date.parse(data.ends_at) <= Date.parse(data.starts_at)) {

@@ -1,3 +1,4 @@
+import { normalizeLink } from "@/lib/link-normalize";
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -16,7 +17,7 @@ async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: st
 }
 
 const slugSchema = z.string().trim().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-const optionalHttpsSchema = z.string().trim().max(2048).nullable().refine((value) => {
+const optionalHttpsSchema = z.string().trim().max(2048).nullable().transform((v) => normalizeLink(v)).refine((value) => {
   if (!value) return true;
   try {
     return new URL(value).protocol === "https:";

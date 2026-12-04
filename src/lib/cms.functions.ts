@@ -1,3 +1,4 @@
+import { normalizeLink } from "@/lib/link-normalize";
 import { createServerFn } from "@tanstack/react-start";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -13,15 +14,6 @@ async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: st
   ]);
   if (adminResult.error || superAdminResult.error) throw new Error("Izin akun belum dapat diverifikasi.");
   if (!adminResult.data && !superAdminResult.data) throw new Error("Akses ditolak.");
-}
-
-/** Adds https:// when the scheme is missing and upgrades http:// so pasted links like "facebook.com/x" save. */
-function normalizeLink(value: string | null) {
-  const v = (value ?? "").trim();
-  if (!v || v.startsWith("/")) return v || null;
-  if (/^http:\/\//i.test(v)) return "https://" + v.slice(7);
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) return "https://" + v.replace(/^\/+/, "");
-  return v;
 }
 
 function safeHttpsUrl(value: string | null) {
@@ -67,7 +59,7 @@ const pageInputSchema = z.object({
   title: z.string().trim().min(1).max(200),
   slug: z.string().trim().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   summary: z.string().max(800),
-  cover_image_url: z.string().url().nullable(),
+  cover_image_url: z.string().nullable().transform((v) => normalizeLink(v)),
   body: z.string().max(200000),
   status: z.enum(["draft", "published"]),
 });
@@ -77,6 +69,7 @@ export const saveCmsPage = createServerFn({ method: "POST" })
   .inputValidator((input) => pageInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
+    data.cover_image_url = normalizeLink(data.cover_image_url);
     safeHttpsUrl(data.cover_image_url);
     const now = new Date().toISOString();
     const values = {
@@ -155,6 +148,7 @@ export const saveNavigationItem = createServerFn({ method: "POST" })
       }
       targetUrl = `/laman/${pageSlug}`;
     } else if (data.target_type === "external") {
+      targetUrl = normalizeLink(targetUrl);
       safeHttpsUrl(targetUrl);
       if (!targetUrl) throw new Error("Masukkan tautan tujuan.");
     } else if (!targetUrl || !targetUrl.startsWith("/") || targetUrl.startsWith("//")) {

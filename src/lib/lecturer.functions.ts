@@ -1,3 +1,4 @@
+import { normalizeLink } from "@/lib/link-normalize";
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -16,7 +17,7 @@ async function assertReviewer(supabase: SupabaseClient<Database>) {
   if (!(await isReviewer(supabase))) throw new Error("Akses ditolak.");
 }
 
-const optionalUrl = z.string().trim().max(2048).nullable().refine((value) => {
+const optionalUrl = z.string().trim().max(2048).nullable().transform((v) => normalizeLink(v)).refine((value) => {
   if (!value) return true;
   try {
     return new URL(value).protocol === "https:";
