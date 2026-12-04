@@ -1,0 +1,140 @@
+import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import type { Database } from "@/integrations/supabase/types";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { normalizeLink } from "@/lib/link-normalize";
+import { reviewTransitions, serviceConfig, serviceKeys, serviceStatuses, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
+
+async function hasRole(supabase: SupabaseClient<Database>, userId: string, role: Database["public"]["Enums"]["app_role"]) {
+  const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
+  if (error) throw new Error("Izin akun belum dapat diverifikasi.");
+  return Boolean(data);
+}
+async function isServiceAdmin(supabase: SupabaseClient<Database>, userId: string) {
+  const [a, s] = await Promise.all([hasRole(supabase, userId, "admin"), hasRole(supabase, userId, "super_admin")]);
+  return a || s;
+}
+
+const requestColumns = "id,code,service,student_id,title,details,file_path,status,admin_note,result_value,reviewed_at,created_at,updated_at";
+
+export type ServiceRequestRow = {
+  id: string; code: string; service: ServiceKey; student_id: string; title: string; details: Record<string, string>;
+  file_path: string | null; status: ServiceStatus; admin_note: string; result_value: string; reviewed_at: string | null;
+  created_at: string; updated_at: string; student_name?: string; student_nim?: string | null;
+  events: Array<{ id: string; status: string; note: string; created_at: string }>;
+};
+
+async function withEvents(supabase: SupabaseClient<Database>, rows: Array<Record<string, unknown>>) {
+  const ids = rows.map((r) => r["id"] as string);
+  const events = ids.length
+    ? (await supabase.from("service_request_events").select("id,request_id,status,note,created_at").in("request_id", ids).order("created_at")).data ?? []
+    : [];
+  return rows.map((r) => ({ ...r, events: events.filter((e) => e.request_id === r["id"]).map(({ request_id: _r, ...e }) => e) })) as unknown as ServiceRequestRow[];
+}
+
+export const listMyServiceRequests = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase.from("service_requests").select(requestColumns)
+      .eq("student_id", context.userId).order("created_at", { ascending: false }).limit(500);
+    if (error) throw new Error("Pengajuan belum dapat dimuat.");
+    return { requests: await withEvents(context.supabase, data ?? []) };
+  });
+
+export const listAllServiceRequests = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    if (!(await isServiceAdmin(context.supabase, context.userId))) throw new Error("Akses ditolak.");
+    const { data, error } = await context.supabase.from("service_requests").select(requestColumns)
+      .order("created_at", { ascending: false }).range(0, 4999);
+    if (error) throw new Error("Pengajuan belum dapat dimuat.");
+    const studentIds = [...new Set((data ?? []).map((r) => r.student_id))];
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const profiles = studentIds.length
+      ? (await supabaseAdmin.from("profiles").select("user_id,display_name,nim").in("user_id", studentIds.slice(0, 300))).data ?? []
+      : [];
+    const byId = new Map(profiles.map((p) => [p.user_id, p]));
+    const rows = (data ?? []).map((r) => ({ ...r, student_name: byId.get(r.student_id)?.display_name || "Mahasiswa", student_nim: byId.get(r.student_id)?.nim ?? null }));
+    return { requests: await withEvents(context.supabase, rows) };
+  });
+
+const submitSchema = z.object({
+  id: z.string().uuid().optional(),
+  service: z.enum(serviceKeys),
+  title: z.string().trim().min(3, "Judul minimal 3 karakter.").max(500),
+  details: z.record(z.string(), z.string().max(5000)),
+  file_path: z.string().max(500).nullable(),
+});
+
+export const submitServiceRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => submitSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    if (!(await hasRole(context.supabase, context.userId, "student"))) throw new Error("Layanan ini khusus akun mahasiswa.");
+    const config = serviceConfig[data.service];
+    const details: Record<string, string> = {};
+    for (const field of config.fields) {
+      let value = (data.details[field.key] ?? "").trim().slice(0, field.max ?? 300);
+      if (field.type === "url") value = normalizeLink(value) ?? "";
+      if (field.type === "select" && value && !field.options?.includes(value)) throw new Error(`Pilihan ${field.label} tidak valid.`);
+      if (field.required && !value) throw new Error(`${field.label} wajib diisi.`);
+      details[field.key] = value;
+    }
+    if (data.file_path && (!data.file_path.startsWith(`${context.userId}/`) || data.file_path.includes(".."))) throw new Error("Berkas tidak valid.");
+    if (config.fileRequired && !data.file_path) throw new Error(`${config.fileLabel} wajib diunggah.`);
+
+    if (data.id) {
+      const { data: updated, error } = await context.supabase.from("service_requests")
+        .update({ title: data.title, details, file_path: data.file_path, status: "submitted" })
+        .eq("id", data.id).eq("student_id", context.userId).eq("status", "revision").select("id").maybeSingle();
+      if (error || !updated) throw new Error("Pengajuan hanya bisa diubah saat berstatus Perlu Revisi.");
+      await context.supabase.from("service_request_events").insert({ request_id: data.id, actor_id: context.userId, status: "submitted", note: "Revisi dikirim mahasiswa." });
+      return { id: data.id };
+    }
+    const { data: created, error } = await context.supabase.from("service_requests")
+      .insert({ service: data.service, student_id: context.userId, title: data.title, details, file_path: data.file_path })
+      .select("id").single();
+    if (error || !created) throw new Error("Pengajuan belum dapat dikirim.");
+    await context.supabase.from("service_request_events").insert({ request_id: created.id, actor_id: context.userId, status: "submitted", note: "Pengajuan dibuat." });
+    return { id: created.id };
+  });
+
+export const reviewServiceRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({
+    id: z.string().uuid(),
+    status: z.enum(serviceStatuses),
+    note: z.string().trim().max(3000),
+    result_value: z.string().trim().max(300),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    if (!(await isServiceAdmin(context.supabase, context.userId))) throw new Error("Akses ditolak.");
+    const { data: current, error: readError } = await context.supabase.from("service_requests").select("status").eq("id", data.id).maybeSingle();
+    if (readError || !current) throw new Error("Pengajuan tidak ditemukan.");
+    const from = current.status as ServiceStatus;
+    if (from !== data.status && !reviewTransitions[from].includes(data.status)) throw new Error("Perubahan status ini tidak diizinkan.");
+    if ((data.status === "revision" || data.status === "rejected") && !data.note) throw new Error("Tuliskan catatan untuk mahasiswa.");
+    const { error } = await context.supabase.from("service_requests").update({
+      status: data.status, admin_note: data.note, result_value: data.result_value,
+      reviewed_by: context.userId, reviewed_at: new Date().toISOString(),
+    }).eq("id", data.id);
+    if (error) throw new Error("Status belum dapat disimpan.");
+    await context.supabase.from("service_request_events").insert({ request_id: data.id, actor_id: context.userId, status: data.status, note: data.note });
+    return { saved: true };
+  });
+
+export const deleteServiceRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    if (!(await isServiceAdmin(context.supabase, context.userId))) throw new Error("Akses ditolak.");
+    const { data: row } = await context.supabase.from("service_requests").select("file_path").eq("id", data.id).maybeSingle();
+    const { error } = await context.supabase.from("service_requests").delete().eq("id", data.id);
+    if (error) throw new Error("Pengajuan belum dapat dihapus.");
+    if (row?.file_path) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.storage.from("service-files").remove([row.file_path]);
+    }
+    return { deleted: true };
+  });

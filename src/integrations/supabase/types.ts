@@ -649,6 +649,94 @@ export type Database = {
           },
         ]
       }
+      service_request_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: string
+          note: string
+          request_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string
+          request_id: string
+          status: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          note?: string
+          request_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_request_events_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "service_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_requests: {
+        Row: {
+          admin_note: string
+          code: string
+          created_at: string
+          details: NonNullable<Json>
+          file_path: string | null
+          id: string
+          result_value: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          service: string
+          status: string
+          student_id: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string
+          code?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          file_path?: string | null
+          id?: string
+          result_value?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          service: string
+          status?: string
+          student_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          admin_note?: string
+          code?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          file_path?: string | null
+          id?: string
+          result_value?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          service?: string
+          status?: string
+          student_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       study_programs: {
         Row: {
           created_at: string

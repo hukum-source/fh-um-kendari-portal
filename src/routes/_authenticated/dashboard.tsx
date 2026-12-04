@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   CalendarDays,
+  ClipboardList,
   FileText,
   Globe,
   GraduationCap,
@@ -27,6 +28,8 @@ import { getDashboardState } from "@/lib/dashboard.functions";
 import { getLecturerWorkspace } from "@/lib/lecturer.functions";
 import { getCmsWorkspace } from "@/lib/cms.functions";
 import { listPortalAccounts } from "@/lib/accounts.functions";
+import { listAllServiceRequests, listMyServiceRequests } from "@/lib/services.functions";
+import { AdminServices, StudentServices } from "@/components/service-requests";
 import { roleCanManageAccounts, roleCanManageContent } from "@/lib/access-rules";
 import { supabase } from "@/integrations/supabase/client";
 import fhUmkendariLogo from "@/assets/fh-umkendari-logo.png.asset.json";
@@ -36,12 +39,13 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     const state = await getDashboardState();
     const isContentAdmin = roleCanManageContent(state.role);
     // Fetch in parallel so the dashboard loads faster and one slow request cannot hold up the rest.
-    const [workspace, accounts, lecturerWorkspace] = await Promise.all([
+    const [workspace, accounts, lecturerWorkspace, services] = await Promise.all([
       isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
       roleCanManageAccounts(state.role) ? listPortalAccounts().catch(() => null) : Promise.resolve(null),
       isContentAdmin || state.role === "lecturer" ? getLecturerWorkspace() : Promise.resolve(null),
+      isContentAdmin ? listAllServiceRequests().catch(() => null) : state.role === "student" ? listMyServiceRequests().catch(() => null) : Promise.resolve(null),
     ]);
-    return { state, workspace, accounts, lecturerWorkspace };
+    return { state, workspace, accounts, lecturerWorkspace, services };
   },
   errorComponent: DashboardError,
   head: ({ loaderData }) => {
@@ -70,7 +74,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function DashboardPage() {
-  const { state, workspace, accounts, lecturerWorkspace } = Route.useLoaderData();
+  const { state, workspace, accounts, lecturerWorkspace, services } = Route.useLoaderData();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -94,7 +98,7 @@ function DashboardPage() {
 
   const isContentAdmin = roleCanManageContent(state.role);
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers";
+  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon }> = isContentAdmin
     ? [
         { key: "home", label: "Beranda", icon: LayoutTemplate },
@@ -103,6 +107,7 @@ function DashboardPage() {
         { key: "agendas", label: "Agenda", icon: CalendarDays },
         { key: "banners", label: "Banner", icon: Image },
         { key: "lecturers", label: "Dosen", icon: GraduationCap },
+        ...(services ? [{ key: "services" as const, label: "Layanan Mahasiswa", icon: ClipboardList }] : []),
         { key: "navigation", label: "Menu", icon: LayoutList },
         { key: "identity", label: "Identitas", icon: Info },
         ...(isSuperAdmin && accounts ? [{ key: "accounts" as const, label: "Akun & Peran", icon: Users }] : []),
@@ -110,6 +115,7 @@ function DashboardPage() {
     : state.role
       ? [
           { key: "overview", label: "Ringkasan", icon: Info },
+          ...(state.role === "student" && services ? [{ key: "services" as const, label: "Layanan Saya", icon: ClipboardList }] : []),
           ...(state.role === "lecturer" && lecturerWorkspace ? [{ key: "lecturers" as const, label: "Profil Akademik", icon: GraduationCap }] : []),
           { key: "profile", label: "Profil Akun", icon: UserRound },
         ]
@@ -252,6 +258,8 @@ function DashboardPage() {
             ) : (
               <p role="status">Memuat ruang pengelolaan…</p>
             )
+          ) : active === "services" && services ? (
+            isContentAdmin ? <AdminServices initialRequests={services.requests} /> : <StudentServices userId={state.userId} initialRequests={services.requests} />
           ) : active === "accounts" && isSuperAdmin && accounts ? (
             <AccountsManager initialData={accounts} />
           ) : active === "lecturers" && lecturerWorkspace ? (

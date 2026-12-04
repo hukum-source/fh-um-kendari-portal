@@ -1,0 +1,367 @@
+import { useMemo, useState } from "react";
+import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, type LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ActionMenu } from "@/components/action-menu";
+import { confirmAction } from "@/components/confirm-dialog";
+import { PaginationBar, usePagination } from "@/components/paged-list";
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
+import { supabase } from "@/integrations/supabase/client";
+import { formatWitaDateTime } from "@/lib/portal-dates";
+import { reviewTransitions, serviceConfig, serviceKeys, statusLabels, toCsv, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
+import { deleteServiceRequest, reviewServiceRequest, submitServiceRequest, type ServiceRequestRow } from "@/lib/services.functions";
+
+const serviceIcons: Record<ServiceKey, LucideIcon> = { judul_skripsi: BookOpenCheck, cek_plagiasi: FileCheck2, validasi_jurnal: FileText };
+const statusStyles: Record<ServiceStatus, string> = {
+  submitted: "bg-muted text-foreground",
+  in_review: "bg-campus-gold/25 text-foreground",
+  revision: "bg-orange-100 text-orange-800",
+  approved: "bg-emerald-100 text-emerald-800",
+  rejected: "bg-destructive/10 text-destructive",
+};
+
+function StatusBadge({ status }: { status: ServiceStatus }) {
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[status]}`}>{statusLabels[status]}</span>;
+}
+
+async function openFile(path: string) {
+  const { data, error } = await supabase.storage.from("service-files").createSignedUrl(path, 300);
+  if (!error && data) window.open(data.signedUrl, "_blank", "noopener");
+}
+
+function Timeline({ row }: { row: ServiceRequestRow }) {
+  return (
+    <ol className="space-y-2 border-l-2 border-campus-gold/50 pl-4">
+      {row.events.map((e) => (
+        <li key={e.id} className="text-sm">
+          <span className="font-semibold">{statusLabels[e.status as ServiceStatus] ?? e.status}</span>
+          <span className="ml-2 text-xs text-muted-foreground">{formatWitaDateTime(e.created_at)}</span>
+          {e.note && <p className="text-muted-foreground">{e.note}</p>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Details({ row }: { row: ServiceRequestRow }) {
+  const config = serviceConfig[row.service];
+  return (
+    <dl className="grid gap-2 text-sm">
+      {config.fields.map((f) => row.details[f.key] ? (
+        <div key={f.key}><dt className="text-xs font-semibold uppercase text-muted-foreground">{f.label}</dt><dd className="whitespace-pre-wrap break-words">{row.details[f.key]}</dd></div>
+      ) : null)}
+      {row.result_value && <div><dt className="text-xs font-semibold uppercase text-muted-foreground">{config.resultLabel}</dt><dd className="font-semibold text-primary">{row.result_value}</dd></div>}
+      {row.admin_note && <div className="rounded-xl bg-campus-gold/10 p-3"><dt className="text-xs font-semibold uppercase text-muted-foreground">Catatan petugas</dt><dd className="whitespace-pre-wrap">{row.admin_note}</dd></div>}
+      {row.file_path && <div><Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => void openFile(row.file_path!)}><Paperclip className="text-campus-gold" /> Buka berkas</Button></div>}
+    </dl>
+  );
+}
+
+function exportCsv(rows: ServiceRequestRow[], name: string) {
+  const csv = toCsv(rows.map((r, i) => ({
+    No: i + 1, Kode: r.code, Layanan: serviceConfig[r.service].label, Mahasiswa: r.student_name ?? "", NIM: r.student_nim ?? "",
+    Judul: r.title, Status: statusLabels[r.status], Hasil: r.result_value, Catatan: r.admin_note,
+    Diajukan: formatWitaDateTime(r.created_at), Diperbarui: formatWitaDateTime(r.updated_at),
+    ...Object.fromEntries(serviceConfig[r.service].fields.map((f) => [f.label, r.details[f.key] ?? ""])),
+  })));
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = `${name}.csv`; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function printRequest(row: ServiceRequestRow) {
+  const config = serviceConfig[row.service];
+  const w = window.open("", "_blank", "noopener=no");
+  if (!w) return;
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const rows = [["Kode pengajuan", row.code], ["Layanan", config.label], ["Mahasiswa", `${row.student_name ?? ""} ${row.student_nim ? `(${row.student_nim})` : ""}`], [config.titleLabel, row.title],
+    ...config.fields.map((f) => [f.label, row.details[f.key] ?? ""]), ["Status", statusLabels[row.status]], [config.resultLabel, row.result_value], ["Catatan petugas", row.admin_note],
+    ["Diajukan", formatWitaDateTime(row.created_at)], ["Diperbarui", formatWitaDateTime(row.updated_at)]].filter(([, v]) => v);
+  w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>body{font-family:Roboto,Arial,sans-serif;padding:32px;color:#222}h1{color:#8B0000;font-size:20px;margin:0}h2{font-size:14px;margin:4px 0 20px;color:#555}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}</style></head><body><h1>Fakultas Hukum Universitas Muhammadiyah Kendari</h1><h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table><script>window.onload=()=>window.print()</script></body></html>`);
+  w.document.close();
+}
+
+/* ---------------- Mahasiswa ---------------- */
+
+export function StudentServices({ userId, initialRequests }: { userId: string; initialRequests: ServiceRequestRow[] }) {
+  const [requests, setRequests] = useState(initialRequests);
+  const [form, setForm] = useState<{ id?: string; service: ServiceKey; title: string; details: Record<string, string>; file_path: string | null } | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [detail, setDetail] = useState<ServiceRequestRow | null>(null);
+  const submit = useSavingServerFn(submitServiceRequest);
+  const pager = usePagination(requests, 10);
+
+  function start(service: ServiceKey, row?: ServiceRequestRow) {
+    setError(null); setFile(null);
+    setForm(row ? { id: row.id, service: row.service, title: row.title, details: { ...row.details }, file_path: row.file_path } : { service, title: "", details: {}, file_path: null });
+  }
+
+  async function send() {
+    if (!form) return;
+    setBusy(true); setError(null);
+    let uploaded: string | null = null;
+    try {
+      let filePath = form.file_path;
+      if (file) {
+        if (file.size > 10 * 1024 * 1024) throw new Error("Ukuran berkas maksimal 10 MB.");
+        const ext = file.name.split(".").pop()?.toLowerCase() ?? "pdf";
+        if (!["pdf", "doc", "docx"].includes(ext)) throw new Error("Berkas harus PDF, DOC, atau DOCX.");
+        uploaded = `${userId}/${crypto.randomUUID()}.${ext}`;
+        const up = await supabase.storage.from("service-files").upload(uploaded, file, { contentType: file.type });
+        if (up.error) throw new Error("Berkas belum dapat diunggah.");
+        filePath = uploaded;
+      }
+      await submit({ data: { ...(form.id ? { id: form.id } : {}), service: form.service, title: form.title, details: form.details, file_path: filePath } });
+      if (uploaded && form.file_path) void supabase.storage.from("service-files").remove([form.file_path]);
+      const now = new Date().toISOString();
+      setRequests((current) => form.id
+        ? current.map((r) => r.id === form.id ? { ...r, title: form.title, details: form.details, file_path: filePath, status: "submitted", updated_at: now, events: [...r.events, { id: now, status: "submitted", note: "Revisi dikirim mahasiswa.", created_at: now }] } : r)
+        : current);
+      setMessage(form.id ? "Revisi terkirim." : "Pengajuan terkirim. Muat ulang halaman bila daftar belum memperlihatkannya.");
+      setForm(null);
+    } catch (e) {
+      if (uploaded) void supabase.storage.from("service-files").remove([uploaded]);
+      setError(e instanceof Error ? e.message : "Pengajuan belum dapat dikirim.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const config = form ? serviceConfig[form.service] : null;
+  return (
+    <section aria-labelledby="svc-title" className="space-y-5">
+      <div>
+        <h2 id="svc-title" className="text-lg font-bold text-foreground">Layanan Mahasiswa</h2>
+        <p className="text-sm text-muted-foreground">Ajukan layanan lalu pantau statusnya di sini.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {serviceKeys.map((key) => {
+          const Icon = serviceIcons[key];
+          return (
+            <button key={key} type="button" onClick={() => start(key)} className="group flex items-start gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md">
+              <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl"><Icon className="size-5 text-campus-gold" aria-hidden="true" /></span>
+              <span className="min-w-0"><span className="block font-semibold text-foreground">{serviceConfig[key].label}</span><span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary"><Plus className="size-3" /> Ajukan</span></span>
+            </button>
+          );
+        })}
+      </div>
+      {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <Table>
+          <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">
+            <TableHead className="text-primary-foreground">Kode</TableHead><TableHead className="text-primary-foreground">Layanan</TableHead>
+            <TableHead className="text-primary-foreground">Judul</TableHead><TableHead className="text-primary-foreground">Status</TableHead>
+            <TableHead className="text-primary-foreground">Diajukan</TableHead><TableHead className="w-24 text-primary-foreground">Aksi</TableHead>
+          </TableRow></TableHeader>
+          <TableBody>
+            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">Belum ada pengajuan.</TableCell></TableRow>
+              : pager.pageItems.map((r) => (
+                <TableRow key={r.id} className="odd:bg-background even:bg-muted/40">
+                  <TableCell className="font-mono text-xs">{r.code}</TableCell>
+                  <TableCell className="text-sm">{serviceConfig[r.service].label}</TableCell>
+                  <TableCell className="max-w-xs text-sm font-medium">{r.title}</TableCell>
+                  <TableCell><StatusBadge status={r.status} /></TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{formatWitaDateTime(r.created_at)}</TableCell>
+                  <TableCell><ActionMenu label={r.code} items={[
+                    { label: "Lihat detail", icon: History, onSelect: () => setDetail(r) },
+                    { label: "Perbaiki & kirim ulang", icon: Pencil, hidden: r.status !== "revision", onSelect: () => start(r.service, r) },
+                    { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r) },
+                  ]} /></TableCell>
+                </TableRow>
+              ))}
+          </TableBody>
+        </Table>
+      </div>
+      <PaginationBar {...pager} onPage={pager.setPage} label="pengajuan" />
+
+      <Dialog open={form !== null} onOpenChange={(o) => { if (!o && !busy) setForm(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          {form && config && (
+            <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="space-y-4">
+              <DialogHeader><DialogTitle>{form.id ? "Perbaiki pengajuan" : config.label}</DialogTitle><DialogDescription>Isi data dengan benar. Kolom bertanda * wajib diisi.</DialogDescription></DialogHeader>
+              <div className="grid gap-1.5"><Label htmlFor="svc-title-input">{config.titleLabel} *</Label><Textarea id="svc-title-input" required maxLength={500} rows={2} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
+              {config.fields.map((f) => (
+                <div key={f.key} className="grid gap-1.5">
+                  <Label htmlFor={`svc-${f.key}`}>{f.label}{f.required ? " *" : ""}</Label>
+                  {f.type === "textarea" ? <Textarea id={`svc-${f.key}`} required={f.required} maxLength={f.max} rows={3} value={form.details[f.key] ?? ""} onChange={(e) => setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })} />
+                    : f.type === "select" ? (
+                      <select id={`svc-${f.key}`} required={f.required} value={form.details[f.key] ?? ""} onChange={(e) => setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })} className="h-9 rounded-md border bg-background px-2 text-sm">
+                        <option value="">Pilih…</option>{f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
+                      </select>
+                    ) : <Input id={`svc-${f.key}`} required={f.required} maxLength={f.max} value={form.details[f.key] ?? ""} onChange={(e) => setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })} />}
+                </div>
+              ))}
+              <div className="grid gap-1.5">
+                <Label htmlFor="svc-file">{config.fileLabel}{config.fileRequired ? " *" : ""}</Label>
+                <Input id="svc-file" type="file" accept=".pdf,.doc,.docx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                {form.file_path && !file && <p className="text-xs text-muted-foreground">Berkas sebelumnya tetap dipakai bila tidak memilih berkas baru.</p>}
+              </div>
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setForm(null)}>Batal</Button>
+                <Button type="submit" disabled={busy} className="portal-gradient">{busy ? <LoaderCircle className="animate-spin" /> : <Send />} Kirim</Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+      <DetailDialog row={detail} onClose={() => setDetail(null)} />
+    </section>
+  );
+}
+
+function DetailDialog({ row, onClose }: { row: ServiceRequestRow | null; onClose: () => void }) {
+  return (
+    <Dialog open={row !== null} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        {row && (
+          <div className="space-y-4">
+            <DialogHeader><DialogTitle>{row.title}</DialogTitle><DialogDescription>{serviceConfig[row.service].label} · {row.code}</DialogDescription></DialogHeader>
+            <StatusBadge status={row.status} />
+            <Details row={row} />
+            <div><h3 className="mb-2 text-sm font-semibold">Riwayat</h3><Timeline row={row} /></div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ---------------- Admin ---------------- */
+
+export function AdminServices({ initialRequests }: { initialRequests: ServiceRequestRow[] }) {
+  const [requests, setRequests] = useState(initialRequests);
+  const [service, setService] = useState<ServiceKey | "all">("all");
+  const [status, setStatus] = useState<ServiceStatus | "all">("all");
+  const [query, setQuery] = useState("");
+  const [review, setReview] = useState<{ row: ServiceRequestRow; status: ServiceStatus; note: string; result: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const save = useSavingServerFn(reviewServiceRequest);
+  const remove = useSavingServerFn(deleteServiceRequest);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return requests.filter((r) => (service === "all" || r.service === service) && (status === "all" || r.status === status)
+      && (!q || [r.code, r.title, r.student_name ?? "", r.student_nim ?? ""].some((v) => v.toLowerCase().includes(q))));
+  }, [requests, service, status, query]);
+  const pager = usePagination(filtered, 10);
+  const counts = (s: ServiceStatus) => requests.filter((r) => (service === "all" || r.service === service) && r.status === s).length;
+
+  async function submitReview() {
+    if (!review) return;
+    setBusy(true); setError(null);
+    try {
+      await save({ data: { id: review.row.id, status: review.status, note: review.note, result_value: review.result } });
+      const now = new Date().toISOString();
+      setRequests((c) => c.map((r) => r.id === review.row.id ? { ...r, status: review.status, admin_note: review.note, result_value: review.result, reviewed_at: now, updated_at: now, events: [...r.events, { id: now, status: review.status, note: review.note, created_at: now }] } : r));
+      setMessage(`Status ${review.row.code} menjadi ${statusLabels[review.status]}.`);
+      setReview(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Status belum dapat disimpan.");
+    } finally { setBusy(false); }
+  }
+
+  async function removeRow(row: ServiceRequestRow) {
+    if (!(await confirmAction(`Hapus pengajuan ${row.code}?`, { description: "Pengajuan, riwayat, dan berkasnya akan dihapus permanen." }))) return;
+    try { await remove({ data: { id: row.id } }); setRequests((c) => c.filter((r) => r.id !== row.id)); setMessage("Pengajuan dihapus."); }
+    catch (e) { setMessage(e instanceof Error ? e.message : "Pengajuan belum dapat dihapus."); }
+  }
+
+  return (
+    <section aria-labelledby="adm-svc" className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><h2 id="adm-svc" className="text-lg font-bold text-foreground">Layanan Mahasiswa</h2><p className="text-sm text-muted-foreground">Tinjau pengajuan Judul Skripsi, Cek Plagiasi, dan Validasi Jurnal.</p></div>
+        <Button type="button" variant="outline" className="rounded-full" onClick={() => exportCsv(filtered, `layanan-mahasiswa-${new Date().toISOString().slice(0, 10)}`)}><Download className="text-campus-gold" /> Ekspor Excel</Button>
+      </div>
+      <div className="flex gap-2 overflow-x-auto rounded-2xl border bg-muted/50 p-1.5">
+        {(["all", ...serviceKeys] as const).map((k) => (
+          <button key={k} type="button" onClick={() => { setService(k); pager.setPage(1); }}
+            className={`shrink-0 rounded-xl px-4 py-2 text-sm font-medium ${service === k ? "portal-gradient text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-card"}`}>
+            {k === "all" ? "Semua layanan" : serviceConfig[k].label.replace("Pengajuan ", "")}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {(["submitted", "in_review", "revision", "approved", "rejected"] as const).map((s) => (
+          <button key={s} type="button" onClick={() => { setStatus(status === s ? "all" : s); pager.setPage(1); }}
+            className={`rounded-xl border p-3 text-left transition ${status === s ? "border-primary bg-primary/5" : "bg-card hover:border-primary/30"}`}>
+            <span className="block text-2xl font-bold text-foreground">{counts(s)}</span><span className="text-xs text-muted-foreground">{statusLabels[s]}</span>
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full sm:w-80"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input value={query} onChange={(e) => { setQuery(e.target.value); pager.setPage(1); }} placeholder="Cari kode, judul, nama, NIM" aria-label="Cari pengajuan" className="rounded-full pl-9" /></div>
+        {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+      </div>
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <Table>
+          <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">
+            <TableHead className="text-primary-foreground">Kode</TableHead><TableHead className="text-primary-foreground">Mahasiswa</TableHead>
+            <TableHead className="text-primary-foreground">Layanan</TableHead><TableHead className="text-primary-foreground">Judul</TableHead>
+            <TableHead className="text-primary-foreground">Status</TableHead><TableHead className="text-primary-foreground">Diajukan</TableHead>
+            <TableHead className="w-24 text-primary-foreground">Aksi</TableHead>
+          </TableRow></TableHeader>
+          <TableBody>
+            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">Belum ada pengajuan.</TableCell></TableRow>
+              : pager.pageItems.map((r) => (
+                <TableRow key={r.id} className="odd:bg-background even:bg-muted/40 hover:bg-campus-gold/10">
+                  <TableCell className="font-mono text-xs">{r.code}</TableCell>
+                  <TableCell className="text-sm"><span className="font-semibold">{r.student_name}</span>{r.student_nim && <span className="block text-xs text-muted-foreground">{r.student_nim}</span>}</TableCell>
+                  <TableCell className="text-sm">{serviceConfig[r.service].label.replace("Pengajuan ", "")}</TableCell>
+                  <TableCell className="max-w-xs text-sm">{r.title}</TableCell>
+                  <TableCell><StatusBadge status={r.status} /></TableCell>
+                  <TableCell className="text-xs text-muted-foreground">{formatWitaDateTime(r.created_at)}</TableCell>
+                  <TableCell><ActionMenu label={r.code} items={[
+                    { label: "Tinjau", icon: History, onSelect: () => { setError(null); setReview({ row: r, status: reviewTransitions[r.status][0] ?? r.status, note: r.admin_note, result: r.result_value }); } },
+                    { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r) },
+                    { label: "Hapus", icon: Trash2, destructive: true, onSelect: () => void removeRow(r) },
+                  ]} /></TableCell>
+                </TableRow>
+              ))}
+          </TableBody>
+        </Table>
+      </div>
+      <PaginationBar {...pager} onPage={pager.setPage} label="pengajuan" />
+
+      <Dialog open={review !== null} onOpenChange={(o) => { if (!o && !busy) setReview(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          {review && (
+            <form onSubmit={(e) => { e.preventDefault(); void submitReview(); }} className="space-y-4">
+              <DialogHeader><DialogTitle>{review.row.title}</DialogTitle><DialogDescription>{serviceConfig[review.row.service].label} · {review.row.code} · {review.row.student_name}</DialogDescription></DialogHeader>
+              <div className="grid gap-5 md:grid-cols-2">
+                <div className="space-y-4"><StatusBadge status={review.row.status} /><Details row={review.row} /></div>
+                <div><h3 className="mb-2 text-sm font-semibold">Riwayat</h3><Timeline row={review.row} /></div>
+              </div>
+              {reviewTransitions[review.row.status].length === 0 ? <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">Pengajuan ini sudah final.</p> : (
+                <div className="grid gap-3 border-t pt-4">
+                  <div className="grid gap-1.5"><Label htmlFor="rv-status">Ubah status</Label>
+                    <select id="rv-status" value={review.status} onChange={(e) => setReview({ ...review, status: e.target.value as ServiceStatus })} className="h-9 rounded-md border bg-background px-2 text-sm">
+                      {reviewTransitions[review.row.status].map((s) => <option key={s} value={s}>{statusLabels[s]}</option>)}
+                    </select></div>
+                  <div className="grid gap-1.5"><Label htmlFor="rv-result">{serviceConfig[review.row.service].resultLabel}</Label><Input id="rv-result" maxLength={300} value={review.result} onChange={(e) => setReview({ ...review, result: e.target.value })} /></div>
+                  <div className="grid gap-1.5"><Label htmlFor="rv-note">Catatan untuk mahasiswa{review.status === "revision" || review.status === "rejected" ? " *" : ""}</Label><Textarea id="rv-note" rows={3} maxLength={3000} value={review.note} onChange={(e) => setReview({ ...review, note: e.target.value })} /></div>
+                </div>
+              )}
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setReview(null)}>Tutup</Button>
+                {reviewTransitions[review.row.status].length > 0 && <Button type="submit" disabled={busy} className="portal-gradient">{busy && <LoaderCircle className="animate-spin" />} Simpan status</Button>}
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
