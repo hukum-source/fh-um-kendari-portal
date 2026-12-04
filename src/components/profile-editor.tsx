@@ -1,39 +1,66 @@
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { useState, type FormEvent } from "react";
-import { Check, LoaderCircle, UserRound } from "lucide-react";
-import { useServerFn } from "@tanstack/react-start";
+import { Check, LoaderCircle, UserRound, Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { updateMyProfile } from "@/lib/dashboard.functions";
+import { supabase } from "@/integrations/supabase/client";
 import type { getDashboardState } from "@/lib/dashboard.functions";
 
 type DashboardState = Awaited<ReturnType<typeof getDashboardState>>;
 
-export function ProfileEditor({ profile }: { profile: DashboardState["profile"] }) {
+export function ProfileEditor({ profile, userId, studyPrograms }: {
+  profile: DashboardState["profile"];
+  userId: string;
+  studyPrograms: DashboardState["studyPrograms"];
+}) {
   const [displayName, setDisplayName] = useState(profile?.display_name ?? "");
   const [username, setUsername] = useState(profile?.username ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
+  const [studyProgramId, setStudyProgramId] = useState(profile?.study_program_id ?? "");
+  const [photoUrl, setPhotoUrl] = useState(profile?.photo_url ?? "");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const saveProfile = useSavingServerFn(updateMyProfile);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (photoFile && (!["image/jpeg", "image/png", "image/webp"].includes(photoFile.type) || photoFile.size > 3 * 1024 * 1024)) {
+      setMessage("Foto harus JPG, PNG, atau WebP dan berukuran maksimal 3 MB.");
+      return;
+    }
     setSaving(true);
     setMessage(null);
     try {
+      let nextPhotoUrl = photoUrl || null;
+      if (photoFile) {
+        const extension = photoFile.type === "image/png" ? "png" : photoFile.type === "image/webp" ? "webp" : "jpg";
+        const path = `${userId}/avatar-${Date.now()}.${extension}`;
+        const { error: uploadError } = await supabase.storage.from("profile-photos").upload(path, photoFile, {
+          upsert: true,
+          contentType: photoFile.type,
+          cacheControl: "3600",
+        });
+        if (uploadError) throw new Error("Foto belum dapat diunggah.");
+        nextPhotoUrl = supabase.storage.from("profile-photos").getPublicUrl(path).data.publicUrl;
+      }
       await saveProfile({
         data: {
           display_name: displayName.trim(),
           username: username.trim() || null,
           bio,
+          study_program_id: studyProgramId || null,
+          photo_url: nextPhotoUrl,
         },
       });
+      setPhotoUrl(nextPhotoUrl ?? "");
+      setPhotoFile(null);
       setMessage("Perubahan profil tersimpan.");
-    } catch {
-      setMessage("Profil belum dapat disimpan. Periksa kembali username Anda.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Profil belum dapat disimpan. Periksa kembali data Anda.");
     } finally {
       setSaving(false);
     }
@@ -46,54 +73,48 @@ export function ProfileEditor({ profile }: { profile: DashboardState["profile"] 
           <UserRound aria-hidden="true" className="size-5" />
         </span>
         <div>
-          <h2 id="profile-title" className="text-lg font-bold text-foreground">Profil akun</h2>
-          <p className="text-sm text-muted-foreground">Informasi yang dapat Anda kelola sendiri.</p>
+          <h2 id="profile-title" className="text-lg font-bold text-foreground">Pengaturan profil</h2>
+          <p className="text-sm text-muted-foreground">Perbarui foto dan informasi akun Anda. Data identitas resmi dikelola oleh petugas.</p>
         </div>
       </div>
 
       <form className="grid max-w-2xl gap-5" onSubmit={(event) => void handleSubmit(event)}>
+        <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-muted/30 p-4">
+          {photoUrl ? <img src={photoUrl} alt="Foto profil" className="size-20 rounded-full border object-cover" /> : <span className="flex size-20 items-center justify-center rounded-full bg-muted text-muted-foreground"><UserRound className="size-8" /></span>}
+          <div className="grid min-w-0 flex-1 gap-2">
+            <Label htmlFor="profile-photo">Foto profil</Label>
+            <Input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)} />
+            <p className="text-xs text-muted-foreground">Format JPG, PNG, atau WebP. Maksimal 3 MB.</p>
+            {photoFile && <p className="text-xs text-primary">{photoFile.name}</p>}
+          </div>
+        </div>
         <div className="grid gap-2">
-          <Label htmlFor="profile-display-name">Nama</Label>
-          <Input
-            id="profile-display-name"
-            value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)}
-            autoComplete="name"
-            maxLength={120}
-            required
-          />
+          <Label htmlFor="profile-display-name">Nama lengkap</Label>
+          <Input id="profile-display-name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" maxLength={120} required />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-username">Username</Label>
-          <Input
-            id="profile-username"
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            autoComplete="username"
-            maxLength={40}
-            pattern="[A-Za-z0-9._-]*"
-            aria-describedby="username-hint"
-          />
-          <p id="username-hint" className="text-xs text-muted-foreground">
-            Gunakan huruf, angka, titik, garis bawah, atau tanda hubung.
-          </p>
+          <Input id="profile-username" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" maxLength={40} pattern="[A-Za-z0-9._-]*" aria-describedby="username-hint" />
+          <p id="username-hint" className="text-xs text-muted-foreground">Gunakan huruf, angka, titik, garis bawah, atau tanda hubung.</p>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="profile-study-program">Program studi</Label>
+          <select id="profile-study-program" value={studyProgramId} onChange={(event) => setStudyProgramId(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+            <option value="">Pilih program studi</option>
+            {studyPrograms.map((program) => <option key={program.id} value={program.id}>{program.name} ({program.degree})</option>)}
+          </select>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-bio">Bio singkat</Label>
-          <Textarea
-            id="profile-bio"
-            value={bio}
-            onChange={(event) => setBio(event.target.value)}
-            rows={4}
-            maxLength={500}
-          />
+          <Textarea id="profile-bio" value={bio} onChange={(event) => setBio(event.target.value)} rows={4} maxLength={500} />
+          <p className="text-xs text-muted-foreground">Maksimal 500 karakter.</p>
         </div>
-        {profile?.nim && (
+        {(profile?.nim || profile?.nidn) && (
           <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-3 text-sm">
-            <p className="font-medium text-foreground">NIM: {profile.nim}</p>
-            <p className="mt-1 text-muted-foreground">
-              {profile.nim_verified ? "NIM telah diverifikasi." : "NIM menunggu verifikasi petugas."}
-            </p>
+            {profile?.nim && <p className="font-medium text-foreground">NIM: {profile.nim}</p>}
+            {profile?.nidn && <p className="font-medium text-foreground">NIDN: {profile.nidn}</p>}
+            {profile?.nim && <p className="mt-1 text-muted-foreground">{profile.nim_verified ? "NIM telah diverifikasi." : "NIM menunggu verifikasi petugas."}</p>}
+            <p className="mt-1 text-xs text-muted-foreground">NIM/NIDN tidak dapat diubah dari halaman ini.</p>
           </div>
         )}
         {message && (
@@ -104,8 +125,8 @@ export function ProfileEditor({ profile }: { profile: DashboardState["profile"] 
         )}
         <div>
           <Button type="submit" disabled={saving} className="portal-gradient text-primary-foreground">
-            {saving ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : null}
-            Simpan profil
+            {saving ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Camera aria-hidden="true" />}
+            Simpan perubahan
           </Button>
         </div>
       </form>
