@@ -12,13 +12,14 @@ export const getDashboardState = createServerFn({ method: "GET" })
     const [profileResult, rolesResult] = await Promise.all([
       context.supabase
         .from("profiles")
-        .select("display_name,username,nim,nidn,study_program_id,bio,nim_verified")
+        .select("display_name,username,nim,nidn,study_program_id,bio,nim_verified,photo_url")
         .eq("user_id", context.userId)
         .maybeSingle(),
       context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
     ]);
 
-    if (profileResult.error || rolesResult.error) throw new Error("Data akun belum dapat dimuat.");
+    const { data: studyPrograms, error: programsError } = await context.supabase.from("study_programs").select("id,name,degree").eq("is_active", true).order("sort_order");
+    if (profileResult.error || rolesResult.error || programsError) throw new Error("Data akun belum dapat dimuat.");
 
     const roles = (rolesResult.data ?? []).map((row) => row.role);
     const role = resolvePortalRole(roles);
@@ -29,6 +30,7 @@ export const getDashboardState = createServerFn({ method: "GET" })
       email: typeof email === "string" ? email : "",
       role,
       profile: profileResult.data,
+      studyPrograms: studyPrograms ?? [],
     };
   });
 
@@ -40,6 +42,8 @@ export const updateMyProfile = createServerFn({ method: "POST" })
         display_name: z.string().trim().min(1).max(120),
         username: z.string().trim().max(40).regex(/^[a-zA-Z0-9._-]*$/).nullable(),
         bio: z.string().max(500),
+        study_program_id: z.string().uuid().nullable(),
+        photo_url: z.string().url().max(1000).nullable(),
       })
       .parse(input),
   )
@@ -50,6 +54,8 @@ export const updateMyProfile = createServerFn({ method: "POST" })
         display_name: data.display_name,
         username: data.username ? data.username.toLowerCase() : null,
         bio: data.bio,
+        study_program_id: data.study_program_id,
+        photo_url: data.photo_url,
         updated_at: new Date().toISOString(),
       })
       .eq("user_id", context.userId);
