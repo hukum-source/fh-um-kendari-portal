@@ -10,7 +10,7 @@ import { RichTextEditor } from "@/components/rich-text-editor";
 import { uploadContentImage } from "@/lib/content-media";
 import { saveNewsPost } from "@/lib/news-agenda.functions";
 import { saveCmsPage } from "@/lib/cms.functions";
-import { formatWitaDate } from "@/lib/portal-dates";
+import { formatWitaDateTime, toWitaInputValue, witaInputToIso } from "@/lib/portal-dates";
 import { NewsArticle } from "@/components/news-article";
 import { RichContent } from "@/components/rich-content";
 
@@ -46,6 +46,14 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
   const fileRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<"write" | "preview">("write");
   const [tagInput, setTagInput] = useState("");
+  const [customTime, setCustomTime] = useState(Boolean(initial.published_at));
+  const [publishInput, setPublishInput] = useState(toWitaInputValue(initial.published_at));
+  let chosenIso: string | null = null;
+  let timeError: string | null = null;
+  if (customTime && publishInput) {
+    try { chosenIso = witaInputToIso(publishInput); } catch (error) { timeError = error instanceof Error ? error.message : "Waktu belum valid."; }
+  }
+  const scheduled = Boolean(chosenIso && new Date(chosenIso).getTime() > Date.now());
 
   function addTags(raw: string) {
     const next = raw.split(",").map((t) => t.trim().replace(/^#/, "")).filter(Boolean).map((t) => t.slice(0, 40));
@@ -86,10 +94,12 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
         status,
       };
       const saved = isNews
-        ? await saveNews({ data: { ...input, author_name: draft.author_name, category: draft.category, tags: draft.tags, cover_caption: draft.cover_caption } })
+        ? await saveNews({ data: { ...input, author_name: draft.author_name, category: draft.category, tags: draft.tags, cover_caption: draft.cover_caption, published_at: customTime ? chosenIso : null } })
         : await savePage({ data: input });
       setDraft((current) => ({ ...current, id: saved.id, slug: saved.slug, body: saved.body, status: saved.status, published_at: saved.published_at }));
-      setMessage({ tone: "ok", text: status === "published" ? `${isNews ? "Berita" : "Laman"} diterbitkan.` : `Draf ${noun} tersimpan.` });
+      if (saved.published_at) { setCustomTime(true); setPublishInput(toWitaInputValue(saved.published_at)); }
+      const future = saved.published_at && new Date(saved.published_at).getTime() > Date.now();
+      setMessage({ tone: "ok", text: status === "published" ? (future ? `Berita dijadwalkan tayang ${formatWitaDateTime(saved.published_at as string)}.` : `${isNews ? "Berita" : "Laman"} diterbitkan.`) : `Draf ${noun} tersimpan.` });
       if (!draft.id) {
         await navigate({ to: isNews ? "/dashboard/berita/tulis" : "/dashboard/laman/tulis", search: { id: saved.id }, replace: true });
       }
@@ -100,7 +110,7 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
     }
   }
 
-  const canSave = !saving && !uploading && draft.title.trim().length > 0 && draft.slug.length > 0;
+  const canSave = !saving && !uploading && !(isNews && (timeError || (customTime && !publishInput))) && draft.title.trim().length > 0 && draft.slug.length > 0;
   const isPublished = draft.status === "published";
 
   return (
@@ -113,7 +123,7 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
           <div className="min-w-0">
             <h1 className="truncate text-lg font-bold text-foreground">{draft.id ? `Edit ${noun}` : isNews ? "Tulis berita baru" : "Buat laman baru"}</h1>
             <p className="text-xs text-muted-foreground">
-              {isPublished ? "Terbit" : "Draf"}{draft.published_at ? ` · ${formatWitaDate(draft.published_at)}` : ""}
+              {isPublished ? (draft.published_at && new Date(draft.published_at).getTime() > Date.now() ? "Terjadwal" : "Terbit") : "Draf"}{draft.published_at ? ` · ${formatWitaDateTime(draft.published_at)}` : ""}
             </p>
           </div>
           <div role="tablist" aria-label="Mode editor" className="ml-auto flex rounded-full bg-muted p-1 text-sm">
@@ -138,7 +148,7 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
               {saving ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Save aria-hidden="true" />} Simpan draf
             </Button>
             <Button size="sm" className="portal-gradient text-primary-foreground" disabled={!canSave} onClick={() => void submit("published")}>
-              <Send aria-hidden="true" /> Terbitkan
+              <Send aria-hidden="true" /> {isNews && scheduled ? "Jadwalkan" : "Terbitkan"}
             </Button>
           </div>
         </div>
@@ -150,7 +160,7 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
           <p className="mb-3 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pratinjau — tampilan seperti yang dilihat pengunjung</p>
           <div className="rounded-2xl border bg-background px-4 py-10 shadow-sm sm:px-10 sm:py-14">
             {isNews ? (
-              <NewsArticle news={{ ...draft, published_at: draft.published_at ?? new Date().toISOString() }} emptyBody="Isi berita belum ditambahkan." />
+              <NewsArticle news={{ ...draft, published_at: (customTime ? chosenIso : null) ?? draft.published_at ?? new Date().toISOString() }} emptyBody="Isi berita belum ditambahkan." />
             ) : (
               <article>
                 <p className="text-xs font-bold uppercase text-primary">Fakultas Hukum UM Kendari</p>
@@ -247,6 +257,31 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
             />
             <p className="mt-2 break-all text-xs text-muted-foreground">{publicPrefix}{draft.slug || `alamat-${noun}`}</p>
           </section>
+
+          {isNews && (
+            <section className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm">
+              <h2 className="text-sm font-bold text-foreground">Waktu terbit</h2>
+              <div role="radiogroup" aria-label="Waktu terbit" className="grid grid-cols-2 gap-2 text-sm">
+                <button type="button" role="radio" aria-checked={!customTime} onClick={() => setCustomTime(false)}
+                  className={`rounded-lg border px-3 py-2 font-medium ${!customTime ? "border-primary bg-primary/5 text-primary" : "text-muted-foreground"}`}>Saat diterbitkan</button>
+                <button type="button" role="radio" aria-checked={customTime} onClick={() => { setCustomTime(true); if (!publishInput) setPublishInput(toWitaInputValue(new Date().toISOString())); }}
+                  className={`rounded-lg border px-3 py-2 font-medium ${customTime ? "border-primary bg-primary/5 text-primary" : "text-muted-foreground"}`}>Atur waktu</button>
+              </div>
+              {customTime && (
+                <div className="grid gap-1.5">
+                  <Label htmlFor="news-published-at" className="text-xs">Tanggal dan jam (WITA)</Label>
+                  <Input id="news-published-at" type="datetime-local" value={publishInput} onChange={(e) => setPublishInput(e.target.value)} />
+                  {timeError ? <p role="alert" className="text-xs text-destructive">{timeError}</p> : chosenIso ? (
+                    <p className="text-xs text-muted-foreground">
+                      {scheduled ? "Terjadwal: berita akan tayang otomatis pada " : "Ditampilkan dengan tanggal terbit "}
+                      <strong className="text-foreground">{formatWitaDateTime(chosenIso)}</strong>
+                    </p>
+                  ) : null}
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">Bisa tanggal lampau maupun mendatang, tanpa batas tahun.</p>
+            </section>
+          )}
 
           {isNews && (
             <section className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm">

@@ -20,12 +20,15 @@ export function toWitaInputValue(value: string | null): string {
   return `${parts["year"]}-${parts["month"]}-${parts["day"]}T${parts["hour"]}:${parts["minute"]}`;
 }
 
+/** Accepts any year (1–6 digits) so past and far-future dates can be scheduled. */
 export function witaInputToIso(value: string | null): string | null {
   if (!value) return null;
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
+  if (!/^\d{4,6}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) {
     throw new Error("Format tanggal dan waktu belum valid.");
   }
-  const date = new Date(`${value}:00+08:00`);
+  const [year, rest] = [value.slice(0, value.indexOf("-")), value.slice(value.indexOf("-"))];
+  const isoYear = year.length > 4 ? `+${year.padStart(6, "0")}` : year;
+  const date = new Date(`${isoYear}${rest}:00+08:00`);
   if (Number.isNaN(date.getTime())) throw new Error("Tanggal dan waktu belum valid.");
   return date.toISOString();
 }
@@ -55,7 +58,8 @@ export function resolvePublicationTime(
   status: "draft" | "published",
   previousPublishedAt: string | null,
   now: string,
+  chosenPublishedAt?: string | null,
 ): string | null {
   if (status === "draft") return null;
-  return previousPublishedAt ?? now;
+  return chosenPublishedAt ?? previousPublishedAt ?? now;
 }

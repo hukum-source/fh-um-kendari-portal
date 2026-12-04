@@ -37,6 +37,7 @@ const newsInputSchema = z.object({
   category: z.string().trim().max(80).default(""),
   tags: z.array(z.string().trim().min(1).max(40)).max(15).default([]),
   cover_caption: z.string().trim().max(300).default(""),
+  published_at: isoDateSchema.nullable().default(null),
   status: z.enum(["draft", "published"]),
 });
 
@@ -67,7 +68,7 @@ export const saveNewsPost = createServerFn({ method: "POST" })
       tags: [...new Set(data.tags)],
       cover_caption: data.cover_caption,
       status: data.status,
-      published_at: resolvePublicationTime(data.status, previousPublishedAt, now),
+      published_at: resolvePublicationTime(data.status, previousPublishedAt, now, data.published_at ? new Date(data.published_at).toISOString() : null),
       updated_by: context.userId,
       updated_at: now,
     };

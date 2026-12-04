@@ -27,4 +27,11 @@ describe("Waktu penerbitan", () => {
   it("mengisi waktu server saat pertama kali diterbitkan", () => {
     expect(resolvePublicationTime("published", null, "2026-12-04T13:08:00.000Z")).toBe("2026-12-04T13:08:00.000Z");
   });
+  it("uses the chosen publish time, past or future, over the earlier one", () => {
+    expect(resolvePublicationTime("published", "2026-12-01T00:00:00.000Z", "2026-12-04T13:08:00.000Z", "2031-01-01T00:00:00.000Z")).toBe("2031-01-01T00:00:00.000Z");
+    expect(resolvePublicationTime("published", null, "2026-12-04T13:08:00.000Z", "2019-05-01T02:00:00.000Z")).toBe("2019-05-01T02:00:00.000Z");
+  });
+  it("accepts years beyond 9999", () => {
+    expect(witaInputToIso("10234-01-01T08:00")).toBe(new Date("+010234-01-01T00:00:00.000Z").toISOString());
+  });
 });
