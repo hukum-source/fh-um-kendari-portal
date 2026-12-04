@@ -3,7 +3,7 @@ export type ServiceKey = (typeof serviceKeys)[number];
 export const serviceStatuses = ["submitted", "in_review", "revision", "approved", "rejected"] as const;
 export type ServiceStatus = (typeof serviceStatuses)[number];
 
-export type ServiceField = { key: string; label: string; type: "text" | "textarea" | "select" | "url"; options?: string[]; required?: boolean; max?: number };
+export type ServiceField = { key: string; label: string; type: "text" | "textarea" | "select" | "url" | "number"; options?: string[]; required?: boolean; max?: number };
 
 export const serviceConfig: Record<ServiceKey, {
   label: string;
@@ -28,14 +28,15 @@ export const serviceConfig: Record<ServiceKey, {
   },
   cek_plagiasi: {
     label: "Pengajuan Cek Plagiasi",
-    titleLabel: "Judul naskah",
-    fileLabel: "Naskah (PDF/DOC/DOCX, maks. 10 MB)",
+    titleLabel: "Pengajuan",
+    fileLabel: "Unggah Dokumen (PDF/DOC/DOCX, maks. 10 MB)",
     fileRequired: true,
     resultLabel: "Hasil kemiripan (%)",
     fields: [
-      { key: "jenis_naskah", label: "Jenis naskah", type: "select", required: true, options: ["Proposal", "Skripsi", "Artikel Ilmiah", "Lainnya"] },
-      { key: "pembimbing", label: "Dosen pembimbing", type: "text", max: 200 },
-      { key: "catatan", label: "Catatan untuk petugas (opsional)", type: "textarea", max: 1000 },
+      { key: "nama_lengkap", label: "Nama lengkap", type: "text", required: true, max: 120 },
+      { key: "nim", label: "NIM", type: "text", required: true, max: 32 },
+      { key: "konsentrasi", label: "Konsentrasi", type: "text", required: true, max: 200 },
+      { key: "plagiasi_ke", label: "Plagiasi ke berapa", type: "number", required: true, max: 9 },
     ],
   },
   validasi_jurnal: {
@@ -84,4 +85,8 @@ export function toCsv(rows: Array<Record<string, string | number | null>>) {
     return /[";\n,]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return "\uFEFF" + [headers.map(esc).join(";"), ...rows.map((r) => headers.map((h) => esc(r[h] ?? "")).join(";"))].join("\n");
+}
+
+export function isPlagiarismAttempt(value: string) {
+  return /^[1-9][0-9]{0,8}$/.test(value);
 }
