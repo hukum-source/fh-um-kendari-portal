@@ -37,7 +37,7 @@ const letterSchema = z.object({
   body: z.string().max(20000),
   signer_name: z.string().trim().max(200),
   signer_title: z.string().trim().max(200),
-  document_url: z.string().trim().max(1000),
+  document_url: z.string().trim().max(1000).refine((value) => value === "" || /^https:\/\//i.test(value), "Tautan dokumen harus menggunakan HTTPS."),
   disposition_note: z.string().trim().max(5000),
   status: z.enum(["draft", "received", "processed", "dispositioned", "approved", "rejected", "completed", "issued", "revoked"]),
 });
