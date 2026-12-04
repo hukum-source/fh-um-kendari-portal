@@ -54,7 +54,6 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     const isContentAdmin = roleCanManageContent(state.role);
     const canManageAnnouncements = isContentAdmin || state.role === "tendik";
     const canManageCorrespondence = isContentAdmin || state.role === "tendik";
-  const canManagePartners = isContentAdmin || state.role === "tendik";
     const canManagePartners = isContentAdmin || state.role === "tendik";
     // Fetch in parallel so the dashboard loads faster and one slow request cannot hold up the rest.
     const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, partners] = await Promise.all([
