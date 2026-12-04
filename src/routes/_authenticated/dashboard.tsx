@@ -310,6 +310,10 @@ function DashboardPage() {
             <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
               Profil akademik dan data publikasi dikelola di ruang dosen. Informasi pribadi tetap dibatasi pada akun Anda. Buka menu Profil Saya untuk memperbarui data.
             </div>
+          ) : state.role === "tendik" ? (
+            <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
+              Profil tenaga kependidikan dan foto akun ditampilkan pada direktori Tendik. Perbarui informasi dan foto melalui menu Profil Akun.
+            </div>
           ) : state.role === "student" ? (
             <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
               Pengajuan layanan mahasiswa akan tampil di sini setelah modul layanan tersedia. Buka menu Profil Saya untuk memperbarui data.
