@@ -94,6 +94,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 function DashboardPage() {
   const { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters } = Route.useLoaderData();
+  const dashboardRouter = useRouter();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -125,6 +126,8 @@ function DashboardPage() {
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon; group: string }> = isContentAdmin
     ? [
         { key: "overview", label: "Beranda", icon: LayoutTemplate, group: "Utama" },
+        { key: "services", label: "Layanan Mahasiswa", icon: ClipboardList, group: "Akademik & Layanan" },
+        { key: "lecturers", label: "Dosen", icon: GraduationCap, group: "Akademik & Layanan" },
         { key: "files", label: "Penyimpanan Berkas", icon: FileText, group: "Akademik & Layanan" },
         { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone, group: "Komunikasi" },
         { key: "letters", label: "Persuratan Internal", icon: Mail, group: "Komunikasi" },
@@ -135,8 +138,6 @@ function DashboardPage() {
         { key: "banners", label: "Banner", icon: Image, group: "Konten Portal" },
         { key: "navigation", label: "Menu Navigasi", icon: LayoutList, group: "Konten Portal" },
         { key: "identity", label: "Identitas Portal", icon: Info, group: "Konten Portal" },
-        { key: "lecturers", label: "Dosen", icon: GraduationCap, group: "Akademik & Layanan" },
-        ...(services ? [{ key: "services" as const, label: "Layanan Mahasiswa", icon: ClipboardList, group: "Akademik & Layanan" }] : []),
         { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
         ...(isSuperAdmin && accounts ? [{ key: "accounts" as const, label: "Akun & Peran", icon: Users, group: "Akun" }] : []),
       ]
@@ -152,7 +153,7 @@ function DashboardPage() {
       ? [
           { key: "overview", label: "Ringkasan", icon: Info, group: "Utama" },
           { key: "files", label: "Penyimpanan Berkas", icon: FileText, group: "Akademik" },
-          ...(state.role === "student" && services ? [{ key: "services" as const, label: "Layanan Saya", icon: ClipboardList, group: "Akademik" }] : []),
+          ...(state.role === "student" ? [{ key: "services" as const, label: "Layanan Saya", icon: ClipboardList, group: "Akademik" }] : []),
           ...(state.role === "lecturer" && lecturerWorkspace ? [{ key: "lecturers" as const, label: "Profil Akademik", icon: GraduationCap, group: "Akademik" }] : []),
           { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
         ]
@@ -339,6 +340,12 @@ function DashboardPage() {
             announcements ? <AnnouncementsManager initialData={announcements} /> : <p role="status">Pengumuman belum dapat dimuat. Muat ulang halaman atau periksa migrasi database.</p>
           ) : active === "files" ? (
             <FileManager userId={state.userId} />
+          ) : active === "services" && !services ? (
+            <section className="space-y-4">
+              <h2 className="font-bold">{activeLabel}</h2>
+              <p role="alert">Daftar pengajuan belum dapat dimuat. Coba ambil ulang data layanan.</p>
+              <Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>Muat ulang layanan</Button>
+            </section>
           ) : active === "services" && services ? (
             isContentAdmin ? <AdminServices initialRequests={services.requests} /> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
           ) : active === "accounts" && isSuperAdmin && accounts ? (
@@ -387,3 +394,4 @@ function DashboardError({ reset }: ErrorComponentProps) {
     </div>
   );
 }
+
