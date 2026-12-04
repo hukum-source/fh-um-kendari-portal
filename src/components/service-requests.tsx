@@ -78,7 +78,7 @@ function printRequest(row: ServiceRequestRow) {
 /* ---------------- Mahasiswa ---------------- */
 
 export function StudentServices({ userId, initialRequests, publicService, profile }: { userId: string; initialRequests: ServiceRequestRow[]; publicService?: ServiceKey; profile?: { display_name: string | null; nim: string | null } | null }) {
-  const identity = (service: ServiceKey, details: Record<string, string> = {}) => service === "cek_plagiasi" ? { ...details, nama_lengkap: profile?.display_name || details.nama_lengkap || "", nim: profile?.nim || details.nim || "" } : details;
+  const identity = (service: ServiceKey, details: Record<string, string> = {}) => ["cek_plagiasi", "judul_skripsi"].includes(service) ? { ...details, nama_lengkap: profile?.display_name || details.nama_lengkap || "", nim: profile?.nim || details.nim || "" } : details;
   const [requests, setRequests] = useState(initialRequests);
   const [form, setForm] = useState<{ id?: string; service: ServiceKey; title: string; details: Record<string, string>; file_path: string | null } | null>(() => publicService ? { service: publicService, title: "", details: identity(publicService), file_path: null } : null);
   const [file, setFile] = useState<File | null>(null);
@@ -110,7 +110,7 @@ export function StudentServices({ userId, initialRequests, publicService, profil
         if (up.error) throw new Error("Berkas belum dapat diunggah.");
         filePath = uploaded;
       }
-      const title = form.service === "cek_plagiasi" ? `Cek Plagiasi ke-${form.details.plagiasi_ke} - ${form.details.nama_lengkap}` : form.title;
+      const title = form.service === "cek_plagiasi" ? `Cek Plagiasi ke-${form.details.plagiasi_ke} - ${form.details.nama_lengkap}` : form.service === "judul_skripsi" ? `Pendaftaran ${form.details.jenis_tugas_akhir} - ${form.details.nama_lengkap}: ${form.details.judul_1}` : form.title;
       await submit({ data: { ...(form.id ? { id: form.id } : {}), service: form.service, title, details: form.details, file_path: filePath } });
       if (uploaded && form.file_path) void supabase.storage.from("service-files").remove([form.file_path]);
       const now = new Date().toISOString();
@@ -181,7 +181,7 @@ export function StudentServices({ userId, initialRequests, publicService, profil
         const fields = form && config && (
             <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="space-y-4">
               {publicService ? <div><h3 className="text-lg font-bold">{form.id ? "Perbaiki pengajuan" : config.label}</h3><p className="text-sm text-muted-foreground">Isi data dengan benar. Kolom bertanda * wajib diisi.</p></div> : <DialogHeader><DialogTitle>{form.id ? "Perbaiki pengajuan" : config.label}</DialogTitle><DialogDescription>Isi data dengan benar. Kolom bertanda * wajib diisi.</DialogDescription></DialogHeader>}
-              {form.service !== "cek_plagiasi" && <div className="grid gap-1.5"><Label htmlFor="svc-title-input">{config.titleLabel} *</Label><Textarea id="svc-title-input" required maxLength={500} rows={2} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>}
+              {!["cek_plagiasi", "judul_skripsi"].includes(form.service) && <div className="grid gap-1.5"><Label htmlFor="svc-title-input">{config.titleLabel} *</Label><Textarea id="svc-title-input" required maxLength={500} rows={2} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>}
               {config.fields.map((f) => (
                 <div key={f.key} className="grid gap-1.5">
                   <Label htmlFor={`svc-${f.key}`}>{f.label}{f.required ? " *" : ""}</Label>
@@ -190,7 +190,7 @@ export function StudentServices({ userId, initialRequests, publicService, profil
                       <select id={`svc-${f.key}`} required={f.required} value={form.details[f.key] ?? ""} onChange={(e) => setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })} className="h-9 rounded-md border bg-background px-2 text-sm">
                         <option value="">Pilih…</option>{f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
                       </select>
-                    ) : <Input id={`svc-${f.key}`} required={f.required} type={f.type === "number" ? "number" : "text"} min={f.type === "number" ? 1 : undefined} max={f.type === "number" ? 999999999 : undefined} step={f.type === "number" ? 1 : undefined} readOnly={form.service === "cek_plagiasi" && ((f.key === "nama_lengkap" && Boolean(profile?.display_name)) || (f.key === "nim" && Boolean(profile?.nim)))} maxLength={f.max} value={form.details[f.key] ?? ""} onChange={(e) => setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })} />}
+                    ) : <Input id={`svc-${f.key}`} required={f.required} type={f.type === "number" ? "number" : "text"} min={f.type === "number" ? 1 : undefined} max={f.type === "number" ? 999999999 : undefined} step={f.type === "number" ? 1 : undefined} readOnly={["cek_plagiasi", "judul_skripsi"].includes(form.service) && ((f.key === "nama_lengkap" && Boolean(profile?.display_name)) || (f.key === "nim" && Boolean(profile?.nim)))} maxLength={f.max} value={form.details[f.key] ?? ""} onChange={(e) => setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })} />}
                 </div>
               ))}
               <div className="grid gap-1.5">
