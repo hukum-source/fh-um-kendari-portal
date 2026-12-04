@@ -150,7 +150,6 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
   const phoneVisible = Boolean(identity?.contact_phone) && identity?.contact_phone_visible !== false;
   const emailVisible = Boolean(identity?.contact_email) && identity?.contact_email_visible !== false;
   const ctaVisible = Boolean(identity?.cta_label && identity?.cta_url) && identity?.cta_visible !== false;
-  const hasTopBar = Boolean(phoneVisible || emailVisible || ctaVisible || socialLinks.length > 0);
 
   async function openContact(url: string) {
     if (url.startsWith("/") && !url.startsWith("//")) {
@@ -162,21 +161,22 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {hasTopBar && (
-        <div className="portal-gradient hidden text-primary-foreground sm:block">
-          <div className="flex flex-col gap-1 py-1 pl-6 pr-4 text-[11px] md:flex-row md:items-center md:justify-between lg:pl-[max(2rem,calc((100%_-_var(--container-portal,1200px))/2_+_2rem))]">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-              <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={campusMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" className="size-3.5" />{campusAddress}</a>
-              {phoneVisible && identity?.contact_phone && <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" className="size-3.5" />{identity.contact_phone}</a>}
-              {emailVisible && identity?.contact_email && <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={`mailto:${identity.contact_email}`}><Mail aria-hidden="true" className="size-3.5" />{identity.contact_email}</a>}
+      <div className="portal-gradient text-primary-foreground">
+        <div className="flex flex-col gap-1 py-1 pl-6 pr-4 text-[11px] md:flex-row md:items-center md:justify-between lg:pl-[max(2rem,calc((100%_-_var(--container-portal,1200px))/2_+_2rem))]">
+          <div className="hidden flex-wrap items-center gap-x-5 gap-y-1 sm:flex">
+            <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={campusMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" className="size-3.5" />{campusAddress}</a>
+            {phoneVisible && identity?.contact_phone && <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" className="size-3.5" />{identity.contact_phone}</a>}
+            {emailVisible && identity?.contact_email && <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={`mailto:${identity.contact_email}`}><Mail aria-hidden="true" className="size-3.5" />{identity.contact_email}</a>}
+          </div>
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+            <div className="mr-1 flex [&_[data-language-slot]]:flex sm:[&_button]:min-h-[22px]">
+              <LanguageSwitch />
             </div>
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
-              {socialLinks.map((social, socialIndex) => <a key={`${social.provider}-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-7 items-center justify-center rounded-full [&_svg]:size-4 text-primary-foreground/85 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground"><SocialMark provider={social.provider} /></a>)}
-              {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" className="ml-1 h-7 shrink-0 rounded-full bg-campus-gold px-4 text-xs font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
-            </div>
+            {socialLinks.map((social, socialIndex) => <a key={`${social.provider}-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-7 items-center justify-center rounded-full [&_svg]:size-4 text-primary-foreground/85 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground"><SocialMark provider={social.provider} /></a>)}
+            {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" className="ml-1 h-7 shrink-0 rounded-full bg-campus-gold px-4 text-xs font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
           </div>
         </div>
-      )}
+      </div>
 
       <header className="portal-header-shadow sticky top-0 z-40 bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-portal items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
@@ -188,10 +188,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             </span>
           </Link>
           <nav aria-label="Navigasi utama" className="hidden items-center gap-0.5 lg:flex">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}</nav>
-          <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
-            <LanguageSwitch />
-            <div className="hidden lg:block"><AccountActions /></div>
-          </div>
+          <div className="hidden shrink-0 lg:block"><AccountActions /></div>
           <div className="flex shrink-0 items-center lg:hidden">
             <Button size="icon" variant="outline" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
           </div>
