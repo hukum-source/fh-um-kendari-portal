@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeLink } from "@/lib/link-normalize";
-import { reviewTransitions, serviceConfig, serviceKeys, serviceStatuses, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
+import { isPlagiarismAttempt, reviewTransitions, serviceConfig, serviceKeys, serviceStatuses, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
 
 async function hasRole(supabase: SupabaseClient<Database>, userId: string, role: Database["public"]["Enums"]["app_role"]) {
   const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
@@ -62,7 +62,7 @@ export const listAllServiceRequests = createServerFn({ method: "GET" })
 const submitSchema = z.object({
   id: z.string().uuid().optional(),
   service: z.enum(serviceKeys),
-  title: z.string().trim().min(3, "Judul minimal 3 karakter.").max(500),
+  title: z.string().trim().max(500),
   details: z.record(z.string(), z.string().max(5000)),
   file_path: z.string().max(500).nullable(),
 });
@@ -74,26 +74,36 @@ export const submitServiceRequest = createServerFn({ method: "POST" })
     if (!(await hasRole(context.supabase, context.userId, "student"))) throw new Error("Layanan ini khusus akun mahasiswa.");
     const config = serviceConfig[data.service];
     const details: Record<string, string> = {};
+    const supplied = { ...data.details };
+    if (data.service === "cek_plagiasi") {
+      const { data: profile, error } = await context.supabase.from("profiles").select("display_name,nim").eq("user_id", context.userId).maybeSingle();
+      if (error) throw new Error("Profil mahasiswa belum dapat dimuat.");
+      supplied.nama_lengkap = profile?.display_name?.trim() || supplied.nama_lengkap || "";
+      supplied.nim = profile?.nim?.trim() || supplied.nim || "";
+      if (!isPlagiarismAttempt((supplied.plagiasi_ke ?? "").trim())) throw new Error("Plagiasi ke berapa harus berupa bilangan bulat positif.");
+    }
     for (const field of config.fields) {
-      let value = (data.details[field.key] ?? "").trim().slice(0, field.max ?? 300);
+      let value = (supplied[field.key] ?? "").trim().slice(0, field.max ?? 300);
       if (field.type === "url") value = normalizeLink(value) ?? "";
       if (field.type === "select" && value && !field.options?.includes(value)) throw new Error(`Pilihan ${field.label} tidak valid.`);
       if (field.required && !value) throw new Error(`${field.label} wajib diisi.`);
       details[field.key] = value;
     }
+    const title = data.service === "cek_plagiasi" ? `Cek Plagiasi ke-${details.plagiasi_ke} - ${details.nama_lengkap}` : data.title;
+    if (title.length < 3) throw new Error("Judul minimal 3 karakter.");
     if (data.file_path && (!data.file_path.startsWith(`${context.userId}/`) || data.file_path.includes(".."))) throw new Error("Berkas tidak valid.");
     if (config.fileRequired && !data.file_path) throw new Error(`${config.fileLabel} wajib diunggah.`);
 
     if (data.id) {
       const { data: updated, error } = await context.supabase.from("service_requests")
-        .update({ title: data.title, details, file_path: data.file_path, status: "submitted" })
-        .eq("id", data.id).eq("student_id", context.userId).eq("status", "revision").select("id").maybeSingle();
+        .update({ title, details, file_path: data.file_path, status: "submitted" })
+        .eq("id", data.id).eq("student_id", context.userId).eq("service", data.service).eq("status", "revision").select("id").maybeSingle();
       if (error || !updated) throw new Error("Pengajuan hanya bisa diubah saat berstatus Perlu Revisi.");
       await context.supabase.from("service_request_events").insert({ request_id: data.id, actor_id: context.userId, status: "submitted", note: "Revisi dikirim mahasiswa." });
       return { id: data.id };
     }
     const { data: created, error } = await context.supabase.from("service_requests")
-      .insert({ service: data.service, student_id: context.userId, title: data.title, details, file_path: data.file_path })
+      .insert({ service: data.service, student_id: context.userId, title, details, file_path: data.file_path })
       .select("id").single();
     if (error || !created) throw new Error("Pengajuan belum dapat dikirim.");
     await context.supabase.from("service_request_events").insert({ request_id: created.id, actor_id: context.userId, status: "submitted", note: "Pengajuan dibuat." });

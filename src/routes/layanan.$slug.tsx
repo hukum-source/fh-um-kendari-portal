@@ -104,7 +104,7 @@ function PublicServiceAccess({ slug, serviceKey }: { slug: string; serviceKey: S
 function StudentAccess({ userId, serviceKey }: { userId: string; serviceKey: ServiceKey }) {
   const getState = useServerFn(getDashboardState);
   const getRequests = useServerFn(listMyServiceRequests);
-  const [state, setState] = useState<{ kind: "loading" | "denied" | "error" } | { kind: "ready"; requests: ServiceRequestRow[] } >({ kind: "loading" });
+  const [state, setState] = useState<{ kind: "loading" | "denied" | "error" } | { kind: "ready"; requests: ServiceRequestRow[]; profile: { display_name: string | null; nim: string | null } | null } >({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
@@ -114,12 +114,12 @@ function StudentAccess({ userId, serviceKey }: { userId: string; serviceKey: Ser
         if (!active) return;
         if (account.role !== "student" || account.userId !== userId) { setState({ kind: "denied" }); return; }
         const result = await getRequests();
-        if (active) setState({ kind: "ready", requests: result.requests });
+        if (active) setState({ kind: "ready", requests: result.requests, profile: account.profile });
       } catch { if (active) setState({ kind: "error" }); }
     })();
     return () => { active = false; };
   }, [userId, getState, getRequests, attempt]);
   return <div className="mt-8">
-    {state.kind === "loading" ? <p role="status">Memuat layanan…</p> : state.kind === "denied" ? <p>Layanan pengajuan hanya tersedia untuk akun mahasiswa.</p> : state.kind === "error" ? <div role="alert"><p>Layanan belum dapat dimuat.</p><Button onClick={() => { setState({ kind: "loading" }); setAttempt((n) => n + 1); }}>Coba lagi</Button></div> : state.kind === "ready" ? <StudentServices userId={userId} initialRequests={state.requests} publicService={serviceKey} /> : null}
+    {state.kind === "loading" ? <p role="status">Memuat layanan…</p> : state.kind === "denied" ? <p>Layanan pengajuan hanya tersedia untuk akun mahasiswa.</p> : state.kind === "error" ? <div role="alert"><p>Layanan belum dapat dimuat.</p><Button onClick={() => { setState({ kind: "loading" }); setAttempt((n) => n + 1); }}>Coba lagi</Button></div> : state.kind === "ready" ? <StudentServices userId={userId} initialRequests={state.requests} publicService={serviceKey} profile={state.profile} /> : null}
   </div>;
 }

@@ -77,9 +77,10 @@ function printRequest(row: ServiceRequestRow) {
 
 /* ---------------- Mahasiswa ---------------- */
 
-export function StudentServices({ userId, initialRequests, publicService }: { userId: string; initialRequests: ServiceRequestRow[]; publicService?: ServiceKey }) {
+export function StudentServices({ userId, initialRequests, publicService, profile }: { userId: string; initialRequests: ServiceRequestRow[]; publicService?: ServiceKey; profile?: { display_name: string | null; nim: string | null } | null }) {
+  const identity = (service: ServiceKey, details: Record<string, string> = {}) => service === "cek_plagiasi" ? { ...details, nama_lengkap: profile?.display_name || details.nama_lengkap || "", nim: profile?.nim || details.nim || "" } : details;
   const [requests, setRequests] = useState(initialRequests);
-  const [form, setForm] = useState<{ id?: string; service: ServiceKey; title: string; details: Record<string, string>; file_path: string | null } | null>(() => publicService ? { service: publicService, title: "", details: {}, file_path: null } : null);
+  const [form, setForm] = useState<{ id?: string; service: ServiceKey; title: string; details: Record<string, string>; file_path: string | null } | null>(() => publicService ? { service: publicService, title: "", details: identity(publicService), file_path: null } : null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +92,7 @@ export function StudentServices({ userId, initialRequests, publicService }: { us
 
   function start(service: ServiceKey, row?: ServiceRequestRow) {
     setError(null); setFile(null);
-    setForm(row ? { id: row.id, service: row.service, title: row.title, details: { ...row.details }, file_path: row.file_path } : { service, title: "", details: {}, file_path: null });
+    setForm(row ? { id: row.id, service: row.service, title: row.title, details: identity(service, row.details), file_path: row.file_path } : { service, title: "", details: identity(service), file_path: null });
   }
 
   async function send() {
@@ -109,15 +110,16 @@ export function StudentServices({ userId, initialRequests, publicService }: { us
         if (up.error) throw new Error("Berkas belum dapat diunggah.");
         filePath = uploaded;
       }
-      await submit({ data: { ...(form.id ? { id: form.id } : {}), service: form.service, title: form.title, details: form.details, file_path: filePath } });
+      const title = form.service === "cek_plagiasi" ? `Cek Plagiasi ke-${form.details.plagiasi_ke} - ${form.details.nama_lengkap}` : form.title;
+      await submit({ data: { ...(form.id ? { id: form.id } : {}), service: form.service, title, details: form.details, file_path: filePath } });
       if (uploaded && form.file_path) void supabase.storage.from("service-files").remove([form.file_path]);
       const now = new Date().toISOString();
       setRequests((current) => form.id
-        ? current.map((r) => r.id === form.id ? { ...r, title: form.title, details: form.details, file_path: filePath, status: "submitted", updated_at: now, events: [...r.events, { id: now, status: "submitted", note: "Revisi dikirim mahasiswa.", created_at: now }] } : r)
+        ? current.map((r) => r.id === form.id ? { ...r, title, details: form.details, file_path: filePath, status: "submitted", updated_at: now, events: [...r.events, { id: now, status: "submitted", note: "Revisi dikirim mahasiswa.", created_at: now }] } : r)
         : current);
       setMessage(form.id ? "Revisi terkirim." : "Pengajuan terkirim.");
       setFile(null);
-      setForm(publicService ? { service: publicService, title: "", details: {}, file_path: null } : null);
+      setForm(publicService ? { service: publicService, title: "", details: identity(publicService), file_path: null } : null);
       try { setRequests((await refresh()).requests); } catch { setMessage("Pengajuan terkirim. Muat ulang halaman untuk memperbarui riwayat."); }
     } catch (e) {
       if (uploaded) void supabase.storage.from("service-files").remove([uploaded]);
@@ -179,7 +181,7 @@ export function StudentServices({ userId, initialRequests, publicService }: { us
         const fields = form && config && (
             <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="space-y-4">
               {publicService ? <div><h3 className="text-lg font-bold">{form.id ? "Perbaiki pengajuan" : config.label}</h3><p className="text-sm text-muted-foreground">Isi data dengan benar. Kolom bertanda * wajib diisi.</p></div> : <DialogHeader><DialogTitle>{form.id ? "Perbaiki pengajuan" : config.label}</DialogTitle><DialogDescription>Isi data dengan benar. Kolom bertanda * wajib diisi.</DialogDescription></DialogHeader>}
-              <div className="grid gap-1.5"><Label htmlFor="svc-title-input">{config.titleLabel} *</Label><Textarea id="svc-title-input" required maxLength={500} rows={2} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
+              {form.service !== "cek_plagiasi" && <div className="grid gap-1.5"><Label htmlFor="svc-title-input">{config.titleLabel} *</Label><Textarea id="svc-title-input" required maxLength={500} rows={2} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>}
               {config.fields.map((f) => (
                 <div key={f.key} className="grid gap-1.5">
                   <Label htmlFor={`svc-${f.key}`}>{f.label}{f.required ? " *" : ""}</Label>
@@ -188,17 +190,17 @@ export function StudentServices({ userId, initialRequests, publicService }: { us
                       <select id={`svc-${f.key}`} required={f.required} value={form.details[f.key] ?? ""} onChange={(e) => setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })} className="h-9 rounded-md border bg-background px-2 text-sm">
                         <option value="">Pilih…</option>{f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
                       </select>
-                    ) : <Input id={`svc-${f.key}`} required={f.required} maxLength={f.max} value={form.details[f.key] ?? ""} onChange={(e) => setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })} />}
+                    ) : <Input id={`svc-${f.key}`} required={f.required} type={f.type === "number" ? "number" : "text"} min={f.type === "number" ? 1 : undefined} max={f.type === "number" ? 999999999 : undefined} step={f.type === "number" ? 1 : undefined} readOnly={form.service === "cek_plagiasi" && ((f.key === "nama_lengkap" && Boolean(profile?.display_name)) || (f.key === "nim" && Boolean(profile?.nim)))} maxLength={f.max} value={form.details[f.key] ?? ""} onChange={(e) => setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })} />}
                 </div>
               ))}
               <div className="grid gap-1.5">
                 <Label htmlFor="svc-file">{config.fileLabel}{config.fileRequired ? " *" : ""}</Label>
-                <Input id="svc-file" type="file" accept=".pdf,.doc,.docx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                <Input id="svc-file" type="file" required={config.fileRequired && !form.file_path} accept=".pdf,.doc,.docx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
                 {form.file_path && !file && <p className="text-xs text-muted-foreground">Berkas sebelumnya tetap dipakai bila tidak memilih berkas baru.</p>}
               </div>
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               <DialogFooter>
-                <Button type="button" variant="outline" disabled={busy} onClick={() => { setFile(null); setError(null); setForm(publicService ? { service: publicService, title: "", details: {}, file_path: null } : null); }}>{publicService ? "Reset" : "Batal"}</Button>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => { setFile(null); setError(null); setForm(publicService ? { service: publicService, title: "", details: identity(publicService), file_path: null } : null); }}>{publicService ? "Reset" : "Batal"}</Button>
                 <Button type="submit" disabled={busy} className="portal-gradient">{busy ? <LoaderCircle className="animate-spin" /> : <Send />} Kirim</Button>
               </DialogFooter>
             </form>
