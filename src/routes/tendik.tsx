@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { BriefcaseBusiness, UserRound } from "lucide-react";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublicTendik } from "@/lib/tendik-public.functions";
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/tendik")({
 
 function TendikDirectoryPage() {
   const { portal, tendik, error } = Route.useLoaderData();
+  const pager = usePagination(tendik, 12);
   return (
     <PortalShell portal={portal}>
       <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -36,7 +38,7 @@ function TendikDirectoryPage() {
           </div>
         )}
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {tendik.map((person) => (
+          {pager.pageItems.map((person) => (
             <article key={person.user_id} className="portal-card flex items-start gap-4 bg-card p-5">
               {person.photo_url
                 ? <img src={person.photo_url} alt={`Foto ${person.full_name}`} className="size-20 shrink-0 rounded-sm object-cover" />
@@ -49,6 +51,7 @@ function TendikDirectoryPage() {
             </article>
           ))}
         </div>
+        <PaginationBar {...pager} onPage={(page) => { pager.setPage(page); window.scrollTo({ top: 0, behavior: "smooth" }); }} label="tenaga kependidikan" />
       </main>
     </PortalShell>
   );
