@@ -22,8 +22,8 @@ export const serviceConfig: Record<ServiceKey, {
     fields: [
       { key: "nama_lengkap", label: "Nama lengkap", type: "text", required: true, max: 120 },
       { key: "nim", label: "NIM", type: "text", required: true, max: 32 },
-      { key: "program_studi", label: "Program studi", type: "text", required: true, max: 160 },
-      { key: "konsentrasi", label: "Konsentrasi", type: "text", required: true, max: 200 },
+      { key: "program_studi", label: "Program studi", type: "select", required: true, options: ["Magister Hukum", "Magister Kenotariatan", "Ilmu Hukum"] },
+      { key: "konsentrasi", label: "Konsentrasi", type: "select", required: true, options: ["Pidana", "Perdata", "HTN"] },
       { key: "jenis_tugas_akhir", label: "Jenis tugas akhir", type: "select", required: true, options: ["Skripsi/Tesis", "Jurnal Legal", "Memorandum"] },
       { key: "judul_1", label: "Judul 1", type: "textarea", required: true, max: 500 },
       { key: "judul_2", label: "Judul 2", type: "textarea", required: true, max: 500 },
