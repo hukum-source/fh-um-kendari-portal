@@ -162,6 +162,13 @@
       "when": 1796493000000,
       "tag": "0022_internal_correspondence",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796494000000,
+      "tag": "0023_partner_management",
+      "breakpoints": true
     }
   ]
 }

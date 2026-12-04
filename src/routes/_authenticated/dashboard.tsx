@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { UserRound as UserRoundIcon } from "lucide-react";
 import {
   CalendarDays,
+  Building2,
   ClipboardList,
   FileText,
   Globe,
@@ -36,6 +37,8 @@ import { AnnouncementsManager } from "@/components/announcements-manager";
 import { listAnnouncements } from "@/lib/announcements.functions";
 import { LettersManager } from "@/components/letters-manager";
 import { listLetters } from "@/lib/letters.functions";
+import { PartnersManager } from "@/components/partners-manager";
+import { listPartners } from "@/lib/partners.functions";
 import { getLecturerWorkspace } from "@/lib/lecturer.functions";
 import { getCmsWorkspace } from "@/lib/cms.functions";
 import { listPortalAccounts } from "@/lib/accounts.functions";
@@ -51,8 +54,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     const isContentAdmin = roleCanManageContent(state.role);
     const canManageAnnouncements = isContentAdmin || state.role === "tendik";
     const canManageCorrespondence = isContentAdmin || state.role === "tendik";
+    const canManagePartners = isContentAdmin || state.role === "tendik";
     // Fetch in parallel so the dashboard loads faster and one slow request cannot hold up the rest.
-    const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters] = await Promise.all([
+    const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, partners] = await Promise.all([
       isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
       roleCanManageAccounts(state.role) ? listPortalAccounts().catch(() => null) : Promise.resolve(null),
       isContentAdmin || state.role === "lecturer" ? getLecturerWorkspace() : Promise.resolve(null),
@@ -60,8 +64,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       isContentAdmin ? getPortalOverviewStats() : Promise.resolve(null),
       canManageAnnouncements ? listAnnouncements().catch(() => null) : Promise.resolve(null),
       canManageCorrespondence ? listLetters().catch(() => null) : Promise.resolve(null),
+      canManagePartners ? listPartners().catch(() => null) : Promise.resolve(null),
     ]);
-    return { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters };
+    return { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, partners };
   },
   errorComponent: DashboardError,
   head: ({ loaderData }) => {
@@ -92,7 +97,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function DashboardPage() {
-  const { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters } = Route.useLoaderData();
+  const { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, partners } = Route.useLoaderData();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -119,13 +124,15 @@ function DashboardPage() {
   const isContentAdmin = roleCanManageContent(state.role);
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
+  const canManagePartners = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters";
+  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "partners";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon }> = isContentAdmin
     ? [
         { key: "overview", label: "Beranda", icon: LayoutTemplate },
         { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone },
         { key: "letters", label: "Persuratan Internal", icon: Mail },
+        { key: "partners", label: "Manajemen Mitra", icon: Building2 },
         { key: "home", label: "Pengelolaan Portal", icon: Globe },
         { key: "pages", label: "Laman", icon: FileText },
         { key: "news", label: "Berita", icon: Newspaper },
@@ -143,6 +150,7 @@ function DashboardPage() {
           { key: "overview", label: "Ringkasan", icon: Info },
           { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone },
           { key: "letters", label: "Persuratan Internal", icon: Mail },
+          { key: "partners", label: "Manajemen Mitra", icon: Building2 },
           { key: "profile", label: "Profil Akun", icon: UserRound },
         ]
       : state.role
@@ -321,6 +329,8 @@ function DashboardPage() {
             )
           ) : isContentAdmin && active === "overview" ? (
             overviewStats ? <PortalOverview stats={overviewStats} /> : <p role="status">Statistik portal belum dapat dimuat. Silakan muat ulang halaman.</p>
+          ) : active === "partners" && canManagePartners ? (
+            partners ? <PartnersManager initialData={partners} /> : <p role="status">Data mitra belum dapat dimuat. Periksa migration database 0023.</p>
           ) : active === "letters" && canManageCorrespondence ? (
             letters ? <LettersManager initialData={letters} /> : <p role="status">Data persuratan belum dapat dimuat. Periksa migration database 0022.</p>
           ) : active === "announcements" && canManageAnnouncements ? (
