@@ -3,7 +3,7 @@ import { ArrowLeft, Download, File, Folder, FolderPlus, Pencil, Search, Trash2, 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ActionMenu } from "@/components/action-menu";
-import { confirmAction } from "@/components/confirm-dialog";
+import { confirmAction, promptInput } from "@/components/confirm-dialog";
 import { supabase } from "@/integrations/supabase/client";
 
 type Entry = { name: string; id: string | null; metadata?: { size?: number } | null };
@@ -36,10 +36,23 @@ export function FileManager({ userId }: { userId: string }) {
   useEffect(() => { void refresh(); }, [refresh]);
 
   async function createFolder() {
-    const name = safeName(window.prompt("Nama folder baru:") ?? "");
-    if (!name) return;
-    const { error } = await supabase.storage.from(bucket).upload(join(current, name, marker), new Blob(["folder"]), { contentType: "text/plain" });
-    setNotice(error ? "Folder belum dapat dibuat." : "Folder dibuat.");
+    const input = await promptInput("Buat folder baru", {
+      description: "Masukkan nama folder yang ingin dibuat pada lokasi saat ini.",
+      placeholder: "Contoh: Dokumen Akademik",
+    });
+    if (input === null) return;
+    const name = safeName(input);
+    if (!name) {
+      setNotice("Nama folder tidak boleh kosong.");
+      return;
+    }
+    if (folders.some((folder) => folder.name.toLowerCase() === name.toLowerCase())) {
+      setNotice("Folder dengan nama tersebut sudah ada di lokasi ini.");
+      return;
+    }
+    setBusy(true);
+    const { error } = await supabase.storage.from(bucket).upload(join(current, name, marker), new Blob(["folder"]), { contentType: "text/plain", upsert: false });
+    setNotice(error ? "Folder belum dapat dibuat. Periksa nama folder atau izin penyimpanan." : `Folder "${name}" berhasil dibuat.`);
     await refresh();
   }
 
