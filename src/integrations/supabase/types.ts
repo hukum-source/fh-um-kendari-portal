@@ -509,6 +509,58 @@ export type Database = {
         }
         Relationships: []
       }
+      opinion_posts: {
+        Row: {
+          author_name: string
+          author_role: string
+          body: string
+          cover_image_url: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          published_at: string | null
+          slug: string
+          status: string
+          summary: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          author_name: string
+          author_role?: string
+          body?: string
+          cover_image_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          published_at?: string | null
+          slug: string
+          status?: string
+          summary?: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          author_name?: string
+          author_role?: string
+          body?: string
+          cover_image_url?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          published_at?: string | null
+          slug?: string
+          status?: string
+          summary?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       portal_settings: {
         Row: {
           is_public: boolean

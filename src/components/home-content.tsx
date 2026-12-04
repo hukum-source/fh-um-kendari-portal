@@ -1,66 +1,86 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
-  BookOpen,
+  BookOpenCheck,
+  BriefcaseBusiness,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
   FileCheck2,
+  FileText,
   FolderOpen,
+  GraduationCap,
+  Handshake,
+  Library,
   MapPin,
+  Newspaper,
+  Play,
+  Quote,
   Scale,
+  ScrollText,
+  UserRound,
+  Users,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { formatWitaDate, formatWitaDateTime } from "@/lib/portal-dates";
-import { toYoutubeEmbedUrl, type HomeSection } from "@/lib/home-content";
+import { toYoutubeThumbnailUrl, type HomeSection } from "@/lib/home-content";
 import type { getPublicHomeContent } from "@/lib/public-content.functions";
 
 type HomeContentData = Awaited<ReturnType<typeof getPublicHomeContent>>;
 type HomeItem = HomeContentData["home"][HomeSection][number];
 type Banner = HomeContentData["banners"][number];
+type Opinion = HomeContentData["opinions"][number];
 
-const services = [
-  { label: "Pengajuan Judul Skripsi", icon: BookOpen },
-  { label: "Pengajuan Cek Plagiasi", icon: FileCheck2 },
-  { label: "Validasi Jurnal", icon: Scale },
+const services: Array<{ slug: string; label: string; description: string; icon: LucideIcon }> = [
+  { slug: "cek-plagiasi", label: "Cek Plagiasi", description: "Pengecekan plagiasi Fakultas Hukum.", icon: FileCheck2 },
+  { slug: "judul-skripsi", label: "Pendaftaran Judul Tugas Akhir", description: "Pengajuan dan pendaftaran judul tugas akhir atau skripsi.", icon: BookOpenCheck },
+  { slug: "validasi-jurnal", label: "Validasi Jurnal", description: "Validasi dan verifikasi publikasi jurnal ilmiah.", icon: FileText },
+  { slug: "pendaftaran-ujian", label: "Pendaftaran Ujian", description: "Pendaftaran ujian akhir bagi mahasiswa.", icon: GraduationCap },
 ];
 
-function EmptyState({ children }: { children: string }) {
+const statisticIcons = [GraduationCap, Users, BriefcaseBusiness, Handshake];
+
+function EmptyState({ children, dark = false }: { children: string; dark?: boolean }) {
   return (
-    <div className="flex min-h-24 items-center gap-3 border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
+    <div className={`flex min-h-24 items-center gap-3 rounded-xl border border-dashed px-5 py-5 text-sm ${dark ? "border-campus-dark-foreground/20 text-campus-dark-foreground/65" : "border-primary/25 bg-muted/40 text-muted-foreground"}`}>
       <FolderOpen aria-hidden="true" className="size-5 shrink-0 text-primary" />
       <p>{children}</p>
     </div>
   );
 }
 
-function SectionHeading({ eyebrow, title, id }: { eyebrow: string; title: string; id: string }) {
+function SectionHeading({ title, subtitle, align = "left", dark = false, action }: { title: string; subtitle?: string | undefined; align?: "left" | "center"; dark?: boolean; action?: ReactNode }) {
   return (
-    <div className="mb-6">
-      <p className="text-xs font-bold uppercase text-primary">{eyebrow}</p>
-      <h2 id={id} className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">{title}</h2>
+    <div className={`mb-8 flex gap-5 ${align === "center" ? "flex-col items-center text-center" : "flex-col sm:flex-row sm:items-end sm:justify-between"}`}>
+      <div className={align === "center" ? "flex flex-col items-center" : ""}>
+        <div className="mb-4 h-1 w-12 rounded-full bg-campus-red" />
+        <h2 className={`text-2xl font-extrabold tracking-tight sm:text-3xl ${dark ? "text-campus-dark-foreground" : "text-foreground"}`}>{title}</h2>
+        {subtitle && <p className={`mt-2 text-sm ${dark ? "text-campus-dark-foreground/60" : "text-muted-foreground"}`}>{subtitle}</p>}
+      </div>
+      {action}
     </div>
   );
 }
 
-function Section({ id, eyebrow, title, muted = false, children }: { id: string; eyebrow: string; title: string; muted?: boolean; children: ReactNode }) {
+function Section({ id, title, subtitle, muted = false, dark = false, center = false, action, children }: { id: string; title: string; subtitle?: string; muted?: boolean; dark?: boolean; center?: boolean; action?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-labelledby={`${id}-title`} className={`border-b ${muted ? "bg-muted/30" : ""}`}>
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <SectionHeading id={`${id}-title`} eyebrow={eyebrow} title={title} />
+    <section id={id} aria-labelledby={`${id}-title`} className={`${dark ? "campus-dark-section bg-campus-dark" : muted ? "bg-muted/35" : "bg-background"}`}>
+      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+        <div id={`${id}-title`} className="contents"><SectionHeading title={title} subtitle={subtitle} align={center ? "center" : "left"} dark={dark} action={action} /></div>
         {children}
       </div>
     </section>
   );
 }
 
-function ContentLink({ item, children }: { item: Pick<HomeItem, "link_url">; children: ReactNode }) {
+function ContentLink({ item, children, className }: { item: Pick<HomeItem, "link_url">; children: ReactNode; className?: string }) {
   if (!item.link_url) return <>{children}</>;
   const external = !item.link_url.startsWith("/");
-  return <a href={item.link_url} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined}>{children}</a>;
+  return <a className={className} href={item.link_url} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined}>{children}</a>;
 }
 
 function HeroSlider({ items }: { items: HomeItem[] }) {
@@ -74,43 +94,101 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
 
   if (!current) {
     return (
-      <section className="border-b bg-background">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
-          <p className="text-sm font-bold uppercase text-primary">Portal Fakultas Hukum</p>
-          <h1 className="mt-4 max-w-4xl text-4xl font-bold leading-tight text-foreground sm:text-5xl">Fakultas Hukum<span className="block text-primary">Universitas Muhammadiyah Kendari</span></h1>
-          <p className="mt-5 max-w-2xl leading-7 text-muted-foreground">Informasi fakultas, program studi, agenda, dan layanan mahasiswa.</p>
-          <Button asChild className="portal-gradient mt-7 text-primary-foreground"><Link to="/auth">Masuk ke portal</Link></Button>
+      <section className="portal-gradient text-primary-foreground">
+        <div className="mx-auto flex min-h-[34rem] max-w-7xl flex-col justify-center px-4 py-20 sm:px-6 lg:px-8">
+          <p className="text-sm font-bold uppercase tracking-widest">Portal Fakultas Hukum</p>
+          <h1 className="mt-4 max-w-4xl text-4xl font-extrabold leading-tight sm:text-6xl">Fakultas Hukum<span className="block">Universitas Muhammadiyah Kendari</span></h1>
+          <p className="mt-5 max-w-2xl leading-7 text-primary-foreground/75">Informasi fakultas, program studi, agenda, dan layanan mahasiswa.</p>
         </div>
       </section>
     );
   }
 
   return (
-    <section aria-roledescription="carousel" aria-label="Sorotan fakultas" className="relative min-h-[30rem] overflow-hidden border-b bg-foreground text-primary-foreground">
-      {current.media_url && <img src={current.media_url} alt="" className="absolute inset-0 size-full object-cover opacity-40" />}
-      <div className="absolute inset-0 bg-gradient-to-r from-maroon via-maroon/85 to-campus-red/30" />
-      <div className="relative mx-auto flex min-h-[30rem] max-w-7xl flex-col justify-center px-4 py-16 sm:px-6 lg:px-8">
-        <div className="max-w-3xl">
-          {current.subtitle && <p className="text-sm font-bold uppercase">{current.subtitle}</p>}
-          <h1 className="mt-3 text-4xl font-bold leading-tight sm:text-5xl">{current.title}</h1>
-          {current.body && <p className="mt-5 max-w-2xl whitespace-pre-wrap leading-7">{current.body}</p>}
-          {current.link_url && (
-            <Button asChild variant="secondary" className="mt-7">
-              <ContentLink item={current}>{current.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink>
-            </Button>
-          )}
+    <section aria-roledescription="carousel" aria-label="Sorotan fakultas" className="relative min-h-[38rem] overflow-hidden bg-campus-dark text-campus-dark-foreground sm:min-h-[43rem]">
+      {current.media_url && <img key={current.id} src={current.media_url} alt="" className="hero-image absolute inset-0 size-full object-cover" />}
+      <div className="absolute inset-0 bg-gradient-to-r from-campus-dark via-campus-dark/80 to-campus-dark/20" />
+      <div className="absolute inset-0 bg-gradient-to-t from-campus-dark/60 via-transparent to-transparent" />
+      <div className="relative mx-auto flex min-h-[38rem] max-w-7xl flex-col justify-center px-4 pb-32 pt-16 sm:min-h-[43rem] sm:px-6 sm:pb-36 lg:px-8">
+        <div className="max-w-3xl portal-reveal" key={`content-${current.id}`}>
+          <div className="mb-6 h-1 w-16 bg-campus-red" />
+          {current.subtitle && <p className="text-xs font-bold uppercase tracking-[0.18em] text-campus-dark-foreground/70">{current.subtitle}</p>}
+          <h1 className="mt-4 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">{current.title}</h1>
+          {current.body && <p className="mt-6 line-clamp-5 max-w-2xl whitespace-pre-wrap text-sm leading-7 text-campus-dark-foreground/70 sm:text-base">{current.body}</p>}
+          {current.link_url && <Button asChild variant="secondary" className="mt-7 rounded-lg"><ContentLink item={current}>{current.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}
         </div>
         {items.length > 1 && (
-          <div className="mt-10 flex items-center gap-2">
-            <Button type="button" size="icon" variant="secondary" aria-label="Slide sebelumnya" onClick={() => setActive((active - 1 + items.length) % items.length)}><ChevronLeft aria-hidden="true" /></Button>
+          <div className="absolute bottom-32 left-4 right-4 flex items-center justify-between sm:left-6 sm:right-6 lg:left-8 lg:right-8">
             <div className="flex gap-2" aria-label="Pilih slide">
-              {items.map((item, index) => <button key={item.id} type="button" aria-label={`Tampilkan slide ${index + 1}`} aria-current={index === active} onClick={() => setActive(index)} className={`h-2 rounded-full transition-all ${index === active ? "w-8 bg-primary-foreground" : "w-2 bg-primary-foreground/50"}`} />)}
+              {items.map((item, index) => <button key={item.id} type="button" aria-label={`Tampilkan slide ${index + 1}`} aria-current={index === active} onClick={() => setActive(index)} className={`h-1.5 rounded-full transition-all ${index === active ? "w-10 bg-campus-red" : "w-5 bg-campus-dark-foreground/35"}`} />)}
             </div>
-            <Button type="button" size="icon" variant="secondary" aria-label="Slide berikutnya" onClick={() => setActive((active + 1) % items.length)}><ChevronRight aria-hidden="true" /></Button>
+            <div className="flex gap-2">
+              <Button type="button" size="icon" variant="secondary" aria-label="Slide sebelumnya" onClick={() => setActive((active - 1 + items.length) % items.length)}><ChevronLeft aria-hidden="true" /></Button>
+              <Button type="button" size="icon" variant="secondary" aria-label="Slide berikutnya" onClick={() => setActive((active + 1) % items.length)}><ChevronRight aria-hidden="true" /></Button>
+            </div>
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+function Statistics({ items }: { items: HomeItem[] }) {
+  if (items.length === 0) return <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"><EmptyState>Data statistik resmi belum tersedia.</EmptyState></div>;
+  return (
+    <section aria-label="Statistik fakultas" className="relative z-10 mx-auto -mt-20 max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
+        {items.map((item, index) => {
+          const Icon = statisticIcons[index % statisticIcons.length] ?? GraduationCap;
+          return (
+            <article key={item.id} className="statistic-card bg-card px-3 py-6 text-center sm:px-5 sm:py-7">
+              <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-soft-red text-primary"><Icon aria-hidden="true" className="size-5" /></span>
+              <p className="mt-4 text-2xl font-extrabold text-foreground sm:text-3xl">{item.value}</p>
+              <h2 className="mt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground sm:text-xs">{item.title}</h2>
+              {item.subtitle && <p className="mt-2 text-[10px] leading-4 text-muted-foreground sm:text-xs">{item.subtitle}</p>}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function quickAccessIcon(title: string): LucideIcon {
+  const value = title.toLowerCase();
+  if (value.includes("perpus") || value.includes("repository")) return Library;
+  if (value.includes("jurnal")) return ScrollText;
+  if (value.includes("tracer") || value.includes("simak")) return Users;
+  if (value.includes("admisi")) return BriefcaseBusiness;
+  return GraduationCap;
+}
+
+function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
+  const track = useRef<HTMLDivElement>(null);
+  const move = (direction: number) => track.current?.scrollBy({ left: direction * Math.min(track.current.clientWidth * 0.85, 640), behavior: "smooth" });
+  if (items.length === 0) return <EmptyState>Tautan akses cepat belum diatur.</EmptyState>;
+  return (
+    <div className="relative">
+      <div ref={track} className="quick-access-track flex snap-x snap-mandatory gap-4 overflow-x-auto pb-5 pt-3">
+        {items.map((item) => {
+          const Icon = quickAccessIcon(item.title);
+          return (
+            <ContentLink key={item.id} item={item} className="quick-access-link group basis-[85%] flex-none snap-start sm:basis-[46%] lg:basis-[23.5%]">
+              <article className="quick-access-card relative flex h-full min-h-56 flex-col items-center overflow-hidden rounded-2xl border bg-card px-5 py-7 text-center shadow-sm transition-all group-hover:-translate-y-1 group-hover:border-primary/30 group-hover:shadow-xl">
+                <span className="portal-gradient flex size-14 items-center justify-center rounded-2xl text-primary-foreground shadow-lg"><Icon aria-hidden="true" className="size-6" /></span>
+                <h3 className="mt-5 text-sm font-bold text-foreground">{item.title}</h3>
+                <p className="mt-2 line-clamp-3 flex-1 text-xs leading-5 text-muted-foreground">{item.subtitle || item.body || "Portal layanan dan sistem informasi fakultas."}</p>
+                <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-primary">{item.link_url ? "Kunjungi" : "Tautan belum diatur"}<ArrowRight aria-hidden="true" className="size-3.5" /></span>
+              </article>
+            </ContentLink>
+          );
+        })}
+      </div>
+      {items.length > 1 && <div className="mt-2 flex justify-center gap-2">
+        <Button type="button" size="icon" variant="outline" className="rounded-full" aria-label="Geser akses cepat ke kiri" onClick={() => move(-1)}><ChevronLeft aria-hidden="true" /></Button>
+        <Button type="button" size="icon" variant="outline" className="rounded-full" aria-label="Geser akses cepat ke kanan" onClick={() => move(1)}><ChevronRight aria-hidden="true" /></Button>
+      </div>}
+    </div>
   );
 }
 
@@ -126,12 +204,26 @@ function PopupBanner({ banner }: { banner: Banner }) {
     setDismissed(true);
   };
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-foreground/70 p-4" role="dialog" aria-modal="true" aria-label={banner.title}>
-      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto portal-card bg-card p-2 shadow-xl">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-campus-dark/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={banner.title}>
+      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-card p-2 shadow-2xl">
         <Button type="button" size="icon" variant="secondary" className="absolute right-3 top-3 z-10" aria-label="Tutup banner" onClick={close}><X aria-hidden="true" /></Button>
-        <ContentLink item={banner}><img src={banner.image_url} alt={banner.title} className="max-h-[80vh] w-full object-contain" /></ContentLink>
+        <ContentLink item={banner}><img src={banner.image_url} alt={banner.title} className="max-h-[80vh] w-full rounded-xl object-contain" /></ContentLink>
       </div>
     </div>
+  );
+}
+
+function OpinionCard({ item }: { item: Opinion }) {
+  return (
+    <article className="portal-card flex h-full flex-col bg-card p-6">
+      <span className="flex size-11 items-center justify-center rounded-xl bg-soft-red text-primary"><Quote aria-hidden="true" className="size-5" /></span>
+      <h3 className="mt-5 line-clamp-3 text-lg font-bold leading-7 text-foreground"><Link to="/opini/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3>
+      <p className="mt-3 line-clamp-3 flex-1 text-sm leading-6 text-muted-foreground">{item.summary || "Ringkasan belum ditambahkan."}</p>
+      <div className="mt-6 flex items-center gap-3 border-t pt-5">
+        <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-primary-foreground">{item.author_name.charAt(0).toUpperCase()}</span>
+        <div className="min-w-0"><p className="truncate text-sm font-semibold text-foreground">{item.author_name}</p>{item.author_role && <p className="mt-1 truncate text-xs text-muted-foreground">{item.author_role}</p>}</div>
+      </div>
+    </article>
   );
 }
 
@@ -141,74 +233,110 @@ export function HomeContent({ content }: { content: HomeContentData }) {
   const popupBanner = content.banners.find((item) => item.placement === "popup");
   const dean = home.dean_welcome[0];
   const about = home.about[0];
-  const video = home.video[0];
-  const videoEmbed = toYoutubeEmbedUrl(video?.link_url ?? null);
+  const featuredNews = content.news[0];
+  const otherNews = content.news.slice(1, 5);
+  const partnerItems = home.partnerships.length > 1 ? [...home.partnerships, ...home.partnerships] : home.partnerships;
 
   return (
     <main>
       {content.error && <div role="alert" className="border-b bg-soft-red px-4 py-2 text-center text-sm text-accent-foreground">{content.error}</div>}
       {popupBanner && <PopupBanner banner={popupBanner} />}
       <HeroSlider items={home.hero} />
+      <Statistics items={home.statistics} />
 
-      <Section id="statistik" eyebrow="Fakultas dalam angka" title="Statistik Fakultas">
-        {home.statistics.length === 0 ? <EmptyState>Data statistik resmi belum tersedia.</EmptyState> : (
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {home.statistics.map((item) => <article key={item.id} className="portal-card bg-card px-4 py-5 sm:px-5"><p className="text-3xl font-bold text-primary">{item.value}</p><h3 className="mt-3 text-sm font-semibold text-foreground">{item.title}</h3>{item.subtitle && <p className="mt-1 text-xs text-muted-foreground">{item.subtitle}</p>}</article>)}
-          </div>
-        )}
-      </Section>
+      <Section id="akses" title="Akses Cepat" subtitle="Portal layanan dan sistem informasi" center><QuickAccessCarousel items={home.quick_access} /></Section>
 
-      <Section id="akses" eyebrow="Tautan portal" title="Akses Cepat" muted>
-        {home.quick_access.length === 0 ? <EmptyState>Tautan akses cepat belum diatur.</EmptyState> : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {home.quick_access.map((item) => <ContentLink key={item.id} item={item}><article className="h-full portal-card bg-card px-4 py-5 transition-colors hover:border-primary"><p className="font-semibold text-foreground">{item.title}</p><p className="mt-3 flex items-center gap-1 text-xs text-primary">{item.link_url ? <>Buka tautan <ArrowRight aria-hidden="true" className="size-3" /></> : "Tautan belum diatur"}</p></article></ContentLink>)}
-          </div>
-        )}
-      </Section>
-
-      <section aria-label="Banner beranda" className="border-b">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          {horizontalBanner ? <ContentLink item={horizontalBanner}><img src={horizontalBanner.image_url} alt={horizontalBanner.title} className="max-h-96 w-full border object-contain" /></ContentLink> : <EmptyState>Belum ada banner beranda yang aktif.</EmptyState>}
-        </div>
-      </section>
-
-      <section id="layanan" aria-labelledby="layanan-title" className="border-b bg-muted/30">
-        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <SectionHeading id="layanan-title" eyebrow="Untuk mahasiswa" title="Layanan Mahasiswa" />
-          <div className="grid gap-3 md:grid-cols-3">
-            {services.map(({ label, icon: Icon }) => <div key={label} className="flex min-h-28 items-start gap-4 portal-card bg-card p-5"><span className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-soft-red text-primary"><Icon aria-hidden="true" className="size-5" /></span><div><h3 className="font-semibold text-foreground">{label}</h3><p className="mt-2 text-sm text-muted-foreground">Persyaratan dan formulir belum tersedia.</p></div></div>)}
+      <section id="layanan" aria-labelledby="layanan-title" className="bg-muted/30">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
+          <div id="layanan-title" className="contents"><SectionHeading title="Layanan Mahasiswa" subtitle="Ajukan permohonan layanan secara online" align="center" /></div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {services.map(({ slug, label, description, icon: Icon }) => (
+              <Link key={slug} to="/layanan/$slug" params={{ slug }} className="group">
+                <article className="service-card flex h-full min-h-48 flex-col items-center bg-card px-5 py-7 text-center">
+                  <span className="portal-gradient flex size-12 items-center justify-center rounded-xl text-primary-foreground shadow-md transition-transform group-hover:-translate-y-1"><Icon aria-hidden="true" className="size-5" /></span>
+                  <h3 className="mt-4 text-sm font-bold leading-6 text-foreground">{label}</h3>
+                  <p className="mt-2 text-xs leading-5 text-muted-foreground">{description}</p>
+                </article>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
 
-      <Section id="dekan" eyebrow="Pimpinan fakultas" title="Sambutan Dekan">
-        {!dean ? <EmptyState>Profil dan sambutan Dekan belum tersedia.</EmptyState> : <article className="grid gap-6 md:grid-cols-[16rem_minmax(0,1fr)] md:gap-8">{dean.media_url && <img src={dean.media_url} alt={dean.title} className="aspect-[4/5] w-full max-w-xs border object-cover" />}<div><h3 className="text-xl font-bold text-foreground">{dean.title}</h3>{dean.subtitle && <p className="mt-1 text-sm font-medium text-primary">{dean.subtitle}</p>}<p className="mt-4 whitespace-pre-wrap leading-7 text-muted-foreground">{dean.body}</p></div></article>}
+      <Section id="dekan" title="Sambutan Dekan Fakultas Hukum" subtitle="Sambutan">
+        {!dean ? <EmptyState>Profil dan sambutan Dekan belum tersedia.</EmptyState> : (
+          <article className="mx-auto grid max-w-5xl items-center gap-10 md:grid-cols-[19rem_minmax(0,1fr)] md:gap-14">
+            <div className="text-center">
+              {dean.media_url ? <img src={dean.media_url} alt={dean.title} className="dean-photo mx-auto aspect-[4/5] w-full max-w-xs rounded-2xl bg-muted object-cover" /> : <span className="mx-auto flex aspect-[4/5] w-full max-w-xs items-center justify-center rounded-2xl bg-muted"><UserRound aria-hidden="true" className="size-20 text-muted-foreground" /></span>}
+              <h3 className="mt-5 text-lg font-extrabold text-foreground">{dean.title}</h3>
+              {dean.subtitle && <p className="mt-1 text-sm text-muted-foreground">{dean.subtitle}</p>}
+            </div>
+            <div><Quote aria-hidden="true" className="mb-5 size-12 text-primary/20" /><p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground sm:text-base sm:leading-8">{dean.body}</p></div>
+          </article>
+        )}
       </Section>
 
-      <Section id="prodi" eyebrow="Program studi" title="Pimpinan Program Studi" muted>
-        {home.program_leaders.length === 0 ? <EmptyState>Profil pimpinan program studi belum tersedia.</EmptyState> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{home.program_leaders.map((item) => <article key={item.id} className="portal-card bg-card p-5">{item.media_url && <img src={item.media_url} alt={item.title} className="mb-4 aspect-square w-full object-cover" />}<h3 className="font-semibold text-foreground">{item.title}</h3>{item.subtitle && <p className="mt-1 text-sm text-primary">{item.subtitle}</p>}{item.body && <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.body}</p>}</article>)}</div>}
+      <Section id="prodi" title="Pimpinan Fakultas" subtitle="Mengenal para pimpinan yang mengemban amanah dalam memajukan Fakultas Hukum Universitas Muhammadiyah Kendari" center dark>
+        {home.program_leaders.length === 0 ? <EmptyState dark>Profil pimpinan fakultas dan program studi belum tersedia.</EmptyState> : (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {home.program_leaders.map((item) => (
+              <article key={item.id} className="leader-card overflow-hidden rounded-2xl bg-campus-dark-foreground/5 text-center">
+                {item.media_url ? <img src={item.media_url} alt={item.title} className="aspect-[4/4.5] w-full object-cover object-top" /> : <div className="flex aspect-[4/4.5] items-center justify-center"><UserRound aria-hidden="true" className="size-20 text-campus-dark-foreground/30" /></div>}
+                <div className="p-5"><h3 className="font-bold text-campus-dark-foreground">{item.title}</h3>{item.subtitle && <p className="mt-2 text-sm text-campus-red">{item.subtitle}</p>}{item.body && <p className="mt-3 text-sm leading-6 text-campus-dark-foreground/60">{item.body}</p>}</div>
+              </article>
+            ))}
+          </div>
+        )}
       </Section>
 
-      <Section id="tentang" eyebrow="Mengenal fakultas" title="Tentang Fakultas">
-        {!about ? <EmptyState>Ringkasan dan foto fakultas belum tersedia.</EmptyState> : <article className="grid items-center gap-6 md:grid-cols-2">{about.media_url && <img src={about.media_url} alt="" className="aspect-video w-full border object-cover" />}<div><h3 className="text-xl font-semibold text-foreground">{about.title}</h3>{about.subtitle && <p className="mt-1 text-sm text-primary">{about.subtitle}</p>}<p className="mt-4 whitespace-pre-wrap leading-7 text-muted-foreground">{about.body}</p>{about.link_url && <Button asChild variant="outline" className="mt-5"><ContentLink item={about}>{about.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}</div></article>}
+      <Section id="tentang" title="Tentang Fakultas" muted>
+        {!about ? <EmptyState>Ringkasan dan foto fakultas belum tersedia.</EmptyState> : (
+          <article className="about-panel grid items-center gap-8 rounded-2xl bg-card p-5 sm:p-8 md:grid-cols-2 md:gap-12">
+            <div className="relative">{about.media_url ? <img src={about.media_url} alt="Fakultas Hukum" className="aspect-[4/3] w-full rounded-xl object-cover" /> : <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-muted"><Scale aria-hidden="true" className="size-20 text-primary/25" /></div>}{about.value && <div className="absolute -bottom-5 left-4 right-4 flex items-center gap-4 rounded-xl bg-card p-4 shadow-xl"><span className="portal-gradient flex size-11 shrink-0 items-center justify-center rounded-lg text-primary-foreground"><Users aria-hidden="true" /></span><div><p className="text-xl font-extrabold text-foreground">{about.value}</p><p className="text-xs text-muted-foreground">{about.subtitle}</p></div></div>}</div>
+            <div><div className="mb-4 h-1 w-12 bg-campus-red" /><h3 className="text-2xl font-extrabold text-foreground">{about.title}</h3><p className="mt-5 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{about.body}</p>{about.link_url && <Button asChild variant="outline" className="mt-6"><ContentLink item={about}>{about.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}</div>
+          </article>
+        )}
       </Section>
 
-      <Section id="berita" eyebrow="Informasi terbaru" title="Berita Fakultas" muted>
-        {content.news.length === 0 ? <EmptyState>Belum ada berita yang dipublikasikan.</EmptyState> : <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{content.news.map((item) => <article key={item.id} className="flex flex-col portal-card bg-card">{item.cover_image_url && <img src={item.cover_image_url} alt="" className="aspect-video w-full object-cover" />}<div className="flex flex-1 flex-col p-5">{item.published_at && <time dateTime={item.published_at} className="text-xs text-muted-foreground">{formatWitaDate(item.published_at)}</time>}<h3 className="mt-2 text-lg font-semibold text-foreground"><Link to="/berita/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3>{item.summary && <p className="mt-2 line-clamp-3 flex-1 text-sm leading-6 text-muted-foreground">{item.summary}</p>}<Button asChild variant="link" className="mt-3 justify-start px-0"><Link to="/berita/$slug" params={{ slug: item.slug }}>Baca berita <ArrowRight aria-hidden="true" /></Link></Button></div></article>)}</div>}
-        <Button asChild variant="outline" className="mt-5"><Link to="/berita">Lihat arsip berita <ArrowRight aria-hidden="true" /></Link></Button>
+      {horizontalBanner && <section aria-label="Banner beranda" className="bg-background"><div className="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8"><ContentLink item={horizontalBanner}><img src={horizontalBanner.image_url} alt={horizontalBanner.title} className="max-h-96 w-full rounded-2xl border object-contain shadow-lg" /></ContentLink></div></section>}
+
+      <Section id="berita" title="Berita Terkini" subtitle="Informasi terbaru seputar Fakultas Hukum" action={<Button asChild variant="outline" className="rounded-full"><Link to="/berita">Lihat semua <ArrowRight aria-hidden="true" /></Link></Button>}>
+        {!featuredNews ? <EmptyState>Belum ada berita yang dipublikasikan.</EmptyState> : (
+          <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
+            <article className="featured-news group relative min-h-[26rem] overflow-hidden rounded-2xl bg-campus-dark">
+              {featuredNews.cover_image_url && <img src={featuredNews.cover_image_url} alt="" className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105" />}
+              <div className="absolute inset-0 bg-gradient-to-t from-campus-dark via-campus-dark/45 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
+                {featuredNews.published_at && <time dateTime={featuredNews.published_at} className="flex items-center gap-2 text-xs text-campus-dark-foreground/70"><CalendarDays aria-hidden="true" className="size-4" />{formatWitaDate(featuredNews.published_at)}</time>}
+                <h3 className="mt-3 text-2xl font-extrabold leading-8 text-campus-dark-foreground"><Link to="/berita/$slug" params={{ slug: featuredNews.slug }}>{featuredNews.title}</Link></h3>
+              </div>
+            </article>
+            <div className="grid gap-4">
+              {otherNews.map((item) => (
+                <article key={item.id} className="news-list-card flex gap-4 rounded-xl bg-card p-3">
+                  {item.cover_image_url ? <img src={item.cover_image_url} alt="" className="h-24 w-28 shrink-0 rounded-lg object-cover sm:h-28 sm:w-36" /> : <span className="flex h-24 w-28 shrink-0 items-center justify-center rounded-lg bg-muted text-primary sm:h-28 sm:w-36"><Newspaper aria-hidden="true" /></span>}
+                  <div className="min-w-0 self-center">{item.published_at && <time dateTime={item.published_at} className="flex items-center gap-2 text-xs text-muted-foreground"><CalendarDays aria-hidden="true" className="size-3.5" />{formatWitaDate(item.published_at)}</time>}<h3 className="mt-2 line-clamp-3 text-sm font-bold leading-6 text-foreground"><Link to="/berita/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3></div>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
       </Section>
 
-      <Section id="agenda" eyebrow="Jadwal fakultas" title="Agenda">
-        {content.agendas.length === 0 ? <EmptyState>Belum ada agenda mendatang.</EmptyState> : <div className="grid gap-3 md:grid-cols-2">{content.agendas.map((item) => <article key={item.id} className="portal-card bg-card p-5"><h3 className="text-lg font-semibold text-foreground"><Link to="/agenda/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3><time dateTime={item.starts_at} className="mt-3 flex items-start gap-2 text-sm text-muted-foreground"><CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{formatWitaDateTime(item.starts_at)}</time>{item.location && <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{item.location}</p>}<Button asChild variant="link" className="mt-2 px-0"><Link to="/agenda/$slug" params={{ slug: item.slug }}>Detail agenda</Link></Button></article>)}</div>}
-        <Button asChild variant="outline" className="mt-5"><Link to="/agenda">Lihat seluruh agenda <ArrowRight aria-hidden="true" /></Link></Button>
+      <Section id="opini" title="Opini & Artikel" subtitle="Pemikiran dan analisis dari Fakultas Hukum" muted action={<Button asChild variant="outline" className="rounded-full"><Link to="/opini">Lihat semua <ArrowRight aria-hidden="true" /></Link></Button>}>
+        {content.opinions.length === 0 ? <EmptyState>Belum ada opini atau artikel yang dipublikasikan.</EmptyState> : <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{content.opinions.map((item) => <OpinionCard key={item.id} item={item} />)}</div>}
       </Section>
 
-      <Section id="kemitraan" eyebrow="Kolaborasi" title="Kemitraan" muted>
-        {home.partnerships.length === 0 ? <EmptyState>Belum ada mitra yang dipublikasikan.</EmptyState> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{home.partnerships.map((item) => <ContentLink key={item.id} item={item}><article className="flex h-full min-h-36 flex-col items-center justify-center portal-card bg-card p-4 text-center">{item.media_url ? <img src={item.media_url} alt={item.title} className="max-h-20 object-contain" /> : <span className="font-semibold text-foreground">{item.title}</span>}{item.media_url && <h3 className="mt-3 text-sm font-medium text-foreground">{item.title}</h3>}</article></ContentLink>)}</div>}
+      <Section id="agenda" title="Agenda Kegiatan" action={<Button asChild variant="ghost" className="rounded-full"><Link to="/agenda">Semua <ArrowRight aria-hidden="true" /></Link></Button>}>
+        {content.agendas.length === 0 ? <EmptyState>Belum ada agenda mendatang.</EmptyState> : <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{content.agendas.map((item) => <article key={item.id} className="portal-card bg-card p-6"><span className="flex size-11 items-center justify-center rounded-xl bg-soft-red text-primary"><CalendarDays aria-hidden="true" className="size-5" /></span><h3 className="mt-5 text-lg font-bold text-foreground"><Link to="/agenda/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3><time dateTime={item.starts_at} className="mt-4 block text-sm text-muted-foreground">{formatWitaDateTime(item.starts_at)}</time>{item.location && <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{item.location}</p>}</article>)}</div>}
       </Section>
 
-      <Section id="video" eyebrow="Media fakultas" title="Video Fakultas">
-        {!video ? <EmptyState>Belum ada video yang dipilih untuk ditampilkan.</EmptyState> : <article><h3 className="mb-4 text-lg font-semibold text-foreground">{video.title}</h3>{videoEmbed ? <div className="aspect-video w-full bg-foreground"><iframe src={videoEmbed} title={video.title} className="size-full" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /></div> : video.link_url ? <Button asChild variant="outline"><a href={video.link_url} target="_blank" rel="noreferrer">Tonton video <ExternalLink aria-hidden="true" /></a></Button> : <EmptyState>Tautan video belum diatur.</EmptyState>}{video.body && <p className="mt-4 whitespace-pre-wrap leading-7 text-muted-foreground">{video.body}</p>}</article>}
+      <Section id="kemitraan" title="Mitra Kerja Sama" subtitle="Institusi dan organisasi yang menjalin kerja sama dengan Fakultas Hukum" center muted>
+        {home.partnerships.length === 0 ? <EmptyState>Belum ada mitra yang dipublikasikan.</EmptyState> : <div className="partner-viewport overflow-hidden"><div className={`partner-track flex gap-4 ${home.partnerships.length > 1 ? "partner-track-animated" : "justify-center"}`}>{partnerItems.map((item, index) => <ContentLink key={`${item.id}-${index}`} item={item} className="w-44 flex-none"><article className="flex h-36 flex-col items-center justify-center rounded-xl border bg-card p-4 text-center">{item.media_url ? <img src={item.media_url} alt={item.title} className="max-h-20 object-contain" /> : <Handshake aria-hidden="true" className="size-9 text-primary" />}<h3 className="mt-3 line-clamp-2 text-[10px] font-semibold uppercase leading-4 text-muted-foreground">{item.title}</h3></article></ContentLink>)}</div></div>}
+      </Section>
+
+      <Section id="video" title="Video Fakultas" subtitle="Kenali lebih dekat Fakultas Hukum UMK" dark>
+        {home.video.length === 0 ? <EmptyState dark>Belum ada video yang dipilih untuk ditampilkan.</EmptyState> : <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{home.video.slice(0, 3).map((item) => { const thumbnail = toYoutubeThumbnailUrl(item.link_url) ?? item.media_url; return <a key={item.id} href={item.link_url ?? undefined} target="_blank" rel="noreferrer" className="video-card group relative block aspect-video overflow-hidden rounded-2xl bg-campus-dark-foreground/5">{thumbnail ? <img src={thumbnail} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" /> : <div className="flex size-full items-center justify-center"><Play aria-hidden="true" className="size-12 text-campus-dark-foreground/30" /></div>}<div className="absolute inset-0 bg-gradient-to-t from-campus-dark/90 via-transparent to-transparent" /><span className="portal-gradient absolute left-1/2 top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-primary-foreground shadow-xl transition-transform group-hover:scale-110"><Play aria-hidden="true" className="ml-1 size-6 fill-current" /></span><div className="absolute inset-x-0 bottom-0 p-5"><h3 className="line-clamp-2 font-bold text-campus-dark-foreground">{item.title}</h3>{item.body && <p className="mt-1 line-clamp-1 text-xs text-campus-dark-foreground/60">{item.body}</p>}</div><ExternalLink aria-hidden="true" className="absolute right-4 top-4 size-4 text-campus-dark-foreground/70" /></a>; })}</div>}
       </Section>
     </main>
   );

@@ -27,6 +27,18 @@ describe("App routing", () => {
     expect(matches.at(-1)?.routeId).toBe("/agenda_/$slug");
   });
 
+  it("opens the opinion detail route instead of the archive parent", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const matches = router.matchRoutes("/opini/artikel-uji");
+    expect(matches.at(-1)?.routeId).toBe("/opini_/$slug");
+  });
+
+  it("opens a student service information page", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const matches = router.matchRoutes("/layanan/cek-plagiasi");
+    expect(matches.at(-1)?.routeId).toBe("/layanan/$slug");
+  });
+
   it("opens the lecturer detail route instead of the directory parent", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     const matches = router.matchRoutes("/dosen/dosen-uji");

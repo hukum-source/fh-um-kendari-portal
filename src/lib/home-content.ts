@@ -42,7 +42,7 @@ export function isBannerActive(
   return true;
 }
 
-export function toYoutubeEmbedUrl(value: string | null) {
+export function toYoutubeVideoId(value: string | null) {
   if (!value) return null;
   try {
     const url = new URL(value);
@@ -56,8 +56,18 @@ export function toYoutubeEmbedUrl(value: string | null) {
       if ((parts[0] === "shorts" || parts[0] === "embed") && parts[1]) id = parts[1];
     }
     if (!id || !/^[A-Za-z0-9_-]{6,20}$/.test(id)) return null;
-    return `https://www.youtube-nocookie.com/embed/${id}`;
+    return id;
   } catch {
     return null;
   }
+}
+
+export function toYoutubeEmbedUrl(value: string | null) {
+  const id = toYoutubeVideoId(value);
+  return id ? `https://www.youtube-nocookie.com/embed/${id}` : null;
+}
+
+export function toYoutubeThumbnailUrl(value: string | null) {
+  const id = toYoutubeVideoId(value);
+  return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null;
 }

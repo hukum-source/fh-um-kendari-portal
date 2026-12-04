@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBannerActive, toYoutubeEmbedUrl } from "@/lib/home-content";
+import { isBannerActive, toYoutubeEmbedUrl, toYoutubeThumbnailUrl } from "@/lib/home-content";
 
 const now = new Date("2026-12-04T13:52:00.000Z");
 const published = {
@@ -34,5 +34,9 @@ describe("Video fakultas", () => {
 
   it("menolak tautan yang bukan YouTube", () => {
     expect(toYoutubeEmbedUrl("https://example.com/video")).toBeNull();
+  });
+
+  it("membuat gambar kecil dari video YouTube yang valid", () => {
+    expect(toYoutubeThumbnailUrl("https://youtu.be/dQw4w9WgXcQ")).toBe("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
   });
 });

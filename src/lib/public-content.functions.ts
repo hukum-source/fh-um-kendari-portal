@@ -6,19 +6,21 @@ import { homeSections, isBannerActive, type HomeSection } from "./home-content";
 const slugSchema = z.string().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const newsListFields = "id,title,slug,summary,cover_image_url,published_at";
 const agendaFields = "id,title,slug,description,location,starts_at,ends_at,published_at";
+const opinionListFields = "id,title,slug,summary,author_name,author_role,cover_image_url,published_at";
 
 export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(async () => {
   const client = createPublicPortalClient();
   const emptyHome: Record<HomeSection, never[]> = {
     hero: [], statistics: [], quick_access: [], dean_welcome: [], program_leaders: [], about: [], partnerships: [], video: [],
   };
-  if (!client) return { news: [], agendas: [], home: emptyHome, banners: [], error: "Konten beranda belum dapat dimuat." };
+  if (!client) return { news: [], agendas: [], opinions: [], home: emptyHome, banners: [], error: "Konten beranda belum dapat dimuat." };
   const now = new Date().toISOString();
-  const [newsResult, agendaResult, homeResult, bannerResult] = await Promise.all([
+  const [newsResult, agendaResult, homeResult, bannerResult, opinionResult] = await Promise.all([
     client.from("news_posts").select(newsListFields).eq("status", "published").lte("published_at", now).order("published_at", { ascending: false }).limit(5),
     client.from("agendas").select(agendaFields).eq("status", "published").lte("published_at", now).gte("starts_at", now).order("starts_at", { ascending: true }).limit(6),
     client.from("home_content_items").select("id,section,title,subtitle,body,value,media_url,link_url,link_label,sort_order,status,published_at").eq("status", "published").lte("published_at", now).order("sort_order").limit(300),
     client.from("banners").select("id,title,image_url,link_url,placement,priority,frequency,starts_at,ends_at,status,published_at").eq("status", "published").lte("published_at", now).order("priority", { ascending: false }).limit(50),
+    client.from("opinion_posts").select(opinionListFields).eq("status", "published").lte("published_at", now).order("published_at", { ascending: false }).limit(3),
   ]);
   const home: Record<HomeSection, NonNullable<typeof homeResult.data>> = {
     hero: [], statistics: [], quick_access: [], dean_welcome: [], program_leaders: [], about: [], partnerships: [], video: [],
@@ -30,9 +32,10 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
   return {
     news: newsResult.data ?? [],
     agendas: agendaResult.data ?? [],
+    opinions: opinionResult.data ?? [],
     home,
     banners,
-    error: newsResult.error || agendaResult.error || homeResult.error || bannerResult.error ? "Sebagian konten beranda belum dapat dimuat." : null,
+    error: newsResult.error || agendaResult.error || homeResult.error || bannerResult.error || opinionResult.error ? "Sebagian konten beranda belum dapat dimuat." : null,
   };
 });
 

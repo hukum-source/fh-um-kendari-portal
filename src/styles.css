@@ -33,6 +33,8 @@
   --color-maroon: var(--brand-maroon);
   --color-campus-red: var(--brand-red);
   --color-soft-red: var(--soft-red);
+  --color-campus-dark: var(--campus-dark);
+  --color-campus-dark-foreground: var(--campus-dark-foreground);
   --font-sans: var(--font-interface);
 }
 
@@ -61,6 +63,8 @@
   --brand-maroon: oklch(0.39 0.17 29);
   --brand-red: oklch(0.56 0.22 28);
   --soft-red: oklch(0.96 0.035 25);
+  --campus-dark: oklch(0.18 0.018 270);
+  --campus-dark-foreground: oklch(0.98 0.003 270);
   --font-interface: "Roboto", ui-sans-serif, system-ui, sans-serif;
   --brand-gradient: linear-gradient(110deg, var(--brand-maroon), var(--brand-red));
   --shadow-header: 0 1px 0 oklch(0.19 0.015 25 / 8%);
@@ -130,6 +134,92 @@
   transition: transform 300ms ease;
 }
 
+.statistic-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: 0 14px 40px oklch(0.19 0.015 25 / 10%);
+}
+
+.statistic-card::before {
+  position: absolute;
+  inset: 0 35% auto;
+  height: 3px;
+  margin: auto;
+  border-radius: 0 0 999px 999px;
+  background: var(--brand-gradient);
+  content: "";
+}
+
+.service-card,
+.news-list-card {
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  box-shadow: 0 5px 18px oklch(0.19 0.015 25 / 5%);
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.quick-access-card::after {
+  position: absolute;
+  right: -1.25rem;
+  top: -1.25rem;
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 0 0 0 100%;
+  background: var(--soft-red);
+  content: "";
+  opacity: 0.65;
+}
+
+.quick-access-track {
+  scrollbar-width: none;
+}
+
+.quick-access-track::-webkit-scrollbar {
+  display: none;
+}
+
+.dean-photo {
+  box-shadow: 0 20px 55px color-mix(in oklab, var(--primary) 16%, transparent);
+}
+
+.about-panel {
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.campus-dark-section {
+  background-image: radial-gradient(color-mix(in oklab, var(--campus-dark-foreground) 4%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.leader-card {
+  border: 1px solid color-mix(in oklab, var(--campus-dark-foreground) 10%, transparent);
+}
+
+.partner-track-animated {
+  width: max-content;
+  animation: partner-scroll 36s linear infinite;
+}
+
+.partner-viewport:hover .partner-track-animated {
+  animation-play-state: paused;
+}
+
+.hero-image {
+  animation: hero-image-enter 700ms ease both;
+}
+
+@keyframes partner-scroll {
+  to { transform: translateX(calc(-50% - 0.5rem)); }
+}
+
+@keyframes hero-image-enter {
+  from { opacity: 0.65; transform: scale(1.02); }
+  to { opacity: 1; transform: scale(1); }
+}
+
 .portal-reveal {
   animation: portal-enter 420ms ease both;
 }
@@ -148,11 +238,17 @@
 
   .portal-card:hover::before { opacity: 1; }
   .portal-card:hover > img { transform: scale(1.025); }
+  .service-card:hover, .news-list-card:hover {
+    border-color: color-mix(in oklab, var(--primary) 35%, var(--border));
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-3px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .portal-reveal { animation: none; }
-  .portal-card, .portal-card > img { transition: none; }
+  .portal-card, .portal-card > img, .service-card, .news-list-card { transition: none; }
+  .partner-track-animated, .hero-image { animation: none; }
 }
 
 .dark {
@@ -179,6 +275,8 @@
   --brand-maroon: oklch(0.56 0.18 29);
   --brand-red: oklch(0.68 0.2 28);
   --soft-red: oklch(0.27 0.04 25);
+  --campus-dark: oklch(0.14 0.015 270);
+  --campus-dark-foreground: oklch(0.96 0.004 270);
 }
 
 @layer base {

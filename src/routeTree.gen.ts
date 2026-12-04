@@ -15,12 +15,15 @@ import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BeritaRouteImport } from './routes/berita'
 import { Route as DosenRouteImport } from './routes/dosen'
+import { Route as OpiniRouteImport } from './routes/opini'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AgendaSlugRouteImport } from './routes/agenda_.$slug'
 import { Route as BeritaSlugRouteImport } from './routes/berita_.$slug'
 import { Route as DosenSlugRouteImport } from './routes/dosen_.$slug'
 import { Route as LamanSlugRouteImport } from './routes/laman.$slug'
+import { Route as LayananSlugRouteImport } from './routes/layanan.$slug'
+import { Route as OpiniSlugRouteImport } from './routes/opini_.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -49,6 +52,11 @@ const BeritaRoute = BeritaRouteImport.update({
 const DosenRoute = DosenRouteImport.update({
   id: '/dosen',
   path: '/dosen',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpiniRoute = OpiniRouteImport.update({
+  id: '/opini',
+  path: '/opini',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -81,6 +89,16 @@ const LamanSlugRoute = LamanSlugRouteImport.update({
   path: '/laman/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LayananSlugRoute = LayananSlugRouteImport.update({
+  id: '/layanan/$slug',
+  path: '/layanan/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpiniSlugRoute = OpiniSlugRouteImport.update({
+  id: '/opini_/$slug',
+  path: '/opini/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -88,12 +106,15 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/berita': typeof BeritaRoute
   '/dosen': typeof DosenRoute
+  '/opini': typeof OpiniRoute
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/agenda/$slug': typeof AgendaSlugRoute
   '/berita/$slug': typeof BeritaSlugRoute
   '/dosen/$slug': typeof DosenSlugRoute
   '/laman/$slug': typeof LamanSlugRoute
+  '/layanan/$slug': typeof LayananSlugRoute
+  '/opini/$slug': typeof OpiniSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -101,12 +122,15 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/berita': typeof BeritaRoute
   '/dosen': typeof DosenRoute
+  '/opini': typeof OpiniRoute
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/agenda/$slug': typeof AgendaSlugRoute
   '/berita/$slug': typeof BeritaSlugRoute
   '/dosen/$slug': typeof DosenSlugRoute
   '/laman/$slug': typeof LamanSlugRoute
+  '/layanan/$slug': typeof LayananSlugRoute
+  '/opini/$slug': typeof OpiniSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -116,12 +140,15 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/berita': typeof BeritaRoute
   '/dosen': typeof DosenRoute
+  '/opini': typeof OpiniRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/agenda_/$slug': typeof AgendaSlugRoute
   '/berita_/$slug': typeof BeritaSlugRoute
   '/dosen_/$slug': typeof DosenSlugRoute
   '/laman/$slug': typeof LamanSlugRoute
+  '/layanan/$slug': typeof LayananSlugRoute
+  '/opini_/$slug': typeof OpiniSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -131,12 +158,15 @@ export interface FileRouteTypes {
     | '/auth'
     | '/berita'
     | '/dosen'
+    | '/opini'
     | '/reset-password'
     | '/dashboard'
     | '/agenda/$slug'
     | '/berita/$slug'
     | '/dosen/$slug'
     | '/laman/$slug'
+    | '/layanan/$slug'
+    | '/opini/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -144,12 +174,15 @@ export interface FileRouteTypes {
     | '/auth'
     | '/berita'
     | '/dosen'
+    | '/opini'
     | '/reset-password'
     | '/dashboard'
     | '/agenda/$slug'
     | '/berita/$slug'
     | '/dosen/$slug'
     | '/laman/$slug'
+    | '/layanan/$slug'
+    | '/opini/$slug'
   id:
     | '__root__'
     | '/'
@@ -158,12 +191,15 @@ export interface FileRouteTypes {
     | '/auth'
     | '/berita'
     | '/dosen'
+    | '/opini'
     | '/reset-password'
     | '/_authenticated/dashboard'
     | '/agenda_/$slug'
     | '/berita_/$slug'
     | '/dosen_/$slug'
     | '/laman/$slug'
+    | '/layanan/$slug'
+    | '/opini_/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -173,11 +209,14 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   BeritaRoute: typeof BeritaRoute
   DosenRoute: typeof DosenRoute
+  OpiniRoute: typeof OpiniRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   AgendaSlugRoute: typeof AgendaSlugRoute
   BeritaSlugRoute: typeof BeritaSlugRoute
   DosenSlugRoute: typeof DosenSlugRoute
   LamanSlugRoute: typeof LamanSlugRoute
+  LayananSlugRoute: typeof LayananSlugRoute
+  OpiniSlugRoute: typeof OpiniSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -224,6 +263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DosenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/opini': {
+      id: '/opini'
+      path: '/opini'
+      fullPath: '/opini'
+      preLoaderRoute: typeof OpiniRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -266,6 +312,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LamanSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/layanan/$slug': {
+      id: '/layanan/$slug'
+      path: '/layanan/$slug'
+      fullPath: '/layanan/$slug'
+      preLoaderRoute: typeof LayananSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/opini_/$slug': {
+      id: '/opini_/$slug'
+      path: '/opini/$slug'
+      fullPath: '/opini/$slug'
+      preLoaderRoute: typeof OpiniSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -287,11 +347,14 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   BeritaRoute: BeritaRoute,
   DosenRoute: DosenRoute,
+  OpiniRoute: OpiniRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   AgendaSlugRoute: AgendaSlugRoute,
   BeritaSlugRoute: BeritaSlugRoute,
   DosenSlugRoute: DosenSlugRoute,
   LamanSlugRoute: LamanSlugRoute,
+  LayananSlugRoute: LayananSlugRoute,
+  OpiniSlugRoute: OpiniSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
