@@ -3,8 +3,10 @@ ALTER TABLE public.letters
   ADD COLUMN direction text NOT NULL DEFAULT 'outgoing' CHECK (direction IN ('incoming','outgoing')),
   ADD COLUMN document_url text NOT NULL DEFAULT '',
   ADD COLUMN disposition_note text NOT NULL DEFAULT '',
-  ADD COLUMN assigned_to uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   ADD COLUMN received_at timestamptz;
+
+ALTER TABLE public.letters
+  ADD CONSTRAINT letters_document_url_https_check CHECK (document_url = '' OR document_url ~ '^https://');
 
 ALTER TABLE public.letters DROP CONSTRAINT IF EXISTS letters_status_check;
 ALTER TABLE public.letters
@@ -73,7 +75,7 @@ WITH CHECK (
     (select public.has_role((select auth.uid()),'admin')) OR
     (select public.has_role((select auth.uid()),'super_admin')) OR
     (select public.has_role((select auth.uid()),'tendik'))
-  ))
+  )
 );
 
 CREATE OR REPLACE FUNCTION public.notify_internal_letter_activity()
