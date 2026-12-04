@@ -64,6 +64,95 @@
   --font-interface: "Roboto", ui-sans-serif, system-ui, sans-serif;
   --brand-gradient: linear-gradient(110deg, var(--brand-maroon), var(--brand-red));
   --shadow-header: 0 1px 0 oklch(0.19 0.015 25 / 8%);
+  --shadow-card: 0 8px 24px oklch(0.19 0.015 25 / 7%);
+  --shadow-card-hover: 0 18px 40px oklch(0.39 0.17 29 / 15%);
+}
+
+.dashboard-shell {
+  background-color: var(--muted);
+  background-image: radial-gradient(color-mix(in oklab, var(--primary) 8%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.dashboard-welcome {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(120deg, var(--card), var(--soft-red));
+  box-shadow: var(--shadow-card);
+}
+
+.dashboard-welcome::after {
+  position: absolute;
+  z-index: -1;
+  right: -3rem;
+  top: -5rem;
+  width: 13rem;
+  height: 13rem;
+  border-radius: 999px;
+  background: var(--brand-gradient);
+  content: "";
+  opacity: 0.12;
+}
+
+.dashboard-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  padding: clamp(1rem, 2.5vw, 1.75rem);
+}
+
+.portal-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.portal-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 2px;
+  background: var(--brand-gradient);
+  content: "";
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.portal-card > img {
+  transition: transform 300ms ease;
+}
+
+.portal-reveal {
+  animation: portal-enter 420ms ease both;
+}
+
+@keyframes portal-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (hover: hover) {
+  .portal-card:hover {
+    border-color: color-mix(in oklab, var(--primary) 40%, var(--border));
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-4px);
+  }
+
+  .portal-card:hover::before { opacity: 1; }
+  .portal-card:hover > img { transform: scale(1.025); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-reveal { animation: none; }
+  .portal-card, .portal-card > img { transition: none; }
 }
 
 .dark {

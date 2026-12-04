@@ -26,4 +26,10 @@ describe("App routing", () => {
     const matches = router.matchRoutes("/agenda/agenda-uji");
     expect(matches.at(-1)?.routeId).toBe("/agenda_/$slug");
   });
+
+  it("opens the lecturer detail route instead of the directory parent", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const matches = router.matchRoutes("/dosen/dosen-uji");
+    expect(matches.at(-1)?.routeId).toBe("/dosen_/$slug");
+  });
 });

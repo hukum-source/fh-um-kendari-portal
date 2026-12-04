@@ -1,0 +1,129 @@
+import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft, ExternalLink, Search, UserRound } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PortalShell } from "@/components/portal-shell";
+import { getPublicPortal } from "@/lib/portal.functions";
+import { getPublicLecturer } from "@/lib/lecturer-public.functions";
+import { entryDetails, getLecturerCategory, lecturerCategories, type LecturerCategory } from "@/lib/lecturer";
+
+type LecturerResult = Awaited<ReturnType<typeof getPublicLecturer>>;
+type Entry = LecturerResult["entries"][number];
+
+function absoluteHttpsImage(value: string | null | undefined) {
+  if (!value) return null;
+  try {
+    return new URL(value).protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export const Route = createFileRoute("/dosen_/$slug")({
+  loader: async ({ params }) => {
+    const [portal, result] = await Promise.all([getPublicPortal(), getPublicLecturer({ data: { slug: params.slug } })]);
+    return { portal, ...result };
+  },
+  head: ({ loaderData, params }) => {
+    const title = loaderData?.lecturer ? `${loaderData.lecturer.full_name} | Dosen FH UM Kendari` : "Profil Dosen Tidak Tersedia | FH UM Kendari";
+    const description = loaderData?.lecturer?.expertise || `Profil akademik ${params.slug} pada Fakultas Hukum UM Kendari.`;
+    const image = absoluteHttpsImage(loaderData?.lecturer?.photo_url);
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "profile" },
+        { name: "twitter:card", content: image ? "summary_large_image" : "summary" },
+        ...(image ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []),
+      ],
+    };
+  },
+  component: LecturerDetailPage,
+});
+
+function AcademicTable({ category, entries }: { category: LecturerCategory; entries: Entry[] }) {
+  const [search, setSearch] = useState("");
+  const [year, setYear] = useState("");
+  const definition = getLecturerCategory(category);
+  const years = Array.from(new Set(entries.map((entry) => entry.year).filter((value): value is number => value !== null))).sort((a, b) => b - a);
+  const query = search.trim().toLowerCase();
+  const filtered = entries.filter((entry) => {
+    const details = Object.values(entryDetails(entry.details)).join(" ");
+    return (!query || `${entry.title} ${details}`.toLowerCase().includes(query)) && (!year || entry.year === Number(year));
+  });
+  const visibleFields = definition.fields.filter((field) => entries.some((entry) => entryDetails(entry.details)[field.key]));
+
+  if (entries.length === 0) return <p className="mt-5 border-l-2 border-primary/30 bg-muted/50 px-5 py-6 text-sm text-muted-foreground">Belum ada data {definition.label} yang dipublikasikan.</p>;
+  return (
+    <div className="mt-5">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
+        <div className="relative"><Search aria-hidden="true" className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><Input aria-label={`Cari ${definition.label}`} className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Cari ${definition.label.toLowerCase()}`} /></div>
+        <select aria-label={`Filter tahun ${definition.label}`} className="h-9 rounded-md border border-input bg-background px-3 text-sm" value={year} onChange={(event) => setYear(event.target.value)}><option value="">Semua tahun</option>{years.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+      </div>
+      {filtered.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">Tidak ada entri yang sesuai.</p> : (
+        <div className="mt-4 overflow-x-auto border">
+          <Table>
+            <TableHeader><TableRow><TableHead className="min-w-56">{definition.titleLabel}</TableHead><TableHead>Tahun</TableHead>{visibleFields.map((field) => <TableHead key={field.key} className="min-w-36">{field.label}</TableHead>)}<TableHead>Tautan</TableHead></TableRow></TableHeader>
+            <TableBody>{filtered.map((entry) => {
+              const details = entryDetails(entry.details);
+              return <TableRow key={entry.id}><TableCell className="font-medium text-foreground">{entry.title}</TableCell><TableCell>{entry.year ?? "-"}</TableCell>{visibleFields.map((field) => <TableCell key={field.key}>{details[field.key] || "-"}</TableCell>)}<TableCell>{entry.public_url ? <a className="inline-flex items-center gap-1 text-primary hover:underline" href={entry.public_url} target="_blank" rel="noreferrer">Buka <ExternalLink aria-hidden="true" className="size-3.5" /></a> : "-"}</TableCell></TableRow>;
+            })}</TableBody>
+          </Table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LecturerDetailPage() {
+  const { portal, lecturer, entries, error } = Route.useLoaderData();
+  return (
+    <PortalShell portal={portal}>
+      <main className="mx-auto min-h-[65vh] max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <Button asChild variant="ghost" className="mb-8 px-0"><Link to="/dosen"><ArrowLeft aria-hidden="true" /> Direktori dosen</Link></Button>
+        {error && <div role="alert" className="mb-6 border-l-2 border-destructive bg-muted px-5 py-4 text-sm text-muted-foreground">{error}</div>}
+        {!lecturer ? (
+          <div className="border-l-2 border-primary/30 bg-muted/50 px-5 py-6"><UserRound aria-hidden="true" className="size-6 text-primary" /><h1 className="mt-3 text-2xl font-bold">Profil dosen belum tersedia</h1><p className="mt-2 text-sm text-muted-foreground">Profil ini belum diterbitkan, tidak aktif, atau alamatnya tidak ditemukan.</p></div>
+        ) : (
+          <>
+            <header className="grid gap-6 border-b pb-8 sm:grid-cols-[auto_minmax(0,1fr)]">
+              {lecturer.photo_url ? <img src={lecturer.photo_url} alt={`Foto ${lecturer.full_name}`} className="size-40 rounded-sm object-cover sm:size-48" /> : <span className="flex size-40 items-center justify-center rounded-sm bg-muted text-muted-foreground sm:size-48"><UserRound aria-hidden="true" className="size-16" /></span>}
+              <div>
+                <p className="text-xs font-bold uppercase text-primary">Profil Dosen</p>
+                <h1 className="mt-2 text-3xl font-bold leading-tight text-foreground sm:text-4xl">{lecturer.full_name}</h1>
+                {lecturer.academic_rank && <p className="mt-2 text-lg text-muted-foreground">{lecturer.academic_rank}</p>}
+                <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
+                  {lecturer.program && <div><dt className="text-xs text-muted-foreground">Program studi</dt><dd className="mt-1 font-medium">{lecturer.program.degree} {lecturer.program.name}</dd></div>}
+                  {lecturer.nidn && <div><dt className="text-xs text-muted-foreground">NIDN</dt><dd className="mt-1 font-medium">{lecturer.nidn}</dd></div>}
+                  {lecturer.expertise && <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">Bidang keahlian</dt><dd className="mt-1 font-medium">{lecturer.expertise}</dd></div>}
+                </dl>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {([
+                    [lecturer.scopus_url, "Scopus"],
+                    [lecturer.google_scholar_url, "Google Scholar"],
+                    [lecturer.sinta_url, "SINTA"],
+                    [lecturer.orcid_url, "ORCID"],
+                  ] as const).map(([url, label]) => url ? <Button key={label} asChild size="sm" variant="outline"><a href={url} target="_blank" rel="noreferrer">{label} <ExternalLink aria-hidden="true" /></a></Button> : null)}
+                </div>
+              </div>
+            </header>
+            {lecturer.biography && <section className="border-b py-8"><h2 className="text-xl font-semibold">Biografi</h2><p className="mt-3 max-w-4xl whitespace-pre-wrap leading-7 text-muted-foreground">{lecturer.biography}</p></section>}
+            <section className="py-8" aria-labelledby="academic-record-title">
+              <h2 id="academic-record-title" className="text-2xl font-bold">Rekam Jejak Akademik</h2>
+              <p className="mt-2 text-sm text-muted-foreground">Entri terbaru ditampilkan lebih dahulu. Geser deretan tab pada layar ponsel.</p>
+              <Tabs defaultValue="research" className="mt-5">
+                <div className="overflow-x-auto"><TabsList className="h-auto w-max justify-start gap-1 rounded-none border-b bg-transparent p-0">{lecturerCategories.map((category) => <TabsTrigger key={category.key} value={category.key} className="rounded-none border-b-2 border-transparent px-3 py-2.5 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">{category.label}</TabsTrigger>)}</TabsList></div>
+                {lecturerCategories.map((category) => <TabsContent key={category.key} value={category.key}><AcademicTable category={category.key} entries={entries.filter((entry) => entry.category === category.key)} /></TabsContent>)}
+              </Tabs>
+            </section>
+          </>
+        )}
+      </main>
+    </PortalShell>
+  );
+}

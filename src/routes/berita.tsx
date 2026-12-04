@@ -41,7 +41,7 @@ function NewsArchivePage() {
         )}
         <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {news.map((item) => (
-            <article key={item.id} className="flex flex-col border bg-card">
+            <article key={item.id} className="portal-card flex flex-col bg-card">
               {item.cover_image_url && <img src={item.cover_image_url} alt="" className="aspect-video w-full object-cover" />}
               <div className="flex flex-1 flex-col p-5">
                 {item.published_at && <time dateTime={item.published_at} className="text-xs text-muted-foreground">{formatWitaDate(item.published_at)}</time>}

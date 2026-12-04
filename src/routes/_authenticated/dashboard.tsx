@@ -5,6 +5,7 @@ import {
   CalendarDays,
   FileText,
   Globe,
+  GraduationCap,
   Info,
   Image,
   LayoutList,
@@ -21,7 +22,9 @@ import { Button } from "@/components/ui/button";
 import { AccountsManager } from "@/components/accounts-manager";
 import { CmsWorkspace, type SectionKey } from "@/components/cms-workspace";
 import { ProfileEditor } from "@/components/profile-editor";
+import { LecturerWorkspace } from "@/components/lecturer-workspace";
 import { getDashboardState } from "@/lib/dashboard.functions";
+import { getLecturerWorkspace } from "@/lib/lecturer.functions";
 import { getCmsWorkspace } from "@/lib/cms.functions";
 import { listPortalAccounts } from "@/lib/accounts.functions";
 import { roleCanManageAccounts, roleCanManageContent } from "@/lib/access-rules";
@@ -34,7 +37,8 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     const isContentAdmin = roleCanManageContent(state.role);
     const workspace = isContentAdmin ? await getCmsWorkspace() : null;
     const accounts = roleCanManageAccounts(state.role) ? await listPortalAccounts() : null;
-    return { state, workspace, accounts };
+    const lecturerWorkspace = isContentAdmin || state.role === "lecturer" ? await getLecturerWorkspace() : null;
+    return { state, workspace, accounts, lecturerWorkspace };
   },
   head: ({ loaderData }) => {
     const roleLabel =
@@ -62,7 +66,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function DashboardPage() {
-  const { state, workspace, accounts } = Route.useLoaderData();
+  const { state, workspace, accounts, lecturerWorkspace } = Route.useLoaderData();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -86,7 +90,7 @@ function DashboardPage() {
 
   const isContentAdmin = roleCanManageContent(state.role);
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "accounts" | "profile" | "overview";
+  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon }> = isContentAdmin
     ? [
         { key: "home", label: "Beranda", icon: LayoutTemplate },
@@ -94,6 +98,7 @@ function DashboardPage() {
         { key: "news", label: "Berita", icon: Newspaper },
         { key: "agendas", label: "Agenda", icon: CalendarDays },
         { key: "banners", label: "Banner", icon: Image },
+        { key: "lecturers", label: "Dosen", icon: GraduationCap },
         { key: "navigation", label: "Menu", icon: LayoutList },
         { key: "identity", label: "Identitas", icon: Info },
         ...(isSuperAdmin && accounts ? [{ key: "accounts" as const, label: "Akun & Peran", icon: Users }] : []),
@@ -101,7 +106,8 @@ function DashboardPage() {
     : state.role
       ? [
           { key: "overview", label: "Ringkasan", icon: Info },
-          { key: "profile", label: "Profil Saya", icon: UserRound },
+          ...(state.role === "lecturer" && lecturerWorkspace ? [{ key: "lecturers" as const, label: "Profil Akademik", icon: GraduationCap }] : []),
+          { key: "profile", label: "Profil Akun", icon: UserRound },
         ]
       : [{ key: "overview", label: "Ringkasan", icon: Info }];
   const [active, setActive] = useState<DashSection>(items[0]?.key ?? "overview");
@@ -190,8 +196,8 @@ function DashboardPage() {
           </div>
         </aside>
 
-        <main className="min-w-0 px-4 py-8 sm:px-6 lg:px-8">
-          <div className="mb-8">
+        <main className="dashboard-shell min-w-0 px-4 py-8 sm:px-6 lg:px-8">
+          <div className="dashboard-welcome portal-reveal mb-8 p-5 sm:p-6">
             <p className="text-xs font-bold uppercase text-primary lg:hidden">{roleLabel}</p>
             <h1 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">
               {state.profile?.display_name ? `Selamat datang, ${state.profile.display_name}` : "Dashboard"}
@@ -199,6 +205,7 @@ function DashboardPage() {
             <p className="mt-2 text-sm text-muted-foreground">Fakultas Hukum Universitas Muhammadiyah Kendari</p>
           </div>
 
+          <div className="dashboard-panel portal-reveal" key={active}>
           {isContentAdmin && cmsSection ? (
             workspace ? (
               <CmsWorkspace initialData={workspace} section={cmsSection} onSectionChange={setActive} />
@@ -207,6 +214,8 @@ function DashboardPage() {
             )
           ) : active === "accounts" && isSuperAdmin && accounts ? (
             <AccountsManager initialData={accounts} />
+          ) : active === "lecturers" && lecturerWorkspace ? (
+            <LecturerWorkspace initialData={lecturerWorkspace} />
           ) : active === "profile" ? (
             <ProfileEditor profile={state.profile} />
           ) : state.role === "lecturer" ? (
@@ -222,6 +231,7 @@ function DashboardPage() {
               Akun belum memiliki peran portal. Hubungi pengelola untuk pemeriksaan akses.
             </div>
           )}
+          </div>
         </main>
       </div>
     </div>

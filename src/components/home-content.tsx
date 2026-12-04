@@ -127,7 +127,7 @@ function PopupBanner({ banner }: { banner: Banner }) {
   };
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-foreground/70 p-4" role="dialog" aria-modal="true" aria-label={banner.title}>
-      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto border bg-card p-2 shadow-xl">
+      <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto portal-card bg-card p-2 shadow-xl">
         <Button type="button" size="icon" variant="secondary" className="absolute right-3 top-3 z-10" aria-label="Tutup banner" onClick={close}><X aria-hidden="true" /></Button>
         <ContentLink item={banner}><img src={banner.image_url} alt={banner.title} className="max-h-[80vh] w-full object-contain" /></ContentLink>
       </div>
@@ -153,7 +153,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
       <Section id="statistik" eyebrow="Fakultas dalam angka" title="Statistik Fakultas">
         {home.statistics.length === 0 ? <EmptyState>Data statistik resmi belum tersedia.</EmptyState> : (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {home.statistics.map((item) => <article key={item.id} className="border bg-card px-4 py-5 sm:px-5"><p className="text-3xl font-bold text-primary">{item.value}</p><h3 className="mt-3 text-sm font-semibold text-foreground">{item.title}</h3>{item.subtitle && <p className="mt-1 text-xs text-muted-foreground">{item.subtitle}</p>}</article>)}
+            {home.statistics.map((item) => <article key={item.id} className="portal-card bg-card px-4 py-5 sm:px-5"><p className="text-3xl font-bold text-primary">{item.value}</p><h3 className="mt-3 text-sm font-semibold text-foreground">{item.title}</h3>{item.subtitle && <p className="mt-1 text-xs text-muted-foreground">{item.subtitle}</p>}</article>)}
           </div>
         )}
       </Section>
@@ -161,7 +161,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
       <Section id="akses" eyebrow="Tautan portal" title="Akses Cepat" muted>
         {home.quick_access.length === 0 ? <EmptyState>Tautan akses cepat belum diatur.</EmptyState> : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {home.quick_access.map((item) => <ContentLink key={item.id} item={item}><article className="h-full border bg-card px-4 py-5 transition-colors hover:border-primary"><p className="font-semibold text-foreground">{item.title}</p><p className="mt-3 flex items-center gap-1 text-xs text-primary">{item.link_url ? <>Buka tautan <ArrowRight aria-hidden="true" className="size-3" /></> : "Tautan belum diatur"}</p></article></ContentLink>)}
+            {home.quick_access.map((item) => <ContentLink key={item.id} item={item}><article className="h-full portal-card bg-card px-4 py-5 transition-colors hover:border-primary"><p className="font-semibold text-foreground">{item.title}</p><p className="mt-3 flex items-center gap-1 text-xs text-primary">{item.link_url ? <>Buka tautan <ArrowRight aria-hidden="true" className="size-3" /></> : "Tautan belum diatur"}</p></article></ContentLink>)}
           </div>
         )}
       </Section>
@@ -176,7 +176,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <SectionHeading id="layanan-title" eyebrow="Untuk mahasiswa" title="Layanan Mahasiswa" />
           <div className="grid gap-3 md:grid-cols-3">
-            {services.map(({ label, icon: Icon }) => <div key={label} className="flex min-h-28 items-start gap-4 border bg-card p-5"><span className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-soft-red text-primary"><Icon aria-hidden="true" className="size-5" /></span><div><h3 className="font-semibold text-foreground">{label}</h3><p className="mt-2 text-sm text-muted-foreground">Persyaratan dan formulir belum tersedia.</p></div></div>)}
+            {services.map(({ label, icon: Icon }) => <div key={label} className="flex min-h-28 items-start gap-4 portal-card bg-card p-5"><span className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-soft-red text-primary"><Icon aria-hidden="true" className="size-5" /></span><div><h3 className="font-semibold text-foreground">{label}</h3><p className="mt-2 text-sm text-muted-foreground">Persyaratan dan formulir belum tersedia.</p></div></div>)}
           </div>
         </div>
       </section>
@@ -186,7 +186,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
       </Section>
 
       <Section id="prodi" eyebrow="Program studi" title="Pimpinan Program Studi" muted>
-        {home.program_leaders.length === 0 ? <EmptyState>Profil pimpinan program studi belum tersedia.</EmptyState> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{home.program_leaders.map((item) => <article key={item.id} className="border bg-card p-5">{item.media_url && <img src={item.media_url} alt={item.title} className="mb-4 aspect-square w-full object-cover" />}<h3 className="font-semibold text-foreground">{item.title}</h3>{item.subtitle && <p className="mt-1 text-sm text-primary">{item.subtitle}</p>}{item.body && <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.body}</p>}</article>)}</div>}
+        {home.program_leaders.length === 0 ? <EmptyState>Profil pimpinan program studi belum tersedia.</EmptyState> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{home.program_leaders.map((item) => <article key={item.id} className="portal-card bg-card p-5">{item.media_url && <img src={item.media_url} alt={item.title} className="mb-4 aspect-square w-full object-cover" />}<h3 className="font-semibold text-foreground">{item.title}</h3>{item.subtitle && <p className="mt-1 text-sm text-primary">{item.subtitle}</p>}{item.body && <p className="mt-3 text-sm leading-6 text-muted-foreground">{item.body}</p>}</article>)}</div>}
       </Section>
 
       <Section id="tentang" eyebrow="Mengenal fakultas" title="Tentang Fakultas">
@@ -194,17 +194,17 @@ export function HomeContent({ content }: { content: HomeContentData }) {
       </Section>
 
       <Section id="berita" eyebrow="Informasi terbaru" title="Berita Fakultas" muted>
-        {content.news.length === 0 ? <EmptyState>Belum ada berita yang dipublikasikan.</EmptyState> : <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{content.news.map((item) => <article key={item.id} className="flex flex-col border bg-card">{item.cover_image_url && <img src={item.cover_image_url} alt="" className="aspect-video w-full object-cover" />}<div className="flex flex-1 flex-col p-5">{item.published_at && <time dateTime={item.published_at} className="text-xs text-muted-foreground">{formatWitaDate(item.published_at)}</time>}<h3 className="mt-2 text-lg font-semibold text-foreground"><Link to="/berita/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3>{item.summary && <p className="mt-2 line-clamp-3 flex-1 text-sm leading-6 text-muted-foreground">{item.summary}</p>}<Button asChild variant="link" className="mt-3 justify-start px-0"><Link to="/berita/$slug" params={{ slug: item.slug }}>Baca berita <ArrowRight aria-hidden="true" /></Link></Button></div></article>)}</div>}
+        {content.news.length === 0 ? <EmptyState>Belum ada berita yang dipublikasikan.</EmptyState> : <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{content.news.map((item) => <article key={item.id} className="flex flex-col portal-card bg-card">{item.cover_image_url && <img src={item.cover_image_url} alt="" className="aspect-video w-full object-cover" />}<div className="flex flex-1 flex-col p-5">{item.published_at && <time dateTime={item.published_at} className="text-xs text-muted-foreground">{formatWitaDate(item.published_at)}</time>}<h3 className="mt-2 text-lg font-semibold text-foreground"><Link to="/berita/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3>{item.summary && <p className="mt-2 line-clamp-3 flex-1 text-sm leading-6 text-muted-foreground">{item.summary}</p>}<Button asChild variant="link" className="mt-3 justify-start px-0"><Link to="/berita/$slug" params={{ slug: item.slug }}>Baca berita <ArrowRight aria-hidden="true" /></Link></Button></div></article>)}</div>}
         <Button asChild variant="outline" className="mt-5"><Link to="/berita">Lihat arsip berita <ArrowRight aria-hidden="true" /></Link></Button>
       </Section>
 
       <Section id="agenda" eyebrow="Jadwal fakultas" title="Agenda">
-        {content.agendas.length === 0 ? <EmptyState>Belum ada agenda mendatang.</EmptyState> : <div className="grid gap-3 md:grid-cols-2">{content.agendas.map((item) => <article key={item.id} className="border bg-card p-5"><h3 className="text-lg font-semibold text-foreground"><Link to="/agenda/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3><time dateTime={item.starts_at} className="mt-3 flex items-start gap-2 text-sm text-muted-foreground"><CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{formatWitaDateTime(item.starts_at)}</time>{item.location && <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{item.location}</p>}<Button asChild variant="link" className="mt-2 px-0"><Link to="/agenda/$slug" params={{ slug: item.slug }}>Detail agenda</Link></Button></article>)}</div>}
+        {content.agendas.length === 0 ? <EmptyState>Belum ada agenda mendatang.</EmptyState> : <div className="grid gap-3 md:grid-cols-2">{content.agendas.map((item) => <article key={item.id} className="portal-card bg-card p-5"><h3 className="text-lg font-semibold text-foreground"><Link to="/agenda/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3><time dateTime={item.starts_at} className="mt-3 flex items-start gap-2 text-sm text-muted-foreground"><CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{formatWitaDateTime(item.starts_at)}</time>{item.location && <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{item.location}</p>}<Button asChild variant="link" className="mt-2 px-0"><Link to="/agenda/$slug" params={{ slug: item.slug }}>Detail agenda</Link></Button></article>)}</div>}
         <Button asChild variant="outline" className="mt-5"><Link to="/agenda">Lihat seluruh agenda <ArrowRight aria-hidden="true" /></Link></Button>
       </Section>
 
       <Section id="kemitraan" eyebrow="Kolaborasi" title="Kemitraan" muted>
-        {home.partnerships.length === 0 ? <EmptyState>Belum ada mitra yang dipublikasikan.</EmptyState> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{home.partnerships.map((item) => <ContentLink key={item.id} item={item}><article className="flex h-full min-h-36 flex-col items-center justify-center border bg-card p-4 text-center">{item.media_url ? <img src={item.media_url} alt={item.title} className="max-h-20 object-contain" /> : <span className="font-semibold text-foreground">{item.title}</span>}{item.media_url && <h3 className="mt-3 text-sm font-medium text-foreground">{item.title}</h3>}</article></ContentLink>)}</div>}
+        {home.partnerships.length === 0 ? <EmptyState>Belum ada mitra yang dipublikasikan.</EmptyState> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{home.partnerships.map((item) => <ContentLink key={item.id} item={item}><article className="flex h-full min-h-36 flex-col items-center justify-center portal-card bg-card p-4 text-center">{item.media_url ? <img src={item.media_url} alt={item.title} className="max-h-20 object-contain" /> : <span className="font-semibold text-foreground">{item.title}</span>}{item.media_url && <h3 className="mt-3 text-sm font-medium text-foreground">{item.title}</h3>}</article></ContentLink>)}</div>}
       </Section>
 
       <Section id="video" eyebrow="Media fakultas" title="Video Fakultas">

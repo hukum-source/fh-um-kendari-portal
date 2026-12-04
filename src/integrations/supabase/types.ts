@@ -222,6 +222,177 @@ export type Database = {
         }
         Relationships: []
       }
+      lecturer_academic_entries: {
+        Row: {
+          category: string
+          created_at: string
+          details: NonNullable<Json>
+          evidence_path: string | null
+          id: string
+          lecturer_id: string
+          public_url: string | null
+          published_at: string | null
+          review_note: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          submitted_at: string | null
+          title: string
+          updated_at: string
+          year: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          details?: NonNullable<Json>
+          evidence_path?: string | null
+          id?: string
+          lecturer_id: string
+          public_url?: string | null
+          published_at?: string | null
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_at?: string | null
+          title: string
+          updated_at?: string
+          year?: number | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          evidence_path?: string | null
+          id?: string
+          lecturer_id?: string
+          public_url?: string | null
+          published_at?: string | null
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_at?: string | null
+          title?: string
+          updated_at?: string
+          year?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lecturer_academic_entries_lecturer_id_fkey"
+            columns: ["lecturer_id"]
+            isOneToOne: false
+            referencedRelation: "lecturer_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lecturer_academic_entries_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      lecturer_profiles: {
+        Row: {
+          academic_rank: string
+          biography: string
+          created_at: string
+          expertise: string
+          full_name: string
+          google_scholar_url: string | null
+          id: string
+          is_active: boolean
+          nidn: string | null
+          orcid_url: string | null
+          photo_url: string | null
+          published_at: string | null
+          review_note: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          scopus_url: string | null
+          sinta_url: string | null
+          slug: string
+          status: string
+          study_program_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_rank?: string
+          biography?: string
+          created_at?: string
+          expertise?: string
+          full_name: string
+          google_scholar_url?: string | null
+          id?: string
+          is_active?: boolean
+          nidn?: string | null
+          orcid_url?: string | null
+          photo_url?: string | null
+          published_at?: string | null
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          scopus_url?: string | null
+          sinta_url?: string | null
+          slug: string
+          status?: string
+          study_program_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          academic_rank?: string
+          biography?: string
+          created_at?: string
+          expertise?: string
+          full_name?: string
+          google_scholar_url?: string | null
+          id?: string
+          is_active?: boolean
+          nidn?: string | null
+          orcid_url?: string | null
+          photo_url?: string | null
+          published_at?: string | null
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          scopus_url?: string | null
+          sinta_url?: string | null
+          slug?: string
+          status?: string
+          study_program_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lecturer_profiles_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "lecturer_profiles_study_program_id_fkey"
+            columns: ["study_program_id"]
+            isOneToOne: false
+            referencedRelation: "study_programs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lecturer_profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       login_attempts: {
         Row: {
           attempted_at: string
@@ -474,6 +645,10 @@ export type Database = {
     Functions: {
       allow_login_attempt: {
         Args: { _identifier_hash: string }
+        Returns: boolean
+      }
+      can_review_lecturers: {
+        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       has_role: {
