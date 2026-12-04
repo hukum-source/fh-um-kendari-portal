@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CalendarDays,
   ClipboardList,
@@ -13,6 +13,8 @@ import {
   LayoutTemplate,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Newspaper,
   UserRound,
   Users,
@@ -122,6 +124,14 @@ function DashboardPage() {
       : [{ key: "overview", label: "Ringkasan", icon: Info }];
   const [active, setActive] = useState<DashSection>(items[0]?.key ?? "overview");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    try { setCompact(localStorage.getItem("fh-sidebar") === "compact"); } catch { /* optional */ }
+  }, []);
+  function toggleSidebar() {
+    setCompact(!compact);
+    try { localStorage.setItem("fh-sidebar", compact ? "expanded" : "compact"); } catch { /* optional */ }
+  }
   const activeLabel = items.find((item) => item.key === active)?.label ?? "Dashboard";
   const todayLabel = new Intl.DateTimeFormat("id-ID", {
     weekday: "long",
@@ -135,13 +145,14 @@ function DashboardPage() {
       ? active
       : null;
 
-  function SidebarNav() {
+  function SidebarNav({ icons = false }: { icons?: boolean }) {
     return (
       <nav aria-label="Menu dashboard" className="flex flex-col gap-1">
         {items.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             type="button"
+            title={icons ? label : undefined}
             aria-current={active === key ? "page" : undefined}
             onClick={() => {
               setActive(key);
@@ -161,22 +172,24 @@ function DashboardPage() {
             >
               <Icon aria-hidden="true" className="size-4" />
             </span>
-            {label}
+            <span className={icons ? "sr-only" : undefined}>{label}</span>
           </button>
         ))}
         <div className="my-3 border-t" />
         <Link
           to="/"
+          title={icons ? "Laman publik" : undefined}
           className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-primary/5 hover:text-primary"
         >
-          <Globe aria-hidden="true" className="size-4 shrink-0" /> Laman publik
+          <Globe aria-hidden="true" className="size-4 shrink-0" /> <span className={icons ? "sr-only" : undefined}>Laman publik</span>
         </Link>
         <button
           type="button"
+          title={icons ? "Keluar" : undefined}
           onClick={() => void signOut()}
           className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
-          <LogOut aria-hidden="true" className="size-4 shrink-0" /> Keluar
+          <LogOut aria-hidden="true" className="size-4 shrink-0" /> <span className={icons ? "sr-only" : undefined}>Keluar</span>
         </button>
       </nav>
     );
@@ -195,6 +208,12 @@ function DashboardPage() {
             onClick={() => setMenuOpen(true)}
           >
             <Menu aria-hidden="true" />
+          </Button>
+          <Button type="button" size="icon" variant="outline" className="hidden shrink-0 lg:inline-flex"
+            aria-controls="dashboard-sidebar" aria-expanded={!compact}
+            aria-label={compact ? "Perbesar sidebar" : "Perkecil sidebar"}
+            title={compact ? "Perbesar sidebar" : "Perkecil sidebar"} onClick={toggleSidebar}>
+            {compact ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
           </Button>
           <Link to="/" className="flex min-w-0 items-center gap-3">
             <img src={fhUmkendariLogo.url} alt="" className="size-10 shrink-0 object-contain" />
@@ -219,15 +238,17 @@ function DashboardPage() {
         </SheetContent>
       </Sheet>
 
-      <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside className="hidden border-r bg-card lg:block">
-          <div className="sticky top-[65px] p-4">
+      <div className={`lg:grid motion-safe:transition-[grid-template-columns] motion-safe:duration-200 ${compact ? "lg:grid-cols-[4.5rem_minmax(0,1fr)]" : "lg:grid-cols-[16rem_minmax(0,1fr)]"}`}>
+        <aside id="dashboard-sidebar" className="hidden min-w-0 border-r bg-card lg:block">
+          <div className={`sticky top-[65px] max-h-[calc(100dvh-65px)] overflow-y-auto py-4 ${compact ? "px-1 [&_nav>a]:justify-center [&_nav>button]:justify-center [&_nav>button]:px-1" : "px-4"}`}>
+            {!compact && <>
             <div className="mb-4 rounded-xl border bg-muted/50 px-3 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Masuk sebagai</p>
               <p className="mt-0.5 text-sm font-bold text-primary">{roleLabel}</p>
             </div>
             <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Menu</p>
-            <SidebarNav />
+            </>}
+            <SidebarNav icons={compact} />
           </div>
         </aside>
 
