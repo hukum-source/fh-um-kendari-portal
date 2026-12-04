@@ -160,7 +160,7 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
             ) : pager.pageItems.map((account, index) => (
               <TableRow key={account.id} className="odd:bg-background even:bg-muted/40 hover:bg-campus-gold/10">
                 <TableCell className="text-muted-foreground">{(pager.page - 1) * pager.pageSize + index + 1}</TableCell>
-                <TableCell className="font-semibold text-foreground">{account.displayName || "Nama belum diisi"}</TableCell>
+                <TableCell className="font-semibold text-foreground">{account.displayName || "Nama belum diisi"}{account.id === initialData.currentUserId && <span className="ml-2 rounded-full bg-campus-gold/20 px-2 py-0.5 text-xs font-medium">Anda</span>}</TableCell>
                 <TableCell className="break-all text-sm">{account.email || "—"}</TableCell>
                 <TableCell className="text-sm">{(tab === "lecturer" ? account.nidn : tab === "student" ? account.nim : account.nim ?? account.nidn) || "—"}</TableCell>
                 <TableCell>
@@ -184,7 +184,7 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
                   <ActionMenu label={account.displayName || account.email} disabled={busy} items={[
                     { label: "Edit akun", icon: Pencil, onSelect: () => openDialog("edit", account) },
                     { label: "Reset kata sandi", icon: KeyRound, onSelect: () => openDialog("password", account) },
-                    { label: "Hapus akun", icon: Trash2, destructive: true, onSelect: () => openDialog("delete", account) },
+                    { label: "Hapus akun", icon: Trash2, destructive: true, hidden: account.id === initialData.currentUserId, onSelect: () => openDialog("delete", account) },
                   ]} />
                 </TableCell>
               </TableRow>

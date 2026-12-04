@@ -26,7 +26,7 @@ export const listPortalAccounts = createServerFn({ method: "GET" })
       if (userPage.users.length < 1000) break;
     }
     const ids = users.map((user) => user.id);
-    if (ids.length === 0) return { accounts: [], limited: false };
+    if (ids.length === 0) return { accounts: [], limited: false, currentUserId: context.userId };
 
     const [profilesResult, rolesResult] = await Promise.all([
       supabaseAdmin
@@ -59,6 +59,7 @@ export const listPortalAccounts = createServerFn({ method: "GET" })
         };
       }),
       limited: users.length >= 5000,
+      currentUserId: context.userId,
     };
   });
 
