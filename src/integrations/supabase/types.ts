@@ -63,6 +63,37 @@ export type Database = {
         }
         Relationships: []
       }
+      audit_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          entity: string
+          entity_id: string
+          id: number
+          summary: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          entity: string
+          entity_id?: string
+          id?: never
+          summary?: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          entity?: string
+          entity_id?: string
+          id?: never
+          summary?: string
+        }
+        Relationships: []
+      }
       banners: {
         Row: {
           created_at: string
@@ -393,6 +424,64 @@ export type Database = {
           },
         ]
       }
+      letters: {
+        Row: {
+          body: string
+          code: string
+          created_at: string
+          created_by: string | null
+          id: string
+          issued_at: string | null
+          letter_number: string
+          letter_type: string
+          recipient_identifier: string
+          recipient_name: string
+          signer_name: string
+          signer_title: string
+          status: string
+          subject: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          issued_at?: string | null
+          letter_number: string
+          letter_type: string
+          recipient_identifier?: string
+          recipient_name?: string
+          signer_name?: string
+          signer_title?: string
+          status?: string
+          subject: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          body?: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          issued_at?: string | null
+          letter_number?: string
+          letter_type?: string
+          recipient_identifier?: string
+          recipient_name?: string
+          signer_name?: string
+          signer_title?: string
+          status?: string
+          subject?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       login_attempts: {
         Row: {
           attempted_at: string
@@ -570,6 +659,31 @@ export type Database = {
           title?: string
           updated_at?: string
           updated_by?: string | null
+        }
+        Relationships: []
+      }
+      page_views: {
+        Row: {
+          country: string
+          created_at: string
+          id: number
+          path: string
+          visitor_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          country?: string
+          created_at?: string
+          id?: never
+          path: string
+          visitor_hash: string
+        }
+        Update: {
+          country?: string
+          created_at?: string
+          id?: never
+          path?: string
+          visitor_hash?: string
         }
         Relationships: []
       }
@@ -809,6 +923,28 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      traffic_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          online: number
+          today: number
+          today_views: number
+          total: number
+        }[]
+      }
+      verify_letter: {
+        Args: { _code: string }
+        Returns: {
+          issued_at: string
+          letter_number: string
+          letter_type: string
+          recipient_name: string
+          signer_name: string
+          signer_title: string
+          status: string
+          subject: string
+        }[]
       }
     }
     Enums: {
