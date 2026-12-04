@@ -1,6 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
 import { ServiceReportControls } from "@/components/service-report-controls";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, Archive, ArchiveRestore, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,6 +80,21 @@ function printRequest(row: ServiceRequestRow) {
 export function StudentServices({ userId, initialRequests, publicService, profile }: { userId: string; initialRequests: ServiceRequestRow[]; publicService?: ServiceKey; profile?: { display_name: string | null; nim: string | null } | null }) {
   const identity = (service: ServiceKey, details: Record<string, string> = {}) => ["cek_plagiasi", "judul_skripsi"].includes(service) ? { ...details, nama_lengkap: profile?.display_name || details.nama_lengkap || "", nim: profile?.nim || details.nim || "" } : details;
   const [requests, setRequests] = useState(initialRequests);
+  const [statusFilter, setStatusFilter] = useState<ServiceStatus | "all">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  useEffect(() => { setRequests(initialRequests); }, [initialRequests]);
+  const visibleRequests = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase("id-ID");
+    return requests.filter((request) => (statusFilter === "all" || request.status === statusFilter)
+      && (!query || [request.code, request.title, serviceConfig[request.service].label].some((value) => value.toLocaleLowerCase("id-ID").includes(query))));
+  }, [requests, statusFilter, searchQuery]);
+  const statusCounts = useMemo(() => ({
+    all: requests.length,
+    submitted: requests.filter((request) => request.status === "submitted").length,
+    in_review: requests.filter((request) => request.status === "in_review").length,
+    revision: requests.filter((request) => request.status === "revision").length,
+    completed: requests.filter((request) => request.status === "approved" || request.status === "rejected").length,
+  }), [requests]);
   const [form, setForm] = useState<{ id?: string; service: ServiceKey; title: string; details: Record<string, string>; file_path: string | null } | null>(() => publicService ? { service: publicService, title: "", details: identity(publicService), file_path: null } : null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,7 +103,8 @@ export function StudentServices({ userId, initialRequests, publicService, profil
   const [detail, setDetail] = useState<ServiceRequestRow | null>(null);
   const submit = useSavingServerFn(submitServiceRequest);
   const refresh = useServerFn(listMyServiceRequests);
-  const pager = usePagination(publicService ? requests.filter((r) => r.service === publicService) : requests, 10);
+  const scopedRequests = publicService ? visibleRequests.filter((r) => r.service === publicService) : visibleRequests;
+  const pager = usePagination(scopedRequests, 10);
 
   function start(service: ServiceKey, row?: ServiceRequestRow) {
     setError(null); setFile(null);
@@ -132,11 +148,25 @@ export function StudentServices({ userId, initialRequests, publicService, profil
   const config = form ? serviceConfig[form.service] : null;
   return (
     <section aria-labelledby="svc-title" className="space-y-5">
-      <div>
-        <h2 id="svc-title" className="text-lg font-bold text-foreground">Layanan Mahasiswa</h2>
-        <p className="text-sm text-muted-foreground">Ajukan layanan lalu pantau statusnya di sini.</p>
+      <div className="rounded-2xl border bg-gradient-to-br from-card via-card to-muted/60 p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Ruang layanan akademik</p>
+            <h2 id="svc-title" className="mt-1 text-xl font-bold text-foreground sm:text-2xl">Layanan Mahasiswa</h2>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Ajukan kebutuhan akademik, pantau proses, dan tindak lanjuti permintaan revisi dari petugas dalam satu tempat.</p>
+          </div>
+          <span className="rounded-xl bg-primary/10 px-3 py-2 text-sm font-semibold text-primary">{requests.length} pengajuan</span>
+        </div>
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded-xl border bg-background/80 p-3"><p className="text-xs text-muted-foreground">Diajukan</p><p className="mt-1 text-2xl font-bold tabular-nums">{statusCounts.submitted}</p></div>
+          <div className="rounded-xl border bg-background/80 p-3"><p className="text-xs text-muted-foreground">Diproses</p><p className="mt-1 text-2xl font-bold tabular-nums">{statusCounts.in_review}</p></div>
+          <div className="rounded-xl border bg-background/80 p-3"><p className="text-xs text-muted-foreground">Perlu revisi</p><p className="mt-1 text-2xl font-bold tabular-nums">{statusCounts.revision}</p></div>
+          <div className="rounded-xl border bg-background/80 p-3"><p className="text-xs text-muted-foreground">Selesai / ditolak</p><p className="mt-1 text-2xl font-bold tabular-nums">{statusCounts.completed}</p></div>
+        </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div>
+        <h3 className="mb-3 text-sm font-semibold text-foreground">Pilih layanan yang ingin diajukan</h3>
+        <div className="grid gap-3 sm:grid-cols-3">
         {(publicService ? [publicService] : serviceKeys).map((key) => {
           const Icon = serviceIcons[key];
           return (
@@ -146,9 +176,20 @@ export function StudentServices({ userId, initialRequests, publicService, profil
             </button>
           );
         })}
+        </div>
       </div>
-      {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+      {message && <p role="status" className="rounded-xl border border-emerald-600/20 bg-emerald-600/5 px-4 py-3 text-sm text-foreground">{message}</p>}
       {!publicService && <ServiceReportControls scope="mine" />}
+      <div className="flex flex-col gap-3 rounded-2xl border bg-card p-3 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); pager.setPage(1); }} placeholder="Cari kode, judul, atau jenis layanan…" className="pl-9" aria-label="Cari pengajuan layanan" />
+        </div>
+        <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value as ServiceStatus | "all"); pager.setPage(1); }} className="h-10 rounded-md border bg-background px-3 text-sm" aria-label="Filter status pengajuan">
+          <option value="all">Semua status ({statusCounts.all})</option>
+          {(["submitted", "in_review", "revision", "approved", "rejected"] as ServiceStatus[]).map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}
+        </select>
+      </div>
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
         <Table>
           <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">
@@ -157,7 +198,7 @@ export function StudentServices({ userId, initialRequests, publicService, profil
             <TableHead className="text-primary-foreground">Diajukan</TableHead><TableHead className="w-24 text-primary-foreground">Aksi</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">Belum ada pengajuan.</TableCell></TableRow>
+            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={6} className="py-12 text-center"><div className="mx-auto flex max-w-sm flex-col items-center gap-2"><span className="flex size-11 items-center justify-center rounded-full bg-muted"><FileText className="size-5 text-muted-foreground" /></span><span className="font-semibold text-foreground">{requests.length === 0 ? "Belum ada pengajuan layanan" : "Pengajuan tidak ditemukan"}</span><span className="text-sm text-muted-foreground">{requests.length === 0 ? "Pilih salah satu layanan di atas untuk memulai pengajuan pertama Anda." : "Ubah kata kunci atau filter status untuk melihat pengajuan lainnya."}</span></div></TableCell></TableRow>
               : pager.pageItems.map((r) => (
                 <TableRow key={r.id} className="odd:bg-background even:bg-muted/40">
                   <TableCell className="font-mono text-xs">{r.code}</TableCell>
