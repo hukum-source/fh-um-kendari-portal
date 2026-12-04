@@ -327,10 +327,10 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
                       })}
                     </dl>
                   </TableCell>
-                  <TableCell><StatusBadge status={r.status} /></TableCell>
+                  <TableCell><div className="space-y-1"><StatusBadge status={r.status} />{r.archived_at && <span className="block text-xs font-semibold text-muted-foreground">Diarsipkan</span>}</div></TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatWitaDateTime(r.created_at)}</TableCell>
                   <TableCell><ActionMenu label={r.code} items={[
-                    { label: "Tinjau", icon: History, onSelect: () => { setError(null); setReview({ row: r, status: reviewTransitions[r.status][0] ?? r.status, note: r.admin_note, result: r.result_value }); } },
+                    { label: "Tinjau", icon: History, hidden: showArchived, onSelect: () => { setError(null); setReview({ row: r, status: reviewTransitions[r.status][0] ?? r.status, note: r.admin_note, result: r.result_value }); } },
                     { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r) },
                     { label: showArchived ? "Pulihkan" : "Arsipkan", icon: showArchived ? ArchiveRestore : Archive, onSelect: () => void (async () => { try { await setArchived({ data: { id: r.id, archived: !showArchived } }); setRequests((c) => c.map((x) => x.id === r.id ? { ...x, archived_at: showArchived ? null : new Date().toISOString(), archived_by: null } : x)); setMessage(showArchived ? "Pengajuan dipulihkan." : "Pengajuan diarsipkan."); } catch (e) { setMessage(e instanceof Error ? e.message : "Status arsip gagal diubah."); } })() },
                     { label: "Hapus permanen", icon: Trash2, destructive: true, onSelect: () => void removeRow(r) },
