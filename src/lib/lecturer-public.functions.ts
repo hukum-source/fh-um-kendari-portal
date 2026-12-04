@@ -11,6 +11,12 @@ async function publicPrograms(client: NonNullable<ReturnType<typeof createPublic
   return new Map((data ?? []).map((program) => [program.id, program]));
 }
 
+async function accountPhotoUrl(userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("profiles").select("photo_url").eq("user_id", userId).maybeSingle();
+  return data?.photo_url ?? null;
+}
+
 async function signedPhotoUrl(path: string | null) {
   if (!path) return null;
   if (path.startsWith("https://")) return path;
@@ -28,7 +34,7 @@ export const listPublicLecturers = createServerFn({ method: "GET" }).handler(asy
   ]);
   const lecturers = await Promise.all((profilesResult.data ?? []).map(async (profile) => ({
     ...profile,
-    photo_url: await signedPhotoUrl(profile.photo_url),
+    photo_url: (await accountPhotoUrl(profile.user_id)) ?? await signedPhotoUrl(profile.photo_url),
     program: profile.study_program_id ? programs.get(profile.study_program_id) ?? null : null,
   })));
   return { lecturers, error: profilesResult.error ? "Direktori dosen belum dapat dimuat." : null };
@@ -49,15 +55,16 @@ export const getPublicLecturer = createServerFn({ method: "GET" })
     if (profileResult.error) return { lecturer: null, entries: [], error: "Profil dosen belum dapat dimuat." };
     const profile = profileResult.data;
     if (!profile) return { lecturer: null, entries: [], error: null };
-    const [entriesResult, programs, photoUrl] = await Promise.all([
+    const [entriesResult, programs, accountPhoto, lecturerPhoto] = await Promise.all([
       client.from("lecturer_academic_entries").select(entryFields).eq("lecturer_id", profile.id).eq("status", "published").order("year", { ascending: false }).order("updated_at", { ascending: false }).limit(500),
       publicPrograms(client),
+      accountPhotoUrl(profile.user_id),
       signedPhotoUrl(profile.photo_url),
     ]);
     return {
       lecturer: {
         ...profile,
-        photo_url: photoUrl,
+        photo_url: accountPhoto ?? lecturerPhoto,
         program: profile.study_program_id ? programs.get(profile.study_program_id) ?? null : null,
       },
       entries: entriesResult.data ?? [],

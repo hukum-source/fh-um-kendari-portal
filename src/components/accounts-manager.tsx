@@ -1,6 +1,6 @@
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { useMemo, useState } from "react";
-import { BookOpenCheck, KeyRound, Mail, Pencil, Trash2, Crown, GraduationCap, LoaderCircle, Search, ShieldCheck, UserRoundX, UsersRound, type LucideIcon } from "lucide-react";
+import { BookOpenCheck, KeyRound, Mail, Pencil, Trash2, Crown, GraduationCap, LoaderCircle, Search, ShieldCheck, UserRoundX, UsersRound, BriefcaseBusiness, type LucideIcon } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -14,15 +14,16 @@ import { deletePortalAccount, listPortalAccounts, resetPortalAccountPassword, se
 
 type AccountList = Awaited<ReturnType<typeof listPortalAccounts>>;
 type Account = AccountList["accounts"][number];
-type AccountRole = "super_admin" | "admin" | "lecturer" | "student";
+type AccountRole = "super_admin" | "admin" | "lecturer" | "tendik" | "student";
 type TabKey = AccountRole | "none";
 
-const roleLabels: Record<AccountRole, string> = { super_admin: "Super Admin", admin: "Admin", lecturer: "Dosen", student: "Mahasiswa" };
-const roles: AccountRole[] = ["super_admin", "admin", "lecturer", "student"];
+const roleLabels: Record<AccountRole, string> = { super_admin: "Super Admin", admin: "Admin", lecturer: "Dosen", tendik: "Tendik", student: "Mahasiswa" };
+const roles: AccountRole[] = ["super_admin", "admin", "lecturer", "tendik", "student"];
 const tabs: Array<{ key: TabKey; label: string; icon: LucideIcon }> = [
   { key: "super_admin", label: "Super Admin", icon: Crown },
   { key: "admin", label: "Admin", icon: ShieldCheck },
   { key: "lecturer", label: "Dosen", icon: BookOpenCheck },
+  { key: "tendik", label: "Tendik", icon: BriefcaseBusiness },
   { key: "student", label: "Mahasiswa", icon: GraduationCap },
   { key: "none", label: "Tanpa Peran", icon: UserRoundX },
 ];
