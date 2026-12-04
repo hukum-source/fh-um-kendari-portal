@@ -1,5 +1,27 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796387431329,
+      "tag": "0000_fh_umk_portal_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796387479397,
+      "tag": "0001_fh_umk_secure_login_helpers",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796387616649,
+      "tag": "0002_fh_umk_limit_profile_edits",
+      "breakpoints": true
+    }
+  ]
 }
