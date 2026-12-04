@@ -18,6 +18,9 @@ async function isServiceAdmin(supabase: SupabaseClient<Database>, userId: string
 
 const requestColumns = "id,code,service,student_id,title,details,file_path,status,admin_note,result_value,reviewed_at,archived_at,archived_by,created_at,updated_at";
 
+// Fallback for installations where the archive migration has not been applied yet.
+const legacyRequestColumns = "id,code,service,student_id,title,details,file_path,status,admin_note,result_value,reviewed_at,created_at,updated_at";
+
 export type ServiceRequestRow = {
   id: string; code: string; service: ServiceKey; student_id: string; title: string; details: Record<string, string>;
   file_path: string | null; status: ServiceStatus; admin_note: string; result_value: string; reviewed_at: string | null; archived_at: string | null; archived_by: string | null;
@@ -36,19 +39,30 @@ async function withEvents(supabase: SupabaseClient<Database>, rows: Array<Record
 export const listMyServiceRequests = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase.from("service_requests").select(requestColumns)
+    let result = await context.supabase.from("service_requests").select(requestColumns)
       .eq("student_id", context.userId).order("created_at", { ascending: false }).limit(500);
-    if (error) throw new Error("Pengajuan belum dapat dimuat.");
-    return { requests: await withEvents(context.supabase, data ?? []) };
+    if (result.error && /archived_at|archived_by|column .* does not exist/i.test(result.error.message)) {
+      const legacy = await context.supabase.from("service_requests").select(legacyRequestColumns)
+        .eq("student_id", context.userId).order("created_at", { ascending: false }).limit(500);
+      result = { ...legacy, data: legacy.data?.map((row) => ({ ...row, archived_at: null, archived_by: null })) ?? null } as typeof result;
+    }
+    if (result.error) throw new Error("Pengajuan belum dapat dimuat. Periksa koneksi database dan migrasi layanan mahasiswa.");
+    return { requests: await withEvents(context.supabase, result.data ?? []) };
   });
 
 export const listAllServiceRequests = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     if (!(await isServiceAdmin(context.supabase, context.userId))) throw new Error("Akses ditolak.");
-    const { data, error } = await context.supabase.from("service_requests").select(requestColumns)
+    let result = await context.supabase.from("service_requests").select(requestColumns)
       .order("created_at", { ascending: false }).range(0, 4999);
-    if (error) throw new Error("Pengajuan belum dapat dimuat.");
+    if (result.error && /archived_at|archived_by|column .* does not exist/i.test(result.error.message)) {
+      const legacy = await context.supabase.from("service_requests").select(legacyRequestColumns)
+        .order("created_at", { ascending: false }).range(0, 4999);
+      result = { ...legacy, data: legacy.data?.map((row) => ({ ...row, archived_at: null, archived_by: null })) ?? null } as typeof result;
+    }
+    if (result.error) throw new Error("Pengajuan belum dapat dimuat. Periksa koneksi database dan migrasi layanan mahasiswa.");
+    const data = result.data; 
     const studentIds = [...new Set((data ?? []).map((r) => r.student_id))];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const profiles = studentIds.length
