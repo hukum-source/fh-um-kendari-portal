@@ -161,7 +161,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
       <Section id="akses" eyebrow="Tautan portal" title="Akses Cepat" muted>
         {home.quick_access.length === 0 ? <EmptyState>Tautan akses cepat belum diatur.</EmptyState> : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {home.quick_access.map((item) => <ContentLink key={item.id} item={item}><article className="h-full border bg-card px-4 py-5 transition-colors hover:border-primary"><p className="font-semibold text-foreground">{item.title}</p><p className="mt-3 flex items-center gap-1 text-xs text-primary">Buka tautan <ArrowRight aria-hidden="true" className="size-3" /></p></article></ContentLink>)}
+            {home.quick_access.map((item) => <ContentLink key={item.id} item={item}><article className="h-full border bg-card px-4 py-5 transition-colors hover:border-primary"><p className="font-semibold text-foreground">{item.title}</p><p className="mt-3 flex items-center gap-1 text-xs text-primary">{item.link_url ? <>Buka tautan <ArrowRight aria-hidden="true" className="size-3" /></> : "Tautan belum diatur"}</p></article></ContentLink>)}
           </div>
         )}
       </Section>

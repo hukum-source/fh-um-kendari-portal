@@ -37,6 +37,10 @@ const homeInputSchema = z.object({
   link_label: z.string().max(80),
   sort_order: z.number().int().min(-10000).max(10000),
   status: z.enum(["draft", "published"]),
+}).superRefine((data, context) => {
+  if (data.section === "statistics" && !data.value.trim()) {
+    context.addIssue({ code: "custom", path: ["value"], message: "Nilai statistik wajib diisi." });
+  }
 });
 
 export const saveHomeContentItem = createServerFn({ method: "POST" })

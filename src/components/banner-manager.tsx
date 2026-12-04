@@ -46,7 +46,7 @@ function toDraft(row: BannerRow): BannerDraft {
   };
 }
 
-export function BannerManager({ initialBanners }: { initialBanners: BannerRow[] }) {
+export function BannerManager({ initialBanners, onBannersChange }: { initialBanners: BannerRow[]; onBannersChange: (banners: BannerRow[]) => void }) {
   const [banners, setBanners] = useState(initialBanners);
   const [draft, setDraft] = useState<BannerDraft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -73,7 +73,9 @@ export function BannerManager({ initialBanners }: { initialBanners: BannerRow[] 
           status,
         },
       });
-      setBanners((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+      const nextBanners = [saved, ...banners.filter((item) => item.id !== saved.id)];
+      setBanners(nextBanners);
+      onBannersChange(nextBanners);
       setDraft(toDraft(saved));
       setMessage(status === "published" ? "Banner diterbitkan sesuai jadwal." : "Draf banner tersimpan.");
     } catch (error) {
@@ -89,7 +91,9 @@ export function BannerManager({ initialBanners }: { initialBanners: BannerRow[] 
     setMessage(null);
     try {
       await remove({ data: { id: row.id } });
-      setBanners((current) => current.filter((item) => item.id !== row.id));
+      const nextBanners = banners.filter((item) => item.id !== row.id);
+      setBanners(nextBanners);
+      onBannersChange(nextBanners);
       if (draft?.id === row.id) setDraft(null);
       setMessage("Banner dihapus.");
     } catch (error) {

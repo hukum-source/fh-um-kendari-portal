@@ -539,13 +539,13 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
         </div>
       )}
 
-      {activeSection === "home" && <HomeManager initialItems={workspace.homeItems} />}
+      {activeSection === "home" && <HomeManager initialItems={workspace.homeItems} onItemsChange={(homeItems) => setWorkspace((current) => ({ ...current, homeItems }))} />}
 
       {activeSection === "news" && <NewsManager initialNews={workspace.news} />}
 
       {activeSection === "agendas" && <AgendaManager initialAgendas={workspace.agendas} />}
 
-      {activeSection === "banners" && <BannerManager initialBanners={workspace.banners} />}
+      {activeSection === "banners" && <BannerManager initialBanners={workspace.banners} onBannersChange={(banners) => setWorkspace((current) => ({ ...current, banners }))} />}
 
       {activeSection === "navigation" && (
         <div className="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">

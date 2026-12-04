@@ -61,7 +61,7 @@ const fieldHelp: Record<HomeSection, string> = {
   video: "Gunakan tautan YouTube pada URL tautan. Judul dan deskripsi video dapat diisi pada judul dan isi.",
 };
 
-export function HomeManager({ initialItems }: { initialItems: HomeRow[] }) {
+export function HomeManager({ initialItems, onItemsChange }: { initialItems: HomeRow[]; onItemsChange: (items: HomeRow[]) => void }) {
   const [items, setItems] = useState(initialItems);
   const [draft, setDraft] = useState<HomeDraft | null>(null);
   const [filter, setFilter] = useState<HomeSection | "all">("all");
@@ -97,14 +97,16 @@ export function HomeManager({ initialItems }: { initialItems: HomeRow[] }) {
           status,
         },
       });
-      setItems((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+      const nextItems = [saved, ...items.filter((item) => item.id !== saved.id)];
+      setItems(nextItems);
+      onItemsChange(nextItems);
       setDraft(toDraft(saved));
       setMessage(status === "published" ? "Konten beranda diterbitkan." : "Draf konten beranda tersimpan.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Konten beranda belum dapat disimpan.");
     } finally {
       setSaving(false);
-        }
+    }
   }
 
   async function removeItem(row: HomeRow) {
@@ -113,7 +115,9 @@ export function HomeManager({ initialItems }: { initialItems: HomeRow[] }) {
     setMessage(null);
     try {
       await remove({ data: { id: row.id } });
-      setItems((current) => current.filter((item) => item.id !== row.id));
+      const nextItems = items.filter((item) => item.id !== row.id);
+      setItems(nextItems);
+      onItemsChange(nextItems);
       if (draft?.id === row.id) setDraft(null);
       setMessage("Konten beranda dihapus.");
     } catch (error) {
