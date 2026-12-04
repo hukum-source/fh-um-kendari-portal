@@ -274,6 +274,7 @@ function DetailDialog({ row, onClose }: { row: ServiceRequestRow | null; onClose
 
 export function AdminServices({ initialRequests }: { initialRequests: ServiceRequestRow[] }) {
   const [requests, setRequests] = useState(initialRequests);
+  useEffect(() => { setRequests(initialRequests); }, [initialRequests]);
   const [service, setService] = useState<ServiceKey | "all">("all");
   const [status, setStatus] = useState<ServiceStatus | "all">("all");
   const [query, setQuery] = useState("");
@@ -292,7 +293,10 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
       && (!q || [r.code, r.title, r.student_name ?? "", r.student_nim ?? ""].some((v) => v.toLowerCase().includes(q))));
   }, [requests, service, status, query, showArchived]);
   const pager = usePagination(filtered, 10);
-  const counts = (s: ServiceStatus) => requests.filter((r) => (service === "all" || r.service === service) && r.status === s).length;
+  const activeRequests = requests.filter((r) => !r.archived_at);
+  const archivedRequests = requests.filter((r) => Boolean(r.archived_at));
+  const visibleScopeRequests = showArchived ? archivedRequests : activeRequests;
+  const counts = (s: ServiceStatus) => visibleScopeRequests.filter((r) => (service === "all" || r.service === service) && r.status === s).length;
 
   async function submitReview() {
     if (!review) return;
@@ -317,11 +321,11 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
   return (
     <section aria-labelledby="adm-svc" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 id="adm-svc" className="text-lg font-bold text-foreground">Layanan Mahasiswa</h2><p className="text-sm text-muted-foreground">Tinjau pengajuan Judul Skripsi, Cek Plagiasi, dan Validasi Jurnal.</p></div>
+        <div><h2 id="adm-svc" className="text-lg font-bold text-foreground">Layanan Mahasiswa</h2><p className="text-sm text-muted-foreground">Kelola, tinjau, dan pantau seluruh pengajuan mahasiswa. Data aktif dan arsip ditampilkan terpisah.</p></div>
       </div>
       <div className="flex gap-2 rounded-xl border bg-muted/50 p-1.5">
         <button type="button" onClick={() => { setShowArchived(false); pager.setPage(1); }} className={`rounded-lg px-4 py-2 text-sm font-semibold ${!showArchived ? "portal-gradient text-primary-foreground" : "text-muted-foreground"}`}>Aktif</button>
-        <button type="button" onClick={() => { setShowArchived(true); pager.setPage(1); }} className={`rounded-lg px-4 py-2 text-sm font-semibold ${showArchived ? "portal-gradient text-primary-foreground" : "text-muted-foreground"}`}>Arsip ({requests.filter((r) => Boolean(r.archived_at)).length})</button>
+        <button type="button" onClick={() => { setShowArchived(true); pager.setPage(1); }} className={`rounded-lg px-4 py-2 text-sm font-semibold ${showArchived ? "portal-gradient text-primary-foreground" : "text-muted-foreground"}`}>Arsip ({archivedRequests.length})</button>
       </div>
       <div className="flex gap-2 overflow-x-auto rounded-2xl border bg-muted/50 p-1.5">
         {(["all", ...serviceKeys] as const).map((k) => (
@@ -355,7 +359,7 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
             <TableHead className="w-24 text-primary-foreground">Aksi</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">Belum ada pengajuan.</TableCell></TableRow>
+            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">{showArchived ? "Belum ada pengajuan yang diarsipkan." : "Belum ada pengajuan aktif yang sesuai dengan filter."}</TableCell></TableRow>
               : pager.pageItems.map((r) => (
                 <TableRow key={r.id} className="odd:bg-background even:bg-muted/40 hover:bg-campus-gold/10">
                   <TableCell className="font-mono text-xs">{r.code}</TableCell>
