@@ -205,7 +205,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
               {phoneVisible && identity?.contact_phone && <a className="flex items-center gap-3 hover:text-campus-dark-foreground" href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" className="size-4 shrink-0 text-campus-red" />{identity.contact_phone}</a>}
               {emailVisible && identity?.contact_email && <a className="flex items-center gap-3 break-all hover:text-campus-dark-foreground" href={`mailto:${identity.contact_email}`}><Mail aria-hidden="true" className="size-4 shrink-0 text-campus-red" />{identity.contact_email}</a>}
             </div>
-            {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" variant="secondary" className="mt-6" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
+            {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" className="mt-6 bg-campus-gold text-campus-dark hover:bg-campus-gold/85" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
           </div>
         </div>
         <div className="border-t border-campus-dark-foreground/10"><div className="mx-auto max-w-portal px-4 py-5 text-xs text-campus-dark-foreground/45 sm:px-6 lg:px-8">© {new Date().getFullYear()} Fakultas Hukum UM Kendari. Hak cipta dilindungi.</div></div>

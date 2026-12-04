@@ -115,7 +115,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
           {current.subtitle && <p className="text-xs font-bold uppercase tracking-[0.18em] text-campus-gold">{current.subtitle}</p>}
           <h1 className="mt-4 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">{current.title}</h1>
           {current.body && <p className="mt-6 line-clamp-5 max-w-2xl whitespace-pre-wrap text-sm leading-7 text-campus-dark-foreground/70 sm:text-base">{current.body}</p>}
-          {current.link_url && <Button asChild variant="secondary" className="mt-7 rounded-lg"><ContentLink item={current}>{current.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}
+          {current.link_url && <Button asChild className="mt-7 rounded-lg bg-campus-gold text-campus-dark hover:bg-campus-gold/85"><ContentLink item={current}>{current.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}
         </div>
         {items.length > 1 && (
           <div className="absolute bottom-32 left-4 right-4 flex items-center justify-between sm:left-6 sm:right-6 lg:left-8 lg:right-8">
@@ -123,8 +123,8 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
               {items.map((item, index) => <button key={item.id} type="button" aria-label={`Tampilkan slide ${index + 1}`} aria-current={index === active} onClick={() => setActive(index)} className={`h-1.5 rounded-full transition-all ${index === active ? "w-10 bg-campus-red" : "w-5 bg-campus-dark-foreground/35"}`} />)}
             </div>
             <div className="flex gap-2">
-              <Button type="button" size="icon" variant="secondary" aria-label="Slide sebelumnya" onClick={() => setActive((active - 1 + items.length) % items.length)}><ChevronLeft aria-hidden="true" /></Button>
-              <Button type="button" size="icon" variant="secondary" aria-label="Slide berikutnya" onClick={() => setActive((active + 1) % items.length)}><ChevronRight aria-hidden="true" /></Button>
+              <Button type="button" size="icon" className="bg-campus-gold text-campus-dark hover:bg-campus-gold/85" aria-label="Slide sebelumnya" onClick={() => setActive((active - 1 + items.length) % items.length)}><ChevronLeft aria-hidden="true" /></Button>
+              <Button type="button" size="icon" className="bg-campus-gold text-campus-dark hover:bg-campus-gold/85" aria-label="Slide berikutnya" onClick={() => setActive((active + 1) % items.length)}><ChevronRight aria-hidden="true" /></Button>
             </div>
           </div>
         )}
@@ -142,7 +142,7 @@ function Statistics({ items }: { items: HomeItem[] }) {
           const Icon = statisticIcons[index % statisticIcons.length] ?? GraduationCap;
           return (
             <article key={item.id} className="statistic-card bg-card px-3 py-6 text-center sm:px-5 sm:py-7">
-              <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-soft-red text-primary"><Icon aria-hidden="true" className="size-5" /></span>
+              <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-campus-gold/20 text-[#9a7a00]"><Icon aria-hidden="true" className="size-5" /></span>
               <p className="mt-4 text-2xl font-extrabold text-foreground sm:text-3xl">{item.value}</p>
               <h2 className="mt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground sm:text-xs">{item.title}</h2>
               {item.subtitle && <p className="mt-2 text-[10px] leading-4 text-muted-foreground sm:text-xs">{item.subtitle}</p>}
@@ -194,7 +194,7 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
           return (
             <ContentLink key={item.id} item={item} className="quick-access-link group basis-[85%] flex-none snap-start sm:basis-[46%] lg:basis-[23.5%] xl:basis-[19%]">
               <article className="quick-access-card relative flex h-full min-h-56 flex-col items-center overflow-hidden rounded-2xl border bg-card px-5 py-7 text-center shadow-sm transition-all group-hover:-translate-y-1 group-hover:border-primary/30 group-hover:shadow-xl">
-                <span className="portal-gradient flex size-14 items-center justify-center rounded-2xl text-primary-foreground shadow-lg"><Icon aria-hidden="true" className="size-6" /></span>
+                <span className="portal-gradient flex size-14 items-center justify-center rounded-2xl text-primary-foreground shadow-lg"><Icon aria-hidden="true" className="size-6 text-campus-gold" /></span>
                 <h3 className="mt-5 text-sm font-bold text-foreground">{item.title}</h3>
                 <p className="mt-2 line-clamp-3 flex-1 text-xs leading-5 text-muted-foreground">{item.subtitle || item.body || "Portal layanan dan sistem informasi fakultas."}</p>
                 <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-primary">{item.link_url ? "Kunjungi" : "Tautan belum diatur"}<ArrowRight aria-hidden="true" className="size-3.5" /></span>
@@ -259,7 +259,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
             {services.map(({ slug, label, description, icon: Icon }) => (
               <Link key={slug} to="/layanan/$slug" params={{ slug }} className="group">
                 <article className="service-card flex h-full min-h-48 flex-col items-center bg-card px-5 py-7 text-center">
-                  <span className="portal-gradient flex size-12 items-center justify-center rounded-xl text-primary-foreground shadow-md transition-transform group-hover:-translate-y-1"><Icon aria-hidden="true" className="size-5" /></span>
+                  <span className="portal-gradient flex size-12 items-center justify-center rounded-xl text-primary-foreground shadow-md transition-transform group-hover:-translate-y-1"><Icon aria-hidden="true" className="size-5 text-campus-gold" /></span>
                   <h3 className="mt-4 text-sm font-bold leading-6 text-foreground">{label}</h3>
                   <p className="mt-2 text-xs leading-5 text-muted-foreground">{description}</p>
                 </article>
