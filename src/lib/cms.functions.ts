@@ -286,7 +286,7 @@ export const updatePortalIdentity = createServerFn({ method: "POST" })
       font: "Roboto",
       colors: { maroon: "#8B0000", red: "#D62828" },
       social_links: data.social_links,
-    } as unknown as Json;
+    } as unknown as NonNullable<Json>;
 
     const { error } = await context.supabase.from("portal_settings").upsert({
       key: "identity",

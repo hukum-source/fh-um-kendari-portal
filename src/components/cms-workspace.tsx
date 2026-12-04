@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -337,7 +337,7 @@ export function CmsWorkspace({ initialData }: { initialData: Workspace }) {
 
   const menuTree = buildMenuTree(workspace.navigation);
 
-  function renderMenuNode(node: MenuNode): React.ReactNode {
+  function renderMenuNode(node: MenuNode): ReactNode {
     const row = node.row;
     return (
       <div key={row.id} className="py-2">

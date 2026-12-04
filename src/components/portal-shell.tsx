@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthSession } from "@/lib/auth-session";
 import type { PublicNavigationItem, SocialProvider } from "@/lib/portal.functions";
+import fhUmkendariLogo from "@/assets/fh-umkendari-logo.png.asset.json";
 
 type PortalData = {
   identity: {
@@ -237,9 +238,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
       <header className="portal-header-shadow sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <Link to="/" className="flex min-w-0 items-center gap-3" aria-label={`${institutionName}, beranda`}>
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-sm bg-primary text-primary-foreground">
-              <span className="font-bold">FH</span>
-            </span>
+            <img src={fhUmkendariLogo.url} alt="" className="size-12 shrink-0 object-contain" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-bold text-foreground sm:text-base">{shortName}</span>
               <span className="hidden truncate text-xs text-muted-foreground sm:block">{institutionName}</span>

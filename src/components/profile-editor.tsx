@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Check, LoaderCircle, UserRound } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ export function ProfileEditor({ profile }: { profile: DashboardState["profile"] 
   const [saving, setSaving] = useState(false);
   const saveProfile = useServerFn(updateMyProfile);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setMessage(null);
