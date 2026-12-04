@@ -269,15 +269,46 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         </div>
       </section>
 
-      <Section id="dekan" title="Sambutan Dekan Fakultas Hukum" subtitle="Sambutan">
+      <Section id="dekan" title="Sambutan Dekan Fakultas Hukum" subtitle="Pesan dan arah kepemimpinan fakultas">
         {!dean ? <EmptyState>Profil dan sambutan Dekan belum tersedia.</EmptyState> : (
-          <article className="mx-auto grid max-w-5xl items-center gap-10 md:grid-cols-[19rem_minmax(0,1fr)] md:gap-14">
-            <div className="text-center">
-              {dean.media_url ? <img src={dean.media_url} alt={dean.title} className="dean-photo mx-auto aspect-[4/5] w-full max-w-xs rounded-2xl bg-muted object-cover" /> : <span className="mx-auto flex aspect-[4/5] w-full max-w-xs items-center justify-center rounded-2xl bg-muted"><UserRound aria-hidden="true" className="size-20 text-muted-foreground" /></span>}
-              <h3 className="mt-5 text-lg font-extrabold text-foreground">{dean.title}</h3>
-              {dean.subtitle && <p className="mt-1 text-sm text-muted-foreground">{dean.subtitle}</p>}
+          <article className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-campus-gold/25 bg-card shadow-[0_24px_70px_-38px_rgba(20,30,50,0.35)]">
+            <div className="absolute inset-x-0 top-0 h-1.5 portal-gradient" />
+            <div className="grid md:grid-cols-[minmax(16rem,0.78fr)_minmax(0,1.55fr)]">
+              <div className="relative flex flex-col items-center justify-center overflow-hidden bg-muted/55 px-6 pb-8 pt-10 text-center sm:px-10 md:py-12">
+                <div className="absolute -left-16 -top-16 size-48 rounded-full border border-campus-gold/20" />
+                <div className="absolute -bottom-20 -right-12 size-56 rounded-full border border-primary/10" />
+                <div className="relative">
+                  <div className="absolute -inset-3 rounded-[1.6rem] border border-campus-gold/60" />
+                  {dean.media_url ? (
+                    <img src={dean.media_url} alt={dean.title} className="dean-photo relative aspect-[4/5] w-52 rounded-2xl bg-muted object-cover shadow-xl sm:w-60" />
+                  ) : (
+                    <span className="relative flex aspect-[4/5] w-52 items-center justify-center rounded-2xl bg-background shadow-xl sm:w-60"><UserRound aria-hidden="true" className="size-20 text-muted-foreground" /></span>
+                  )}
+                </div>
+                <div className="relative mt-7 max-w-sm">
+                  <span className="mx-auto mb-3 block h-1 w-12 rounded-full bg-campus-gold" />
+                  <h3 className="text-xl font-extrabold tracking-tight text-foreground">{dean.title}</h3>
+                  {dean.subtitle && <p className="mt-2 text-sm font-medium leading-6 text-muted-foreground">{dean.subtitle}</p>}
+                  <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Fakultas Hukum · UM Kendari</p>
+                </div>
+              </div>
+              <div className="relative px-6 py-9 sm:px-10 sm:py-12 lg:px-14">
+                <Quote aria-hidden="true" className="absolute right-7 top-7 size-16 text-campus-gold/20 sm:right-10 sm:top-9 sm:size-20" />
+                <div className="relative max-w-3xl">
+                  <p className="mb-5 text-xs font-bold uppercase tracking-[0.2em] text-primary">Sambutan Dekan</p>
+                  <div className="mb-7 h-1 w-14 rounded-full bg-campus-red" />
+                  <div className="space-y-5 text-[0.95rem] leading-8 text-muted-foreground sm:text-base sm:leading-9">
+                    {(dean.body || "").split(/\n{2,}/).filter((paragraph) => paragraph.trim()).map((paragraph, index) => (
+                      <p key={index} className="whitespace-pre-wrap">{paragraph.trim()}</p>
+                    ))}
+                  </div>
+                  <div className="mt-9 flex items-center gap-3 border-t border-border pt-6">
+                    <span className="flex size-10 items-center justify-center rounded-full bg-campus-gold/15 text-primary"><Scale aria-hidden="true" className="size-5" /></span>
+                    <p className="text-xs font-semibold leading-5 text-muted-foreground">Bersama membangun Fakultas Hukum yang unggul, berintegritas, dan berkemajuan.</p>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div><Quote aria-hidden="true" className="mb-5 size-12 text-primary/20" /><p className="whitespace-pre-wrap text-sm leading-7 text-muted-foreground sm:text-base sm:leading-8">{dean.body}</p></div>
           </article>
         )}
       </Section>
