@@ -13,6 +13,7 @@ import {
   LayoutList,
   LayoutTemplate,
   Megaphone,
+  Mail,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -33,6 +34,8 @@ import { PortalOverview } from "@/components/portal-overview";
 import { NotificationBell } from "@/components/notification-bell";
 import { AnnouncementsManager } from "@/components/announcements-manager";
 import { listAnnouncements } from "@/lib/announcements.functions";
+import { LettersManager } from "@/components/letters-manager";
+import { listLetters } from "@/lib/letters.functions";
 import { getLecturerWorkspace } from "@/lib/lecturer.functions";
 import { getCmsWorkspace } from "@/lib/cms.functions";
 import { listPortalAccounts } from "@/lib/accounts.functions";
@@ -47,16 +50,18 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     const state = await getDashboardState();
     const isContentAdmin = roleCanManageContent(state.role);
     const canManageAnnouncements = isContentAdmin || state.role === "tendik";
+    const canManageCorrespondence = isContentAdmin || state.role === "tendik";
     // Fetch in parallel so the dashboard loads faster and one slow request cannot hold up the rest.
-    const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements] = await Promise.all([
+    const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters] = await Promise.all([
       isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
       roleCanManageAccounts(state.role) ? listPortalAccounts().catch(() => null) : Promise.resolve(null),
       isContentAdmin || state.role === "lecturer" ? getLecturerWorkspace() : Promise.resolve(null),
       isContentAdmin ? listAllServiceRequests().catch(() => null) : state.role === "student" ? listMyServiceRequests().catch(() => null) : Promise.resolve(null),
       isContentAdmin ? getPortalOverviewStats() : Promise.resolve(null),
       canManageAnnouncements ? listAnnouncements().catch(() => null) : Promise.resolve(null),
+      canManageCorrespondence ? listLetters().catch(() => null) : Promise.resolve(null),
     ]);
-    return { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements };
+    return { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters };
   },
   errorComponent: DashboardError,
   head: ({ loaderData }) => {
@@ -87,7 +92,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function DashboardPage() {
-  const { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements } = Route.useLoaderData();
+  const { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters } = Route.useLoaderData();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -113,12 +118,14 @@ function DashboardPage() {
 
   const isContentAdmin = roleCanManageContent(state.role);
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
+  const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements";
+  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon }> = isContentAdmin
     ? [
         { key: "overview", label: "Beranda", icon: LayoutTemplate },
         { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone },
+        { key: "letters", label: "Persuratan Internal", icon: Mail },
         { key: "home", label: "Pengelolaan Portal", icon: Globe },
         { key: "pages", label: "Laman", icon: FileText },
         { key: "news", label: "Berita", icon: Newspaper },
@@ -135,6 +142,7 @@ function DashboardPage() {
       ? [
           { key: "overview", label: "Ringkasan", icon: Info },
           { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone },
+          { key: "letters", label: "Persuratan Internal", icon: Mail },
           { key: "profile", label: "Profil Akun", icon: UserRound },
         ]
       : state.role
@@ -313,6 +321,8 @@ function DashboardPage() {
             )
           ) : isContentAdmin && active === "overview" ? (
             overviewStats ? <PortalOverview stats={overviewStats} /> : <p role="status">Statistik portal belum dapat dimuat. Silakan muat ulang halaman.</p>
+          ) : active === "letters" && canManageCorrespondence ? (
+            letters ? <LettersManager initialData={letters} /> : <p role="status">Data persuratan belum dapat dimuat. Periksa migration database 0022.</p>
           ) : active === "announcements" && canManageAnnouncements ? (
             announcements ? <AnnouncementsManager initialData={announcements} /> : <p role="status">Pengumuman belum dapat dimuat. Muat ulang halaman atau periksa migrasi database.</p>
           ) : active === "services" && services ? (

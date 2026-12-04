@@ -1,0 +1,118 @@
+import { useMemo, useState } from "react";
+import { ArrowDownToLine, FilePlus2, Pencil, Search, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { listLetters, saveLetter, deleteLetter } from "@/lib/letters.functions";
+
+type Letter = {
+  id: string; letter_number: string; letter_type: string; subject: string; direction: "incoming" | "outgoing";
+  recipient_name: string; recipient_identifier: string; body: string; signer_name: string; signer_title: string;
+  document_url: string; disposition_note: string; status: "draft" | "received" | "processed" | "dispositioned" | "approved" | "rejected" | "completed" | "issued" | "revoked"; issued_at: string | null; created_at: string;
+};
+type LetterEvent = { id: string; letter_id: string; event_type: string; note: string; created_at: string };
+type InitialData = Awaited<ReturnType<typeof listLetters>>;
+type LetterForm = Omit<Letter, "id" | "issued_at" | "created_at">;
+
+const blankForm: LetterForm = {
+  letter_number: "", letter_type: "", subject: "", direction: "incoming", recipient_name: "", recipient_identifier: "",
+  body: "", signer_name: "", signer_title: "", document_url: "", disposition_note: "", status: "received",
+};
+const statusLabels: Record<string, string> = {
+  draft: "Draf", received: "Diterima", processed: "Diproses", dispositioned: "Didisposisikan",
+  approved: "Disetujui", rejected: "Ditolak", completed: "Selesai", issued: "Diterbitkan", revoked: "Dibatalkan",
+};
+
+export function LettersManager({ initialData }: { initialData: InitialData }) {
+  const [letters, setLetters] = useState(initialData.letters as Letter[]);
+  const [events, setEvents] = useState(initialData.events as LetterEvent[]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<LetterForm>(blankForm);
+  const [search, setSearch] = useState("");
+  const [directionFilter, setDirectionFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const filtered = useMemo(() => letters.filter((letter) => {
+    const term = search.trim().toLocaleLowerCase("id-ID");
+    const matchesSearch = !term || [letter.letter_number, letter.subject, letter.letter_type, letter.recipient_name].some((value) => value.toLocaleLowerCase("id-ID").includes(term));
+    return matchesSearch && (directionFilter === "all" || letter.direction === directionFilter) && (statusFilter === "all" || letter.status === statusFilter);
+  }), [letters, search, directionFilter, statusFilter]);
+
+  function resetForm() { setEditingId(null); setForm(blankForm); }
+  function edit(letter: Letter) {
+    setEditingId(letter.id);
+    setForm({
+      letter_number: letter.letter_number, letter_type: letter.letter_type, subject: letter.subject, direction: letter.direction,
+      recipient_name: letter.recipient_name, recipient_identifier: letter.recipient_identifier, body: letter.body,
+      signer_name: letter.signer_name, signer_title: letter.signer_title, document_url: letter.document_url ?? "",
+      disposition_note: letter.disposition_note ?? "", status: letter.status,
+    });
+    setMessage("");
+  }
+  function update<K extends keyof LetterForm>(key: K, value: LetterForm[K]) { setForm((current) => ({ ...current, [key]: value })); }
+
+  async function save() {
+    setBusy(true); setMessage("");
+    try {
+      const result = await saveLetter({ data: { ...(editingId ? { id: editingId } : {}), ...form } });
+      setLetters((current) => editingId ? current.map((item) => item.id === editingId ? result.letter as Letter : item) : [result.letter as Letter, ...current]);
+      setEvents((current) => [result.event as LetterEvent, ...current]);
+      setMessage("Data surat dan riwayat aktivitas berhasil disimpan. Notifikasi telah dikirim kepada petugas persuratan.");
+      resetForm();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Surat belum dapat disimpan."); }
+    finally { setBusy(false); }
+  }
+  async function remove(id: string) {
+    if (!window.confirm("Hapus surat ini beserta riwayat aktivitasnya?")) return;
+    try { await deleteLetter({ data: { id } }); setLetters((current) => current.filter((item) => item.id !== id)); setEvents((current) => current.filter((item) => item.letter_id !== id)); }
+    catch { setMessage("Surat belum dapat dihapus."); }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-xl font-bold">Persuratan Internal</h2><p className="mt-1 text-sm text-muted-foreground">Pencatatan surat masuk dan keluar, disposisi, status tindak lanjut, serta riwayat aktivitas petugas.</p></div>
+        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">{letters.length} surat</span>
+      </div>
+      <section className="rounded-2xl border bg-card p-4 sm:p-6">
+        <div className="mb-4 flex items-center gap-2"><FilePlus2 className="size-5 text-primary" /><h3 className="font-semibold">{editingId ? "Ubah data surat" : "Catat surat baru"}</h3></div>
+        <div className="grid gap-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-1.5 text-sm font-medium">Arah surat<select value={form.direction} onChange={(event) => update("direction", event.target.value as LetterForm["direction"])} className="h-10 rounded-md border bg-background px-3 font-normal"><option value="incoming">Surat masuk</option><option value="outgoing">Surat keluar</option></select></label>
+            <label className="grid gap-1.5 text-sm font-medium">Status<select value={form.status} onChange={(event) => update("status", event.target.value as LetterForm["status"])} className="h-10 rounded-md border bg-background px-3 font-normal">{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="grid gap-1.5 text-sm font-medium">Nomor surat<input value={form.letter_number} onChange={(event) => update("letter_number", event.target.value)} maxLength={120} className="h-10 rounded-md border bg-background px-3 font-normal" placeholder="Nomor surat" /></label>
+            <label className="grid gap-1.5 text-sm font-medium">Jenis surat<input value={form.letter_type} onChange={(event) => update("letter_type", event.target.value)} maxLength={120} className="h-10 rounded-md border bg-background px-3 font-normal" placeholder="Undangan, tugas, keputusan…" /></label>
+            <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">Perihal<input value={form.subject} onChange={(event) => update("subject", event.target.value)} maxLength={300} className="h-10 rounded-md border bg-background px-3 font-normal" placeholder="Perihal surat" /></label>
+            <label className="grid gap-1.5 text-sm font-medium">{form.direction === "incoming" ? "Pengirim" : "Penerima"}<input value={form.recipient_name} onChange={(event) => update("recipient_name", event.target.value)} maxLength={200} className="h-10 rounded-md border bg-background px-3 font-normal" /></label>
+            <label className="grid gap-1.5 text-sm font-medium">Identitas / instansi<input value={form.recipient_identifier} onChange={(event) => update("recipient_identifier", event.target.value)} maxLength={60} className="h-10 rounded-md border bg-background px-3 font-normal" /></label>
+            <label className="grid gap-1.5 text-sm font-medium">Nama penandatangan<input value={form.signer_name} onChange={(event) => update("signer_name", event.target.value)} maxLength={200} className="h-10 rounded-md border bg-background px-3 font-normal" /></label>
+            <label className="grid gap-1.5 text-sm font-medium">Jabatan penandatangan<input value={form.signer_title} onChange={(event) => update("signer_title", event.target.value)} maxLength={200} className="h-10 rounded-md border bg-background px-3 font-normal" /></label>
+          </div>
+          <label className="grid gap-1.5 text-sm font-medium">Ringkasan / isi surat<Textarea value={form.body} onChange={(event) => update("body", event.target.value)} rows={4} maxLength={20000} /></label>
+          <label className="grid gap-1.5 text-sm font-medium">Catatan disposisi / tindak lanjut<Textarea value={form.disposition_note} onChange={(event) => update("disposition_note", event.target.value)} rows={3} maxLength={5000} placeholder="Arahan tindak lanjut, unit tujuan, atau catatan petugas…" /></label>
+          <label className="grid gap-1.5 text-sm font-medium">Tautan dokumen (opsional)<input type="url" value={form.document_url} onChange={(event) => update("document_url", event.target.value)} className="h-10 rounded-md border bg-background px-3 font-normal" placeholder="https://…" /></label>
+          <div className="flex flex-wrap gap-2"><Button type="button" disabled={busy || !form.letter_number.trim() || !form.letter_type.trim() || !form.subject.trim()} onClick={() => void save()}>{busy ? "Menyimpan…" : editingId ? "Simpan perubahan" : "Simpan surat"}</Button>{editingId && <Button type="button" variant="outline" onClick={resetForm}>Batal</Button>}</div>
+          {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+        </div>
+      </section>
+      <section className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          <label className="relative min-w-48 flex-1"><Search aria-hidden="true" className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><input value={search} onChange={(event) => setSearch(event.target.value)} className="h-9 w-full rounded-md border bg-background pl-9 pr-3 text-sm" placeholder="Cari nomor, perihal, pengirim/penerima…" /></label>
+          <select value={directionFilter} onChange={(event) => setDirectionFilter(event.target.value)} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="all">Semua arah</option><option value="incoming">Surat masuk</option><option value="outgoing">Surat keluar</option></select>
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="all">Semua status</option>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+        </div>
+        {filtered.length === 0 ? <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada surat yang sesuai.</p> : filtered.map((letter) => {
+          const history = events.filter((event) => event.letter_id === letter.id);
+          return <article key={letter.id} className="rounded-xl border bg-card p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{letter.direction === "incoming" ? "Masuk" : "Keluar"}</span><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{statusLabels[letter.status] ?? letter.status}</span></div><h4 className="mt-2 font-semibold">{letter.subject}</h4><p className="mt-1 text-xs text-muted-foreground">{letter.letter_number} · {letter.letter_type} · {letter.recipient_name || "—"}</p>{letter.disposition_note && <p className="mt-2 text-sm text-muted-foreground">Disposisi: {letter.disposition_note}</p>}{letter.document_url && <a href={letter.document_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm text-primary underline"><ArrowDownToLine className="size-4" />Buka dokumen</a>}</div>
+              <div className="flex shrink-0 gap-1"><Button type="button" size="icon" variant="ghost" aria-label="Ubah surat" onClick={() => edit(letter)}><Pencil className="size-4" /></Button><Button type="button" size="icon" variant="ghost" aria-label="Hapus surat" onClick={() => void remove(letter.id)}><Trash2 className="size-4" /></Button></div>
+            </div>
+            <details className="mt-3 border-t pt-3"><summary className="cursor-pointer text-sm font-medium">Riwayat aktivitas ({history.length})</summary><ol className="mt-3 space-y-2">{history.map((event) => <li key={event.id} className="border-l-2 border-primary/30 pl-3"><p className="text-sm">{event.note}</p><time className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Makassar" }).format(new Date(event.created_at))}</time></li>)}</ol></details>
+          </article>;
+        })}
+      </section>
+    </div>
+  );
+}
