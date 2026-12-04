@@ -27,7 +27,7 @@ export const getCmsWorkspace = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertContentAdmin(context.supabase, context.userId);
-    const [pagesResult, navigationResult, identityResult, newsResult, agendaResult, homeResult, bannerResult, opinionResult] = await Promise.all([
+    const [pagesResult, navigationResult, identityResult, newsResult, agendaResult, homeResult, bannerResult] = await Promise.all([
       context.supabase.from("cms_pages").select("*").order("updated_at", { ascending: false }).limit(200),
       context.supabase.from("navigation_items").select("*").order("sort_order").order("label").limit(500),
       context.supabase.from("portal_settings").select("value").eq("key", "identity").maybeSingle(),
@@ -35,10 +35,9 @@ export const getCmsWorkspace = createServerFn({ method: "GET" })
       context.supabase.from("agendas").select("*").order("starts_at", { ascending: false }).limit(200),
       context.supabase.from("home_content_items").select("*").order("sort_order").order("updated_at", { ascending: false }).limit(300),
       context.supabase.from("banners").select("*").order("priority", { ascending: false }).order("updated_at", { ascending: false }).limit(200),
-      context.supabase.from("opinion_posts").select("*").order("updated_at", { ascending: false }).limit(200),
     ]);
 
-    if (pagesResult.error || navigationResult.error || identityResult.error || newsResult.error || agendaResult.error || homeResult.error || bannerResult.error || opinionResult.error) {
+    if (pagesResult.error || navigationResult.error || identityResult.error || newsResult.error || agendaResult.error || homeResult.error || bannerResult.error) {
       throw new Error("Ruang pengelolaan belum dapat dimuat.");
     }
 
@@ -50,7 +49,6 @@ export const getCmsWorkspace = createServerFn({ method: "GET" })
       agendas: agendaResult.data ?? [],
       homeItems: homeResult.data ?? [],
       banners: bannerResult.data ?? [],
-      opinions: opinionResult.data ?? [],
     };
   });
 

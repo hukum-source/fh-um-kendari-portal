@@ -32,7 +32,7 @@ function AgendaDetailPage() {
   const { portal, agenda, error } = Route.useLoaderData();
   return (
     <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
+      <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-14">
         <Button asChild variant="ghost" className="mb-8 px-0"><Link to="/agenda"><ArrowLeft aria-hidden="true" /> Daftar agenda</Link></Button>
         {error ? (
           <div role="alert" className="border-l-2 border-destructive bg-muted px-5 py-5 text-sm text-muted-foreground">{error}</div>

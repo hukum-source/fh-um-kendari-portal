@@ -15,6 +15,7 @@ import {
   Library,
   MapPin,
   Newspaper,
+  Pause,
   Play,
   Quote,
   Scale,
@@ -33,7 +34,6 @@ import type { getPublicHomeContent } from "@/lib/public-content.functions";
 type HomeContentData = Awaited<ReturnType<typeof getPublicHomeContent>>;
 type HomeItem = HomeContentData["home"][HomeSection][number];
 type Banner = HomeContentData["banners"][number];
-type Opinion = HomeContentData["opinions"][number];
 
 const services: Array<{ slug: string; label: string; description: string; icon: LucideIcon }> = [
   { slug: "cek-plagiasi", label: "Cek Plagiasi", description: "Pengecekan plagiasi Fakultas Hukum.", icon: FileCheck2 },
@@ -165,7 +165,26 @@ function quickAccessIcon(title: string): LucideIcon {
 
 function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
   const track = useRef<HTMLDivElement>(null);
-  const move = (direction: number) => track.current?.scrollBy({ left: direction * Math.min(track.current.clientWidth * 0.85, 640), behavior: "smooth" });
+  const [playing, setPlaying] = useState(false);
+  const step = (direction: number) => {
+    const el = track.current;
+    if (!el) return;
+    const card = el.firstElementChild as HTMLElement | null;
+    const width = card ? card.offsetWidth + 16 : el.clientWidth;
+    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    if (direction > 0 && atEnd) el.scrollTo({ left: 0, behavior: "smooth" });
+    else if (direction < 0 && el.scrollLeft <= 4) el.scrollTo({ left: el.scrollWidth, behavior: "smooth" });
+    else el.scrollBy({ left: direction * width, behavior: "smooth" });
+  };
+  const move = (direction: number) => { setPlaying(false); step(direction); };
+  useEffect(() => {
+    setPlaying(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
+  useEffect(() => {
+    if (!playing || items.length < 2) return;
+    const id = setInterval(() => step(1), 3000);
+    return () => clearInterval(id);
+  }, [playing, items.length]);
   if (items.length === 0) return <EmptyState>Tautan akses cepat belum diatur.</EmptyState>;
   return (
     <div className="relative">
@@ -186,6 +205,7 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
       </div>
       {items.length > 1 && <div className="mt-2 flex justify-center gap-2">
         <Button type="button" size="icon" variant="outline" className="rounded-full" aria-label="Geser akses cepat ke kiri" onClick={() => move(-1)}><ChevronLeft aria-hidden="true" /></Button>
+        <Button type="button" size="icon" variant="outline" className="rounded-full" aria-label={playing ? "Jeda akses cepat" : "Putar akses cepat"} onClick={() => setPlaying((p) => !p)}>{playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}</Button>
         <Button type="button" size="icon" variant="outline" className="rounded-full" aria-label="Geser akses cepat ke kanan" onClick={() => move(1)}><ChevronRight aria-hidden="true" /></Button>
       </div>}
     </div>
@@ -210,20 +230,6 @@ function PopupBanner({ banner }: { banner: Banner }) {
         <ContentLink item={banner}><img src={banner.image_url} alt={banner.title} className="max-h-[80vh] w-full rounded-xl object-contain" /></ContentLink>
       </div>
     </div>
-  );
-}
-
-function OpinionCard({ item }: { item: Opinion }) {
-  return (
-    <article className="portal-card flex h-full flex-col bg-card p-6">
-      <span className="flex size-11 items-center justify-center rounded-xl bg-soft-red text-primary"><Quote aria-hidden="true" className="size-5" /></span>
-      <h3 className="mt-5 line-clamp-3 text-lg font-bold leading-7 text-foreground"><Link to="/opini/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3>
-      <p className="mt-3 line-clamp-3 flex-1 text-sm leading-6 text-muted-foreground">{item.summary || "Ringkasan belum ditambahkan."}</p>
-      <div className="mt-6 flex items-center gap-3 border-t pt-5">
-        <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-primary-foreground">{item.author_name.charAt(0).toUpperCase()}</span>
-        <div className="min-w-0"><p className="truncate text-sm font-semibold text-foreground">{item.author_name}</p>{item.author_role && <p className="mt-1 truncate text-xs text-muted-foreground">{item.author_role}</p>}</div>
-      </div>
-    </article>
   );
 }
 
@@ -323,9 +329,6 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         )}
       </Section>
 
-      <Section id="opini" title="Opini & Artikel" subtitle="Pemikiran dan analisis dari Fakultas Hukum" muted action={<Button asChild variant="outline" className="rounded-full"><Link to="/opini">Lihat semua <ArrowRight aria-hidden="true" /></Link></Button>}>
-        {content.opinions.length === 0 ? <EmptyState>Belum ada opini atau artikel yang dipublikasikan.</EmptyState> : <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">{content.opinions.map((item) => <OpinionCard key={item.id} item={item} />)}</div>}
-      </Section>
 
       <Section id="agenda" title="Agenda Kegiatan" action={<Button asChild variant="ghost" className="rounded-full"><Link to="/agenda">Semua <ArrowRight aria-hidden="true" /></Link></Button>}>
         {content.agendas.length === 0 ? <EmptyState>Belum ada agenda mendatang.</EmptyState> : <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{content.agendas.map((item) => <article key={item.id} className="portal-card bg-card p-6"><span className="flex size-11 items-center justify-center rounded-xl bg-soft-red text-primary"><CalendarDays aria-hidden="true" className="size-5" /></span><h3 className="mt-5 text-lg font-bold text-foreground"><Link to="/agenda/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3><time dateTime={item.starts_at} className="mt-4 block text-sm text-muted-foreground">{formatWitaDateTime(item.starts_at)}</time>{item.location && <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{item.location}</p>}</article>)}</div>}

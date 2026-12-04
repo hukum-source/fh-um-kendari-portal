@@ -81,7 +81,6 @@ function NavigationLink({ item }: { item: PublicNavigationItem }) {
   if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/berita") return <Link to="/berita" className="nav-link">{item.label}</Link>;
   if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/agenda") return <Link to="/agenda" className="nav-link">{item.label}</Link>;
   if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/dosen") return <Link to="/dosen" className="nav-link">{item.label}</Link>;
-  if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/opini") return <Link to="/opini" className="nav-link">{item.label}</Link>;
   if (item.target_type === "page" && item.page_slug) return <Link to="/laman/$slug" params={{ slug: item.page_slug }} className="nav-link">{item.label}</Link>;
   if (item.target_type === "external" && isHttpsUrl(item.target_url)) return <a className="nav-link" href={item.target_url} target="_blank" rel="noreferrer">{item.label}</a>;
   if (["internal", "module", "service"].includes(item.target_type) && item.target_url?.startsWith("/") && !item.target_url.startsWith("//")) return <a className="nav-link" href={item.target_url}>{item.label}</a>;

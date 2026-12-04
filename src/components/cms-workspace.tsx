@@ -30,12 +30,11 @@ import { NewsManager } from "@/components/news-manager";
 import { AgendaManager } from "@/components/agenda-manager";
 import { HomeManager } from "@/components/home-manager";
 import { BannerManager } from "@/components/banner-manager";
-import { OpinionManager } from "@/components/opinion-manager";
 
 type Workspace = Awaited<ReturnType<typeof getCmsWorkspace>>;
 type PageRow = Workspace["pages"][number];
 type MenuRow = Workspace["navigation"][number];
-export type SectionKey = "home" | "pages" | "news" | "opinions" | "agendas" | "banners" | "navigation" | "identity";
+export type SectionKey = "home" | "pages" | "news" | "agendas" | "banners" | "navigation" | "identity";
 type PageDraft = {
   id?: string;
   title: string;
@@ -544,7 +543,6 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
 
       {activeSection === "news" && <NewsManager initialNews={workspace.news} />}
 
-      {activeSection === "opinions" && <OpinionManager initialOpinions={workspace.opinions} />}
 
       {activeSection === "agendas" && <AgendaManager initialAgendas={workspace.agendas} />}
 
