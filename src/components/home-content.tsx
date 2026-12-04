@@ -284,11 +284,11 @@ export function HomeContent({ content }: { content: HomeContentData }) {
 
       <Section id="prodi" title="Pimpinan Fakultas" subtitle="Mengenal para pimpinan yang mengemban amanah dalam memajukan Fakultas Hukum Universitas Muhammadiyah Kendari" center dark>
         {home.program_leaders.length === 0 ? <EmptyState dark>Profil pimpinan fakultas dan program studi belum tersedia.</EmptyState> : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mx-auto grid max-w-5xl grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {home.program_leaders.map((item) => (
               <article key={item.id} className="leader-card overflow-hidden rounded-2xl bg-campus-dark-foreground/5 text-center">
-                {item.media_url ? <img src={item.media_url} alt={item.title} className="aspect-[4/4.5] w-full object-cover object-top" /> : <div className="flex aspect-[4/4.5] items-center justify-center"><UserRound aria-hidden="true" className="size-20 text-campus-dark-foreground/30" /></div>}
-                <div className="p-5"><h3 className="font-bold text-campus-dark-foreground">{item.title}</h3>{item.subtitle && <p className="mt-2 text-sm text-campus-red">{item.subtitle}</p>}{item.body && <p className="mt-3 text-sm leading-6 text-campus-dark-foreground/60">{item.body}</p>}</div>
+                {item.media_url ? <img src={item.media_url} alt={item.title} className="aspect-[4/4] w-full object-cover object-top" /> : <div className="flex aspect-[4/4] items-center justify-center"><UserRound aria-hidden="true" className="size-14 text-campus-dark-foreground/30" /></div>}
+                <div className="p-4"><h3 className="text-sm font-bold text-campus-dark-foreground">{item.title}</h3>{item.subtitle && <p className="mt-2 text-sm text-campus-red">{item.subtitle}</p>}{item.body && <p className="mt-3 text-sm leading-6 text-campus-dark-foreground/60">{item.body}</p>}</div>
               </article>
             ))}
           </div>
