@@ -55,8 +55,6 @@ export function FileManager({ userId }: { userId: string }) {
         if (moveError) throw moveError;
       }
     }
-    const { error: markerError } = await supabase.storage.from(bucket).move(join(from, marker), join(to, marker));
-    if (markerError && !markerError.message.toLowerCase().includes("not found")) throw markerError;
   }
 
   async function removeTree(prefix: string) {
