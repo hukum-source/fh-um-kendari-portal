@@ -11,9 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BeritaRouteImport } from './routes/berita'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AgendaSlugRouteImport } from './routes/agenda.$slug'
+import { Route as BeritaSlugRouteImport } from './routes/berita.$slug'
 import { Route as LamanSlugRouteImport } from './routes/laman.$slug'
 
 const IndexRoute = IndexRouteImport.update({
@@ -25,9 +29,19 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AgendaRoute = AgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BeritaRoute = BeritaRouteImport.update({
+  id: '/berita',
+  path: '/berita',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -40,6 +54,16 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AgendaSlugRoute = AgendaSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => AgendaRoute,
+} as any)
+const BeritaSlugRoute = BeritaSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => BeritaRoute,
+} as any)
 const LamanSlugRoute = LamanSlugRouteImport.update({
   id: '/laman/$slug',
   path: '/laman/$slug',
@@ -48,46 +72,82 @@ const LamanSlugRoute = LamanSlugRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/agenda': typeof AgendaRouteWithChildren
   '/auth': typeof AuthRoute
+  '/berita': typeof BeritaRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/agenda/$slug': typeof AgendaSlugRoute
+  '/berita/$slug': typeof BeritaSlugRoute
   '/laman/$slug': typeof LamanSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/agenda': typeof AgendaRouteWithChildren
   '/auth': typeof AuthRoute
+  '/berita': typeof BeritaRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/agenda/$slug': typeof AgendaSlugRoute
+  '/berita/$slug': typeof BeritaSlugRoute
   '/laman/$slug': typeof LamanSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/agenda': typeof AgendaRouteWithChildren
   '/auth': typeof AuthRoute
+  '/berita': typeof BeritaRouteWithChildren
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/agenda/$slug': typeof AgendaSlugRoute
+  '/berita/$slug': typeof BeritaSlugRoute
   '/laman/$slug': typeof LamanSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/reset-password' | '/dashboard' | '/laman/$slug'
+  fullPaths:
+    | '/'
+    | '/agenda'
+    | '/auth'
+    | '/berita'
+    | '/reset-password'
+    | '/dashboard'
+    | '/agenda/$slug'
+    | '/berita/$slug'
+    | '/laman/$slug'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/reset-password' | '/dashboard' | '/laman/$slug'
+  to:
+    | '/'
+    | '/agenda'
+    | '/auth'
+    | '/berita'
+    | '/reset-password'
+    | '/dashboard'
+    | '/agenda/$slug'
+    | '/berita/$slug'
+    | '/laman/$slug'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/agenda'
     | '/auth'
+    | '/berita'
     | '/reset-password'
     | '/_authenticated/dashboard'
+    | '/agenda/$slug'
+    | '/berita/$slug'
     | '/laman/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AgendaRoute: typeof AgendaRouteWithChildren
   AuthRoute: typeof AuthRoute
+  BeritaRoute: typeof BeritaRouteWithChildren
   ResetPasswordRoute: typeof ResetPasswordRoute
   LamanSlugRoute: typeof LamanSlugRoute
 }
@@ -108,11 +168,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/agenda': {
+      id: '/agenda'
+      path: '/agenda'
+      fullPath: '/agenda'
+      preLoaderRoute: typeof AgendaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth': {
       id: '/auth'
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/berita': {
+      id: '/berita'
+      path: '/berita'
+      fullPath: '/berita'
+      preLoaderRoute: typeof BeritaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -128,6 +202,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/agenda/$slug': {
+      id: '/agenda/$slug'
+      path: '/$slug'
+      fullPath: '/agenda/$slug'
+      preLoaderRoute: typeof AgendaSlugRouteImport
+      parentRoute: typeof AgendaRoute
+    }
+    '/berita/$slug': {
+      id: '/berita/$slug'
+      path: '/$slug'
+      fullPath: '/berita/$slug'
+      preLoaderRoute: typeof BeritaSlugRouteImport
+      parentRoute: typeof BeritaRoute
     }
     '/laman/$slug': {
       id: '/laman/$slug'
@@ -150,10 +238,34 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
 const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
+interface AgendaRouteChildren {
+  AgendaSlugRoute: typeof AgendaSlugRoute
+}
+
+const AgendaRouteChildren: AgendaRouteChildren = {
+  AgendaSlugRoute: AgendaSlugRoute,
+}
+
+const AgendaRouteWithChildren =
+  AgendaRoute._addFileChildren(AgendaRouteChildren)
+
+interface BeritaRouteChildren {
+  BeritaSlugRoute: typeof BeritaSlugRoute
+}
+
+const BeritaRouteChildren: BeritaRouteChildren = {
+  BeritaSlugRoute: BeritaSlugRoute,
+}
+
+const BeritaRouteWithChildren =
+  BeritaRoute._addFileChildren(BeritaRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AgendaRoute: AgendaRouteWithChildren,
   AuthRoute: AuthRoute,
+  BeritaRoute: BeritaRouteWithChildren,
   ResetPasswordRoute: ResetPasswordRoute,
   LamanSlugRoute: LamanSlugRoute,
 }

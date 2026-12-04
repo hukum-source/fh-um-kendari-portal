@@ -1,0 +1,149 @@
+import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import type { Database } from "@/integrations/supabase/types";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { resolvePublicationTime } from "./portal-dates";
+
+async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: string) {
+  const [adminResult, superAdminResult] = await Promise.all([
+    supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+    supabase.rpc("has_role", { _user_id: userId, _role: "super_admin" }),
+  ]);
+  if (adminResult.error || superAdminResult.error) throw new Error("Izin akun belum dapat diverifikasi.");
+  if (!adminResult.data && !superAdminResult.data) throw new Error("Akses ditolak.");
+}
+
+const slugSchema = z.string().trim().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const optionalHttpsSchema = z.string().trim().max(2048).nullable().refine((value) => {
+  if (!value) return true;
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}, "Gunakan alamat HTTPS yang valid.");
+const isoDateSchema = z.string().max(50).refine((value) => !Number.isNaN(new Date(value).getTime()), "Tanggal belum valid.");
+
+const newsInputSchema = z.object({
+  id: z.string().uuid().optional(),
+  title: z.string().trim().min(1).max(200),
+  slug: slugSchema,
+  summary: z.string().trim().max(800),
+  body: z.string().max(50000),
+  cover_image_url: optionalHttpsSchema,
+  status: z.enum(["draft", "published"]),
+});
+
+export const saveNewsPost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => newsInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    let previousPublishedAt: string | null = null;
+    if (data.id) {
+      const { data: current, error } = await context.supabase
+        .from("news_posts")
+        .select("published_at")
+        .eq("id", data.id)
+        .single();
+      if (error) throw new Error("Berita tidak ditemukan atau akses ditolak.");
+      previousPublishedAt = current.published_at;
+    }
+    const now = new Date().toISOString();
+    const values = {
+      title: data.title,
+      slug: data.slug,
+      summary: data.summary,
+      body: data.body,
+      cover_image_url: data.cover_image_url || null,
+      status: data.status,
+      published_at: resolvePublicationTime(data.status, previousPublishedAt, now),
+      updated_by: context.userId,
+      updated_at: now,
+    };
+    const result = data.id
+      ? await context.supabase.from("news_posts").update(values).eq("id", data.id).select("*").single()
+      : await context.supabase.from("news_posts").insert({ ...values, created_by: context.userId }).select("*").single();
+    if (result.error) throw new Error("Berita belum dapat disimpan. Pastikan alamat berita belum digunakan.");
+    return result.data;
+  });
+
+export const deleteNewsPost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    const { data: deleted, error } = await context.supabase
+      .from("news_posts")
+      .delete()
+      .eq("id", data.id)
+      .select("id")
+      .maybeSingle();
+    if (error || !deleted) throw new Error("Berita belum dapat dihapus.");
+    return { deleted: true };
+  });
+
+const agendaInputSchema = z.object({
+  id: z.string().uuid().optional(),
+  title: z.string().trim().min(1).max(200),
+  slug: slugSchema,
+  description: z.string().max(50000),
+  location: z.string().trim().max(300),
+  starts_at: isoDateSchema,
+  ends_at: isoDateSchema.nullable(),
+  status: z.enum(["draft", "published"]),
+});
+
+export const saveAgenda = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => agendaInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    const startsAt = new Date(data.starts_at);
+    const endsAt = data.ends_at ? new Date(data.ends_at) : null;
+    if (endsAt && endsAt <= startsAt) throw new Error("Waktu selesai harus setelah waktu mulai.");
+    let previousPublishedAt: string | null = null;
+    if (data.id) {
+      const { data: current, error } = await context.supabase
+        .from("agendas")
+        .select("published_at")
+        .eq("id", data.id)
+        .single();
+      if (error) throw new Error("Agenda tidak ditemukan atau akses ditolak.");
+      previousPublishedAt = current.published_at;
+    }
+    const now = new Date().toISOString();
+    const values = {
+      title: data.title,
+      slug: data.slug,
+      description: data.description,
+      location: data.location,
+      starts_at: startsAt.toISOString(),
+      ends_at: endsAt?.toISOString() ?? null,
+      status: data.status,
+      published_at: resolvePublicationTime(data.status, previousPublishedAt, now),
+      updated_by: context.userId,
+      updated_at: now,
+    };
+    const result = data.id
+      ? await context.supabase.from("agendas").update(values).eq("id", data.id).select("*").single()
+      : await context.supabase.from("agendas").insert({ ...values, created_by: context.userId }).select("*").single();
+    if (result.error) throw new Error("Agenda belum dapat disimpan. Pastikan alamat agenda belum digunakan.");
+    return result.data;
+  });
+
+export const deleteAgenda = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    const { data: deleted, error } = await context.supabase
+      .from("agendas")
+      .delete()
+      .eq("id", data.id)
+      .select("id")
+      .maybeSingle();
+    if (error || !deleted) throw new Error("Agenda belum dapat dihapus.");
+    return { deleted: true };
+  });

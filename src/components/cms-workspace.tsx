@@ -26,11 +26,13 @@ import {
   updatePortalIdentity,
 } from "@/lib/cms.functions";
 import type { PortalIdentity, SocialProvider } from "@/lib/portal.functions";
+import { NewsManager } from "@/components/news-manager";
+import { AgendaManager } from "@/components/agenda-manager";
 
 type Workspace = Awaited<ReturnType<typeof getCmsWorkspace>>;
 type PageRow = Workspace["pages"][number];
 type MenuRow = Workspace["navigation"][number];
-type SectionKey = "pages" | "navigation" | "identity";
+type SectionKey = "pages" | "news" | "agendas" | "navigation" | "identity";
 type PageDraft = {
   id?: string;
   title: string;
@@ -424,6 +426,8 @@ export function CmsWorkspace({ initialData }: { initialData: Workspace }) {
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Bagian pengelolaan konten">
           {([
             ["pages", "Laman"],
+            ["news", "Berita"],
+            ["agendas", "Agenda"],
             ["navigation", "Menu"],
             ["identity", "Identitas"],
           ] as const).map(([key, label]) => (
@@ -553,6 +557,10 @@ export function CmsWorkspace({ initialData }: { initialData: Workspace }) {
           )}
         </div>
       )}
+
+      {activeSection === "news" && <NewsManager initialNews={workspace.news} />}
+
+      {activeSection === "agendas" && <AgendaManager initialAgendas={workspace.agendas} />}
 
       {activeSection === "navigation" && (
         <div className="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">

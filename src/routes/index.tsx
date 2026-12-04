@@ -2,9 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { HomeContent } from "@/components/home-content";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
+import { getPublicHomeContent } from "@/lib/public-content.functions";
 
 export const Route = createFileRoute("/")({
-  loader: () => getPublicPortal(),
+  loader: async () => {
+    const [portal, content] = await Promise.all([getPublicPortal(), getPublicHomeContent()]);
+    return { portal, content };
+  },
   head: () => ({
     meta: [
       { title: "Portal Fakultas Hukum UM Kendari" },
@@ -25,10 +29,10 @@ export const Route = createFileRoute("/")({
 });
 
 function IndexPage() {
-  const portal = Route.useLoaderData();
+  const { portal, content } = Route.useLoaderData();
   return (
     <PortalShell portal={portal}>
-      <HomeContent />
+      <HomeContent content={content} />
     </PortalShell>
   );
 }

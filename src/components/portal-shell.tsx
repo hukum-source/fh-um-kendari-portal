@@ -83,6 +83,14 @@ function NavigationLink({ item }: { item: PublicNavigationItem }) {
     );
   }
 
+  if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/berita") {
+    return <Link to="/berita" className="nav-link">{item.label}</Link>;
+  }
+
+  if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/agenda") {
+    return <Link to="/agenda" className="nav-link">{item.label}</Link>;
+  }
+
   if (item.target_type === "page" && item.page_slug) {
     return (
       <Link to="/laman/$slug" params={{ slug: item.page_slug }} className="nav-link">
