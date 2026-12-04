@@ -26,7 +26,8 @@ import { AccountsManager } from "@/components/accounts-manager";
 import { CmsWorkspace, type SectionKey } from "@/components/cms-workspace";
 import { ProfileEditor } from "@/components/profile-editor";
 import { LecturerWorkspace } from "@/components/lecturer-workspace";
-import { getDashboardState } from "@/lib/dashboard.functions";
+import { getDashboardState, getPortalOverviewStats } from "@/lib/dashboard.functions";
+import { PortalOverview } from "@/components/portal-overview";
 import { getLecturerWorkspace } from "@/lib/lecturer.functions";
 import { getCmsWorkspace } from "@/lib/cms.functions";
 import { listPortalAccounts } from "@/lib/accounts.functions";
@@ -41,13 +42,14 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     const state = await getDashboardState();
     const isContentAdmin = roleCanManageContent(state.role);
     // Fetch in parallel so the dashboard loads faster and one slow request cannot hold up the rest.
-    const [workspace, accounts, lecturerWorkspace, services] = await Promise.all([
+    const [workspace, accounts, lecturerWorkspace, services, overviewStats] = await Promise.all([
       isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
       roleCanManageAccounts(state.role) ? listPortalAccounts().catch(() => null) : Promise.resolve(null),
       isContentAdmin || state.role === "lecturer" ? getLecturerWorkspace() : Promise.resolve(null),
       isContentAdmin ? listAllServiceRequests().catch(() => null) : state.role === "student" ? listMyServiceRequests().catch(() => null) : Promise.resolve(null),
+      isContentAdmin ? getPortalOverviewStats() : Promise.resolve(null),
     ]);
-    return { state, workspace, accounts, lecturerWorkspace, services };
+    return { state, workspace, accounts, lecturerWorkspace, services, overviewStats };
   },
   errorComponent: DashboardError,
   head: ({ loaderData }) => {
@@ -76,7 +78,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function DashboardPage() {
-  const { state, workspace, accounts, lecturerWorkspace, services } = Route.useLoaderData();
+  const { state, workspace, accounts, lecturerWorkspace, services, overviewStats } = Route.useLoaderData();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -103,7 +105,8 @@ function DashboardPage() {
   type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon }> = isContentAdmin
     ? [
-        { key: "home", label: "Beranda", icon: LayoutTemplate },
+        { key: "overview", label: "Beranda", icon: LayoutTemplate },
+        { key: "home", label: "Pengelolaan Portal", icon: Globe },
         { key: "pages", label: "Laman", icon: FileText },
         { key: "news", label: "Berita", icon: Newspaper },
         { key: "agendas", label: "Agenda", icon: CalendarDays },
@@ -279,6 +282,8 @@ function DashboardPage() {
             ) : (
               <p role="status">Memuat ruang pengelolaan…</p>
             )
+          ) : isContentAdmin && active === "overview" ? (
+            overviewStats ? <PortalOverview stats={overviewStats} /> : <p role="status">Statistik portal belum dapat dimuat. Silakan muat ulang halaman.</p>
           ) : active === "services" && services ? (
             isContentAdmin ? <AdminServices initialRequests={services.requests} /> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
           ) : active === "accounts" && isSuperAdmin && accounts ? (
