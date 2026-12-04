@@ -32,3 +32,4 @@ use the editor.
 ## Portal architecture
 
 - Keep public CMS routes and role-specific dashboard routes in TanStack Start, with Cloud tables enforcing ownership and roles through RLS; this keeps public pages crawlable and access checks server-enforced.
+- Put database reads and writes in `createServerFn` handlers; load privileged clients only inside authorized handlers so credentials stay out of browser code.

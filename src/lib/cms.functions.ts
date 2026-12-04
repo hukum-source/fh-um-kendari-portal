@@ -1,0 +1,300 @@
+import { createServerFn } from "@tanstack/react-start";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import type { Database, Json } from "@/integrations/supabase/types";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { PortalIdentity } from "./portal.functions";
+
+async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: string) {
+  const [adminResult, superAdminResult] = await Promise.all([
+    supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+    supabase.rpc("has_role", { _user_id: userId, _role: "super_admin" }),
+  ]);
+  if (adminResult.error || superAdminResult.error) throw new Error("Izin akun belum dapat diverifikasi.");
+  if (!adminResult.data && !superAdminResult.data) throw new Error("Akses ditolak.");
+}
+
+function safeHttpsUrl(value: string | null) {
+  if (value === null || value.length === 0) return;
+  try {
+    if (new URL(value).protocol !== "https:") throw new Error("Gunakan alamat HTTPS.");
+  } catch {
+    throw new Error("Tautan harus berupa alamat HTTPS yang valid.");
+  }
+}
+
+export const getCmsWorkspace = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    const [pagesResult, navigationResult, identityResult] = await Promise.all([
+      context.supabase.from("cms_pages").select("*").order("updated_at", { ascending: false }),
+      context.supabase.from("navigation_items").select("*").order("sort_order").order("label"),
+      context.supabase.from("portal_settings").select("value").eq("key", "identity").maybeSingle(),
+    ]);
+
+    if (pagesResult.error || navigationResult.error || identityResult.error) {
+      throw new Error("Ruang pengelolaan belum dapat dimuat.");
+    }
+
+    return {
+      pages: pagesResult.data ?? [],
+      navigation: navigationResult.data ?? [],
+      identity: (identityResult.data?.value as unknown as PortalIdentity | undefined) ?? null,
+    };
+  });
+
+const pageInputSchema = z.object({
+  id: z.string().uuid().optional(),
+  title: z.string().trim().min(1).max(200),
+  slug: z.string().trim().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  summary: z.string().max(800),
+  cover_image_url: z.string().url().nullable(),
+  body: z.string().max(50000),
+  status: z.enum(["draft", "published"]),
+});
+
+export const saveCmsPage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => pageInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    safeHttpsUrl(data.cover_image_url);
+    const now = new Date().toISOString();
+    const values = {
+      title: data.title,
+      slug: data.slug,
+      summary: data.summary,
+      cover_image_url: data.cover_image_url,
+      body: data.body,
+      status: data.status,
+      updated_by: context.userId,
+      updated_at: now,
+      published_at: data.status === "published" ? now : null,
+    };
+
+    if (data.id) {
+      const { data: page, error } = await context.supabase
+        .from("cms_pages")
+        .update(values)
+        .eq("id", data.id)
+        .select("*")
+        .single();
+      if (error) throw new Error("Laman belum dapat disimpan. Pastikan URL unik dan isinya lengkap.");
+      return page;
+    }
+
+    const { data: page, error } = await context.supabase
+      .from("cms_pages")
+      .insert({ ...values, created_by: context.userId })
+      .select("*")
+      .single();
+    if (error) throw new Error("Laman belum dapat disimpan. Pastikan URL unik dan isinya lengkap.");
+    return page;
+  });
+
+export const deleteCmsPage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    const { data: deleted, error } = await context.supabase
+      .from("cms_pages")
+      .delete()
+      .eq("id", data.id)
+      .select("id")
+      .maybeSingle();
+    if (error || !deleted) throw new Error("Laman belum dapat dihapus.");
+    return { deleted: true };
+  });
+
+const navigationInputSchema = z.object({
+  id: z.string().uuid().optional(),
+  parent_id: z.string().uuid().nullable(),
+  label: z.string().trim().min(1).max(100),
+  target_type: z.enum(["submenu", "page", "internal", "external", "service", "module"]),
+  target_url: z.string().max(2048).nullable(),
+  page_slug: z.string().max(120).nullable(),
+  is_visible: z.boolean(),
+  is_active: z.boolean(),
+  sort_order: z.number().int().min(-10000).max(10000),
+});
+
+export const saveNavigationItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => navigationInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    let targetUrl = data.target_url;
+    let pageSlug = data.page_slug;
+
+    if (data.target_type === "submenu") {
+      targetUrl = null;
+      pageSlug = null;
+    } else if (data.target_type === "page") {
+      if (!pageSlug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pageSlug)) {
+        throw new Error("Pilih URL laman yang valid.");
+      }
+      targetUrl = `/laman/${pageSlug}`;
+    } else if (data.target_type === "external") {
+      safeHttpsUrl(targetUrl);
+      if (!targetUrl) throw new Error("Masukkan tautan tujuan.");
+    } else if (!targetUrl || !targetUrl.startsWith("/") || targetUrl.startsWith("//")) {
+      throw new Error("Tautan portal harus dimulai dengan satu garis miring.");
+    }
+
+    const values = {
+      parent_id: data.parent_id,
+      label: data.label,
+      target_type: data.target_type,
+      target_url: targetUrl,
+      page_slug: pageSlug,
+      is_visible: data.is_visible,
+      is_active: data.is_active,
+      sort_order: data.sort_order,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (data.id) {
+      const { data: item, error } = await context.supabase
+        .from("navigation_items")
+        .update(values)
+        .eq("id", data.id)
+        .select("*")
+        .single();
+      if (error) throw new Error("Menu belum dapat disimpan. Pastikan induk tidak menjadi turunannya sendiri.");
+      return item;
+    }
+
+    const { data: item, error } = await context.supabase
+      .from("navigation_items")
+      .insert(values)
+      .select("*")
+      .single();
+    if (error) throw new Error("Menu belum dapat disimpan. Pastikan induk tidak menjadi turunannya sendiri.");
+    return item;
+  });
+
+export const deleteNavigationItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    const children = await context.supabase
+      .from("navigation_items")
+      .select("id")
+      .eq("parent_id", data.id)
+      .limit(1);
+    if (children.error) throw new Error("Menu belum dapat diperiksa.");
+    if (children.data.length > 0) throw new Error("Pindahkan submenu sebelum menghapus menu induk.");
+
+    const { data: deleted, error } = await context.supabase
+      .from("navigation_items")
+      .delete()
+      .eq("id", data.id)
+      .select("id")
+      .maybeSingle();
+    if (error || !deleted) throw new Error("Menu belum dapat dihapus.");
+    return { deleted: true };
+  });
+
+export const reorderNavigationItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid(), direction: z.enum(["up", "down"]) }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    const { data: current, error: currentError } = await context.supabase
+      .from("navigation_items")
+      .select("id,parent_id,sort_order")
+      .eq("id", data.id)
+      .single();
+    if (currentError) throw new Error("Urutan menu belum dapat diperbarui.");
+
+    const siblingQuery = context.supabase.from("navigation_items").select("id,sort_order");
+    const { data: siblings, error: siblingsError } = current.parent_id
+      ? await siblingQuery.eq("parent_id", current.parent_id).order("sort_order").order("label")
+      : await siblingQuery.is("parent_id", null).order("sort_order").order("label");
+    if (siblingsError) throw new Error("Urutan menu belum dapat diperbarui.");
+
+    const index = siblings.findIndex((item) => item.id === current.id);
+    const adjacentIndex = index + (data.direction === "up" ? -1 : 1);
+    if (index < 0 || adjacentIndex < 0 || adjacentIndex >= siblings.length) return { moved: false };
+    const currentItem = siblings[index];
+    const adjacentItem = siblings[adjacentIndex];
+    if (!currentItem || !adjacentItem) return { moved: false };
+
+    const [firstUpdate, secondUpdate] = await Promise.all([
+      context.supabase
+        .from("navigation_items")
+        .update({ sort_order: adjacentItem.sort_order, updated_at: new Date().toISOString() })
+        .eq("id", currentItem.id),
+      context.supabase
+        .from("navigation_items")
+        .update({ sort_order: currentItem.sort_order, updated_at: new Date().toISOString() })
+        .eq("id", adjacentItem.id),
+    ]);
+    if (firstUpdate.error || secondUpdate.error) throw new Error("Urutan menu belum dapat diperbarui.");
+    return { moved: true };
+  });
+
+const identityInputSchema = z.object({
+  name: z.string().trim().min(1).max(160),
+  short_name: z.string().trim().min(1).max(80),
+  description: z.string().max(500),
+  contact_phone: z.string().trim().max(40).nullable(),
+  contact_email: z.string().trim().email().nullable().or(z.literal("")),
+  cta_label: z.string().trim().max(80).nullable(),
+  cta_url: z.string().trim().max(2048).nullable(),
+  social_links: z.array(
+    z.object({
+      provider: z.enum(["facebook", "instagram", "tiktok", "youtube"]),
+      url: z.string().trim().max(2048).nullable(),
+      is_visible: z.boolean(),
+      sort_order: z.number().int().min(0).max(10),
+    }),
+  ),
+});
+
+export const updatePortalIdentity = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => identityInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    safeHttpsUrl(data.cta_url?.startsWith("/") ? null : data.cta_url);
+    for (const socialLink of data.social_links) safeHttpsUrl(socialLink.url);
+    if (data.contact_email && data.contact_email.length > 0 && !data.contact_email.includes("@")) {
+      throw new Error("Alamat email belum valid.");
+    }
+
+    const { data: current, error: currentError } = await context.supabase
+      .from("portal_settings")
+      .select("value")
+      .eq("key", "identity")
+      .maybeSingle();
+    if (currentError) throw new Error("Identitas portal belum dapat dibaca.");
+    const prior = (current?.value as unknown as Partial<PortalIdentity> | undefined) ?? {};
+    const value = {
+      name: data.name,
+      short_name: data.short_name,
+      description: data.description,
+      logo_url: prior.logo_url ?? null,
+      contact_phone: data.contact_phone || null,
+      contact_email: data.contact_email || null,
+      cta_label: data.cta_label || null,
+      cta_url: data.cta_url || null,
+      timezone: "Asia/Makassar",
+      font: "Roboto",
+      colors: { maroon: "#8B0000", red: "#D62828" },
+      social_links: data.social_links,
+    } as unknown as Json;
+
+    const { error } = await context.supabase.from("portal_settings").upsert({
+      key: "identity",
+      value,
+      is_public: true,
+      updated_by: context.userId,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) throw new Error("Identitas portal belum dapat disimpan.");
+    return { saved: true };
+  });
