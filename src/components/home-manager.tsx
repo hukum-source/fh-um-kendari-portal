@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ActionMenu } from "@/components/action-menu";
 
 type HomeRow = Tables<"home_content_items">;
 type HomeDraft = {
@@ -158,10 +159,10 @@ export function HomeManager({ initialItems, onItemsChange }: { initialItems: Hom
                   <h4 className="mt-1 font-semibold text-foreground">{row.title}</h4>
                   <p className="mt-1 text-xs text-muted-foreground">{row.status === "published" ? "Terbit" : "Draf"} · Urutan {row.sort_order}</p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button type="button" size="icon" variant="ghost" aria-label={`Edit ${row.title}`} onClick={() => setDraft(toDraft(row))}><Pencil aria-hidden="true" /></Button>
-                  <Button type="button" size="icon" variant="ghost" disabled={saving} aria-label={`Hapus ${row.title}`} onClick={() => void removeItem(row)}><Trash2 aria-hidden="true" /></Button>
-                </div>
+<ActionMenu label={row.title} disabled={saving} items={[
+                  { label: "Edit", icon: Pencil, onSelect: () => setDraft(toDraft(row)) },
+                  { label: "Hapus", icon: Trash2, destructive: true, onSelect: () => void removeItem(row) },
+                ]} />
               </article>
             ))}
           </div>

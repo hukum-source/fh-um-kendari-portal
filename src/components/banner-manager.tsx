@@ -7,6 +7,7 @@ import { formatWitaDateTime, toWitaInputValue, witaInputToIso } from "@/lib/port
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ActionMenu } from "@/components/action-menu";
 
 type BannerRow = Tables<"banners">;
 type BannerDraft = {
@@ -128,10 +129,10 @@ export function BannerManager({ initialBanners, onBannersChange }: { initialBann
                     {row.ends_at ? ` · Berakhir ${formatWitaDateTime(row.ends_at)}` : ""}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button type="button" size="icon" variant="ghost" aria-label={`Edit ${row.title}`} onClick={() => setDraft(toDraft(row))}><Pencil aria-hidden="true" /></Button>
-                  <Button type="button" size="icon" variant="ghost" disabled={saving} aria-label={`Hapus ${row.title}`} onClick={() => void removeBanner(row)}><Trash2 aria-hidden="true" /></Button>
-                </div>
+<ActionMenu label={row.title} disabled={saving} items={[
+                  { label: "Edit", icon: Pencil, onSelect: () => setDraft(toDraft(row)) },
+                  { label: "Hapus", icon: Trash2, destructive: true, onSelect: () => void removeBanner(row) },
+                ]} />
               </article>
             ))}
           </div>

@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { getLecturerWorkspace } from "@/lib/lecturer.functions";
 import { deleteAcademicEntry, reviewAcademicEntry, saveAcademicEntry } from "@/lib/lecturer.functions";
 import { entryDetails, getLecturerCategory, lecturerCategories, reviewStatusLabels, type LecturerCategory, type ReviewStatus } from "@/lib/lecturer";
+import { ActionMenu } from "@/components/action-menu";
 
 type Workspace = Awaited<ReturnType<typeof getLecturerWorkspace>>;
 type Profile = Workspace["profiles"][number];
@@ -198,10 +199,10 @@ export function AcademicEntryManager({
                         <p className="mt-1 text-xs text-muted-foreground">{entry.year ?? "Tahun belum diisi"}</p>
                       </div>
                       {!reviewer && (
-                        <div className="flex gap-1">
-                          <Button type="button" size="icon" variant="ghost" aria-label={`Edit ${entry.title}`} onClick={() => editEntry(entry)}><Pencil aria-hidden="true" /></Button>
-                          <Button type="button" size="icon" variant="ghost" disabled={saving} aria-label={`Hapus ${entry.title}`} onClick={() => void deleteEntry(entry)}><Trash2 aria-hidden="true" /></Button>
-                        </div>
+<ActionMenu label={entry.title} disabled={saving} items={[
+                  { label: "Edit", icon: Pencil, onSelect: () => editEntry(entry) },
+                  { label: "Hapus", icon: Trash2, destructive: true, onSelect: () => void deleteEntry(entry) },
+                ]} />
                       )}
                     </div>
                     <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">

@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { FilePlus2, Pencil, Trash2 } from "lucide-react";
+import { Eye, FilePlus2, Pencil, Trash2 } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 import { deleteNewsPost } from "@/lib/news-agenda.functions";
 import { formatWitaDate } from "@/lib/portal-dates";
 import { Button } from "@/components/ui/button";
 import { PaginationBar, usePagination } from "@/components/paged-list";
+import { ActionMenu } from "@/components/action-menu";
 
 type NewsRow = Tables<"news_posts">;
 export function NewsManager({ initialNews }: { initialNews: NewsRow[] }) {
@@ -14,6 +15,7 @@ export function NewsManager({ initialNews }: { initialNews: NewsRow[] }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const remove = useServerFn(deleteNewsPost);
+  const navigate = useNavigate();
   const pager = usePagination(news, 10);
 
   async function removeNews(row: NewsRow) {
@@ -54,14 +56,11 @@ export function NewsManager({ initialNews }: { initialNews: NewsRow[] }) {
                     {row.published_at ? ` · ${formatWitaDate(row.published_at)}` : ""}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button asChild size="icon" variant="ghost">
-                    <Link to="/dashboard/berita/tulis" search={{ id: row.id }} aria-label={`Edit ${row.title}`}><Pencil aria-hidden="true" /></Link>
-                  </Button>
-                  <Button type="button" size="icon" variant="ghost" disabled={saving} aria-label={`Hapus ${row.title}`} onClick={() => void removeNews(row)}>
-                    <Trash2 aria-hidden="true" />
-                  </Button>
-                </div>
+<ActionMenu label={row.title} disabled={saving} items={[
+                  { label: "Edit", icon: Pencil, onSelect: () => void navigate({ to: "/dashboard/berita/tulis", search: { id: row.id } }) },
+                  { label: "Lihat berita", icon: Eye, hidden: row.status !== "published", onSelect: () => window.open(`/berita/${row.slug}`, "_blank", "noopener") },
+                  { label: "Hapus", icon: Trash2, destructive: true, onSelect: () => void removeNews(row) },
+                ]} />
               </article>
             ))}
           </div>

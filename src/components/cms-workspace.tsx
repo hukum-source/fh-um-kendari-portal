@@ -4,6 +4,9 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowDown,
   ArrowUp,
+  Check,
+  Copy,
+  EyeOff,
   Eye,
   FilePlus2,
   LoaderCircle,
@@ -30,6 +33,7 @@ import { AgendaManager } from "@/components/agenda-manager";
 import { HomeManager } from "@/components/home-manager";
 import { BannerManager } from "@/components/banner-manager";
 import { PaginationBar, usePagination } from "@/components/paged-list";
+import { ActionMenu, copyText } from "@/components/action-menu";
 
 type Workspace = Awaited<ReturnType<typeof getCmsWorkspace>>;
 type PageRow = Workspace["pages"][number];
@@ -204,6 +208,13 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
     setWorkspace(refreshed);
   }
 
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  async function copyPageLink(slug: string) {
+    const ok = await copyText(`/laman/${slug}`);
+    setMessage(ok ? `Tautan /laman/${slug} tersalin. Tempel di kolom tujuan menu (jenis "Laman portal").` : "Tautan belum dapat disalin.");
+    if (ok) { setCopiedSlug(slug); window.setTimeout(() => setCopiedSlug((c) => (c === slug ? null : c)), 2000); }
+  }
+
   function startPageFromMenu(slug: string, title: string) {
     void navigate({ to: "/dashboard/laman/tulis", search: { slug, title } });
   }
@@ -323,50 +334,19 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
               {!row.is_visible && " · Tersembunyi"}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label={`Pindahkan ${row.label} ke atas`}
-              title="Pindah ke atas"
-              onClick={() => void moveMenu(row, "up")}
-            >
-              <ArrowUp aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label={`Pindahkan ${row.label} ke bawah`}
-              title="Pindah ke bawah"
-              onClick={() => void moveMenu(row, "down")}
-            >
-              <ArrowDown aria-hidden="true" />
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => setMenuDraft(toMenuDraft(row))}>
-              <Pencil aria-hidden="true" /> Ubah
-            </Button>
-            {row.target_type === "page" && row.page_slug && (
-              <Button type="button" size="sm" variant="ghost" onClick={() => startPageFromMenu(row.page_slug ?? "", row.label)}>
-                <FilePlus2 aria-hidden="true" />
-                {workspace.pages.some((page) => page.slug === row.page_slug) ? "Edit isi laman" : "Buat laman"}
-              </Button>
-            )}
-            <Button type="button" size="sm" variant="ghost" onClick={() => void toggleMenuVisibility(row)}>
-              {row.is_visible ? "Sembunyikan" : "Tampilkan"}
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              aria-label={`Hapus ${row.label}`}
-              title="Hapus menu"
-              onClick={() => void removeMenuById(row)}
-            >
-              <Trash2 aria-hidden="true" />
-            </Button>
-          </div>
+          <ActionMenu label={row.label} items={[
+            { label: "Ubah", icon: Pencil, onSelect: () => setMenuDraft(toMenuDraft(row)) },
+            { label: "Pindah ke atas", icon: ArrowUp, onSelect: () => void moveMenu(row, "up") },
+            { label: "Pindah ke bawah", icon: ArrowDown, onSelect: () => void moveMenu(row, "down") },
+            {
+              label: workspace.pages.some((page) => page.slug === row.page_slug) ? "Edit isi laman" : "Buat laman",
+              icon: FilePlus2,
+              hidden: !(row.target_type === "page" && row.page_slug),
+              onSelect: () => startPageFromMenu(row.page_slug ?? "", row.label),
+            },
+            { label: row.is_visible ? "Sembunyikan" : "Tampilkan", icon: row.is_visible ? EyeOff : Eye, onSelect: () => void toggleMenuVisibility(row) },
+            { label: "Hapus menu", icon: Trash2, destructive: true, onSelect: () => void removeMenuById(row) },
+          ]} />
         </div>
         {node.children.length > 0 && (
           <div className="ml-4 border-l pl-3">
@@ -412,13 +392,17 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
                         {page.status === "published" ? "Terbit" : "Draf"}
                       </p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button asChild size="icon" variant="ghost">
-                        <Link to="/dashboard/laman/tulis" search={{ id: page.id }} aria-label={`Edit ${page.title}`}><Pencil aria-hidden="true" /></Link>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button type="button" size="sm" variant="ghost" className="rounded-full text-primary" onClick={() => void copyPageLink(page.slug)}>
+                        {copiedSlug === page.slug ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                        {copiedSlug === page.slug ? "Tersalin" : "Salin tautan"}
                       </Button>
-                      <Button type="button" size="icon" variant="ghost" aria-label={`Hapus ${page.title}`} onClick={() => void removePageById(page)}>
-                        <Trash2 aria-hidden="true" />
-                      </Button>
+                      <ActionMenu label={page.title} items={[
+                        { label: "Edit", icon: Pencil, onSelect: () => void navigate({ to: "/dashboard/laman/tulis", search: { id: page.id } }) },
+                        { label: "Salin tautan untuk menu", icon: Copy, onSelect: () => void copyPageLink(page.slug) },
+                        { label: "Lihat laman", icon: Eye, hidden: page.status !== "published", onSelect: () => window.open(`/laman/${page.slug}`, "_blank", "noopener") },
+                        { label: "Hapus", icon: Trash2, destructive: true, onSelect: () => void removePageById(page) },
+                      ]} />
                     </div>
                   </article>
                 ))}

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PaginationBar, usePagination } from "@/components/paged-list";
+import { ActionMenu } from "@/components/action-menu";
 
 type AgendaRow = Tables<"agendas">;
 type AgendaDraft = {
@@ -116,10 +117,10 @@ export function AgendaManager({ initialAgendas }: { initialAgendas: AgendaRow[] 
                   <p className="mt-1 text-xs text-muted-foreground">{row.status === "published" ? "Terbit" : "Draf"} · {formatWitaDateTime(row.starts_at)}</p>
                   {row.location && <p className="mt-1 text-xs text-muted-foreground">{row.location}</p>}
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button type="button" size="icon" variant="ghost" aria-label={`Edit ${row.title}`} onClick={() => setDraft(toDraft(row))}><Pencil aria-hidden="true" /></Button>
-                  <Button type="button" size="icon" variant="ghost" disabled={saving} aria-label={`Hapus ${row.title}`} onClick={() => void removeAgenda(row)}><Trash2 aria-hidden="true" /></Button>
-                </div>
+<ActionMenu label={row.title} disabled={saving} items={[
+                  { label: "Edit", icon: Pencil, onSelect: () => setDraft(toDraft(row)) },
+                  { label: "Hapus", icon: Trash2, destructive: true, onSelect: () => void removeAgenda(row) },
+                ]} />
               </article>
             ))}
           </div>
