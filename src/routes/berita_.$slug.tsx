@@ -15,7 +15,7 @@ function absoluteHttpsImage(value: string | null | undefined) {
   }
 }
 
-export const Route = createFileRoute("/berita/$slug")({
+export const Route = createFileRoute("/berita_/$slug")({
   loader: async ({ params }) => {
     const [portal, result] = await Promise.all([getPublicPortal(), getPublishedNews({ data: { slug: params.slug } })]);
     return { portal, ...result };

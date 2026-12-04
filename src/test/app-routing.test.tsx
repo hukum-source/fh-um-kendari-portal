@@ -14,4 +14,16 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it("opens the news detail route instead of the archive parent", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const matches = router.matchRoutes("/berita/berita-uji");
+    expect(matches.at(-1)?.routeId).toBe("/berita_/$slug");
+  });
+
+  it("opens the agenda detail route instead of the archive parent", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const matches = router.matchRoutes("/agenda/agenda-uji");
+    expect(matches.at(-1)?.routeId).toBe("/agenda_/$slug");
+  });
 });

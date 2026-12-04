@@ -6,7 +6,7 @@ import { getPublicPortal } from "@/lib/portal.functions";
 import { getPublishedAgenda } from "@/lib/public-content.functions";
 import { formatWitaDateTime } from "@/lib/portal-dates";
 
-export const Route = createFileRoute("/agenda/$slug")({
+export const Route = createFileRoute("/agenda_/$slug")({
   loader: async ({ params }) => {
     const [portal, result] = await Promise.all([getPublicPortal(), getPublishedAgenda({ data: { slug: params.slug } })]);
     return { portal, ...result };
