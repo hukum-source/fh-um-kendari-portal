@@ -262,12 +262,13 @@ const identityInputSchema = z.object({
   cta_visible: z.boolean(),
   social_links: z.array(
     z.object({
-      provider: z.enum(["facebook", "instagram", "tiktok", "youtube"]),
+      provider: z.enum(["facebook", "instagram", "tiktok", "youtube", "x", "linkedin", "whatsapp", "threads", "custom"]),
+      label: z.string().trim().max(40).default(""),
       url: z.string().trim().max(2048).nullable(),
       is_visible: z.boolean(),
-      sort_order: z.number().int().min(0).max(10),
+      sort_order: z.number().int().min(0).max(99),
     }),
-  ),
+  ).max(20),
 });
 
 export const updatePortalIdentity = createServerFn({ method: "POST" })
@@ -277,13 +278,13 @@ export const updatePortalIdentity = createServerFn({ method: "POST" })
     await assertContentAdmin(context.supabase, context.userId);
     data.cta_url = normalizeLink(data.cta_url);
     safeHttpsUrl(data.cta_url?.startsWith("/") ? null : data.cta_url);
-    const socialNames = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube" } as const;
-    data.social_links = data.social_links.map((link) => ({ ...link, url: normalizeLink(link.url) }));
+    const socialNames: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", x: "X", linkedin: "LinkedIn", whatsapp: "WhatsApp", threads: "Threads", custom: "media sosial" };
+    data.social_links = data.social_links.map((link) => ({ ...link, url: normalizeLink(link.url) })).filter((link) => link.url || ["facebook", "instagram", "tiktok", "youtube"].includes(link.provider));
     for (const socialLink of data.social_links) {
       try {
         safeHttpsUrl(socialLink.url);
       } catch {
-        throw new Error(`Tautan ${socialNames[socialLink.provider]} belum valid. Contoh: https://www.${socialLink.provider}.com/akun-anda`);
+        throw new Error(`Tautan ${socialLink.label || socialNames[socialLink.provider]} belum valid. Contoh: https://alamat-media-sosial.com/akun-anda`);
       }
     }
     if (data.contact_email && data.contact_email.length > 0 && !data.contact_email.includes("@")) {

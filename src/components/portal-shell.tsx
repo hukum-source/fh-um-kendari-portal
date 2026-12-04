@@ -10,6 +10,11 @@ import {
   MapPin,
   Menu,
   Music2,
+  Linkedin,
+  Twitter,
+  MessageCircle,
+  AtSign,
+  Globe,
   Phone,
   Youtube,
   X,
@@ -17,7 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthSession } from "@/lib/auth-session";
-import type { PublicNavigationItem, SocialProvider } from "@/lib/portal.functions";
+import { socialProviderLabels, type PublicNavigationItem, type SocialProvider } from "@/lib/portal.functions";
 import fhUmkendariLogo from "@/assets/fh-umkendari-logo.png.asset.json";
 
 const campusAddress = "Jl. K.H. Ahmad Dahlan No. 10, Kendari, Sulawesi Tenggara";
@@ -37,6 +42,7 @@ type PortalData = {
     cta_visible?: boolean;
     social_links: Array<{
       provider: SocialProvider;
+      label?: string;
       url: string | null;
       is_visible: boolean;
       sort_order: number;
@@ -105,7 +111,12 @@ function SocialMark({ provider }: { provider: SocialProvider }) {
   if (provider === "facebook") return <Facebook aria-hidden="true" />;
   if (provider === "instagram") return <Instagram aria-hidden="true" />;
   if (provider === "youtube") return <Youtube aria-hidden="true" />;
-  return <Music2 aria-hidden="true" />;
+  if (provider === "tiktok") return <Music2 aria-hidden="true" />;
+  if (provider === "x") return <Twitter aria-hidden="true" />;
+  if (provider === "linkedin") return <Linkedin aria-hidden="true" />;
+  if (provider === "whatsapp") return <MessageCircle aria-hidden="true" />;
+  if (provider === "threads") return <AtSign aria-hidden="true" />;
+  return <Globe aria-hidden="true" />;
 }
 
 function AccountActions({ stacked = false }: { stacked?: boolean }) {
@@ -159,7 +170,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
               {emailVisible && identity?.contact_email && <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={`mailto:${identity.contact_email}`}><Mail aria-hidden="true" className="size-3.5" />{identity.contact_email}</a>}
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-              {socialLinks.map((social) => <a key={social.provider} href={social.url ?? undefined} target="_blank" rel="noreferrer" aria-label={`Buka ${social.provider} Fakultas Hukum di tab baru`} className="inline-flex size-7 items-center justify-center rounded-full text-primary-foreground/85 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground"><SocialMark provider={social.provider} /></a>)}
+              {socialLinks.map((social, socialIndex) => <a key={`${social.provider}-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-7 items-center justify-center rounded-full text-primary-foreground/85 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground"><SocialMark provider={social.provider} /></a>)}
               {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" className="h-7 rounded-full bg-campus-gold px-4 text-xs font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
             </div>
           </div>
@@ -196,7 +207,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
               <span className="min-w-0"><span className="block text-sm font-extrabold uppercase leading-tight">{shortName}</span><span className="mt-1 block text-xs leading-snug text-campus-dark-foreground/60">{institutionName}</span></span>
             </div>
             {identity?.description && <p className="mt-5 max-w-md text-sm leading-7 text-campus-dark-foreground/60">{identity.description}</p>}
-            {socialLinks.length > 0 && <div className="mt-6 flex flex-wrap items-center gap-2">{socialLinks.map((social) => <a key={social.provider} href={social.url ?? undefined} target="_blank" rel="noreferrer" aria-label={`Buka ${social.provider} Fakultas Hukum di tab baru`} className="inline-flex size-10 items-center justify-center rounded-full bg-campus-dark-foreground/5 text-campus-dark-foreground/70 transition-colors hover:bg-campus-red hover:text-campus-dark-foreground"><SocialMark provider={social.provider} /></a>)}</div>}
+            {socialLinks.length > 0 && <div className="mt-6 flex flex-wrap items-center gap-2">{socialLinks.map((social, socialIndex) => <a key={`${social.provider}-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-10 items-center justify-center rounded-full bg-campus-dark-foreground/5 text-campus-dark-foreground/70 transition-colors hover:bg-campus-red hover:text-campus-dark-foreground"><SocialMark provider={social.provider} /></a>)}</div>}
           </div>
           <div className="md:pl-10">
             <h2 className="border-b border-campus-dark-foreground/15 pb-3 text-sm font-bold text-campus-gold">Kontak</h2>

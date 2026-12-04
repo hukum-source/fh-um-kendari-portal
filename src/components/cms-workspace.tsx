@@ -14,6 +14,7 @@ import {
   LoaderCircle,
   Pencil,
   Save,
+  Plus,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ import {
   saveNavigationItem,
   updatePortalIdentity,
 } from "@/lib/cms.functions";
-import type { PortalIdentity, SocialProvider } from "@/lib/portal.functions";
+import { socialProviderLabels, socialProviders, type PortalIdentity, type SocialProvider } from "@/lib/portal.functions";
 import { NewsManager } from "@/components/news-manager";
 import { AgendaManager } from "@/components/agenda-manager";
 import { HomeManager } from "@/components/home-manager";
@@ -61,7 +62,7 @@ type MenuDraft = {
   is_active: boolean;
   sort_order: number;
 };
-type SocialFormItem = { provider: SocialProvider; url: string; is_visible: boolean; sort_order: number };
+type SocialFormItem = { provider: SocialProvider; label: string; url: string; is_visible: boolean; sort_order: number };
 type IdentityDraft = {
   name: string;
   short_name: string;
@@ -77,12 +78,7 @@ type IdentityDraft = {
 };
 type MenuNode = { row: MenuRow; children: MenuNode[] };
 
-const socialLabels: Record<SocialProvider, string> = {
-  facebook: "Facebook",
-  instagram: "Instagram",
-  tiktok: "TikTok",
-  youtube: "YouTube",
-};
+const socialLabels = socialProviderLabels;
 
 const blankPage = (): PageDraft => ({
   title: "",
@@ -127,15 +123,18 @@ function toIdentityDraft(identity: PortalIdentity | null): IdentityDraft {
     cta_label: identity?.cta_label ?? "",
     cta_url: identity?.cta_url ?? "",
     cta_visible: identity?.cta_visible ?? true,
-    social_links: providers.map((provider, index) => {
+    social_links: [...providers.map((provider, index) => {
       const existing = identity?.social_links.find((item) => item.provider === provider);
       return {
         provider,
+        label: existing?.label ?? "",
         url: existing?.url ?? "",
         is_visible: existing?.is_visible ?? false,
         sort_order: existing?.sort_order ?? index,
       };
-    }),
+    }), ...(identity?.social_links ?? []).filter((item) => !providers.includes(item.provider)).map((item) => ({
+      provider: item.provider, label: item.label ?? "", url: item.url ?? "", is_visible: item.is_visible, sort_order: item.sort_order,
+    }))],
   };
 }
 
@@ -563,9 +562,24 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
           </label>
           <fieldset className="grid gap-3 border-t pt-5">
             <legend className="font-semibold text-foreground">Media sosial</legend>
-            {identityDraft.social_links.map((item, index) => (
-              <div key={item.provider} className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)_5rem_auto] sm:items-center">
-                <span className="text-sm font-medium text-foreground">{socialLabels[item.provider]}</span>
+            <p className="text-xs text-muted-foreground">Kosongkan tautan jika tidak dipakai. Tambahkan media sosial lain dengan tombol di bawah.</p>
+            {identityDraft.social_links.map((item, index) => {
+              const fixed = index < 4;
+              const updateItem = (patch: Partial<SocialFormItem>) => setIdentityDraft((current) => ({
+                ...current,
+                social_links: current.social_links.map((social, socialIndex) => socialIndex === index ? { ...social, ...patch } : social),
+              }));
+              return (
+              <div key={index} className="grid gap-3 rounded-xl border bg-muted/30 p-3 sm:grid-cols-[11rem_minmax(0,1fr)_5rem_auto_auto] sm:items-center sm:border-0 sm:bg-transparent sm:p-0">
+                {fixed ? <span className="text-sm font-medium text-foreground">{socialLabels[item.provider]}</span> : (
+                  <div className="grid gap-1.5">
+                    <select aria-label="Jenis media sosial" value={item.provider} onChange={(e) => updateItem({ provider: e.target.value as SocialProvider })}
+                      className="h-9 rounded-md border bg-background px-2 text-sm">
+                      {socialProviders.map((p) => <option key={p} value={p}>{socialLabels[p]}</option>)}
+                    </select>
+                    {item.provider === "custom" && <Input aria-label="Nama media sosial" placeholder="Nama, mis. Telegram" maxLength={40} value={item.label} onChange={(e) => updateItem({ label: e.target.value })} />}
+                  </div>
+                )}
                 <Input
                   aria-label={`Tautan ${socialLabels[item.provider]}`}
                   type="url"
@@ -579,7 +593,7 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
                 <Input
                   type="number"
                   min={0}
-                  max={10}
+                  max={99}
                   aria-label={`Urutan ${socialLabels[item.provider]}`}
                   value={item.sort_order}
                   onChange={(event) => setIdentityDraft((current) => ({
@@ -598,8 +612,21 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
                   />
                   Tampilkan
                 </label>
+                {fixed ? <span className="hidden sm:block sm:w-9" /> : (
+                  <Button type="button" variant="ghost" size="icon" aria-label="Hapus media sosial ini" className="text-destructive hover:bg-destructive/10"
+                    onClick={() => setIdentityDraft((current) => ({ ...current, social_links: current.social_links.filter((_, i) => i !== index) }))}>
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                )}
               </div>
-            ))}
+              );
+            })}
+            <div>
+              <Button type="button" variant="outline" size="sm" className="rounded-full" disabled={identityDraft.social_links.length >= 20}
+                onClick={() => setIdentityDraft((current) => ({ ...current, social_links: [...current.social_links, { provider: "x", label: "", url: "", is_visible: true, sort_order: current.social_links.length }] }))}>
+                <Plus aria-hidden="true" className="text-campus-gold" /> Tambah media sosial
+              </Button>
+            </div>
           </fieldset>
           <div>
             <Button type="button" disabled={saving} className="portal-gradient text-primary-foreground" onClick={() => void submitIdentity()}>

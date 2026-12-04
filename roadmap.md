@@ -1,4 +1,5 @@
 # Roadmap
-
-- [x] Manajemen akun dipisah per peran
-- [x] Pagination daftar data panjang
+- [x] Media sosial bisa ditambah sendiri di Identitas Web
+- [ ] Tahap 3: Layanan mahasiswa (Judul Skripsi, Cek Plagiasi, Validasi Jurnal) — pengajuan, tinjauan, revisi
+- [ ] Tahap 4: Persuratan dengan validasi QR
+- [ ] Tahap 4: Statistik pengunjung real-time + log audit

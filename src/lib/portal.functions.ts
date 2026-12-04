@@ -3,7 +3,12 @@ import { z } from "zod";
 import type { Json, Tables } from "@/integrations/supabase/types";
 import { createPublicPortalClient } from "./portal-data.server";
 
-export type SocialProvider = "facebook" | "instagram" | "tiktok" | "youtube";
+export const socialProviders = ["facebook", "instagram", "tiktok", "youtube", "x", "linkedin", "whatsapp", "threads", "custom"] as const;
+export type SocialProvider = (typeof socialProviders)[number];
+export const socialProviderLabels: Record<SocialProvider, string> = {
+  facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", x: "X (Twitter)",
+  linkedin: "LinkedIn", whatsapp: "WhatsApp", threads: "Threads", custom: "Lainnya",
+};
 
 export type PortalIdentity = {
   name: string;
@@ -22,6 +27,7 @@ export type PortalIdentity = {
   colors: { maroon: string; red: string };
   social_links: Array<{
     provider: SocialProvider;
+    label?: string;
     url: string | null;
     is_visible: boolean;
     sort_order: number;
