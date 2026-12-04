@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublicLecturers } from "@/lib/lecturer-public.functions";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 
 export const Route = createFileRoute("/dosen")({
   loader: async () => {
@@ -35,6 +36,7 @@ function LecturerDirectoryPage() {
     const matchesQuery = !query || `${item.full_name} ${item.expertise} ${item.nidn ?? ""}`.toLowerCase().includes(query);
     return matchesQuery && (!program || item.program?.id === program);
   });
+  const pager = usePagination(filtered, 12);
 
   return (
     <PortalShell portal={portal}>
@@ -61,7 +63,7 @@ function LecturerDirectoryPage() {
         )}
         {!error && lecturers.length > 0 && filtered.length === 0 && <p className="mt-8 border-l-2 border-primary/30 bg-muted/50 px-5 py-6 text-muted-foreground">Tidak ada dosen yang sesuai dengan pencarian atau filter.</p>}
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((lecturer) => (
+          {pager.pageItems.map((lecturer) => (
             <article key={lecturer.id} className="portal-card portal-reveal flex flex-col bg-card p-5">
               <div className="flex items-start gap-4">
                 {lecturer.photo_url ? <img src={lecturer.photo_url} alt={`Foto ${lecturer.full_name}`} className="size-20 shrink-0 rounded-sm object-cover" /> : <span className="flex size-20 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground"><UserRound aria-hidden="true" className="size-8" /></span>}
@@ -76,6 +78,7 @@ function LecturerDirectoryPage() {
             </article>
           ))}
         </div>
+        <PaginationBar {...pager} onPage={(p) => { pager.setPage(p); window.scrollTo({ top: 0, behavior: "smooth" }); }} label="dosen" />
       </main>
     </PortalShell>
   );

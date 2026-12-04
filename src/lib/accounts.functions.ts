@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -18,13 +18,13 @@ export const listPortalAccounts = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: userPage, error: usersError } = await supabaseAdmin.auth.admin.listUsers({
-      page: 1,
-      perPage: 200,
-    });
-    if (usersError) throw new Error("Daftar akun belum dapat dimuat.");
-
-    const users = userPage.users;
+    const users: User[] = [];
+    for (let page = 1; page <= 5; page++) {
+      const { data: userPage, error: usersError } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (usersError) throw new Error("Daftar akun belum dapat dimuat.");
+      users.push(...userPage.users);
+      if (userPage.users.length < 1000) break;
+    }
     const ids = users.map((user) => user.id);
     if (ids.length === 0) return { accounts: [], limited: false };
 
@@ -32,8 +32,8 @@ export const listPortalAccounts = createServerFn({ method: "GET" })
       supabaseAdmin
         .from("profiles")
         .select("user_id,display_name,nim,nidn")
-        .in("user_id", ids),
-      supabaseAdmin.from("user_roles").select("user_id,role").in("user_id", ids),
+        .range(0, 9999),
+      supabaseAdmin.from("user_roles").select("user_id,role").range(0, 19999),
     ]);
     if (profilesResult.error || rolesResult.error) throw new Error("Daftar akun belum dapat dimuat.");
 
@@ -58,7 +58,7 @@ export const listPortalAccounts = createServerFn({ method: "GET" })
           roles: rolesByUser.get(user.id) ?? [],
         };
       }),
-      limited: users.length === 200,
+      limited: users.length >= 5000,
     };
   });
 

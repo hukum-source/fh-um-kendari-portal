@@ -5,6 +5,7 @@ import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublishedAgendas } from "@/lib/public-content.functions";
 import { formatWitaDateTime } from "@/lib/portal-dates";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 
 export const Route = createFileRoute("/agenda")({
   loader: async () => {
@@ -47,11 +48,12 @@ function AgendaArchivePage() {
 type AgendaItems = Awaited<ReturnType<typeof listPublishedAgendas>>["agendas"];
 
 function AgendaSection({ title, items }: { title: string; items: AgendaItems }) {
+  const pager = usePagination(items, 10);
   return (
     <section className="mt-10" aria-labelledby={title === "Agenda mendatang" ? "agenda-mendatang" : "agenda-selesai"}>
       <h2 id={title === "Agenda mendatang" ? "agenda-mendatang" : "agenda-selesai"} className="text-xl font-semibold text-foreground">{title}</h2>
       <div className="mt-4 divide-y border-y">
-        {items.map((item) => (
+        {pager.pageItems.map((item) => (
           <article key={item.id} className="grid gap-4 py-5 sm:grid-cols-[auto_minmax(0,1fr)]">
             <CalendarDays aria-hidden="true" className="mt-1 size-5 text-primary" />
             <div>
@@ -63,6 +65,7 @@ function AgendaSection({ title, items }: { title: string; items: AgendaItems }) 
           </article>
         ))}
       </div>
+      <PaginationBar {...pager} onPage={pager.setPage} label="agenda" />
     </section>
   );
 }

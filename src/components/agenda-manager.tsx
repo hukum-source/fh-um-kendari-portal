@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 
 type AgendaRow = Tables<"agendas">;
 type AgendaDraft = {
@@ -47,6 +48,7 @@ export function AgendaManager({ initialAgendas }: { initialAgendas: AgendaRow[] 
   const [message, setMessage] = useState<string | null>(null);
   const save = useServerFn(saveAgenda);
   const remove = useServerFn(deleteAgenda);
+  const pager = usePagination(agendas, 10);
 
   async function submit(status: "draft" | "published") {
     if (!draft) return;
@@ -107,7 +109,7 @@ export function AgendaManager({ initialAgendas }: { initialAgendas: AgendaRow[] 
           <p className="border-l-2 border-primary/30 bg-muted/50 px-4 py-5 text-sm text-muted-foreground">Belum ada agenda tersimpan.</p>
         ) : (
           <div className="divide-y border-y">
-            {agendas.map((row) => (
+            {pager.pageItems.map((row) => (
               <article key={row.id} className="flex items-start justify-between gap-3 py-4">
                 <div className="min-w-0">
                   <h4 className="font-semibold text-foreground">{row.title}</h4>
@@ -122,6 +124,7 @@ export function AgendaManager({ initialAgendas }: { initialAgendas: AgendaRow[] 
             ))}
           </div>
         )}
+        <PaginationBar {...pager} onPage={pager.setPage} label="agenda" />
       </div>
 
       {draft && (

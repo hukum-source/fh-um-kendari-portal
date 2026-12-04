@@ -6,6 +6,7 @@ import type { Tables } from "@/integrations/supabase/types";
 import { deleteNewsPost } from "@/lib/news-agenda.functions";
 import { formatWitaDate } from "@/lib/portal-dates";
 import { Button } from "@/components/ui/button";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 
 type NewsRow = Tables<"news_posts">;
 export function NewsManager({ initialNews }: { initialNews: NewsRow[] }) {
@@ -13,6 +14,7 @@ export function NewsManager({ initialNews }: { initialNews: NewsRow[] }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const remove = useServerFn(deleteNewsPost);
+  const pager = usePagination(news, 10);
 
   async function removeNews(row: NewsRow) {
     if (!window.confirm(`Hapus berita “${row.title}”?`)) return;
@@ -43,7 +45,7 @@ export function NewsManager({ initialNews }: { initialNews: NewsRow[] }) {
           <p className="border-l-2 border-primary/30 bg-muted/50 px-4 py-5 text-sm text-muted-foreground">Belum ada berita tersimpan.</p>
         ) : (
           <div className="divide-y border-y">
-            {news.map((row) => (
+            {pager.pageItems.map((row) => (
               <article key={row.id} className="flex items-start justify-between gap-3 py-4">
                 <div className="min-w-0">
                   <h4 className="font-semibold text-foreground">{row.title}</h4>
@@ -64,6 +66,7 @@ export function NewsManager({ initialNews }: { initialNews: NewsRow[] }) {
             ))}
           </div>
         )}
+        <PaginationBar {...pager} onPage={pager.setPage} label="berita" />
       </div>
 
     </div>

@@ -46,7 +46,7 @@ export const listPublishedNews = createServerFn({ method: "GET" }).handler(async
     .eq("status", "published")
     .lte("published_at", now)
     .order("published_at", { ascending: false })
-    .limit(60);
+    .limit(1000);
   return { news: data ?? [], error: error ? "Arsip berita belum dapat dimuat." : null };
 });
 

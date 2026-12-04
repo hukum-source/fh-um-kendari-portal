@@ -29,6 +29,7 @@ import { NewsManager } from "@/components/news-manager";
 import { AgendaManager } from "@/components/agenda-manager";
 import { HomeManager } from "@/components/home-manager";
 import { BannerManager } from "@/components/banner-manager";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 
 type Workspace = Awaited<ReturnType<typeof getCmsWorkspace>>;
 type PageRow = Workspace["pages"][number];
@@ -186,6 +187,7 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
   const [workspace, setWorkspace] = useState(initialData);
   const activeSection = section;
   const navigate = useNavigate();
+  const pagePager = usePagination(workspace.pages, 10);
   const [menuDraft, setMenuDraft] = useState<MenuDraft | null>(null);
   const [identityDraft, setIdentityDraft] = useState(() => toIdentityDraft(initialData.identity));
   const [message, setMessage] = useState<string | null>(null);
@@ -401,7 +403,7 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
               </p>
             ) : (
               <div className="divide-y border-y">
-                {workspace.pages.map((page) => (
+                {pagePager.pageItems.map((page) => (
                   <article key={page.id} className="flex items-start justify-between gap-3 py-4">
                     <div className="min-w-0">
                       <h4 className="truncate font-semibold text-foreground">{page.title}</h4>
@@ -422,6 +424,7 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
                 ))}
               </div>
             )}
+            <PaginationBar {...pagePager} onPage={pagePager.setPage} label="laman" />
           </div>
 
         </div>

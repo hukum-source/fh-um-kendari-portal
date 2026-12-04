@@ -5,6 +5,7 @@ import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublishedNews } from "@/lib/public-content.functions";
 import { formatWitaDate } from "@/lib/portal-dates";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 
 export const Route = createFileRoute("/berita")({
   loader: async () => {
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/berita")({
 
 function NewsArchivePage() {
   const { portal, news, error } = Route.useLoaderData();
+  const pager = usePagination(news, 9);
   return (
     <PortalShell portal={portal}>
       <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -40,7 +42,7 @@ function NewsArchivePage() {
           </div>
         )}
         <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {news.map((item) => (
+          {pager.pageItems.map((item) => (
             <article key={item.id} className="portal-card flex flex-col bg-card">
               {item.cover_image_url && <img src={item.cover_image_url} alt="" className="aspect-video w-full object-cover" />}
               <div className="flex flex-1 flex-col p-5">
@@ -52,6 +54,7 @@ function NewsArchivePage() {
             </article>
           ))}
         </div>
+        <PaginationBar {...pager} onPage={(p) => { pager.setPage(p); window.scrollTo({ top: 0, behavior: "smooth" }); }} label="berita" />
       </main>
     </PortalShell>
   );
