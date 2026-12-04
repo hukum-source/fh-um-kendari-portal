@@ -107,7 +107,7 @@
 
 .dashboard-panel {
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: 1rem;
   background: var(--card);
   box-shadow: var(--shadow-card);
   padding: clamp(1rem, 2.5vw, 1.75rem);

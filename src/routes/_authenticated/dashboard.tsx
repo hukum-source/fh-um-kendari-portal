@@ -112,6 +112,14 @@ function DashboardPage() {
       : [{ key: "overview", label: "Ringkasan", icon: Info }];
   const [active, setActive] = useState<DashSection>(items[0]?.key ?? "overview");
   const [menuOpen, setMenuOpen] = useState(false);
+  const activeLabel = items.find((item) => item.key === active)?.label ?? "Dashboard";
+  const todayLabel = new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Makassar",
+  }).format(new Date());
   const cmsSection: SectionKey | null =
     active === "home" || active === "pages" || active === "news" || active === "agendas" || active === "banners" || active === "navigation" || active === "identity"
       ? active
@@ -129,25 +137,34 @@ function DashboardPage() {
               setActive(key);
               setMenuOpen(false);
             }}
-            className={`flex items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors ${
-              active === key ? "portal-gradient text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-all ${
+              active === key
+                ? "portal-gradient text-primary-foreground shadow-md"
+                : "text-muted-foreground hover:bg-primary/5 hover:text-primary"
             }`}
           >
-            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            {active === key ? <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-campus-gold" /> : null}
+            <span
+              className={`flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                active === key ? "bg-primary-foreground/15 text-campus-gold" : "bg-muted text-primary group-hover:bg-campus-gold/20"
+              }`}
+            >
+              <Icon aria-hidden="true" className="size-4" />
+            </span>
             {label}
           </button>
         ))}
-        <div className="my-2 border-t" />
+        <div className="my-3 border-t" />
         <Link
           to="/"
-          className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-primary/5 hover:text-primary"
         >
           <Globe aria-hidden="true" className="size-4 shrink-0" /> Laman publik
         </Link>
         <button
           type="button"
           onClick={() => void signOut()}
-          className="flex items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
         >
           <LogOut aria-hidden="true" className="size-4 shrink-0" /> Keluar
         </button>
@@ -157,7 +174,7 @@ function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-30 border-b bg-card">
+      <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
         <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
           <Button
             type="button"
@@ -176,11 +193,15 @@ function DashboardPage() {
               <span className="block truncate text-xs text-muted-foreground">{state.email}</span>
             </span>
           </Link>
+          <span className="ml-auto hidden shrink-0 rounded-full bg-campus-gold/20 px-3 py-1 text-xs font-bold text-primary sm:inline-block">
+            {roleLabel}
+          </span>
         </div>
+        <div aria-hidden="true" className="portal-gradient h-px" />
       </header>
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent side="left" className="w-72 p-4">
+        <SheetContent side="left" className="w-72 overflow-y-auto p-4">
           <SheetHeader className="mb-4 text-left">
             <SheetTitle>Menu {roleLabel}</SheetTitle>
           </SheetHeader>
@@ -191,18 +212,33 @@ function DashboardPage() {
       <div className="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="hidden border-r bg-card lg:block">
           <div className="sticky top-[65px] p-4">
-            <p className="mb-3 px-3 text-xs font-bold uppercase text-primary">{roleLabel}</p>
+            <div className="mb-4 rounded-xl border bg-muted/50 px-3 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Masuk sebagai</p>
+              <p className="mt-0.5 text-sm font-bold text-primary">{roleLabel}</p>
+            </div>
+            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Menu</p>
             <SidebarNav />
           </div>
         </aside>
 
-        <main className="dashboard-shell min-w-0 px-4 py-8 sm:px-6 lg:px-8">
-          <div className="dashboard-welcome portal-reveal mb-8 p-5 sm:p-6">
-            <p className="text-xs font-bold uppercase text-primary lg:hidden">{roleLabel}</p>
-            <h1 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">
-              {state.profile?.display_name ? `Selamat datang, ${state.profile.display_name}` : "Dashboard"}
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">Fakultas Hukum Universitas Muhammadiyah Kendari</p>
+        <main className="dashboard-shell min-w-0 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto max-w-portal">
+          <div className="portal-gradient portal-reveal relative mb-6 overflow-hidden rounded-2xl p-6 text-primary-foreground shadow-lg sm:p-8">
+            <div aria-hidden="true" className="absolute -right-10 -top-16 size-56 rounded-full bg-primary-foreground/10" />
+            <div aria-hidden="true" className="absolute -bottom-20 right-24 size-40 rounded-full bg-campus-gold/20" />
+            <div className="relative">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-campus-gold px-3 py-1 text-xs font-bold text-campus-dark">{roleLabel}</span>
+                <span className="text-xs text-primary-foreground/80">{todayLabel}</span>
+              </div>
+              <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
+                {state.profile?.display_name ? `Selamat datang, ${state.profile.display_name}` : "Selamat datang"}
+              </h1>
+              <div aria-hidden="true" className="mt-3 h-1 w-16 rounded-full bg-campus-gold" />
+              <p className="mt-3 text-sm text-primary-foreground/85">
+                Anda sedang membuka <strong className="font-semibold text-primary-foreground">{activeLabel}</strong> · Fakultas Hukum Universitas Muhammadiyah Kendari
+              </p>
+            </div>
           </div>
 
           <div className="dashboard-panel portal-reveal" key={active}>
@@ -231,6 +267,7 @@ function DashboardPage() {
               Akun belum memiliki peran portal. Hubungi pengelola untuk pemeriksaan akses.
             </div>
           )}
+          </div>
           </div>
         </main>
       </div>
