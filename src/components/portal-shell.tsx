@@ -177,8 +177,11 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
     .filter((link) => link.is_visible && isHttpsUrl(link.url))
     .sort((first, second) => first.sort_order - second.sort_order);
   const navigationTree = buildNavigationTree(portal.navigation);
+  const phoneVisible = Boolean(identity?.contact_phone) && identity?.contact_phone_visible !== false;
+  const emailVisible = Boolean(identity?.contact_email) && identity?.contact_email_visible !== false;
+  const ctaVisible = Boolean(identity?.cta_label && identity?.cta_url) && identity?.cta_visible !== false;
   const hasTopBar = Boolean(
-    identity?.contact_phone || identity?.contact_email || identity?.cta_label || socialLinks.length > 0,
+    phoneVisible || emailVisible || ctaVisible || socialLinks.length > 0,
   );
 
   async function openContact(url: string) {
@@ -195,12 +198,12 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
         <div className="border-b bg-muted/50">
           <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-2 text-xs sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              {identity?.contact_phone && (
+              {phoneVisible && identity?.contact_phone && (
                 <a className="text-muted-foreground hover:text-foreground" href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}>
                   {identity.contact_phone}
                 </a>
               )}
-              {identity?.contact_email && (
+              {emailVisible && identity?.contact_email && (
                 <a className="text-muted-foreground hover:text-foreground" href={`mailto:${identity.contact_email}`}>
                   {identity.contact_email}
                 </a>
@@ -219,7 +222,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
                   <SocialMark provider={social.provider} />
                 </a>
               ))}
-              {identity?.cta_label && identity.cta_url && (
+              {ctaVisible && identity?.cta_label && identity.cta_url && (
                 <Button
                   type="button"
                   size="sm"

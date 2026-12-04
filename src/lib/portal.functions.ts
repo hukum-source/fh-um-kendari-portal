@@ -11,9 +11,12 @@ export type PortalIdentity = {
   description: string;
   logo_url: string | null;
   contact_phone: string | null;
+  contact_phone_visible?: boolean;
   contact_email: string | null;
+  contact_email_visible?: boolean;
   cta_label: string | null;
   cta_url: string | null;
+  cta_visible?: boolean;
   timezone: string;
   font: string;
   colors: { maroon: string; red: string };

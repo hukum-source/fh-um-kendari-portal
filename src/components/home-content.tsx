@@ -36,11 +36,11 @@ function EmptyState({ children }: { children: string }) {
   );
 }
 
-function SectionHeading({ eyebrow, title }: { eyebrow: string; title: string }) {
+function SectionHeading({ eyebrow, title, id }: { eyebrow: string; title: string; id: string }) {
   return (
     <div className="mb-6">
       <p className="text-xs font-bold uppercase text-primary">{eyebrow}</p>
-      <h2 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">{title}</h2>
+      <h2 id={id} className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">{title}</h2>
     </div>
   );
 }
@@ -75,16 +75,14 @@ export function HomeContent() {
 
       <section aria-labelledby="kegiatan-title" className="border-b bg-muted/30">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Kegiatan" title="Kegiatan Fakultas" />
-          <div id="kegiatan-title">
-            <EmptyState>Belum ada kegiatan yang dipublikasikan.</EmptyState>
-          </div>
+          <SectionHeading id="kegiatan-title" eyebrow="Kegiatan" title="Kegiatan Fakultas" />
+          <EmptyState>Belum ada kegiatan yang dipublikasikan.</EmptyState>
         </div>
       </section>
 
       <section aria-labelledby="statistik-title" className="border-b">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Fakultas dalam angka" title="Statistik Fakultas" />
+          <SectionHeading id="statistik-title" eyebrow="Fakultas dalam angka" title="Statistik Fakultas" />
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {statistics.map(({ label, icon: Icon }) => (
               <div key={label} className="border bg-card px-4 py-5 sm:px-5">
@@ -99,7 +97,7 @@ export function HomeContent() {
 
       <section aria-labelledby="akses-title" className="border-b bg-muted/30">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Tautan portal" title="Akses Cepat" />
+          <SectionHeading id="akses-title" eyebrow="Tautan portal" title="Akses Cepat" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {quickAccess.map((label) => (
               <div key={label} className="border bg-card px-4 py-5">
@@ -119,7 +117,7 @@ export function HomeContent() {
 
       <section id="layanan" aria-labelledby="layanan-title" className="border-b bg-muted/30">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Untuk mahasiswa" title="Layanan Mahasiswa" />
+          <SectionHeading id="layanan-title" eyebrow="Untuk mahasiswa" title="Layanan Mahasiswa" />
           <div className="grid gap-3 md:grid-cols-3">
             {services.map(({ label, icon: Icon }) => (
               <div key={label} className="flex min-h-28 items-start gap-4 border bg-card p-5">
@@ -138,14 +136,14 @@ export function HomeContent() {
 
       <section aria-labelledby="dekan-title" className="border-b">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Pimpinan fakultas" title="Sambutan Dekan" />
+          <SectionHeading id="dekan-title" eyebrow="Pimpinan fakultas" title="Sambutan Dekan" />
           <EmptyState>Profil dan sambutan Dekan belum tersedia.</EmptyState>
         </div>
       </section>
 
       <section aria-labelledby="prodi-title" className="border-b bg-muted/30">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Program studi" title="Pimpinan Program Studi" />
+          <SectionHeading id="prodi-title" eyebrow="Program studi" title="Pimpinan Program Studi" />
           <div className="grid gap-3 sm:grid-cols-2">
             <EmptyState>Profil Ketua Prodi S1 belum tersedia.</EmptyState>
             <EmptyState>Profil Ketua Prodi S2 belum tersedia.</EmptyState>
@@ -155,21 +153,21 @@ export function HomeContent() {
 
       <section aria-labelledby="tentang-title" className="border-b">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Mengenal fakultas" title="Tentang Fakultas" />
+          <SectionHeading id="tentang-title" eyebrow="Mengenal fakultas" title="Tentang Fakultas" />
           <EmptyState>Ringkasan dan foto fakultas belum tersedia.</EmptyState>
         </div>
       </section>
 
       <section aria-labelledby="berita-title" className="border-b bg-muted/30">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Informasi terbaru" title="Berita Fakultas" />
+          <SectionHeading id="berita-title" eyebrow="Informasi terbaru" title="Berita Fakultas" />
           <EmptyState>Belum ada berita yang dipublikasikan.</EmptyState>
         </div>
       </section>
 
       <section aria-labelledby="agenda-title" className="border-b">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Jadwal fakultas" title="Agenda" />
+          <SectionHeading id="agenda-title" eyebrow="Jadwal fakultas" title="Agenda" />
           <div className="flex items-center gap-3 border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
             <CalendarDays aria-hidden="true" className="size-5 shrink-0 text-primary" />
             <p>Belum ada agenda mendatang.</p>
@@ -179,14 +177,14 @@ export function HomeContent() {
 
       <section aria-labelledby="kemitraan-title" className="border-b bg-muted/30">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Kolaborasi" title="Kemitraan" />
+          <SectionHeading id="kemitraan-title" eyebrow="Kolaborasi" title="Kemitraan" />
           <EmptyState>Belum ada mitra yang dipublikasikan.</EmptyState>
         </div>
       </section>
 
       <section aria-labelledby="video-title" className="border-b">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="Media fakultas" title="Video Fakultas" />
+          <SectionHeading id="video-title" eyebrow="Media fakultas" title="Video Fakultas" />
           <EmptyState>Belum ada video yang dipilih untuk ditampilkan.</EmptyState>
         </div>
       </section>

@@ -57,9 +57,12 @@ type IdentityDraft = {
   short_name: string;
   description: string;
   contact_phone: string;
+  contact_phone_visible: boolean;
   contact_email: string;
+  contact_email_visible: boolean;
   cta_label: string;
   cta_url: string;
+  cta_visible: boolean;
   social_links: SocialFormItem[];
 };
 type MenuNode = { row: MenuRow; children: MenuNode[] };
@@ -108,9 +111,12 @@ function toIdentityDraft(identity: PortalIdentity | null): IdentityDraft {
     short_name: identity?.short_name ?? "FH UM Kendari",
     description: identity?.description ?? "",
     contact_phone: identity?.contact_phone ?? "",
+    contact_phone_visible: identity?.contact_phone_visible ?? true,
     contact_email: identity?.contact_email ?? "",
+    contact_email_visible: identity?.contact_email_visible ?? true,
     cta_label: identity?.cta_label ?? "",
     cta_url: identity?.cta_url ?? "",
+    cta_visible: identity?.cta_visible ?? true,
     social_links: providers.map((provider, index) => {
       const existing = identity?.social_links.find((item) => item.provider === provider);
       return {
@@ -319,9 +325,12 @@ export function CmsWorkspace({ initialData }: { initialData: Workspace }) {
           short_name: identityDraft.short_name,
           description: identityDraft.description,
           contact_phone: identityDraft.contact_phone || null,
+          contact_phone_visible: identityDraft.contact_phone_visible,
           contact_email: identityDraft.contact_email || null,
+          contact_email_visible: identityDraft.contact_email_visible,
           cta_label: identityDraft.cta_label || null,
           cta_url: identityDraft.cta_url || null,
+          cta_visible: identityDraft.cta_visible,
           social_links: identityDraft.social_links.map((item) => ({
             ...item,
             url: item.url || null,
@@ -653,10 +662,18 @@ export function CmsWorkspace({ initialData }: { initialData: Workspace }) {
             <div className="grid gap-2">
               <Label htmlFor="identity-phone">Nomor kontak</Label>
               <Input id="identity-phone" type="tel" value={identityDraft.contact_phone} maxLength={40} onChange={(event) => setIdentityDraft((current) => ({ ...current, contact_phone: event.target.value }))} />
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Switch checked={identityDraft.contact_phone_visible} aria-label="Tampilkan nomor kontak" onCheckedChange={(checked) => setIdentityDraft((current) => ({ ...current, contact_phone_visible: checked }))} />
+                Tampilkan nomor kontak
+              </label>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="identity-email">Email kontak</Label>
               <Input id="identity-email" type="email" value={identityDraft.contact_email} maxLength={254} onChange={(event) => setIdentityDraft((current) => ({ ...current, contact_email: event.target.value }))} />
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Switch checked={identityDraft.contact_email_visible} aria-label="Tampilkan email kontak" onCheckedChange={(checked) => setIdentityDraft((current) => ({ ...current, contact_email_visible: checked }))} />
+                Tampilkan email kontak
+              </label>
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -669,10 +686,14 @@ export function CmsWorkspace({ initialData }: { initialData: Workspace }) {
               <Input id="identity-cta-url" value={identityDraft.cta_url} maxLength={2048} placeholder="https://… atau /laman/kontak" onChange={(event) => setIdentityDraft((current) => ({ ...current, cta_url: event.target.value }))} />
             </div>
           </div>
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Switch checked={identityDraft.cta_visible} aria-label="Tampilkan tombol kontak" onCheckedChange={(checked) => setIdentityDraft((current) => ({ ...current, cta_visible: checked }))} />
+            Tampilkan tombol kontak
+          </label>
           <fieldset className="grid gap-3 border-t pt-5">
             <legend className="font-semibold text-foreground">Media sosial</legend>
             {identityDraft.social_links.map((item, index) => (
-              <div key={item.provider} className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)_auto] sm:items-center">
+              <div key={item.provider} className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)_5rem_auto] sm:items-center">
                 <span className="text-sm font-medium text-foreground">{socialLabels[item.provider]}</span>
                 <Input
                   aria-label={`Tautan ${socialLabels[item.provider]}`}
@@ -682,6 +703,17 @@ export function CmsWorkspace({ initialData }: { initialData: Workspace }) {
                   onChange={(event) => setIdentityDraft((current) => ({
                     ...current,
                     social_links: current.social_links.map((social, socialIndex) => socialIndex === index ? { ...social, url: event.target.value } : social),
+                  }))}
+                />
+                <Input
+                  type="number"
+                  min={0}
+                  max={10}
+                  aria-label={`Urutan ${socialLabels[item.provider]}`}
+                  value={item.sort_order}
+                  onChange={(event) => setIdentityDraft((current) => ({
+                    ...current,
+                    social_links: current.social_links.map((social, socialIndex) => socialIndex === index ? { ...social, sort_order: Number(event.target.value) } : social),
                   }))}
                 />
                 <label className="flex items-center gap-2 text-xs text-muted-foreground">
