@@ -7,7 +7,6 @@ import {
   Instagram,
   Menu,
   Music2,
-  Scale,
   Youtube,
   X,
 } from "lucide-react";
@@ -136,6 +135,27 @@ function NavigationBranch({ node }: { node: NavigationNode }) {
   );
 }
 
+function FooterMenuSection({ node }: { node: NavigationNode }) {
+  const isGroupHeading = node.item.target_type === "submenu" && node.children.length > 0;
+
+  return (
+    <li className="mb-5 break-inside-avoid">
+      {isGroupHeading ? (
+        <p className="text-sm font-semibold text-foreground">{node.item.label}</p>
+      ) : (
+        <NavigationLink item={node.item} />
+      )}
+      {node.children.length > 0 && (
+        <ul className="mt-1 space-y-0.5">
+          {node.children.map((child) => (
+            <FooterMenuSection key={child.item.id} node={child} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 function SocialMark({ provider }: { provider: SocialProvider }) {
   if (provider === "facebook") return <Facebook aria-hidden="true" />;
   if (provider === "instagram") return <Instagram aria-hidden="true" />;
@@ -206,7 +226,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
   return (
     <div className="min-h-screen bg-background text-foreground">
       {hasTopBar && (
-        <div className="border-b bg-muted/50">
+        <div className="hidden border-b bg-muted/50 sm:block">
           <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-2 text-xs sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {phoneVisible && identity?.contact_phone && (
@@ -310,9 +330,85 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
       {children}
 
       <footer className="border-t bg-muted/50">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <span>{institutionName}</span>
-          <span>© {new Date().getFullYear()} Fakultas Hukum UM Kendari</span>
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+            <div>
+              <div className="flex items-start gap-3">
+                <img src={fhUmkendariLogo.url} alt="" className="size-12 shrink-0 object-contain" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold leading-tight text-foreground">{shortName}</span>
+                  <span className="block text-xs leading-snug text-muted-foreground">{institutionName}</span>
+                </span>
+              </div>
+
+              {identity?.description && (
+                <p className="mt-4 max-w-md text-sm leading-relaxed text-muted-foreground">{identity.description}</p>
+              )}
+
+              {(phoneVisible || emailVisible) && (
+                <div className="mt-4 flex flex-col gap-1 text-sm">
+                  {phoneVisible && identity?.contact_phone && (
+                    <a
+                      className="text-muted-foreground transition-colors hover:text-primary"
+                      href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}
+                    >
+                      {identity.contact_phone}
+                    </a>
+                  )}
+                  {emailVisible && identity?.contact_email && (
+                    <a
+                      className="text-muted-foreground transition-colors hover:text-primary"
+                      href={`mailto:${identity.contact_email}`}
+                    >
+                      {identity.contact_email}
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {socialLinks.length > 0 && (
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  {socialLinks.map((social) => (
+                    <a
+                      key={social.provider}
+                      href={social.url ?? undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Buka ${social.provider} Fakultas Hukum di tab baru`}
+                      className="inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                    >
+                      <SocialMark provider={social.provider} />
+                    </a>
+                  ))}
+                </div>
+              )}
+
+              {ctaVisible && identity?.cta_label && identity.cta_url && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-4"
+                  onClick={() => void openContact(identity.cta_url ?? "")}
+                >
+                  {identity.cta_label}
+                </Button>
+              )}
+            </div>
+
+            <nav aria-label="Menu footer" className="footer-nav">
+              <h2 className="text-xs font-bold uppercase text-primary">Menu</h2>
+              <ul className="mt-4 columns-1 gap-x-8 sm:columns-2 lg:columns-3">
+                {navigationTree.map((node) => (
+                  <FooterMenuSection key={node.item.id} node={node} />
+                ))}
+              </ul>
+            </nav>
+          </div>
+
+          <div className="mt-10 border-t pt-4 text-xs text-muted-foreground">
+            © {new Date().getFullYear()} Fakultas Hukum UM Kendari
+          </div>
         </div>
       </footer>
     </div>
