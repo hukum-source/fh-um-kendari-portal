@@ -1,3 +1,4 @@
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -15,7 +16,7 @@ export function NewsManager({ initialNews }: { initialNews: NewsRow[] }) {
   const [news, setNews] = useState(initialNews);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const remove = useServerFn(deleteNewsPost);
+  const remove = useSavingServerFn(deleteNewsPost);
   const navigate = useNavigate();
   const pager = usePagination(news, 10);
 

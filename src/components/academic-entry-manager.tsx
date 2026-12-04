@@ -1,3 +1,4 @@
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -69,9 +70,9 @@ export function AcademicEntryManager({
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const save = useServerFn(saveAcademicEntry);
-  const review = useServerFn(reviewAcademicEntry);
-  const remove = useServerFn(deleteAcademicEntry);
+  const save = useSavingServerFn(saveAcademicEntry);
+  const review = useSavingServerFn(reviewAcademicEntry);
+  const remove = useSavingServerFn(deleteAcademicEntry);
   const definition = getLecturerCategory(category);
   const visibleEntries = entries.filter((entry) => entry.category === category);
 

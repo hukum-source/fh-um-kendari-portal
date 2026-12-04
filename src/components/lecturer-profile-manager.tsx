@@ -1,3 +1,4 @@
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -119,9 +120,9 @@ export function LecturerProfileManager({
   const [removePhoto, setRemovePhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const save = useServerFn(saveLecturerProfile);
-  const review = useServerFn(reviewLecturerProfile);
-  const remove = useServerFn(deleteLecturerProfile);
+  const save = useSavingServerFn(saveLecturerProfile);
+  const review = useSavingServerFn(reviewLecturerProfile);
+  const remove = useSavingServerFn(deleteLecturerProfile);
 
   function selectProfile(profile: Profile) {
     onSelect(profile.id);

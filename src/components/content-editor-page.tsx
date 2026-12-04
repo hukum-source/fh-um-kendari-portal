@@ -1,3 +1,4 @@
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -61,8 +62,8 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
     setTagInput("");
   }
   const navigate = useNavigate();
-  const saveNews = useServerFn(saveNewsPost);
-  const savePage = useServerFn(saveCmsPage);
+  const saveNews = useSavingServerFn(saveNewsPost);
+  const savePage = useSavingServerFn(saveCmsPage);
 
   function update<K extends keyof EditableContent>(key: K, value: EditableContent[K]) {
     setDraft((current) => ({ ...current, [key]: value }));

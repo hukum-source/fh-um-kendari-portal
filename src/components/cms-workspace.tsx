@@ -1,3 +1,4 @@
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -198,11 +199,11 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const loadWorkspace = useServerFn(getCmsWorkspace);
-  const removePage = useServerFn(deleteCmsPage);
-  const saveMenu = useServerFn(saveNavigationItem);
-  const removeMenu = useServerFn(deleteNavigationItem);
-  const reorderMenu = useServerFn(reorderNavigationItem);
-  const saveIdentity = useServerFn(updatePortalIdentity);
+  const removePage = useSavingServerFn(deleteCmsPage);
+  const saveMenu = useSavingServerFn(saveNavigationItem);
+  const removeMenu = useSavingServerFn(deleteNavigationItem);
+  const reorderMenu = useSavingServerFn(reorderNavigationItem);
+  const saveIdentity = useSavingServerFn(updatePortalIdentity);
 
   async function refreshWorkspace() {
     const refreshed = await loadWorkspace();

@@ -1,3 +1,4 @@
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -48,8 +49,8 @@ export function AgendaManager({ initialAgendas }: { initialAgendas: AgendaRow[] 
   const [draft, setDraft] = useState<AgendaDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const save = useServerFn(saveAgenda);
-  const remove = useServerFn(deleteAgenda);
+  const save = useSavingServerFn(saveAgenda);
+  const remove = useSavingServerFn(deleteAgenda);
   const pager = usePagination(agendas, 10);
 
   async function submit(status: "draft" | "published") {

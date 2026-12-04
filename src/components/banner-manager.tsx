@@ -1,3 +1,4 @@
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -53,8 +54,8 @@ export function BannerManager({ initialBanners, onBannersChange }: { initialBann
   const [draft, setDraft] = useState<BannerDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const save = useServerFn(saveBanner);
-  const remove = useServerFn(deleteBanner);
+  const save = useSavingServerFn(saveBanner);
+  const remove = useSavingServerFn(deleteBanner);
 
   async function submit(status: "draft" | "published") {
     if (!draft) return;

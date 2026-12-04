@@ -1,3 +1,4 @@
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -69,8 +70,8 @@ export function HomeManager({ initialItems, onItemsChange }: { initialItems: Hom
   const [filter, setFilter] = useState<HomeSection | "all">("all");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const save = useServerFn(saveHomeContentItem);
-  const remove = useServerFn(deleteHomeContentItem);
+  const save = useSavingServerFn(saveHomeContentItem);
+  const remove = useSavingServerFn(deleteHomeContentItem);
   const visibleItems = items
     .filter((item) => filter === "all" || item.section === filter)
     .sort((a, b) => a.section.localeCompare(b.section) || a.sort_order - b.sort_order);

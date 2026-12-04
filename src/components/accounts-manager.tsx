@@ -1,3 +1,4 @@
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { useMemo, useState } from "react";
 import { BookOpenCheck, KeyRound, Mail, Pencil, Trash2, Crown, GraduationCap, LoaderCircle, Search, ShieldCheck, UserRoundX, UsersRound, type LucideIcon } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
@@ -36,10 +37,10 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [savingUserId, setSavingUserId] = useState<string | null>(null);
-  const setRole = useServerFn(setPortalAccountRole);
-  const updateAccount = useServerFn(updatePortalAccount);
-  const resetPassword = useServerFn(resetPortalAccountPassword);
-  const removeAccount = useServerFn(deletePortalAccount);
+  const setRole = useSavingServerFn(setPortalAccountRole);
+  const updateAccount = useSavingServerFn(updatePortalAccount);
+  const resetPassword = useSavingServerFn(resetPortalAccountPassword);
+  const removeAccount = useSavingServerFn(deletePortalAccount);
   const [dialog, setDialog] = useState<{ type: "edit" | "password" | "delete"; account: Account } | null>(null);
   const [form, setForm] = useState({ displayName: "", email: "", nim: "", nidn: "", password: "" });
   const [busy, setBusy] = useState(false);

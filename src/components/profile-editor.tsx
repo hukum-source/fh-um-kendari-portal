@@ -1,3 +1,4 @@
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { useState, type FormEvent } from "react";
 import { Check, LoaderCircle, UserRound } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
@@ -16,7 +17,7 @@ export function ProfileEditor({ profile }: { profile: DashboardState["profile"] 
   const [bio, setBio] = useState(profile?.bio ?? "");
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const saveProfile = useServerFn(updateMyProfile);
+  const saveProfile = useSavingServerFn(updateMyProfile);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

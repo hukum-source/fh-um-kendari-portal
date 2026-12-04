@@ -36,3 +36,4 @@ use the editor.
 - News and page bodies are HTML from the TipTap editor, sanitized server-side with `cleanBody` (src/lib/rich-text.server.ts) on save; old plain-text bodies still render via `RichContent`. Why: rich formatting without XSS.
 - Content images live in the private `content-media` bucket and are served through `/media/$` (public buckets are blocked in this workspace).
 - Confirmations and short inputs use `confirmAction`/`promptInput` from src/components/confirm-dialog.tsx (host mounted in __root), never window.confirm/prompt/alert. Why: consistent portal-styled dialogs.
+- Dashboard/editor writes use `useSavingServerFn` (src/hooks/use-saving-server-fn.ts), which invalidates the router after success. Why: managers seed local state from loader data, so stale loader cache made saved changes look lost after switching sections.
