@@ -23,3 +23,10 @@ it("cek plagiasi memiliki empat isian dan lampiran wajib", () => {
   expect(["1", "3", "10"].every(isPlagiarismAttempt)).toBe(true);
   expect(["", "0", "-1", "1.5", "abc"].some(isPlagiarismAttempt)).toBe(false);
 });
+
+it("pendaftaran tugas akhir memiliki identitas, jenis, dan tiga alternatif judul", () => {
+  expect(serviceConfig.judul_skripsi.fields.map(f => f.key)).toEqual(["nama_lengkap", "nim", "program_studi", "konsentrasi", "jenis_tugas_akhir", "judul_1", "judul_2", "judul_3"]);
+  expect(serviceConfig.judul_skripsi.fields.filter(f => f.required).map(f => f.key)).toEqual(["nama_lengkap", "nim", "program_studi", "konsentrasi", "jenis_tugas_akhir", "judul_1", "judul_2"]);
+  expect(serviceConfig.judul_skripsi.fields.find(f => f.key === "jenis_tugas_akhir")?.options).toEqual(["Skripsi/Tesis", "Jurnal Legal", "Memorandum"]);
+  expect(serviceConfig.judul_skripsi.fileRequired).toBe(false);
+});
