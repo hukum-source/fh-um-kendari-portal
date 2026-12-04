@@ -1,11 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Newspaper } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { RichContent } from "@/components/rich-content";
+import { NewsArticle } from "@/components/news-article";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { getPublishedNews } from "@/lib/public-content.functions";
-import { formatWitaDate } from "@/lib/portal-dates";
 
 function absoluteHttpsImage(value: string | null | undefined) {
   if (!value) return null;
@@ -49,16 +48,7 @@ function NewsDetailPage() {
         {error ? (
           <div role="alert" className="border-l-2 border-destructive bg-muted px-5 py-5 text-sm text-muted-foreground">{error}</div>
         ) : news ? (
-          <article>
-            <p className="text-xs font-bold uppercase text-primary">Berita Fakultas</p>
-            <h1 className="mt-3 text-3xl font-bold leading-tight text-foreground sm:text-4xl">{news.title}</h1>
-            {news.published_at && <time dateTime={news.published_at} className="mt-4 block text-sm text-muted-foreground">{formatWitaDate(news.published_at)}</time>}
-            {news.cover_image_url && <img src={news.cover_image_url} alt="" className="mt-8 max-h-[32rem] w-full object-cover" />}
-            {news.summary && <p className="mt-8 text-lg leading-8 text-muted-foreground">{news.summary}</p>}
-            <div className="mt-8 border-t pt-6 text-base leading-8 text-foreground">
-              <RichContent body={news.body} empty={<p className="text-muted-foreground">Isi berita belum ditambahkan.</p>} />
-            </div>
-          </article>
+          <NewsArticle news={news} emptyBody="Isi berita belum ditambahkan." />
         ) : (
           <div className="border-l-2 border-primary/30 bg-muted/50 px-5 py-6">
             <Newspaper aria-hidden="true" className="size-6 text-primary" />

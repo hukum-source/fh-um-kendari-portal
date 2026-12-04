@@ -33,6 +33,10 @@ const newsInputSchema = z.object({
   summary: z.string().trim().max(800),
   body: z.string().max(200000),
   cover_image_url: optionalHttpsSchema,
+  author_name: z.string().trim().max(150).default(""),
+  category: z.string().trim().max(80).default(""),
+  tags: z.array(z.string().trim().min(1).max(40)).max(15).default([]),
+  cover_caption: z.string().trim().max(300).default(""),
   status: z.enum(["draft", "published"]),
 });
 
@@ -58,6 +62,10 @@ export const saveNewsPost = createServerFn({ method: "POST" })
       summary: data.summary,
       body: cleanBody(data.body),
       cover_image_url: data.cover_image_url || null,
+      author_name: data.author_name,
+      category: data.category,
+      tags: [...new Set(data.tags)],
+      cover_caption: data.cover_caption,
       status: data.status,
       published_at: resolvePublicationTime(data.status, previousPublishedAt, now),
       updated_by: context.userId,

@@ -1,0 +1,5 @@
+ALTER TABLE public.news_posts
+  ADD COLUMN IF NOT EXISTS author_name text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}',
+  ADD COLUMN IF NOT EXISTS cover_caption text NOT NULL DEFAULT '';

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Eye, ImagePlus, LoaderCircle, Save, Send, Trash2, Wand2, PencilLine } from "lucide-react";
+import { ArrowLeft, Eye, X, MonitorSmartphone, FilePenLine, ImagePlus, LoaderCircle, Save, Send, Trash2, Wand2, PencilLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,8 @@ import { uploadContentImage } from "@/lib/content-media";
 import { saveNewsPost } from "@/lib/news-agenda.functions";
 import { saveCmsPage } from "@/lib/cms.functions";
 import { formatWitaDate } from "@/lib/portal-dates";
+import { NewsArticle } from "@/components/news-article";
+import { RichContent } from "@/components/rich-content";
 
 export type EditableContent = {
   id?: string;
@@ -21,6 +23,10 @@ export type EditableContent = {
   cover_image_url: string | null;
   status: string;
   published_at: string | null;
+  author_name: string;
+  category: string;
+  tags: string[];
+  cover_caption: string;
 };
 
 export function slugify(value: string) {
@@ -38,6 +44,14 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<"write" | "preview">("write");
+  const [tagInput, setTagInput] = useState("");
+
+  function addTags(raw: string) {
+    const next = raw.split(",").map((t) => t.trim().replace(/^#/, "")).filter(Boolean).map((t) => t.slice(0, 40));
+    if (next.length) setDraft((current) => ({ ...current, tags: [...new Set([...current.tags, ...next])].slice(0, 15) }));
+    setTagInput("");
+  }
   const navigate = useNavigate();
   const saveNews = useServerFn(saveNewsPost);
   const savePage = useServerFn(saveCmsPage);
@@ -71,8 +85,10 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
         cover_image_url: draft.cover_image_url || null,
         status,
       };
-      const saved = isNews ? await saveNews({ data: input }) : await savePage({ data: input });
-      setDraft({ ...saved, cover_image_url: saved.cover_image_url });
+      const saved = isNews
+        ? await saveNews({ data: { ...input, author_name: draft.author_name, category: draft.category, tags: draft.tags, cover_caption: draft.cover_caption } })
+        : await savePage({ data: input });
+      setDraft((current) => ({ ...current, id: saved.id, slug: saved.slug, body: saved.body, status: saved.status, published_at: saved.published_at }));
       setMessage({ tone: "ok", text: status === "published" ? `${isNews ? "Berita" : "Laman"} diterbitkan.` : `Draf ${noun} tersimpan.` });
       if (!draft.id) {
         await navigate({ to: isNews ? "/dashboard/berita/tulis" : "/dashboard/laman/tulis", search: { id: saved.id }, replace: true });
@@ -100,7 +116,17 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
               {isPublished ? "Terbit" : "Draf"}{draft.published_at ? ` · ${formatWitaDate(draft.published_at)}` : ""}
             </p>
           </div>
-          <div className="ml-auto flex flex-wrap gap-2">
+          <div role="tablist" aria-label="Mode editor" className="ml-auto flex rounded-full bg-muted p-1 text-sm">
+            <button type="button" role="tab" aria-selected={mode === "write"} onClick={() => setMode("write")}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium ${mode === "write" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground"}`}>
+              <FilePenLine aria-hidden="true" className="size-4" /> Tulis
+            </button>
+            <button type="button" role="tab" aria-selected={mode === "preview"} onClick={() => setMode("preview")}
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium ${mode === "preview" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground"}`}>
+              <MonitorSmartphone aria-hidden="true" className="size-4" /> Pratinjau
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
             {isPublished && draft.slug && (
               <Button asChild variant="ghost" size="sm">
                 {isNews
@@ -119,7 +145,27 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
         <div aria-hidden="true" className="portal-gradient h-px" />
       </header>
 
-      <main className="mx-auto grid max-w-portal gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      {mode === "preview" && (
+        <div className="mx-auto max-w-portal px-4 py-6 sm:px-6">
+          <p className="mb-3 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pratinjau — tampilan seperti yang dilihat pengunjung</p>
+          <div className="rounded-2xl border bg-background px-4 py-10 shadow-sm sm:px-10 sm:py-14">
+            {isNews ? (
+              <NewsArticle news={{ ...draft, published_at: draft.published_at ?? new Date().toISOString() }} emptyBody="Isi berita belum ditambahkan." />
+            ) : (
+              <article>
+                <p className="text-xs font-bold uppercase text-primary">Fakultas Hukum UM Kendari</p>
+                <h1 className="mt-3 text-3xl font-bold text-foreground sm:text-4xl">{draft.title || "Judul belum diisi"}</h1>
+                {draft.summary && <p className="mt-4 text-lg leading-7 text-muted-foreground">{draft.summary}</p>}
+                <div className="mt-8 border-t pt-6 text-base leading-8 text-foreground">
+                  <RichContent body={draft.body} empty={<p className="text-muted-foreground">Isi laman belum ditambahkan.</p>} />
+                </div>
+              </article>
+            )}
+          </div>
+        </div>
+      )}
+
+      <main className={`mx-auto max-w-portal gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem] ${mode === "preview" ? "hidden" : "grid"}`}>
         <div className="grid min-w-0 content-start gap-5">
           {message && (
             <p role={message.tone === "error" ? "alert" : "status"} className={`rounded-lg px-4 py-3 text-sm ${message.tone === "error" ? "bg-destructive/10 text-destructive" : "bg-campus-gold/20 text-foreground"}`}>
@@ -201,6 +247,47 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
             />
             <p className="mt-2 break-all text-xs text-muted-foreground">{publicPrefix}{draft.slug || `alamat-${noun}`}</p>
           </section>
+
+          {isNews && (
+            <section className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm">
+              <h2 className="text-sm font-bold text-foreground">Informasi berita</h2>
+              <div className="grid gap-1.5">
+                <Label htmlFor="news-author" className="text-xs">Penulis</Label>
+                <Input id="news-author" value={draft.author_name} maxLength={150} placeholder="Nama penulis" onChange={(e) => update("author_name", e.target.value)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="news-category" className="text-xs">Kategori</Label>
+                <Input id="news-category" list="news-categories" value={draft.category} maxLength={80} placeholder="Mis. Akademik, Kegiatan, Prestasi" onChange={(e) => update("category", e.target.value)} />
+                <datalist id="news-categories">
+                  {["Akademik", "Kegiatan", "Prestasi", "Pengumuman", "Kerja Sama", "Penelitian", "Pengabdian"].map((c) => <option key={c} value={c} />)}
+                </datalist>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="news-tags" className="text-xs">Tag</Label>
+                {draft.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {draft.tags.map((tag) => (
+                      <span key={tag} className="flex items-center gap-1 rounded-full bg-campus-gold/20 py-0.5 pl-2.5 pr-1 text-xs font-semibold">
+                        #{tag}
+                        <button type="button" aria-label={`Hapus tag ${tag}`} className="rounded-full p-0.5 hover:bg-campus-gold/40" onClick={() => update("tags", draft.tags.filter((t) => t !== tag))}>
+                          <X aria-hidden="true" className="size-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <Input id="news-tags" value={tagInput} placeholder="Ketik tag lalu tekan Enter atau koma" onChange={(e) => {
+                  if (e.target.value.includes(",")) addTags(e.target.value); else setTagInput(e.target.value);
+                }} onKeyDown={(e) => {
+                  if (e.key === "Enter") { e.preventDefault(); addTags(tagInput); }
+                }} onBlur={() => addTags(tagInput)} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="news-caption" className="text-xs">Keterangan foto</Label>
+                <Input id="news-caption" value={draft.cover_caption} maxLength={300} placeholder="Mis. Suasana seminar nasional di aula FH" onChange={(e) => update("cover_caption", e.target.value)} />
+              </div>
+            </section>
+          )}
 
           <section className="rounded-xl border bg-card p-4 shadow-sm">
             <Label htmlFor="content-summary" className="text-sm font-bold">Ringkasan</Label>

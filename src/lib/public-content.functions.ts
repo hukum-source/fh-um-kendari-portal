@@ -57,7 +57,7 @@ export const getPublishedNews = createServerFn({ method: "GET" })
     if (!client) return { news: null, error: "Berita belum dapat dimuat." };
     const { data: news, error } = await client
       .from("news_posts")
-      .select("id,title,slug,summary,body,cover_image_url,published_at")
+      .select("id,title,slug,summary,body,cover_image_url,published_at,author_name,category,tags,cover_caption")
       .eq("slug", data.slug)
       .eq("status", "published")
       .lte("published_at", new Date().toISOString())

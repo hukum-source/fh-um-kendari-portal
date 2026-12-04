@@ -16,8 +16,8 @@ export const Route = createFileRoute("/_authenticated/dashboard_/laman/tulis")({
     const rows = workspace.pages;
     const existing = deps.id ? rows.find((row) => row.id === deps.id) : deps.slug ? rows.find((row) => row.slug === deps.slug) : undefined;
     const initial: EditableContent = existing
-      ? { id: existing.id, title: existing.title, slug: existing.slug, summary: existing.summary, body: existing.body, cover_image_url: existing.cover_image_url, status: existing.status, published_at: existing.published_at }
-      : { title: deps.title ?? "", slug: deps.slug ? slugify(deps.slug) : "", summary: "", body: "", cover_image_url: null, status: "draft", published_at: null };
+      ? { id: existing.id, title: existing.title, slug: existing.slug, summary: existing.summary, body: existing.body, cover_image_url: existing.cover_image_url, status: existing.status, published_at: existing.published_at, author_name: "", category: "", tags: [], cover_caption: "" }
+      : { title: deps.title ?? "", slug: deps.slug ? slugify(deps.slug) : "", summary: "", body: "", cover_image_url: null, status: "draft", published_at: null, author_name: "", category: "", tags: [], cover_caption: "" };
     return { initial, missing: Boolean(deps.id && !existing) };
   },
   head: () => ({ meta: [{ title: "Editor laman | FH UM Kendari" }, { name: "robots", content: "noindex" }] }),

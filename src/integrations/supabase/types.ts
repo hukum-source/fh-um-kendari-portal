@@ -465,7 +465,10 @@ export type Database = {
       }
       news_posts: {
         Row: {
+          author_name: string
           body: string
+          category: string
+          cover_caption: string
           cover_image_url: string | null
           created_at: string
           created_by: string | null
@@ -474,13 +477,17 @@ export type Database = {
           slug: string
           status: string
           summary: string
+          tags: string[]
           title: string
           updated_at: string
           updated_by: string | null
         }
         ComputedFields: never
         Insert: {
+          author_name?: string
           body?: string
+          category?: string
+          cover_caption?: string
           cover_image_url?: string | null
           created_at?: string
           created_by?: string | null
@@ -489,12 +496,16 @@ export type Database = {
           slug: string
           status?: string
           summary?: string
+          tags?: string[]
           title: string
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
+          author_name?: string
           body?: string
+          category?: string
+          cover_caption?: string
           cover_image_url?: string | null
           created_at?: string
           created_by?: string | null
@@ -503,6 +514,7 @@ export type Database = {
           slug?: string
           status?: string
           summary?: string
+          tags?: string[]
           title?: string
           updated_at?: string
           updated_by?: string | null
