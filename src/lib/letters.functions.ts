@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
 
 async function assertCorrespondenceStaff(supabase: any, userId: string) {
   const checks = await Promise.all(
@@ -48,9 +49,9 @@ export const saveLetter = createServerFn({ method: "POST" })
     const db = context.supabase as any;
     await assertCorrespondenceStaff(db, context.userId);
     const { id, ...fields } = data;
-    let current: { status?: string; issued_at?: string | null } | null = null;
+    let current: { status?: string; issued_at?: string | null; received_at?: string | null } | null = null;
     if (id) {
-      const result = await db.from("letters").select("status,issued_at").eq("id", id).maybeSingle();
+      const result = await db.from("letters").select("status,issued_at,received_at").eq("id", id).maybeSingle();
       if (result.error || !result.data) throw new Error("Surat yang akan diubah tidak ditemukan.");
       current = result.data;
     }
@@ -60,7 +61,7 @@ export const saveLetter = createServerFn({ method: "POST" })
     const row = {
       ...fields,
       issued_at: issuedAt,
-      received_at: fields.direction === "incoming" && fields.status !== "draft" ? new Date().toISOString() : null,
+      received_at: fields.direction === "incoming" && fields.status !== "draft" ? current?.received_at ?? new Date().toISOString() : null,
       updated_by: context.userId,
     };
     const result = id
@@ -97,7 +98,7 @@ export const verifyLetter = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ code: z.string().regex(/^[a-f0-9]{32}$/) }).parse(input))
   .handler(async ({ data }) => {
     const { createClient } = await import("@supabase/supabase-js");
-    const client = createClient(
+    const client = createClient<Database>(
       process.env["SUPABASE_URL"] ?? process.env["VITE_SUPABASE_URL"]!,
       process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["VITE_SUPABASE_PUBLISHABLE_KEY"]!,
       { auth: { persistSession: false } },
