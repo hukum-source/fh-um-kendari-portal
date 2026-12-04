@@ -163,7 +163,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
     <div className="min-h-screen bg-background text-foreground">
       {hasTopBar && (
         <div className="portal-gradient hidden text-primary-foreground sm:block">
-          <div className="mx-auto flex max-w-portal flex-col gap-2 px-4 py-2.5 text-[11px] md:flex-row md:items-center md:justify-between sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-portal flex-col gap-1 px-4 py-1 text-[11px] md:flex-row md:items-center md:justify-between sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
               <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={campusMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" className="size-3.5" />{campusAddress}</a>
               {phoneVisible && identity?.contact_phone && <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" className="size-3.5" />{identity.contact_phone}</a>}
