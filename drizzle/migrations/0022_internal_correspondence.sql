@@ -26,9 +26,10 @@ USING (
 CREATE POLICY "Staff create internal letters" ON public.letters FOR INSERT TO authenticated
 WITH CHECK (
   created_by = (select auth.uid()) AND (
-  (select public.has_role((select auth.uid()),'admin')) OR
-  (select public.has_role((select auth.uid()),'super_admin')) OR
-  (select public.has_role((select auth.uid()),'tendik'))
+    (select public.has_role((select auth.uid()),'admin')) OR
+    (select public.has_role((select auth.uid()),'super_admin')) OR
+    (select public.has_role((select auth.uid()),'tendik'))
+  )
 );
 CREATE POLICY "Staff update internal letters" ON public.letters FOR UPDATE TO authenticated
 USING (
