@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 type AuthMode = "signin" | "signup" | "forgot" | "confirm";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: (search: Record<string, unknown>): { service?: string } => ({ service: typeof search.service === "string" && ["judul-skripsi", "cek-plagiasi", "validasi-jurnal"].includes(search.service) ? search.service : undefined }),
   loader: () => getPublicPortal(),
   head: () => ({
     meta: [
@@ -43,6 +44,8 @@ function AuthPage() {
   const [working, setWorking] = useState(false);
   const signIn = useServerFn(signInWithIdentifier);
   const navigate = useNavigate();
+  const { service } = Route.useSearch();
+  const afterLogin = () => service ? navigate({ to: "/layanan/$slug", params: { slug: service }, replace: true }) : navigate({ to: "/dashboard", replace: true });
 
   function changeMode(nextMode: AuthMode) {
     setMode(nextMode);
@@ -66,7 +69,7 @@ function AuthPage() {
         setErrorMessage("Identitas atau kata sandi tidak valid.");
         return;
       }
-      await navigate({ to: "/dashboard", replace: true });
+      await afterLogin();
     } catch {
       setErrorMessage("Identitas atau kata sandi tidak valid.");
     } finally {
@@ -101,7 +104,7 @@ function AuthPage() {
       setIdentifier(email.trim());
       return;
     }
-    await navigate({ to: "/dashboard", replace: true });
+    await afterLogin();
   }
 
   async function submitPasswordReset(event: React.FormEvent<HTMLFormElement>) {
@@ -150,7 +153,7 @@ function AuthPage() {
       return;
     }
     if (result.redirected) return;
-    await navigate({ to: "/dashboard", replace: true });
+    await afterLogin();
   }
 
   return (
