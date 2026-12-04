@@ -32,7 +32,7 @@ function MfaChallengeGate() {
 
   async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!factorId || !/^\\d{6,8}$/.test(code)) return;
+    if (!factorId || !/^\d{6,8}$/.test(code)) return;
     setWorking(true);
     setError(null);
     try {
@@ -64,7 +64,7 @@ function MfaChallengeGate() {
           <form className="mt-5 grid gap-4" onSubmit={(event) => void verify(event)}>
             <div className="grid gap-2">
               <Label htmlFor="login-totp-code">Kode autentikator</Label>
-              <Input id="login-totp-code" value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, "").slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" required autoFocus />
+              <Input id="login-totp-code" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" required autoFocus />
             </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <Button type="submit" disabled={working || code.length < 6} className="portal-gradient w-full text-primary-foreground">{working ? <LoaderCircle className="animate-spin" /> : <ShieldCheck />} Verifikasi dan lanjutkan</Button>
