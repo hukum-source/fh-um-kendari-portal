@@ -10,12 +10,12 @@ import { getPublicPortal, getPublishedPage } from "@/lib/portal.functions";
 import { getPublicHomeContent } from "@/lib/public-content.functions";
 
 const facultyPages = [
-  { slug: "sejarah", title: "Sejarah Fakultas", short: "Perjalanan dan tonggak perkembangan Fakultas Hukum.", icon: History },
-  { slug: "visi-misi", title: "Visi dan Misi", short: "Arah, cita-cita, dan komitmen pengembangan fakultas.", icon: Target },
-  { slug: "struktur-organisasi", title: "Struktur Organisasi", short: "Tata kelola dan unsur pimpinan fakultas.", icon: GitBranch },
-  { slug: "sambutan-dekan", title: "Sambutan Dekan", short: "Pesan dan arah kepemimpinan Fakultas Hukum.", icon: MessageSquareQuote },
-  { slug: "profil-prodi-s1", title: "Profil Prodi S1 Ilmu Hukum", short: "Informasi program sarjana Ilmu Hukum.", icon: GraduationCap },
-  { slug: "profil-prodi-s2", title: "Profil Prodi S2 Magister Hukum", short: "Informasi program magister Hukum.", icon: BookOpenCheck },
+  { slug: "sejarah", title: "Sejarah Fakultas", short: "Perjalanan dan tonggak perkembangan Fakultas Hukum.", icon: History, visual: "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1800&q=85" },
+  { slug: "visi-misi", title: "Visi dan Misi", short: "Arah, cita-cita, dan komitmen pengembangan fakultas.", icon: Target, visual: "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1800&q=85" },
+  { slug: "struktur-organisasi", title: "Struktur Organisasi", short: "Tata kelola dan unsur pimpinan fakultas.", icon: GitBranch, visual: "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1800&q=85" },
+  { slug: "sambutan-dekan", title: "Sambutan Dekan", short: "Pesan dan arah kepemimpinan Fakultas Hukum.", icon: MessageSquareQuote, visual: "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1800&q=85" },
+  { slug: "profil-prodi-s1", title: "Profil Prodi S1 Ilmu Hukum", short: "Informasi program sarjana Ilmu Hukum.", icon: GraduationCap, visual: "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=1800&q=85" },
+  { slug: "profil-prodi-s2", title: "Profil Prodi S2 Magister Hukum", short: "Informasi program magister Hukum.", icon: BookOpenCheck, visual: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1800&q=85" },
 ] as const;
 
 export const Route = createFileRoute("/laman/$slug")({
@@ -54,6 +54,7 @@ function PublicPage() {
   const title = page?.title ?? profile?.title ?? "Informasi Fakultas";
   const summary = page?.summary || (isDeanPage ? dean?.subtitle : profile?.short) || "";
   const imageUrl = page?.cover_image_url || (isDeanPage ? dean?.media_url : null);
+  const heroVisual = imageUrl || profile?.visual || null;
   const body = page?.body || (isDeanPage ? dean?.body : "") || "";
   const Icon = profile?.icon ?? Landmark;
   const deanHasContent = isDeanPage && Boolean(dean?.body || dean?.media_url);
@@ -62,7 +63,7 @@ function PublicPage() {
     <PortalShell portal={portal}>
       <main className="min-h-[65vh] bg-muted/25 pb-16">
         <section className="relative isolate overflow-hidden bg-campus-dark text-campus-dark-foreground">
-          {imageUrl ? <img src={imageUrl} alt={title} className="absolute inset-0 -z-20 size-full object-cover object-center" /> : null}
+          {heroVisual ? <img src={heroVisual} alt="" className="absolute inset-0 -z-20 size-full object-cover object-center" /> : null}
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-campus-dark via-campus-dark/90 to-campus-dark/65" />
           <div className="absolute -right-24 -top-32 -z-10 size-[28rem] rounded-full border border-campus-gold/20" />
           <div className="mx-auto max-w-portal px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
