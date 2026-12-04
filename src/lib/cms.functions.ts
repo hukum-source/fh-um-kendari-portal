@@ -27,13 +27,15 @@ export const getCmsWorkspace = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await assertContentAdmin(context.supabase, context.userId);
-    const [pagesResult, navigationResult, identityResult] = await Promise.all([
-      context.supabase.from("cms_pages").select("*").order("updated_at", { ascending: false }),
-      context.supabase.from("navigation_items").select("*").order("sort_order").order("label"),
+    const [pagesResult, navigationResult, identityResult, newsResult, agendaResult] = await Promise.all([
+      context.supabase.from("cms_pages").select("*").order("updated_at", { ascending: false }).limit(200),
+      context.supabase.from("navigation_items").select("*").order("sort_order").order("label").limit(500),
       context.supabase.from("portal_settings").select("value").eq("key", "identity").maybeSingle(),
+      context.supabase.from("news_posts").select("*").order("updated_at", { ascending: false }).limit(200),
+      context.supabase.from("agendas").select("*").order("starts_at", { ascending: false }).limit(200),
     ]);
 
-    if (pagesResult.error || navigationResult.error || identityResult.error) {
+    if (pagesResult.error || navigationResult.error || identityResult.error || newsResult.error || agendaResult.error) {
       throw new Error("Ruang pengelolaan belum dapat dimuat.");
     }
 
@@ -41,6 +43,8 @@ export const getCmsWorkspace = createServerFn({ method: "GET" })
       pages: pagesResult.data ?? [],
       navigation: navigationResult.data ?? [],
       identity: (identityResult.data?.value as unknown as PortalIdentity | undefined) ?? null,
+      news: newsResult.data ?? [],
+      agendas: agendaResult.data ?? [],
     };
   });
 

@@ -6,11 +6,16 @@ import {
   FolderOpen,
   Handshake,
   Landmark,
+  MapPin,
   Scale,
   Users,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { formatWitaDate, formatWitaDateTime } from "@/lib/portal-dates";
+import type { getPublicHomeContent } from "@/lib/public-content.functions";
+
+type HomeContentData = Awaited<ReturnType<typeof getPublicHomeContent>>;
 
 const statistics = [
   { label: "Mahasiswa Aktif", icon: Users },
@@ -45,9 +50,10 @@ function SectionHeading({ eyebrow, title, id }: { eyebrow: string; title: string
   );
 }
 
-export function HomeContent() {
+export function HomeContent({ content }: { content: HomeContentData }) {
   return (
     <main>
+      {content.error && <div role="alert" className="border-b bg-soft-red px-4 py-2 text-center text-sm text-accent-foreground">{content.error}</div>}
       <section className="border-b bg-background">
         <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
           <div className="max-w-4xl">
@@ -161,17 +167,48 @@ export function HomeContent() {
       <section aria-labelledby="berita-title" className="border-b bg-muted/30">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <SectionHeading id="berita-title" eyebrow="Informasi terbaru" title="Berita Fakultas" />
-          <EmptyState>Belum ada berita yang dipublikasikan.</EmptyState>
+          {content.news.length === 0 ? (
+            <EmptyState>Belum ada berita yang dipublikasikan.</EmptyState>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {content.news.map((item) => (
+                <article key={item.id} className="flex flex-col border bg-card">
+                  {item.cover_image_url && <img src={item.cover_image_url} alt="" className="aspect-video w-full object-cover" />}
+                  <div className="flex flex-1 flex-col p-5">
+                    {item.published_at && <time dateTime={item.published_at} className="text-xs text-muted-foreground">{formatWitaDate(item.published_at)}</time>}
+                    <h3 className="mt-2 text-lg font-semibold text-foreground"><Link to="/berita/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3>
+                    {item.summary && <p className="mt-2 line-clamp-3 flex-1 text-sm leading-6 text-muted-foreground">{item.summary}</p>}
+                    <Button asChild variant="link" className="mt-3 justify-start px-0"><Link to="/berita/$slug" params={{ slug: item.slug }}>Baca berita <ArrowRight aria-hidden="true" /></Link></Button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          <Button asChild variant="outline" className="mt-5"><Link to="/berita">Lihat arsip berita <ArrowRight aria-hidden="true" /></Link></Button>
         </div>
       </section>
 
       <section aria-labelledby="agenda-title" className="border-b">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <SectionHeading id="agenda-title" eyebrow="Jadwal fakultas" title="Agenda" />
-          <div className="flex items-center gap-3 border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
-            <CalendarDays aria-hidden="true" className="size-5 shrink-0 text-primary" />
-            <p>Belum ada agenda mendatang.</p>
-          </div>
+          {content.agendas.length === 0 ? (
+            <div className="flex items-center gap-3 border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
+              <CalendarDays aria-hidden="true" className="size-5 shrink-0 text-primary" />
+              <p>Belum ada agenda mendatang.</p>
+            </div>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {content.agendas.map((item) => (
+                <article key={item.id} className="border bg-card p-5">
+                  <h3 className="text-lg font-semibold text-foreground"><Link to="/agenda/$slug" params={{ slug: item.slug }}>{item.title}</Link></h3>
+                  <time dateTime={item.starts_at} className="mt-3 flex items-start gap-2 text-sm text-muted-foreground"><CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{formatWitaDateTime(item.starts_at)}</time>
+                  {item.location && <p className="mt-2 flex items-start gap-2 text-sm text-muted-foreground"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{item.location}</p>}
+                  <Button asChild variant="link" className="mt-2 px-0"><Link to="/agenda/$slug" params={{ slug: item.slug }}>Detail agenda</Link></Button>
+                </article>
+              ))}
+            </div>
+          )}
+          <Button asChild variant="outline" className="mt-5"><Link to="/agenda">Lihat seluruh agenda <ArrowRight aria-hidden="true" /></Link></Button>
         </div>
       </section>
 

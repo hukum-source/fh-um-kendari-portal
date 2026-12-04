@@ -12,7 +12,7 @@ import { signInWithIdentifier } from "@/lib/auth.functions";
 import { lovable } from "@/integrations/lovable/index";
 import { supabase } from "@/integrations/supabase/client";
 
-type AuthMode = "signin" | "signup" | "forgot";
+type AuthMode = "signin" | "signup" | "forgot" | "confirm";
 
 export const Route = createFileRoute("/auth")({
   loader: () => getPublicPortal(),
@@ -120,6 +120,24 @@ function AuthPage() {
     setMessage("Jika akun sesuai, tautan pemulihan kata sandi akan dikirim ke email tersebut.");
   }
 
+  async function submitConfirmation(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setWorking(true);
+    setErrorMessage(null);
+    setMessage(null);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: email.trim(),
+      options: { emailRedirectTo: window.location.origin },
+    });
+    setWorking(false);
+    if (error) {
+      setErrorMessage("Tautan konfirmasi belum dapat dikirim. Silakan coba beberapa saat lagi.");
+      return;
+    }
+    setMessage("Jika akun memerlukan konfirmasi, tautan baru akan dikirim ke email tersebut.");
+  }
+
   async function signInWithProvider(provider: "google" | "lovable") {
     setWorking(true);
     setErrorMessage(null);
@@ -142,14 +160,16 @@ function AuthPage() {
           <div className="mb-7">
             <p className="text-xs font-bold uppercase text-primary">Akun portal</p>
             <h1 id="auth-title" className="mt-2 text-2xl font-bold text-foreground">
-              {mode === "signup" ? "Daftar akun mahasiswa" : mode === "forgot" ? "Lupa kata sandi" : "Masuk"}
+              {mode === "signup" ? "Daftar akun mahasiswa" : mode === "forgot" ? "Lupa kata sandi" : mode === "confirm" ? "Konfirmasi email" : "Masuk"}
             </h1>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               {mode === "signup"
                 ? "Pendaftaran membuat akun mahasiswa. NIM akan diverifikasi oleh petugas."
                 : mode === "forgot"
                   ? "Masukkan email akun untuk menerima tautan pemulihan."
-                  : "Gunakan email, username, atau NIM yang terdaftar."}
+                  : mode === "confirm"
+                    ? "Masukkan email akun untuk menerima tautan konfirmasi baru."
+                    : "Gunakan email, username, atau NIM yang terdaftar."}
             </p>
           </div>
 
@@ -199,6 +219,9 @@ function AuthPage() {
               <Button type="submit" disabled={working} className="portal-gradient mt-1 w-full text-primary-foreground">
                 {working && <LoaderCircle aria-hidden="true" className="animate-spin" />}
                 Masuk
+              </Button>
+              <Button type="button" variant="link" size="sm" className="h-auto" onClick={() => { setEmail(identifier.includes("@") ? identifier : ""); changeMode("confirm"); }}>
+                Email belum terkonfirmasi?
               </Button>
             </form>
           )}
@@ -259,6 +282,21 @@ function AuthPage() {
             </form>
           )}
 
+          {mode === "confirm" && (
+            <form className="grid gap-4" onSubmit={(event) => void submitConfirmation(event)}>
+              <div className="grid gap-2">
+                <Label htmlFor="confirm-email">Email akun</Label>
+                <Input id="confirm-email" type="email" autoComplete="email" value={email} maxLength={254} onChange={(event) => setEmail(event.target.value)} required />
+              </div>
+              {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
+              {message && <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground"><MailCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{message}</p>}
+              <Button type="submit" disabled={working} className="portal-gradient w-full text-primary-foreground">
+                {working && <LoaderCircle aria-hidden="true" className="animate-spin" />}
+                Kirim ulang konfirmasi
+              </Button>
+            </form>
+          )}
+
           {mode === "signin" && (
             <div className="mt-6 border-t pt-5">
               <p className="mb-3 text-center text-xs text-muted-foreground">Atau lanjutkan dengan</p>
@@ -283,7 +321,7 @@ function AuthPage() {
           <div className="mt-6 border-t pt-5 text-center text-sm text-muted-foreground">
             {mode === "signup" ? (
               <span>Sudah memiliki akun? <Button type="button" variant="link" className="h-auto px-1" onClick={() => changeMode("signin")}>Masuk</Button></span>
-            ) : mode === "forgot" ? (
+            ) : mode === "forgot" || mode === "confirm" ? (
               <Button type="button" variant="link" className="h-auto px-1" onClick={() => changeMode("signin")}>Kembali ke masuk</Button>
             ) : (
               <span>Belum memiliki akun? <Button type="button" variant="link" className="h-auto px-1" onClick={() => changeMode("signup")}>Daftar mahasiswa</Button></span>

@@ -17,7 +17,7 @@ export function toWitaInputValue(value: string | null): string {
   const parts = Object.fromEntries(
     inputPartsFormatter.formatToParts(date).map((part) => [part.type, part.value]),
   );
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+  return `${parts["year"]}-${parts["month"]}-${parts["day"]}T${parts["hour"]}:${parts["minute"]}`;
 }
 
 export function witaInputToIso(value: string | null): string | null {
