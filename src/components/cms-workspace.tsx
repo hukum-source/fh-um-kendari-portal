@@ -198,11 +198,13 @@ export function CmsWorkspace({ initialData }: { initialData: Workspace }) {
   function startPageFromMenu(slug: string, title: string) {
     const existing = workspace.pages.find((page) => page.slug === slug);
     setPageDraft(
-      existing ?? {
-        ...blankPage(),
-        title,
-        slug,
-      },
+      existing
+        ? toPageDraft(existing)
+        : {
+            ...blankPage(),
+            title,
+            slug,
+          },
     );
     setPagePreview(false);
     setActiveSection("pages");
