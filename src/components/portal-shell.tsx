@@ -160,7 +160,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               {socialLinks.map((social) => <a key={social.provider} href={social.url ?? undefined} target="_blank" rel="noreferrer" aria-label={`Buka ${social.provider} Fakultas Hukum di tab baru`} className="inline-flex size-7 items-center justify-center rounded-full text-primary-foreground/85 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground"><SocialMark provider={social.provider} /></a>)}
-              {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" variant="link" className="h-7 px-1 text-primary-foreground" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
+              {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" className="h-7 rounded-full bg-campus-gold px-4 text-xs font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
             </div>
           </div>
         </div>
