@@ -1,11 +1,15 @@
 import { useMemo, useState } from "react";
-import { BookOpenCheck, Crown, GraduationCap, LoaderCircle, Search, ShieldCheck, UserRoundX, UsersRound, type LucideIcon } from "lucide-react";
+import { BookOpenCheck, KeyRound, Mail, Pencil, Trash2, Crown, GraduationCap, LoaderCircle, Search, ShieldCheck, UserRoundX, UsersRound, type LucideIcon } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ActionMenu } from "@/components/action-menu";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PaginationBar, usePagination } from "@/components/paged-list";
-import { listPortalAccounts, setPortalAccountRole } from "@/lib/accounts.functions";
+import { deletePortalAccount, listPortalAccounts, resetPortalAccountPassword, setPortalAccountRole, updatePortalAccount } from "@/lib/accounts.functions";
 
 type AccountList = Awaited<ReturnType<typeof listPortalAccounts>>;
 type Account = AccountList["accounts"][number];
@@ -33,6 +37,51 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
   const [message, setMessage] = useState<string | null>(null);
   const [savingUserId, setSavingUserId] = useState<string | null>(null);
   const setRole = useServerFn(setPortalAccountRole);
+  const updateAccount = useServerFn(updatePortalAccount);
+  const resetPassword = useServerFn(resetPortalAccountPassword);
+  const removeAccount = useServerFn(deletePortalAccount);
+  const [dialog, setDialog] = useState<{ type: "edit" | "password" | "delete"; account: Account } | null>(null);
+  const [form, setForm] = useState({ displayName: "", email: "", nim: "", nidn: "", password: "" });
+  const [busy, setBusy] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+
+  function openDialog(type: "edit" | "password" | "delete", account: Account) {
+    setForm({ displayName: account.displayName, email: account.email, nim: account.nim ?? "", nidn: account.nidn ?? "", password: "" });
+    setDialogError(null);
+    setDialog({ type, account });
+  }
+
+  async function runDialog(action: () => Promise<string>) {
+    setBusy(true);
+    setDialogError(null);
+    try {
+      setMessage(await action());
+      setDialog(null);
+    } catch (error) {
+      setDialogError(error instanceof Error ? error.message : "Perubahan belum dapat disimpan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const saveEdit = (account: Account) => runDialog(async () => {
+    await updateAccount({ data: { userId: account.id, displayName: form.displayName, email: form.email, nim: form.nim, nidn: form.nidn } });
+    setAccounts((c) => c.map((a) => a.id !== account.id ? a : { ...a, displayName: form.displayName.trim(), email: form.email.trim(), nim: form.nim.trim() || null, nidn: form.nidn.trim() || null }));
+    return "Data akun diperbarui.";
+  });
+  const setPassword = (account: Account) => runDialog(async () => {
+    await resetPassword({ data: { mode: "set", userId: account.id, password: form.password } });
+    return "Kata sandi baru disimpan. Sampaikan kepada pemilik akun secara pribadi.";
+  });
+  const sendResetLink = (account: Account) => runDialog(async () => {
+    await resetPassword({ data: { mode: "email", userId: account.id, redirectTo: `${window.location.origin}/reset-password` } });
+    return `Tautan reset kata sandi dikirim ke ${account.email}.`;
+  });
+  const confirmDelete = (account: Account) => runDialog(async () => {
+    await removeAccount({ data: { userId: account.id } });
+    setAccounts((c) => c.filter((a) => a.id !== account.id));
+    return "Akun dihapus.";
+  });
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -102,11 +151,12 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
               <TableHead className="text-primary-foreground">{idLabel}</TableHead>
               <TableHead className="text-primary-foreground">Status</TableHead>
               <TableHead className="text-primary-foreground">Peran</TableHead>
+              <TableHead className="w-24 text-primary-foreground">Aksi</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {pager.pageItems.length === 0 ? (
-              <TableRow><TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">Belum ada akun pada kelompok ini.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">Belum ada akun pada kelompok ini.</TableCell></TableRow>
             ) : pager.pageItems.map((account, index) => (
               <TableRow key={account.id} className="odd:bg-background even:bg-muted/40 hover:bg-campus-gold/10">
                 <TableCell className="text-muted-foreground">{(pager.page - 1) * pager.pageSize + index + 1}</TableCell>
@@ -130,6 +180,13 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
                     ))}
                   </div>
                 </TableCell>
+                <TableCell>
+                  <ActionMenu label={account.displayName || account.email} disabled={busy} items={[
+                    { label: "Edit akun", icon: Pencil, onSelect: () => openDialog("edit", account) },
+                    { label: "Reset kata sandi", icon: KeyRound, onSelect: () => openDialog("password", account) },
+                    { label: "Hapus akun", icon: Trash2, destructive: true, onSelect: () => openDialog("delete", account) },
+                  ]} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -142,6 +199,65 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
           <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Menyimpan perubahan…
         </p>
       )}
+      <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open && !busy) setDialog(null); }}>
+        <DialogContent className="sm:max-w-md">
+          {dialog?.type === "edit" && (
+            <form onSubmit={(e) => { e.preventDefault(); void saveEdit(dialog.account); }} className="space-y-4">
+              <DialogHeader>
+                <DialogTitle>Edit akun</DialogTitle>
+                <DialogDescription>Ubah nama, email, NIM, atau NIDN akun ini.</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-1.5"><Label htmlFor="acc-name">Nama</Label><Input id="acc-name" value={form.displayName} maxLength={150} onChange={(e) => setForm({ ...form, displayName: e.target.value })} /></div>
+              <div className="space-y-1.5"><Label htmlFor="acc-email">Email</Label><Input id="acc-email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5"><Label htmlFor="acc-nim">NIM</Label><Input id="acc-nim" value={form.nim} maxLength={30} onChange={(e) => setForm({ ...form, nim: e.target.value })} /></div>
+                <div className="space-y-1.5"><Label htmlFor="acc-nidn">NIDN</Label><Input id="acc-nidn" value={form.nidn} maxLength={30} onChange={(e) => setForm({ ...form, nidn: e.target.value })} /></div>
+              </div>
+              {dialogError && <p role="alert" className="text-sm text-destructive">{dialogError}</p>}
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setDialog(null)}>Batal</Button>
+                <Button type="submit" disabled={busy} className="portal-gradient">{busy && <LoaderCircle className="animate-spin" />} Simpan</Button>
+              </DialogFooter>
+            </form>
+          )}
+          {dialog?.type === "password" && (
+            <form onSubmit={(e) => { e.preventDefault(); void setPassword(dialog.account); }} className="space-y-4">
+              <DialogHeader>
+                <DialogTitle>Reset kata sandi</DialogTitle>
+                <DialogDescription>{dialog.account.displayName || dialog.account.email}</DialogDescription>
+              </DialogHeader>
+              <div className="rounded-xl border bg-muted/40 p-3">
+                <p className="text-sm text-foreground">Kirim tautan ke email pemilik akun agar ia membuat kata sandi sendiri.</p>
+                <Button type="button" variant="outline" size="sm" className="mt-2 rounded-full" disabled={busy || !dialog.account.email} onClick={() => void sendResetLink(dialog.account)}>
+                  <Mail className="text-campus-gold" /> Kirim tautan reset
+                </Button>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="acc-pass">Atau atur kata sandi baru</Label>
+                <Input id="acc-pass" type="text" autoComplete="new-password" minLength={8} maxLength={72} required value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Minimal 8 karakter" />
+              </div>
+              {dialogError && <p role="alert" className="text-sm text-destructive">{dialogError}</p>}
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setDialog(null)}>Batal</Button>
+                <Button type="submit" disabled={busy || form.password.length < 8} className="portal-gradient">{busy && <LoaderCircle className="animate-spin" />} Simpan kata sandi</Button>
+              </DialogFooter>
+            </form>
+          )}
+          {dialog?.type === "delete" && (
+            <div className="space-y-4">
+              <DialogHeader>
+                <DialogTitle>Hapus akun?</DialogTitle>
+                <DialogDescription>Akun <strong>{dialog.account.displayName || dialog.account.email}</strong> akan dihapus permanen beserta perannya. Tindakan ini tidak dapat dibatalkan.</DialogDescription>
+              </DialogHeader>
+              {dialogError && <p role="alert" className="text-sm text-destructive">{dialogError}</p>}
+              <DialogFooter>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => setDialog(null)}>Batal</Button>
+                <Button type="button" variant="destructive" disabled={busy} onClick={() => void confirmDelete(dialog.account)}>{busy && <LoaderCircle className="animate-spin" />} Hapus akun</Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

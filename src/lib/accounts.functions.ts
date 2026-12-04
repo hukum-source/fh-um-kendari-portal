@@ -103,3 +103,78 @@ export const setPortalAccountRole = createServerFn({ method: "POST" })
 
     return { saved: true };
   });
+async function assertNotLastSuperAdmin(userId: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: target } = await supabaseAdmin.from("user_roles").select("id").eq("user_id", userId).eq("role", "super_admin");
+  if (!target?.length) return;
+  const { count, error } = await supabaseAdmin.from("user_roles").select("id", { count: "exact", head: true }).eq("role", "super_admin");
+  if (error) throw new Error("Peran Super Admin belum dapat diperiksa.");
+  if ((count ?? 0) <= 1) throw new Error("Super Admin terakhir tidak dapat dihapus.");
+}
+
+const optionalId = z.string().trim().max(30).transform((v) => (v === "" ? null : v)).nullable();
+
+export const updatePortalAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.object({
+      userId: z.string().uuid(),
+      displayName: z.string().trim().max(150),
+      email: z.string().trim().email("Format email tidak valid.").max(255),
+      nim: optionalId,
+      nidn: optionalId,
+    }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: current, error: getError } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+    if (getError || !current.user) throw new Error("Akun tidak ditemukan.");
+    if ((current.user.email ?? "").toLowerCase() !== data.email.toLowerCase()) {
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, { email: data.email, email_confirm: true });
+      if (error) throw new Error("Email belum dapat diubah. Pastikan email belum dipakai akun lain.");
+    }
+    const { error } = await supabaseAdmin.from("profiles")
+      .update({ display_name: data.displayName, nim: data.nim, nidn: data.nidn })
+      .eq("user_id", data.userId);
+    if (error) throw new Error("Profil belum dapat disimpan. Pastikan NIM/NIDN belum dipakai akun lain.");
+    return { saved: true };
+  });
+
+export const resetPortalAccountPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) =>
+    z.discriminatedUnion("mode", [
+      z.object({ mode: z.literal("set"), userId: z.string().uuid(), password: z.string().min(8, "Kata sandi minimal 8 karakter.").max(72) }),
+      z.object({ mode: z.literal("email"), userId: z.string().uuid(), redirectTo: z.string().url() }),
+    ]).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.mode === "set") {
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, { password: data.password });
+      if (error) throw new Error("Kata sandi belum dapat diubah. Gunakan kata sandi yang lebih kuat.");
+      return { done: "set" as const };
+    }
+    const { data: current, error: getError } = await supabaseAdmin.auth.admin.getUserById(data.userId);
+    if (getError || !current.user?.email) throw new Error("Akun ini tidak memiliki email.");
+    const { error } = await supabaseAdmin.auth.resetPasswordForEmail(current.user.email, { redirectTo: data.redirectTo });
+    if (error) throw new Error("Tautan reset belum dapat dikirim. Coba lagi beberapa saat.");
+    return { done: "email" as const };
+  });
+
+export const deletePortalAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ userId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    if (data.userId === context.userId) throw new Error("Anda tidak dapat menghapus akun sendiri.");
+    await assertNotLastSuperAdmin(data.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(data.userId);
+    if (error) throw new Error("Akun belum dapat dihapus.");
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", data.userId);
+    await supabaseAdmin.from("profiles").delete().eq("user_id", data.userId);
+    return { deleted: true };
+  });
