@@ -33,6 +33,7 @@
   --color-maroon: var(--brand-maroon);
   --color-campus-red: var(--brand-red);
   --color-soft-red: var(--soft-red);
+  --color-campus-gold: var(--campus-gold);
   --color-campus-dark: var(--campus-dark);
   --color-campus-dark-foreground: var(--campus-dark-foreground);
   --font-sans: var(--font-interface);
@@ -66,6 +67,7 @@
   --brand-red: oklch(0.56 0.22 28);
   --soft-red: oklch(0.96 0.035 25);
   --campus-dark: oklch(0.18 0.018 270);
+  --campus-gold: #F2C200;
   --campus-dark-foreground: oklch(0.98 0.003 270);
   --font-interface: "Roboto", ui-sans-serif, system-ui, sans-serif;
   --brand-gradient: linear-gradient(110deg, var(--brand-maroon), var(--brand-red));

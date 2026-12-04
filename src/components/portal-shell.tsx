@@ -188,7 +188,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
       {portal.error && <div role="status" className="border-b bg-soft-red px-4 py-2 text-center text-sm text-accent-foreground">{portal.error}</div>}
       {children}
 
-      <footer className="campus-dark-section bg-campus-dark text-campus-dark-foreground">
+      <footer className="campus-dark-section border-t-4 border-campus-gold bg-campus-dark text-campus-dark-foreground">
         <div className="mx-auto grid max-w-portal gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 sm:py-16 lg:px-8">
           <div>
             <div className="flex items-start gap-3">
@@ -199,7 +199,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             {socialLinks.length > 0 && <div className="mt-6 flex flex-wrap items-center gap-2">{socialLinks.map((social) => <a key={social.provider} href={social.url ?? undefined} target="_blank" rel="noreferrer" aria-label={`Buka ${social.provider} Fakultas Hukum di tab baru`} className="inline-flex size-10 items-center justify-center rounded-full bg-campus-dark-foreground/5 text-campus-dark-foreground/70 transition-colors hover:bg-campus-red hover:text-campus-dark-foreground"><SocialMark provider={social.provider} /></a>)}</div>}
           </div>
           <div className="md:pl-10">
-            <h2 className="border-b border-campus-dark-foreground/15 pb-3 text-sm font-bold">Kontak</h2>
+            <h2 className="border-b border-campus-dark-foreground/15 pb-3 text-sm font-bold text-campus-gold">Kontak</h2>
             <div className="mt-5 grid gap-4 text-sm text-campus-dark-foreground/65">
               <a className="flex items-start gap-3 hover:text-campus-dark-foreground" href={campusMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-campus-red" />{campusAddress}</a>
               {phoneVisible && identity?.contact_phone && <a className="flex items-center gap-3 hover:text-campus-dark-foreground" href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" className="size-4 shrink-0 text-campus-red" />{identity.contact_phone}</a>}

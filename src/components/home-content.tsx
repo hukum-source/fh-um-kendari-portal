@@ -57,7 +57,7 @@ function SectionHeading({ title, subtitle, align = "left", dark = false, action 
   return (
     <div className={`mb-8 flex gap-5 ${align === "center" ? "flex-col items-center text-center" : "flex-col sm:flex-row sm:items-end sm:justify-between"}`}>
       <div className={align === "center" ? "flex flex-col items-center" : ""}>
-        <div className="mb-4 h-1 w-12 rounded-full bg-campus-red" />
+        <div className="mb-4 flex gap-1"><span className="h-1 w-10 rounded-full bg-campus-red" /><span className="h-1 w-3 rounded-full bg-campus-gold" /></div>
         <h2 className={`text-2xl font-extrabold tracking-tight sm:text-3xl ${dark ? "text-campus-dark-foreground" : "text-foreground"}`}>{title}</h2>
         {subtitle && <p className={`mt-2 text-sm ${dark ? "text-campus-dark-foreground/60" : "text-muted-foreground"}`}>{subtitle}</p>}
       </div>
@@ -111,8 +111,8 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       <div className="absolute inset-0 bg-gradient-to-t from-campus-dark/60 via-transparent to-transparent" />
       <div className="relative mx-auto flex min-h-[38rem] max-w-portal flex-col justify-center px-4 pb-32 pt-16 sm:min-h-[43rem] sm:px-6 sm:pb-36 lg:px-8">
         <div className="max-w-3xl portal-reveal" key={`content-${current.id}`}>
-          <div className="mb-6 h-1 w-16 bg-campus-red" />
-          {current.subtitle && <p className="text-xs font-bold uppercase tracking-[0.18em] text-campus-dark-foreground/70">{current.subtitle}</p>}
+          <div className="mb-6 h-1 w-16 bg-campus-gold" />
+          {current.subtitle && <p className="text-xs font-bold uppercase tracking-[0.18em] text-campus-gold">{current.subtitle}</p>}
           <h1 className="mt-4 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">{current.title}</h1>
           {current.body && <p className="mt-6 line-clamp-5 max-w-2xl whitespace-pre-wrap text-sm leading-7 text-campus-dark-foreground/70 sm:text-base">{current.body}</p>}
           {current.link_url && <Button asChild variant="secondary" className="mt-7 rounded-lg"><ContentLink item={current}>{current.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}
@@ -288,7 +288,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
             {home.program_leaders.map((item) => (
               <article key={item.id} className="leader-card overflow-hidden rounded-2xl bg-campus-dark-foreground/5 text-center">
                 {item.media_url ? <img src={item.media_url} alt={item.title} className="aspect-[4/4] w-full object-cover object-top" /> : <div className="flex aspect-[4/4] items-center justify-center"><UserRound aria-hidden="true" className="size-14 text-campus-dark-foreground/30" /></div>}
-                <div className="p-4"><h3 className="text-sm font-bold text-campus-dark-foreground">{item.title}</h3>{item.subtitle && <p className="mt-2 text-sm text-campus-red">{item.subtitle}</p>}{item.body && <p className="mt-3 text-sm leading-6 text-campus-dark-foreground/60">{item.body}</p>}</div>
+                <div className="p-4"><h3 className="text-sm font-bold text-campus-dark-foreground">{item.title}</h3>{item.subtitle && <p className="mt-2 text-sm text-campus-gold">{item.subtitle}</p>}{item.body && <p className="mt-3 text-sm leading-6 text-campus-dark-foreground/60">{item.body}</p>}</div>
               </article>
             ))}
           </div>
@@ -299,7 +299,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         {!about ? <EmptyState>Ringkasan dan foto fakultas belum tersedia.</EmptyState> : (
           <article className="about-panel grid items-center gap-8 rounded-2xl bg-card p-5 sm:p-8 md:grid-cols-2 md:gap-12">
             <div className="relative">{about.media_url ? <img src={about.media_url} alt="Fakultas Hukum" className="aspect-[4/3] w-full rounded-xl object-cover" /> : <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-muted"><Scale aria-hidden="true" className="size-20 text-primary/25" /></div>}{about.value && <div className="absolute -bottom-5 left-4 right-4 flex items-center gap-4 rounded-xl bg-card p-4 shadow-xl"><span className="portal-gradient flex size-11 shrink-0 items-center justify-center rounded-lg text-primary-foreground"><Users aria-hidden="true" /></span><div><p className="text-xl font-extrabold text-foreground">{about.value}</p><p className="text-xs text-muted-foreground">{about.subtitle}</p></div></div>}</div>
-            <div><div className="mb-4 h-1 w-12 bg-campus-red" /><h3 className="text-2xl font-extrabold text-foreground">{about.title}</h3><p className="mt-5 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{about.body}</p>{about.link_url && <Button asChild variant="outline" className="mt-6"><ContentLink item={about}>{about.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}</div>
+            <div><div className="mb-4 flex gap-1"><span className="h-1 w-10 bg-campus-red" /><span className="h-1 w-3 bg-campus-gold" /></div><h3 className="text-2xl font-extrabold text-foreground">{about.title}</h3><p className="mt-5 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{about.body}</p>{about.link_url && <Button asChild variant="outline" className="mt-6"><ContentLink item={about}>{about.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}</div>
           </article>
         )}
       </Section>
