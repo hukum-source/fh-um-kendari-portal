@@ -328,6 +328,13 @@
   transition: background-color 140ms ease, color 140ms ease;
 }
 
+@media (min-width: 64rem) {
+  .portal-header-shadow .nav-link {
+    font-size: 0.8125rem;
+    padding-inline: 0.5rem;
+  }
+}
+
 .nav-link:hover {
   background-color: var(--accent);
   color: var(--accent-foreground);
