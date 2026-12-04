@@ -115,6 +115,7 @@ function DashboardPage() {
         ...(services ? [{ key: "services" as const, label: "Layanan Mahasiswa", icon: ClipboardList }] : []),
         { key: "navigation", label: "Menu", icon: LayoutList },
         { key: "identity", label: "Identitas", icon: Info },
+        { key: "profile", label: "Profil Akun", icon: UserRound },
         ...(isSuperAdmin && accounts ? [{ key: "accounts" as const, label: "Akun & Peran", icon: Users }] : []),
       ]
     : state.role
@@ -291,7 +292,7 @@ function DashboardPage() {
           ) : active === "lecturers" && lecturerWorkspace ? (
             <LecturerWorkspace initialData={lecturerWorkspace} />
           ) : active === "profile" ? (
-            <ProfileEditor profile={state.profile} />
+            <ProfileEditor profile={state.profile} userId={state.userId} studyPrograms={state.studyPrograms} />
           ) : state.role === "lecturer" ? (
             <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
               Profil akademik dan data publikasi dikelola di ruang dosen. Informasi pribadi tetap dibatasi pada akun Anda. Buka menu Profil Saya untuk memperbarui data.
