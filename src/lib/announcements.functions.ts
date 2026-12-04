@@ -28,7 +28,6 @@ const announcementSchema = z.object({
   body: z.string().trim().min(1).max(12000),
   audience_roles: z.array(z.enum(["student", "lecturer", "tendik", "admin", "super_admin"])).min(1).max(5),
   status: z.enum(["draft", "published", "archived"]),
-  expires_at: z.string().datetime().nullable(),
 });
 
 export const saveAnnouncement = createServerFn({ method: "POST" })
