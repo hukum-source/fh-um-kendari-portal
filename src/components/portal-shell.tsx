@@ -56,7 +56,13 @@ type PortalData = {
 type NavigationNode = { item: PublicNavigationItem; children: NavigationNode[] };
 
 function buildNavigationTree(items: PublicNavigationItem[]) {
-  const nodes = items.map((item) => ({ item, children: [] as NavigationNode[] }));
+  // Hide the retired online exam-registration destination from public navigation.
+  const visibleItems = items.filter((item) =>
+    item.target_url !== "/layanan/pendaftaran-ujian" &&
+    item.target_url !== "/layanan/pendaftaran-ujian/" &&
+    item.label.trim().toLocaleLowerCase("id-ID") !== "pendaftaran ujian"
+  );
+  const nodes = visibleItems.map((item) => ({ item, children: [] as NavigationNode[] }));
   const byId = new Map(nodes.map((node) => [node.item.id, node]));
   const roots: NavigationNode[] = [];
   for (const node of nodes) {
