@@ -15,8 +15,8 @@ import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BeritaRouteImport } from './routes/berita'
 import { Route as DosenRouteImport } from './routes/dosen'
-import { Route as TendikRouteImport } from './routes/tendik'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as TendikRouteImport } from './routes/tendik'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AgendaSlugRouteImport } from './routes/agenda_.$slug'
 import { Route as BeritaSlugRouteImport } from './routes/berita_.$slug'
@@ -56,14 +56,14 @@ const DosenRoute = DosenRouteImport.update({
   path: '/dosen',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TendikRoute = TendikRouteImport.update({
-  id: '/tendik',
-  path: '/tendik',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TendikRoute = TendikRouteImport.update({
+  id: '/tendik',
+  path: '/tendik',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
@@ -120,8 +120,8 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/berita': typeof BeritaRoute
   '/dosen': typeof DosenRoute
-  '/tendik': typeof TendikRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/tendik': typeof TendikRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/agenda/$slug': typeof AgendaSlugRoute
   '/berita/$slug': typeof BeritaSlugRoute
@@ -138,8 +138,8 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/berita': typeof BeritaRoute
   '/dosen': typeof DosenRoute
-  '/tendik': typeof TendikRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/tendik': typeof TendikRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/agenda/$slug': typeof AgendaSlugRoute
   '/berita/$slug': typeof BeritaSlugRoute
@@ -158,8 +158,8 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/berita': typeof BeritaRoute
   '/dosen': typeof DosenRoute
-  '/tendik': typeof TendikRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/tendik': typeof TendikRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/agenda_/$slug': typeof AgendaSlugRoute
   '/berita_/$slug': typeof BeritaSlugRoute
@@ -178,8 +178,8 @@ export interface FileRouteTypes {
     | '/auth'
     | '/berita'
     | '/dosen'
-    | '/tendik'
     | '/reset-password'
+    | '/tendik'
     | '/dashboard'
     | '/agenda/$slug'
     | '/berita/$slug'
@@ -196,8 +196,8 @@ export interface FileRouteTypes {
     | '/auth'
     | '/berita'
     | '/dosen'
-    | '/tendik'
     | '/reset-password'
+    | '/tendik'
     | '/dashboard'
     | '/agenda/$slug'
     | '/berita/$slug'
@@ -216,6 +216,7 @@ export interface FileRouteTypes {
     | '/berita'
     | '/dosen'
     | '/reset-password'
+    | '/tendik'
     | '/_authenticated/dashboard'
     | '/agenda_/$slug'
     | '/berita_/$slug'
@@ -234,8 +235,8 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   BeritaRoute: typeof BeritaRoute
   DosenRoute: typeof DosenRoute
-  TendikRoute: typeof TendikRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  TendikRoute: typeof TendikRoute
   AgendaSlugRoute: typeof AgendaSlugRoute
   BeritaSlugRoute: typeof BeritaSlugRoute
   DosenSlugRoute: typeof DosenSlugRoute
@@ -288,18 +289,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DosenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tendik': {
-      id: '/tendik'
-      path: '/tendik'
-      fullPath: '/tendik'
-      preLoaderRoute: typeof TendikRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tendik': {
+      id: '/tendik'
+      path: '/tendik'
+      fullPath: '/tendik'
+      preLoaderRoute: typeof TendikRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/dashboard': {
@@ -391,8 +392,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   BeritaRoute: BeritaRoute,
   DosenRoute: DosenRoute,
-  TendikRoute: TendikRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  TendikRoute: TendikRoute,
   AgendaSlugRoute: AgendaSlugRoute,
   BeritaSlugRoute: BeritaSlugRoute,
   DosenSlugRoute: DosenSlugRoute,
