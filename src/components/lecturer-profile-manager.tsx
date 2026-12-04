@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { getLecturerWorkspace } from "@/lib/lecturer.functions";
 import { deleteLecturerProfile, reviewLecturerProfile, saveLecturerProfile } from "@/lib/lecturer.functions";
 import { reviewStatusLabels, type ReviewStatus } from "@/lib/lecturer";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 
 type Workspace = Awaited<ReturnType<typeof getLecturerWorkspace>>;
 type Profile = Workspace["profiles"][number];
@@ -113,6 +114,7 @@ export function LecturerProfileManager({
 }) {
   const reviewer = workspace.mode === "reviewer";
   const selected = profiles.find((profile) => profile.id === selectedId) ?? null;
+  const profilePager = usePagination(profiles, 8);
   const availableAccounts = workspace.accounts.filter((account) => !profiles.some((profile) => profile.user_id === account.user_id));
   const [draft, setDraft] = useState<ProfileDraft | null>(selected ? toDraft(selected) : !reviewer ? blankDraft(workspace.accounts[0]) : null);
   const [reviewNote, setReviewNote] = useState(selected?.review_note ?? "");
@@ -249,7 +251,7 @@ export function LecturerProfileManager({
             <p className="border-l-2 border-primary/30 bg-muted/50 px-4 py-5 text-sm text-muted-foreground">Belum ada profil dosen. Tambahkan dari akun berperan Dosen.</p>
           ) : (
             <div className="divide-y border-y">
-              {profiles.map((profile) => (
+              {profilePager.pageItems.map((profile) => (
                 <button key={profile.id} type="button" onClick={() => selectProfile(profile)} className={`w-full px-3 py-3 text-left ${selectedId === profile.id ? "bg-accent" : "hover:bg-muted"}`}>
                   <span className="block font-medium text-foreground">{profile.full_name}</span>
                   <span className="mt-1 block text-xs text-muted-foreground">{statusLabel(profile.status)}</span>
@@ -257,6 +259,7 @@ export function LecturerProfileManager({
               ))}
             </div>
           )}
+          <PaginationBar {...profilePager} onPage={profilePager.setPage} label="profil dosen" />
           {availableAccounts.length === 0 && <p className="mt-3 text-xs text-muted-foreground">Semua akun dosen sudah memiliki profil.</p>}
         </aside>
       )}
