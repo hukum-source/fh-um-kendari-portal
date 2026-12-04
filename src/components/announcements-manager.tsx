@@ -5,7 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { listAnnouncements, saveAnnouncement, deleteAnnouncement } from "@/lib/announcements.functions";
 
 type Announcement = {
-  id: string; title: string; body: string; audience_roles: string[]; status: string; created_at: string; expires_at: string | null;
+  id: string; title: string; body: string; audience_roles: string[]; status: string; created_at: string;
 };
 type InitialData = Awaited<ReturnType<typeof listAnnouncements>>;
 
@@ -20,20 +20,19 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
   const [body, setBody] = useState("");
   const [roles, setRoles] = useState<string[]>(["student", "lecturer", "tendik", "admin", "super_admin"]);
   const [status, setStatus] = useState<"draft" | "published">("draft");
-  const [expires, setExpires] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   function reset() {
-    setEditing(null); setTitle(""); setBody(""); setRoles(["student", "lecturer", "tendik", "admin", "super_admin"]); setStatus("draft"); setExpires("");
+    setEditing(null); setTitle(""); setBody(""); setRoles(["student", "lecturer", "tendik", "admin", "super_admin"]); setStatus("draft");
   }
   function edit(item: Announcement) {
-    setEditing(item); setTitle(item.title); setBody(item.body); setRoles(item.audience_roles); setStatus(item.status === "published" ? "published" : "draft"); setExpires(item.expires_at ? item.expires_at.slice(0, 10) : "");
+    setEditing(item); setTitle(item.title); setBody(item.body); setRoles(item.audience_roles); setStatus(item.status === "published" ? "published" : "draft");
   }
   async function save() {
     setBusy(true); setMessage("");
     try {
-      const result = await saveAnnouncement({ data: { ...(editing ? { id: editing.id } : {}), title, body, audience_roles: roles as ("student" | "lecturer" | "tendik" | "admin" | "super_admin")[], status, expires_at: expires ? new Date(`${expires}T23:59:59+08:00`).toISOString() : null } });
+      const result = await saveAnnouncement({ data: { ...(editing ? { id: editing.id } : {}), title, body, audience_roles: roles as ("student" | "lecturer" | "tendik" | "admin" | "super_admin")[], status } });
       setItems((current) => editing ? current.map((item) => item.id === editing.id ? result.announcement as Announcement : item) : [result.announcement as Announcement, ...current]);
       setMessage(status === "published" && !editing ? "Pengumuman diterbitkan dan notifikasi dikirim ke sasaran." : "Pengumuman tersimpan.");
       reset();
@@ -55,7 +54,7 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
           <label className="grid gap-1.5 text-sm font-medium">Judul<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={180} className="h-10 rounded-md border bg-background px-3 font-normal" placeholder="Contoh: Informasi jadwal pelayanan" /></label>
           <label className="grid gap-1.5 text-sm font-medium">Isi pengumuman<Textarea value={body} onChange={(event) => setBody(event.target.value)} rows={5} maxLength={12000} placeholder="Tuliskan informasi yang akan disampaikan…" /></label>
           <fieldset className="grid gap-2"><legend className="text-sm font-medium">Penerima</legend><div className="flex flex-wrap gap-3">{audiences.map(([value, label]) => <label key={value} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={roles.includes(value)} onChange={(event) => setRoles((current) => event.target.checked ? [...current, value] : current.filter((role) => role !== value))} />{label}</label>)}</div></fieldset>
-          <div className="grid gap-3 sm:grid-cols-2"><label className="grid gap-1.5 text-sm font-medium">Status<select value={status} onChange={(event) => setStatus(event.target.value as "draft" | "published")} className="h-10 rounded-md border bg-background px-3 font-normal"><option value="draft">Simpan sebagai draf</option><option value="published">Terbitkan & kirim notifikasi</option></select></label><label className="grid gap-1.5 text-sm font-medium">Masa berlaku sampai (opsional)<input type="date" value={expires} onChange={(event) => setExpires(event.target.value)} className="h-10 rounded-md border bg-background px-3 font-normal" /></label></div>
+          <div className="grid gap-3 sm:grid-cols-2"><label className="grid gap-1.5 text-sm font-medium">Status<select value={status} onChange={(event) => setStatus(event.target.value as "draft" | "published")} className="h-10 rounded-md border bg-background px-3 font-normal"><option value="draft">Simpan sebagai draf</option><option value="published">Terbitkan & kirim notifikasi</option></select></label></div>
           <div className="flex flex-wrap gap-2"><Button type="button" disabled={busy || title.trim().length < 3 || !body.trim() || roles.length === 0} onClick={() => void save()}><Send className="mr-2 size-4" />{busy ? "Menyimpan…" : status === "published" ? "Terbitkan" : "Simpan draf"}</Button>{editing && <Button type="button" variant="outline" onClick={reset}>Batal</Button>}</div>
           {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
         </div>
