@@ -280,7 +280,7 @@ function DashboardPage() {
               <p role="status">Memuat ruang pengelolaan…</p>
             )
           ) : active === "services" && services ? (
-            isContentAdmin ? <AdminServices initialRequests={services.requests} /> : <StudentServices userId={state.userId} initialRequests={services.requests} />
+            isContentAdmin ? <AdminServices initialRequests={services.requests} /> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
           ) : active === "accounts" && isSuperAdmin && accounts ? (
             <AccountsManager initialData={accounts} />
           ) : active === "lecturers" && lecturerWorkspace ? (
