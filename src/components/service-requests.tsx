@@ -301,21 +301,28 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
         <Table>
           <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">
-            <TableHead className="text-primary-foreground">Kode</TableHead><TableHead className="text-primary-foreground">Mahasiswa</TableHead>
-            <TableHead className="text-primary-foreground">Layanan</TableHead><TableHead className="text-primary-foreground">Judul</TableHead>
-            <TableHead className="text-primary-foreground">Status</TableHead><TableHead className="text-primary-foreground">Diajukan</TableHead>
+            <TableHead className="text-primary-foreground">Kode</TableHead>
+            <TableHead className="text-primary-foreground">Layanan</TableHead>
+            <TableHead className="text-primary-foreground">Rincian permohonan</TableHead>
+            <TableHead className="text-primary-foreground">Status</TableHead><TableHead className="text-primary-foreground">Tanggal bermohon</TableHead>
             <TableHead className="w-24 text-primary-foreground">Aksi</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">Belum ada pengajuan.</TableCell></TableRow>
+            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">Belum ada pengajuan.</TableCell></TableRow>
               : pager.pageItems.map((r) => (
                 <TableRow key={r.id} className="odd:bg-background even:bg-muted/40 hover:bg-campus-gold/10">
                   <TableCell className="font-mono text-xs">{r.code}</TableCell>
-                  <TableCell className="text-sm"><span className="font-semibold">{r.student_name}</span>{r.student_nim && <span className="block text-xs text-muted-foreground">{r.student_nim}</span>}</TableCell>
                   <TableCell className="text-sm">{serviceConfig[r.service].label.replace("Pengajuan ", "")}</TableCell>
-                  <TableCell className="max-w-xs text-sm">{r.title}</TableCell>
+                  <TableCell className="min-w-[260px] max-w-md">
+                    <dl className="space-y-2 text-sm">
+                      {serviceConfig[r.service].fields.map((field) => {
+                        const value = r.details[field.key];
+                        return value ? <div key={field.key}><dt className="text-xs font-semibold text-muted-foreground">{field.label}</dt><dd className="whitespace-pre-wrap break-words">{value}</dd></div> : null;
+                      })}
+                    </dl>
+                  </TableCell>
                   <TableCell><StatusBadge status={r.status} /></TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{formatWitaDateTime(r.created_at)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatWitaDateTime(r.created_at)}</TableCell>
                   <TableCell><ActionMenu label={r.code} items={[
                     { label: "Tinjau", icon: History, onSelect: () => { setError(null); setReview({ row: r, status: reviewTransitions[r.status][0] ?? r.status, note: r.admin_note, result: r.result_value }); } },
                     { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r) },
