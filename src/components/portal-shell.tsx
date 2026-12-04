@@ -23,9 +23,12 @@ type PortalData = {
     short_name: string;
     description: string;
     contact_phone: string | null;
+    contact_phone_visible?: boolean;
     contact_email: string | null;
+    contact_email_visible?: boolean;
     cta_label: string | null;
     cta_url: string | null;
+    cta_visible?: boolean;
     social_links: Array<{
       provider: SocialProvider;
       url: string | null;

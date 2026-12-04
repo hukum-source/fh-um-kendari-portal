@@ -2,8 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { resolvePortalRole, type PortalRole } from "./access-rules";
 
-export type PortalRole = Database["public"]["Enums"]["app_role"];
+export type { PortalRole } from "./access-rules";
 
 export const getDashboardState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -20,8 +21,7 @@ export const getDashboardState = createServerFn({ method: "GET" })
     if (profileResult.error || rolesResult.error) throw new Error("Data akun belum dapat dimuat.");
 
     const roles = (rolesResult.data ?? []).map((row) => row.role);
-    const priority: PortalRole[] = ["super_admin", "admin", "lecturer", "student"];
-    const role = priority.find((item) => roles.includes(item)) ?? null;
+    const role = resolvePortalRole(roles);
     const email = context.claims["email"];
 
     return {

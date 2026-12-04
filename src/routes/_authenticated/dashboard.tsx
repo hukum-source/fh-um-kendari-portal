@@ -8,15 +8,16 @@ import { ProfileEditor } from "@/components/profile-editor";
 import { getDashboardState } from "@/lib/dashboard.functions";
 import { getCmsWorkspace } from "@/lib/cms.functions";
 import { listPortalAccounts } from "@/lib/accounts.functions";
+import { roleCanManageAccounts, roleCanManageContent } from "@/lib/access-rules";
 import { supabase } from "@/integrations/supabase/client";
 import fhUmkendariLogo from "@/assets/fh-umkendari-logo.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   loader: async () => {
     const state = await getDashboardState();
-    const isContentAdmin = state.role === "admin" || state.role === "super_admin";
+    const isContentAdmin = roleCanManageContent(state.role);
     const workspace = isContentAdmin ? await getCmsWorkspace() : null;
-    const accounts = state.role === "super_admin" ? await listPortalAccounts() : null;
+    const accounts = roleCanManageAccounts(state.role) ? await listPortalAccounts() : null;
     return { state, workspace, accounts };
   },
   head: ({ loaderData }) => {
@@ -98,7 +99,7 @@ function DashboardPage() {
           </Button>
         </div>
 
-        {state.role === "admin" || state.role === "super_admin" ? (
+        {roleCanManageContent(state.role) ? (
           workspace ? <CmsWorkspace initialData={workspace} /> : <p role="status">Memuat ruang pengelolaan…</p>
         ) : state.role === "lecturer" ? (
           <>
