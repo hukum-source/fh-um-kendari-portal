@@ -1,7 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { ServiceReportControls } from "@/components/service-report-controls";
 import { useMemo, useState } from "react";
-import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, type LucideIcon } from "lucide-react";
+import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, Archive, ArchiveRestore, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +15,7 @@ import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { supabase } from "@/integrations/supabase/client";
 import { formatWitaDateTime } from "@/lib/portal-dates";
 import { reviewTransitions, serviceConfig, serviceKeys, statusLabels, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
-import { deleteServiceRequest, reviewServiceRequest, submitServiceRequest, listMyServiceRequests, type ServiceRequestRow } from "@/lib/services.functions";
+import { deleteServiceRequest, reviewServiceRequest, submitServiceRequest, listMyServiceRequests, setServiceRequestArchived, type ServiceRequestRow } from "@/lib/services.functions";
 
 const serviceIcons: Record<ServiceKey, LucideIcon> = { judul_skripsi: BookOpenCheck, cek_plagiasi: FileCheck2, validasi_jurnal: FileText };
 const statusStyles: Record<ServiceStatus, string> = {
@@ -242,12 +242,14 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
   const [message, setMessage] = useState<string | null>(null);
   const save = useSavingServerFn(reviewServiceRequest);
   const remove = useSavingServerFn(deleteServiceRequest);
+  const setArchived = useSavingServerFn(setServiceRequestArchived);
+  const [showArchived, setShowArchived] = useState(false);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return requests.filter((r) => (service === "all" || r.service === service) && (status === "all" || r.status === status)
+    return requests.filter((r) => Boolean(r.archived_at) === showArchived && (service === "all" || r.service === service) && (status === "all" || r.status === status)
       && (!q || [r.code, r.title, r.student_name ?? "", r.student_nim ?? ""].some((v) => v.toLowerCase().includes(q))));
-  }, [requests, service, status, query]);
+  }, [requests, service, status, query, showArchived]);
   const pager = usePagination(filtered, 10);
   const counts = (s: ServiceStatus) => requests.filter((r) => (service === "all" || r.service === service) && r.status === s).length;
 
@@ -275,6 +277,10 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
     <section aria-labelledby="adm-svc" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h2 id="adm-svc" className="text-lg font-bold text-foreground">Layanan Mahasiswa</h2><p className="text-sm text-muted-foreground">Tinjau pengajuan Judul Skripsi, Cek Plagiasi, dan Validasi Jurnal.</p></div>
+      </div>
+      <div className="flex gap-2 rounded-xl border bg-muted/50 p-1.5">
+        <button type="button" onClick={() => { setShowArchived(false); pager.setPage(1); }} className={`rounded-lg px-4 py-2 text-sm font-semibold ${!showArchived ? "portal-gradient text-primary-foreground" : "text-muted-foreground"}`}>Aktif</button>
+        <button type="button" onClick={() => { setShowArchived(true); pager.setPage(1); }} className={`rounded-lg px-4 py-2 text-sm font-semibold ${showArchived ? "portal-gradient text-primary-foreground" : "text-muted-foreground"}`}>Arsip ({requests.filter((r) => Boolean(r.archived_at)).length})</button>
       </div>
       <div className="flex gap-2 overflow-x-auto rounded-2xl border bg-muted/50 p-1.5">
         {(["all", ...serviceKeys] as const).map((k) => (
@@ -326,7 +332,8 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
                   <TableCell><ActionMenu label={r.code} items={[
                     { label: "Tinjau", icon: History, onSelect: () => { setError(null); setReview({ row: r, status: reviewTransitions[r.status][0] ?? r.status, note: r.admin_note, result: r.result_value }); } },
                     { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r) },
-                    { label: "Hapus", icon: Trash2, destructive: true, onSelect: () => void removeRow(r) },
+                    { label: showArchived ? "Pulihkan" : "Arsipkan", icon: showArchived ? ArchiveRestore : Archive, onSelect: () => void (async () => { try { await setArchived({ data: { id: r.id, archived: !showArchived } }); setRequests((c) => c.map((x) => x.id === r.id ? { ...x, archived_at: showArchived ? null : new Date().toISOString(), archived_by: null } : x)); setMessage(showArchived ? "Pengajuan dipulihkan." : "Pengajuan diarsipkan."); } catch (e) { setMessage(e instanceof Error ? e.message : "Status arsip gagal diubah."); } })() },
+                    { label: "Hapus permanen", icon: Trash2, destructive: true, onSelect: () => void removeRow(r) },
                   ]} /></TableCell>
                 </TableRow>
               ))}
