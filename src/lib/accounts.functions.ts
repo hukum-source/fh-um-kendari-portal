@@ -69,7 +69,7 @@ export const setPortalAccountRole = createServerFn({ method: "POST" })
     z
       .object({
         userId: z.string().uuid(),
-        role: z.enum(["super_admin", "admin", "lecturer", "student"]),
+        role: z.enum(["super_admin", "admin", "lecturer", "tendik", "student"]),
         enabled: z.boolean(),
       })
       .parse(input),
