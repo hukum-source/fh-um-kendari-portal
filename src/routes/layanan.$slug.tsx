@@ -6,7 +6,7 @@ import { listMyServiceRequests, type ServiceRequestRow } from "@/lib/services.fu
 import { StudentServices } from "@/components/service-requests";
 import type { ServiceKey } from "@/lib/service-config";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, BookOpenCheck, FileCheck2, FileText, GraduationCap } from "lucide-react";
+import { ArrowLeft, BookOpenCheck, FileCheck2, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
@@ -27,18 +27,12 @@ const services = {
     description: "Validasi dan verifikasi publikasi jurnal ilmiah.",
     icon: "journal",
   },
-  "pendaftaran-ujian": {
-    title: "Pendaftaran Ujian",
-    description: "Pendaftaran ujian akhir bagi mahasiswa.",
-    icon: "exam",
-  },
 } as const;
 
 const serviceIcons = {
   book: BookOpenCheck,
   check: FileCheck2,
   journal: FileText,
-  exam: GraduationCap,
 };
 
 type ServiceSlug = keyof typeof services;
