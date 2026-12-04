@@ -163,7 +163,7 @@ export function AccountSecurity() {
       });
       if (reauthError) throw new Error("Kata sandi saat ini tidak sesuai.");
       if (factorId) {
-        if (!/^\\d{6,8}$/.test(passwordTotpCode.trim())) throw new Error("Kode autentikator diperlukan untuk mengubah kata sandi.");
+        if (!/^\d{6,8}$/.test(passwordTotpCode.trim())) throw new Error("Kode autentikator diperlukan untuk mengubah kata sandi.");
         const { error: mfaError } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: passwordTotpCode.trim() });
         if (mfaError) throw new Error("Kode autentikator tidak valid.");
       }
@@ -242,7 +242,7 @@ export function AccountSecurity() {
         </div>
         {factorId && <div className="grid gap-2">
           <Label htmlFor="password-totp-code">Kode autentikator 2FA</Label>
-          <Input id="password-totp-code" value={passwordTotpCode} onChange={(event) => setPasswordTotpCode(event.target.value.replace(/\\D/g, "").slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" required />
+          <Input id="password-totp-code" value={passwordTotpCode} onChange={(event) => setPasswordTotpCode(event.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" required />
           <p className="text-xs text-muted-foreground">Verifikasi tambahan diperlukan karena 2FA aktif.</p>
         </div>}
         <div className="grid gap-2">
