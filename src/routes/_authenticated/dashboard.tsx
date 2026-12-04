@@ -26,6 +26,7 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { AccountsManager } from "@/components/accounts-manager";
+import { FileManager } from "@/components/file-manager";
 import { CmsWorkspace, type SectionKey } from "@/components/cms-workspace";
 import { ProfileEditor } from "@/components/profile-editor";
 import { LecturerWorkspace } from "@/components/lecturer-workspace";
@@ -120,10 +121,11 @@ function DashboardPage() {
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters";
+  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon; group: string }> = isContentAdmin
     ? [
         { key: "overview", label: "Beranda", icon: LayoutTemplate, group: "Utama" },
+        { key: "files", label: "Penyimpanan Berkas", icon: FileText, group: "Akademik & Layanan" },
         { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone, group: "Komunikasi" },
         { key: "letters", label: "Persuratan Internal", icon: Mail, group: "Komunikasi" },
         { key: "home", label: "Pengelolaan Portal", icon: Globe, group: "Konten Portal" },
@@ -141,6 +143,7 @@ function DashboardPage() {
     : state.role === "tendik"
       ? [
           { key: "overview", label: "Ringkasan", icon: Info, group: "Utama" },
+          { key: "files", label: "Penyimpanan Berkas", icon: FileText, group: "Akademik & Layanan" },
           { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone, group: "Komunikasi" },
           { key: "letters", label: "Persuratan Internal", icon: Mail, group: "Komunikasi" },
           { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
@@ -148,6 +151,7 @@ function DashboardPage() {
       : state.role
       ? [
           { key: "overview", label: "Ringkasan", icon: Info, group: "Utama" },
+          { key: "files", label: "Penyimpanan Berkas", icon: FileText, group: "Akademik" },
           ...(state.role === "student" && services ? [{ key: "services" as const, label: "Layanan Saya", icon: ClipboardList, group: "Akademik" }] : []),
           ...(state.role === "lecturer" && lecturerWorkspace ? [{ key: "lecturers" as const, label: "Profil Akademik", icon: GraduationCap, group: "Akademik" }] : []),
           { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
@@ -333,6 +337,8 @@ function DashboardPage() {
             letters ? <LettersManager initialData={letters} /> : <p role="status">Data persuratan belum dapat dimuat. Periksa migration database 0022.</p>
           ) : active === "announcements" && canManageAnnouncements ? (
             announcements ? <AnnouncementsManager initialData={announcements} /> : <p role="status">Pengumuman belum dapat dimuat. Muat ulang halaman atau periksa migrasi database.</p>
+          ) : active === "files" ? (
+            <FileManager userId={state.userId} />
           ) : active === "services" && services ? (
             isContentAdmin ? <AdminServices initialRequests={services.requests} /> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
           ) : active === "accounts" && isSuperAdmin && accounts ? (

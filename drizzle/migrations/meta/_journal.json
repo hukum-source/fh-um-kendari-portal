@@ -169,6 +169,13 @@
       "when": 1796494000000,
       "tag": "0023_partner_management",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796495000000,
+      "tag": "0024_service_archive_and_file_storage",
+      "breakpoints": true
     }
   ]
 }

@@ -16,11 +16,11 @@ async function isServiceAdmin(supabase: SupabaseClient<Database>, userId: string
   return a || s;
 }
 
-const requestColumns = "id,code,service,student_id,title,details,file_path,status,admin_note,result_value,reviewed_at,created_at,updated_at";
+const requestColumns = "id,code,service,student_id,title,details,file_path,status,admin_note,result_value,reviewed_at,archived_at,archived_by,created_at,updated_at";
 
 export type ServiceRequestRow = {
   id: string; code: string; service: ServiceKey; student_id: string; title: string; details: Record<string, string>;
-  file_path: string | null; status: ServiceStatus; admin_note: string; result_value: string; reviewed_at: string | null;
+  file_path: string | null; status: ServiceStatus; admin_note: string; result_value: string; reviewed_at: string | null; archived_at: string | null; archived_by: string | null;
   created_at: string; updated_at: string; student_name?: string; student_nim?: string | null;
   events: Array<{ id: string; status: string; note: string; created_at: string }>;
 };
@@ -133,6 +133,18 @@ export const reviewServiceRequest = createServerFn({ method: "POST" })
     if (error) throw new Error("Status belum dapat disimpan.");
     await context.supabase.from("service_request_events").insert({ request_id: data.id, actor_id: context.userId, status: data.status, note: data.note });
     return { saved: true };
+  });
+
+export const setServiceRequestArchived = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid(), archived: z.boolean() }).parse(input))
+  .handler(async ({ data, context }) => {
+    if (!(await isServiceAdmin(context.supabase, context.userId))) throw new Error("Akses ditolak.");
+    const { data: row, error } = await context.supabase.from("service_requests")
+      .update({ archived_at: data.archived ? new Date().toISOString() : null, archived_by: data.archived ? context.userId : null })
+      .eq("id", data.id).select("id").maybeSingle();
+    if (error || !row) throw new Error("Status arsip belum dapat diperbarui.");
+    return { archived: data.archived };
   });
 
 export const deleteServiceRequest = createServerFn({ method: "POST" })
