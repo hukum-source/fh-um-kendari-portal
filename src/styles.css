@@ -121,6 +121,11 @@
   box-shadow: var(--shadow-header);
 }
 
+.header-accent {
+  height: 3px;
+  background: linear-gradient(90deg, var(--brand-maroon), var(--brand-red));
+}
+
 .nav-link {
   display: flex;
   align-items: center;

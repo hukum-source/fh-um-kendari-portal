@@ -248,7 +248,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
         </div>
       )}
 
-      <header className="portal-header-shadow sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
+      <header className="portal-header-shadow sticky top-0 z-40 bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <Link to="/" className="flex min-w-0 items-center gap-3" aria-label={`${institutionName}, beranda`}>
             <img src={fhUmkendariLogo.url} alt="" className="size-12 shrink-0 object-contain" />
@@ -298,6 +298,8 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             </div>
           </nav>
         )}
+
+        <div aria-hidden="true" className="header-accent" />
       </header>
 
       {portal.error && (
