@@ -138,6 +138,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/berita': typeof BeritaRoute
   '/dosen': typeof DosenRoute
+  '/tendik': typeof TendikRoute
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/agenda/$slug': typeof AgendaSlugRoute
@@ -157,6 +158,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/berita': typeof BeritaRoute
   '/dosen': typeof DosenRoute
+  '/tendik': typeof TendikRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/agenda_/$slug': typeof AgendaSlugRoute
@@ -194,6 +196,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/berita'
     | '/dosen'
+    | '/tendik'
     | '/reset-password'
     | '/dashboard'
     | '/agenda/$slug'
