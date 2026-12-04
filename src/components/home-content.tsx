@@ -304,7 +304,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         )}
       </Section>
 
-      {horizontalBanner && <section aria-label="Banner beranda" className="bg-background"><div className="mx-auto max-w-portal px-4 pb-14 sm:px-6 lg:px-8"><ContentLink item={horizontalBanner}><img src={horizontalBanner.image_url} alt={horizontalBanner.title} className="max-h-96 w-full rounded-2xl border object-contain shadow-lg" /></ContentLink></div></section>}
+      {horizontalBanner && <section aria-label="Banner beranda" className="bg-background"><div className="mx-auto max-w-portal px-4 pb-14 sm:px-6 lg:px-8"><ContentLink item={horizontalBanner} className="block overflow-hidden rounded-2xl border shadow-lg"><img src={horizontalBanner.image_url} alt={horizontalBanner.title} className="block aspect-[16/5] w-full object-cover sm:aspect-[16/4]" /></ContentLink></div></section>}
 
       <Section id="berita" title="Berita Terkini" subtitle="Informasi terbaru seputar Fakultas Hukum" action={<Button asChild variant="outline" className="rounded-full"><Link to="/berita">Lihat semua <ArrowRight aria-hidden="true" /></Link></Button>}>
         {!featuredNews ? <EmptyState>Belum ada berita yang dipublikasikan.</EmptyState> : (
