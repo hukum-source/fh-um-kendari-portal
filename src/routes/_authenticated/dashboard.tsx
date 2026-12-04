@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { UserRound as UserRoundIcon } from "lucide-react";
 import {
   CalendarDays,
   ClipboardList,
@@ -60,7 +61,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
           ? "Admin"
           : loaderData?.state.role === "lecturer"
             ? "Dosen"
-            : "Mahasiswa";
+            : loaderData?.state.role === "tendik"
+              ? "Tendik"
+              : "Mahasiswa";
     const title = `Dashboard ${roleLabel} | FH UM Kendari`;
     const description = `Ruang kerja ${roleLabel} pada Portal Fakultas Hukum Universitas Muhammadiyah Kendari.`;
     return {
@@ -96,9 +99,11 @@ function DashboardPage() {
         ? "Admin"
         : state.role === "lecturer"
           ? "Dosen"
-          : state.role === "student"
-            ? "Mahasiswa"
-            : "Belum ada peran";
+          : state.role === "tendik"
+            ? "Tendik"
+            : state.role === "student"
+              ? "Mahasiswa"
+              : "Belum ada peran";
 
   const isContentAdmin = roleCanManageContent(state.role);
   const isSuperAdmin = state.role === "super_admin";
@@ -221,6 +226,9 @@ function DashboardPage() {
           </Button>
           <Link to="/" className="flex min-w-0 items-center gap-3">
             <img src={fhUmkendariLogo.url} alt="" className="size-10 shrink-0 object-contain" />
+            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted">
+              {state.profile?.photo_url ? <img src={state.profile.photo_url} alt="" className="size-full object-cover" /> : <UserRoundIcon aria-hidden="true" className="size-5 text-muted-foreground" />}
+            </span>
             <span className="min-w-0">
               <span className="block font-bold leading-tight text-foreground">Ruang Kerja Fakultas</span>
               <span className="block truncate text-xs text-muted-foreground">{state.email}</span>
@@ -266,9 +274,14 @@ function DashboardPage() {
                 <span className="rounded-full bg-campus-gold px-3 py-1 text-xs font-bold text-campus-dark">{roleLabel}</span>
                 <span className="text-xs text-primary-foreground/80">{todayLabel}</span>
               </div>
-              <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
-                {state.profile?.display_name ? `Selamat datang, ${state.profile.display_name}` : "Selamat datang"}
-              </h1>
+              <div className="mt-3 flex items-center gap-3">
+                <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-campus-gold/70 bg-primary-foreground/10">
+                  {state.profile?.photo_url ? <img src={state.profile.photo_url} alt={`Foto ${state.profile.display_name || "akun"}`} className="size-full object-cover" /> : <UserRoundIcon aria-hidden="true" className="size-7 text-primary-foreground/80" />}
+                </span>
+                <h1 className="text-2xl font-bold sm:text-3xl">
+                  {state.profile?.display_name ? `Selamat datang, ${state.profile.display_name}` : "Selamat datang"}
+                </h1>
+              </div>
               <div aria-hidden="true" className="mt-3 h-1 w-16 rounded-full bg-campus-gold" />
               <p className="mt-3 text-sm text-primary-foreground/85">
                 Anda sedang membuka <strong className="font-semibold text-primary-foreground">{activeLabel}</strong> · Fakultas Hukum Universitas Muhammadiyah Kendari
