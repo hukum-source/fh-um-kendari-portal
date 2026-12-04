@@ -1,3 +1,4 @@
+import { useServerFn } from "@tanstack/react-start";
 import { ServiceReportControls } from "@/components/service-report-controls";
 import { useMemo, useState } from "react";
 import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, type LucideIcon } from "lucide-react";
@@ -14,7 +15,7 @@ import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { supabase } from "@/integrations/supabase/client";
 import { formatWitaDateTime } from "@/lib/portal-dates";
 import { reviewTransitions, serviceConfig, serviceKeys, statusLabels, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
-import { deleteServiceRequest, reviewServiceRequest, submitServiceRequest, type ServiceRequestRow } from "@/lib/services.functions";
+import { deleteServiceRequest, reviewServiceRequest, submitServiceRequest, listMyServiceRequests, type ServiceRequestRow } from "@/lib/services.functions";
 
 const serviceIcons: Record<ServiceKey, LucideIcon> = { judul_skripsi: BookOpenCheck, cek_plagiasi: FileCheck2, validasi_jurnal: FileText };
 const statusStyles: Record<ServiceStatus, string> = {
@@ -76,16 +77,17 @@ function printRequest(row: ServiceRequestRow) {
 
 /* ---------------- Mahasiswa ---------------- */
 
-export function StudentServices({ userId, initialRequests }: { userId: string; initialRequests: ServiceRequestRow[] }) {
+export function StudentServices({ userId, initialRequests, publicService }: { userId: string; initialRequests: ServiceRequestRow[]; publicService?: ServiceKey }) {
   const [requests, setRequests] = useState(initialRequests);
-  const [form, setForm] = useState<{ id?: string; service: ServiceKey; title: string; details: Record<string, string>; file_path: string | null } | null>(null);
+  const [form, setForm] = useState<{ id?: string; service: ServiceKey; title: string; details: Record<string, string>; file_path: string | null } | null>(() => publicService ? { service: publicService, title: "", details: {}, file_path: null } : null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [detail, setDetail] = useState<ServiceRequestRow | null>(null);
   const submit = useSavingServerFn(submitServiceRequest);
-  const pager = usePagination(requests, 10);
+  const refresh = useServerFn(listMyServiceRequests);
+  const pager = usePagination(publicService ? requests.filter((r) => r.service === publicService) : requests, 10);
 
   function start(service: ServiceKey, row?: ServiceRequestRow) {
     setError(null); setFile(null);
@@ -113,8 +115,10 @@ export function StudentServices({ userId, initialRequests }: { userId: string; i
       setRequests((current) => form.id
         ? current.map((r) => r.id === form.id ? { ...r, title: form.title, details: form.details, file_path: filePath, status: "submitted", updated_at: now, events: [...r.events, { id: now, status: "submitted", note: "Revisi dikirim mahasiswa.", created_at: now }] } : r)
         : current);
-      setMessage(form.id ? "Revisi terkirim." : "Pengajuan terkirim. Muat ulang halaman bila daftar belum memperlihatkannya.");
-      setForm(null);
+      setMessage(form.id ? "Revisi terkirim." : "Pengajuan terkirim.");
+      setFile(null);
+      setForm(publicService ? { service: publicService, title: "", details: {}, file_path: null } : null);
+      try { setRequests((await refresh()).requests); } catch { setMessage("Pengajuan terkirim. Muat ulang halaman untuk memperbarui riwayat."); }
     } catch (e) {
       if (uploaded) void supabase.storage.from("service-files").remove([uploaded]);
       setError(e instanceof Error ? e.message : "Pengajuan belum dapat dikirim.");
@@ -131,7 +135,7 @@ export function StudentServices({ userId, initialRequests }: { userId: string; i
         <p className="text-sm text-muted-foreground">Ajukan layanan lalu pantau statusnya di sini.</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        {serviceKeys.map((key) => {
+        {(publicService ? [publicService] : serviceKeys).map((key) => {
           const Icon = serviceIcons[key];
           return (
             <button key={key} type="button" onClick={() => start(key)} className="group flex items-start gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md">
@@ -142,7 +146,7 @@ export function StudentServices({ userId, initialRequests }: { userId: string; i
         })}
       </div>
       {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-      <ServiceReportControls scope="mine" />
+      {!publicService && <ServiceReportControls scope="mine" />}
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
         <Table>
           <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">
@@ -171,11 +175,10 @@ export function StudentServices({ userId, initialRequests }: { userId: string; i
       </div>
       <PaginationBar {...pager} onPage={pager.setPage} label="pengajuan" />
 
-      <Dialog open={form !== null} onOpenChange={(o) => { if (!o && !busy) setForm(null); }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          {form && config && (
+      {(() => {
+        const fields = form && config && (
             <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="space-y-4">
-              <DialogHeader><DialogTitle>{form.id ? "Perbaiki pengajuan" : config.label}</DialogTitle><DialogDescription>Isi data dengan benar. Kolom bertanda * wajib diisi.</DialogDescription></DialogHeader>
+              {publicService ? <div><h3 className="text-lg font-bold">{form.id ? "Perbaiki pengajuan" : config.label}</h3><p className="text-sm text-muted-foreground">Isi data dengan benar. Kolom bertanda * wajib diisi.</p></div> : <DialogHeader><DialogTitle>{form.id ? "Perbaiki pengajuan" : config.label}</DialogTitle><DialogDescription>Isi data dengan benar. Kolom bertanda * wajib diisi.</DialogDescription></DialogHeader>}
               <div className="grid gap-1.5"><Label htmlFor="svc-title-input">{config.titleLabel} *</Label><Textarea id="svc-title-input" required maxLength={500} rows={2} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
               {config.fields.map((f) => (
                 <div key={f.key} className="grid gap-1.5">
@@ -195,13 +198,13 @@ export function StudentServices({ userId, initialRequests }: { userId: string; i
               </div>
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
               <DialogFooter>
-                <Button type="button" variant="outline" disabled={busy} onClick={() => setForm(null)}>Batal</Button>
+                <Button type="button" variant="outline" disabled={busy} onClick={() => { setFile(null); setError(null); setForm(publicService ? { service: publicService, title: "", details: {}, file_path: null } : null); }}>{publicService ? "Reset" : "Batal"}</Button>
                 <Button type="submit" disabled={busy} className="portal-gradient">{busy ? <LoaderCircle className="animate-spin" /> : <Send />} Kirim</Button>
               </DialogFooter>
             </form>
-          )}
-        </DialogContent>
-      </Dialog>
+          );
+        return publicService ? <div className="rounded-2xl border bg-card p-5">{fields}</div> : <Dialog open={form !== null} onOpenChange={(o) => { if (!o && !busy) setForm(null); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">{fields}</DialogContent></Dialog>;
+      })()}
       <DetailDialog row={detail} onClose={() => setDetail(null)} />
     </section>
   );

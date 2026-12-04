@@ -1,5 +1,12 @@
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useAuthSession } from "@/lib/auth-session";
+import { getDashboardState } from "@/lib/dashboard.functions";
+import { listMyServiceRequests, type ServiceRequestRow } from "@/lib/services.functions";
+import { StudentServices } from "@/components/service-requests";
+import type { ServiceKey } from "@/lib/service-config";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, BookOpenCheck, FileCheck2, FileText, GraduationCap } from "lucide-react";
+import { ArrowLeft, BookOpenCheck, FileCheck2, FileText, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
@@ -37,7 +44,7 @@ const serviceIcons = {
 type ServiceSlug = keyof typeof services;
 
 function isServiceSlug(value: string): value is ServiceSlug {
-  return value in services;
+  return Object.prototype.hasOwnProperty.call(services, value);
 }
 
 export const Route = createFileRoute("/layanan/$slug")({
@@ -66,6 +73,9 @@ export const Route = createFileRoute("/layanan/$slug")({
 function ServicePage() {
   const { portal, service } = Route.useLoaderData();
   const Icon = serviceIcons[service.icon];
+  const { slug } = Route.useParams();
+  const keys: Partial<Record<string, ServiceKey>> = { "judul-skripsi": "judul_skripsi", "cek-plagiasi": "cek_plagiasi", "validasi-jurnal": "validasi_jurnal" };
+  const serviceKey = keys[slug];
   return (
     <PortalShell portal={portal}>
       <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-16">
@@ -75,15 +85,41 @@ function ServicePage() {
           <p className="mt-6 text-xs font-bold uppercase tracking-wider text-primary">Layanan Mahasiswa</p>
           <h1 className="mt-2 text-3xl font-bold text-foreground sm:text-4xl">{service.title}</h1>
           <p className="mt-4 text-lg leading-8 text-muted-foreground">{service.description}</p>
-          <div className="mt-8 border-l-2 border-primary/30 bg-muted/50 px-5 py-4 text-sm leading-6 text-muted-foreground">
-            Formulir pengajuan, unggahan dokumen, pemeriksaan, dan riwayat revisi sedang disiapkan. Masuk ke portal untuk membuka ruang kerja mahasiswa.
-          </div>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild className="portal-gradient text-primary-foreground"><Link to="/auth">Masuk ke portal <ArrowRight aria-hidden="true" /></Link></Button>
-            <Button asChild variant="outline"><Link to="/dashboard">Buka dashboard</Link></Button>
-          </div>
+          {serviceKey ? <PublicServiceAccess key={slug} slug={slug} serviceKey={serviceKey} /> : <p className="mt-8 text-muted-foreground">Pendaftaran ujian belum tersedia secara daring.</p>}
+          <div className="mt-8"><Button asChild variant="outline"><Link to="/dashboard">Buka dashboard</Link></Button></div>
         </div>
       </main>
     </PortalShell>
   );
+}
+
+function PublicServiceAccess({ slug, serviceKey }: { slug: string; serviceKey: ServiceKey }) {
+  const { session, ready } = useAuthSession();
+  const userId = session?.user.id;
+  if (!ready) return <p className="mt-8" role="status">Memeriksa sesi akun…</p>;
+  if (!userId) return <div className="mt-8 space-y-3"><p>Masuk dengan akun mahasiswa untuk mengisi formulir dan melihat riwayat pengajuan.</p><Button asChild><Link to="/auth" search={{ service: slug }}>Masuk untuk mengajukan</Link></Button></div>;
+  return <StudentAccess key={userId} userId={userId} serviceKey={serviceKey} />;
+}
+
+function StudentAccess({ userId, serviceKey }: { userId: string; serviceKey: ServiceKey }) {
+  const getState = useServerFn(getDashboardState);
+  const getRequests = useServerFn(listMyServiceRequests);
+  const [state, setState] = useState<{ kind: "loading" | "denied" | "error" } | { kind: "ready"; requests: ServiceRequestRow[] } >({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const account = await getState();
+        if (!active) return;
+        if (account.role !== "student" || account.userId !== userId) { setState({ kind: "denied" }); return; }
+        const result = await getRequests();
+        if (active) setState({ kind: "ready", requests: result.requests });
+      } catch { if (active) setState({ kind: "error" }); }
+    })();
+    return () => { active = false; };
+  }, [userId, getState, getRequests, attempt]);
+  return <div className="mt-8">
+    {state.kind === "loading" ? <p role="status">Memuat layanan…</p> : state.kind === "denied" ? <p>Layanan pengajuan hanya tersedia untuk akun mahasiswa.</p> : state.kind === "error" ? <div role="alert"><p>Layanan belum dapat dimuat.</p><Button onClick={() => { setState({ kind: "loading" }); setAttempt((n) => n + 1); }}>Coba lagi</Button></div> : state.kind === "ready" ? <StudentServices userId={userId} initialRequests={state.requests} publicService={serviceKey} /> : null}
+  </div>;
 }
