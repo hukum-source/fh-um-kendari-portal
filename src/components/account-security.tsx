@@ -13,6 +13,7 @@ export function AccountSecurity() {
   const [enrollCode, setEnrollCode] = useState("");
   const [disableCode, setDisableCode] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
+  const [passwordTotpCode, setPasswordTotpCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(true);
@@ -161,9 +162,15 @@ export function AccountSecurity() {
         password: currentPassword,
       });
       if (reauthError) throw new Error("Kata sandi saat ini tidak sesuai.");
+      if (factorId) {
+        if (!/^\\d{6,8}$/.test(passwordTotpCode.trim())) throw new Error("Kode autentikator diperlukan untuk mengubah kata sandi.");
+        const { error: mfaError } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: passwordTotpCode.trim() });
+        if (mfaError) throw new Error("Kode autentikator tidak valid.");
+      }
       const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
       if (updateError) throw updateError;
       setCurrentPassword("");
+      setPasswordTotpCode("");
       setNewPassword("");
       setConfirmPassword("");
       setMessage("Kata sandi berhasil diperbarui.");
@@ -233,6 +240,11 @@ export function AccountSecurity() {
           <Label htmlFor="current-password">Kata sandi saat ini</Label>
           <Input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
         </div>
+        {factorId && <div className="grid gap-2">
+          <Label htmlFor="password-totp-code">Kode autentikator 2FA</Label>
+          <Input id="password-totp-code" value={passwordTotpCode} onChange={(event) => setPasswordTotpCode(event.target.value.replace(/\\D/g, "").slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" required />
+          <p className="text-xs text-muted-foreground">Verifikasi tambahan diperlukan karena 2FA aktif.</p>
+        </div>}
         <div className="grid gap-2">
           <Label htmlFor="new-password">Kata sandi baru</Label>
           <Input id="new-password" type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
