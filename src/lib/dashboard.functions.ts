@@ -57,3 +57,40 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     if (error) throw new Error("Profil belum dapat disimpan. Periksa kembali username Anda.");
     return { saved: true };
   });
+
+export const getPortalOverviewStats = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const [adminRole, superAdminRole] = await Promise.all([
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "super_admin" }),
+    ]);
+    if (adminRole.error || superAdminRole.error) throw new Error("Izin statistik belum dapat diverifikasi.");
+    if (!adminRole.data && !superAdminRole.data) throw new Error("Akses ditolak.");
+
+    const serviceKeys = ["judul_skripsi", "cek_plagiasi", "validasi_jurnal"] as const;
+    const serviceStatuses = ["submitted", "in_review", "revision", "approved", "rejected"] as const;
+    const [lecturers, students, serviceTotals, statusTotals] = await Promise.all([
+      context.supabase.from("user_roles").select("user_id", { count: "exact", head: true }).eq("role", "lecturer"),
+      context.supabase.from("user_roles").select("user_id", { count: "exact", head: true }).eq("role", "student"),
+      Promise.all(serviceKeys.map(async (service) => {
+        const result = await context.supabase.from("service_requests").select("id", { count: "exact", head: true }).eq("service", service);
+        return { service, total: result.count ?? 0, error: result.error };
+      })),
+      Promise.all(serviceStatuses.map(async (status) => {
+        const result = await context.supabase.from("service_requests").select("id", { count: "exact", head: true }).eq("status", status);
+        return { status, total: result.count ?? 0, error: result.error };
+      })),
+    ]);
+
+    if (lecturers.error || students.error || serviceTotals.some((item) => item.error) || statusTotals.some((item) => item.error)) {
+      throw new Error("Statistik portal belum dapat dimuat.");
+    }
+    return {
+      lecturers: lecturers.count ?? 0,
+      students: students.count ?? 0,
+      serviceTotals: serviceTotals.map(({ service, total }) => ({ service, total })),
+      statusTotals: statusTotals.map(({ status, total }) => ({ status, total })),
+      totalRequests: serviceTotals.reduce((sum, item) => sum + item.total, 0),
+    };
+  });
