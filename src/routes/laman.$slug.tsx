@@ -48,7 +48,8 @@ export const Route = createFileRoute("/laman/$slug")({
 
 function PublicPage() {
   const { portal, page, error, dean } = Route.useLoaderData();
-  const profile = facultyPages.find((item) => item.slug === Route.useParams().slug);
+  const { slug } = Route.useParams();
+  const profile = facultyPages.find((item) => item.slug === slug);
   const isDeanPage = profile?.slug === "sambutan-dekan";
   const title = page?.title ?? profile?.title ?? "Informasi Fakultas";
   const summary = page?.summary || (isDeanPage ? dean?.subtitle : profile?.short) || "";
@@ -128,7 +129,7 @@ function PublicPage() {
               <nav aria-label="Halaman profil fakultas" className="mt-4 grid gap-1">
                 {facultyPages.map((item) => {
                   const ItemIcon = item.icon;
-                  const active = item.slug === Route.useParams().slug;
+                  const active = item.slug === slug;
                   return (
                     <Link key={item.slug} to="/laman/$slug" params={{ slug: item.slug }} className={`flex items-start gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${active ? "bg-primary/8 font-semibold text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
                       <ItemIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
