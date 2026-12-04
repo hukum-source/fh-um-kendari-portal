@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 import { ArrowDownToLine, FilePlus2, Pencil, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -38,6 +39,8 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
     const matchesSearch = !term || [letter.letter_number, letter.subject, letter.letter_type, letter.recipient_name].some((value) => value.toLocaleLowerCase("id-ID").includes(term));
     return matchesSearch && (directionFilter === "all" || letter.direction === directionFilter) && (statusFilter === "all" || letter.status === statusFilter);
   }), [letters, search, directionFilter, statusFilter]);
+
+  const pager = usePagination(filtered, 10);
 
   function resetForm() { setEditingId(null); setForm(blankForm); }
   function edit(letter: Letter) {
@@ -102,7 +105,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
           <select value={directionFilter} onChange={(event) => setDirectionFilter(event.target.value)} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="all">Semua arah</option><option value="incoming">Surat masuk</option><option value="outgoing">Surat keluar</option></select>
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="all">Semua status</option>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
         </div>
-        {filtered.length === 0 ? <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada surat yang sesuai.</p> : filtered.map((letter) => {
+        {filtered.length === 0 ? <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada surat yang sesuai.</p> : pager.pageItems.map((letter) => {
           const history = events.filter((event) => event.letter_id === letter.id);
           return <article key={letter.id} className="rounded-xl border bg-card p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -112,6 +115,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
             <details className="mt-3 border-t pt-3"><summary className="cursor-pointer text-sm font-medium">Riwayat aktivitas ({history.length})</summary><ol className="mt-3 space-y-2">{history.map((event) => <li key={event.id} className="border-l-2 border-primary/30 pl-3"><p className="text-sm">{event.note}</p><time className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Makassar" }).format(new Date(event.created_at))}</time></li>)}</ol></details>
           </article>;
         })}
+        <PaginationBar {...pager} onPage={pager.setPage} label="surat" />
       </section>
     </div>
   );

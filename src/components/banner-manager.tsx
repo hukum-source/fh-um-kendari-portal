@@ -2,6 +2,7 @@ import { ImageUploadField } from "@/components/image-upload-field";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 import { useServerFn } from "@tanstack/react-start";
 import { FilePlus2, LoaderCircle, Pencil, Save, Trash2 } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
@@ -57,6 +58,7 @@ export function BannerManager({ initialBanners, onBannersChange }: { initialBann
   const [message, setMessage] = useState<string | null>(null);
   const save = useSavingServerFn(saveBanner);
   const remove = useSavingServerFn(deleteBanner);
+  const pager = usePagination(banners, 10);
 
   async function submit(status: "draft" | "published") {
     if (!draft) return;
@@ -122,7 +124,7 @@ export function BannerManager({ initialBanners, onBannersChange }: { initialBann
           <p className="border-l-2 border-primary/30 bg-muted/50 px-4 py-5 text-sm text-muted-foreground">Belum ada banner tersimpan.</p>
         ) : (
           <div className="divide-y border-y">
-            {banners.map((row) => (
+            {pager.pageItems.map((row) => (
               <article key={row.id} className="flex items-start justify-between gap-3 py-4">
                 <div className="min-w-0">
                   <h4 className="font-semibold text-foreground">{row.title}</h4>
@@ -140,6 +142,7 @@ export function BannerManager({ initialBanners, onBannersChange }: { initialBann
             ))}
           </div>
         )}
+        <PaginationBar {...pager} onPage={pager.setPage} label="banner" />
       </div>
 
       {draft && (

@@ -13,6 +13,7 @@ import type { getLecturerWorkspace } from "@/lib/lecturer.functions";
 import { deleteAcademicEntry, reviewAcademicEntry, saveAcademicEntry } from "@/lib/lecturer.functions";
 import { entryDetails, getLecturerCategory, lecturerCategories, reviewStatusLabels, type LecturerCategory, type ReviewStatus } from "@/lib/lecturer";
 import { ActionMenu } from "@/components/action-menu";
+import { PaginationBar, usePagination } from "@/components/paged-list";
 
 type Workspace = Awaited<ReturnType<typeof getLecturerWorkspace>>;
 type Profile = Workspace["profiles"][number];
@@ -75,6 +76,7 @@ export function AcademicEntryManager({
   const remove = useSavingServerFn(deleteAcademicEntry);
   const definition = getLecturerCategory(category);
   const visibleEntries = entries.filter((entry) => entry.category === category);
+  const entryPager = usePagination(visibleEntries, 8);
 
   function editEntry(entry: Entry) {
     setDraft(toDraft(entry));
@@ -187,7 +189,7 @@ export function AcademicEntryManager({
             <p className="border-l-2 border-primary/30 bg-muted/50 px-4 py-5 text-sm text-muted-foreground">Belum ada entri pada tab {definition.label}.</p>
           ) : (
             <div className="divide-y border-y">
-              {visibleEntries.map((entry) => {
+              {entryPager.pageItems.map((entry) => {
                 const details = entryDetails(entry.details);
                 const entryDefinition = getLecturerCategory(entry.category);
                 return (
@@ -233,6 +235,7 @@ export function AcademicEntryManager({
               })}
             </div>
           )}
+          <PaginationBar {...entryPager} onPage={entryPager.setPage} label="entri akademik" />
         </div>
 
         {draft && !reviewer && (
