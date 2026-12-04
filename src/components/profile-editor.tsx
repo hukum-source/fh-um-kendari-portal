@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { updateMyProfile } from "@/lib/dashboard.functions";
+import { AccountSecurity } from "@/components/account-security";
 import { supabase } from "@/integrations/supabase/client";
 import type { getDashboardState } from "@/lib/dashboard.functions";
 
@@ -130,6 +131,7 @@ export function ProfileEditor({ profile, userId, studyPrograms }: {
           </Button>
         </div>
       </form>
+      <AccountSecurity />
     </section>
   );
 }
