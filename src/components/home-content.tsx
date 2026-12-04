@@ -297,7 +297,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 <div className="relative max-w-3xl">
                   <p className="mb-5 text-xs font-bold uppercase tracking-[0.2em] text-primary">Sambutan Dekan</p>
                   <div className="mb-7 h-1 w-14 rounded-full bg-campus-red" />
-                  <div className="space-y-5 text-[0.95rem] leading-8 text-muted-foreground sm:text-base sm:leading-9">
+                  <div className="space-y-3 text-[0.95rem] leading-7 text-muted-foreground sm:text-base sm:leading-8">
                     {(dean.body || "").split(/\n{2,}/).filter((paragraph) => paragraph.trim()).map((paragraph, index) => (
                       <p key={index} className="whitespace-pre-wrap">{paragraph.trim()}</p>
                     ))}
