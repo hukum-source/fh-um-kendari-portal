@@ -28,7 +28,7 @@ function OpinionArchivePage() {
   const { portal, opinions, error } = Route.useLoaderData();
   return (
     <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+      <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <Button asChild variant="ghost" className="mb-8 px-0"><Link to="/"><ArrowLeft aria-hidden="true" /> Beranda</Link></Button>
         <div className="h-1 w-12 bg-primary" />
         <p className="mt-5 text-xs font-bold uppercase tracking-wider text-primary">Pemikiran dan analisis</p>

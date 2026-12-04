@@ -153,7 +153,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
     <div className="min-h-screen bg-background text-foreground">
       {hasTopBar && (
         <div className="portal-gradient hidden text-primary-foreground sm:block">
-          <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-2.5 text-[11px] md:flex-row md:items-center md:justify-between sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-portal flex-col gap-2 px-4 py-2.5 text-[11px] md:flex-row md:items-center md:justify-between sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
               <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={campusMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" className="size-3.5" />{campusAddress}</a>
               {phoneVisible && identity?.contact_phone && <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" className="size-3.5" />{identity.contact_phone}</a>}
@@ -168,7 +168,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
       )}
 
       <header className="portal-header-shadow sticky top-0 z-40 bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-portal items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
           <Link to="/" className="flex min-w-0 items-center gap-3" aria-label={`${institutionName}, beranda`}>
             <img src={fhUmkendariLogo.url} alt="" className="size-12 shrink-0 object-contain sm:size-14" />
             <span className="min-w-0">
@@ -182,7 +182,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             <Button size="icon" variant="outline" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
           </div>
         </div>
-        {mobileOpen && <nav id="mobile-primary-navigation" aria-label="Navigasi utama" className="max-h-[75vh] overflow-y-auto border-t bg-background px-4 py-3 lg:hidden"><div className="mx-auto flex max-w-7xl flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-2 border-t pt-3"><AccountActions stacked /></div></div></nav>}
+        {mobileOpen && <nav id="mobile-primary-navigation" aria-label="Navigasi utama" className="max-h-[75vh] overflow-y-auto border-t bg-background px-4 py-3 lg:hidden"><div className="mx-auto flex max-w-portal flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-2 border-t pt-3"><AccountActions stacked /></div></div></nav>}
         <div aria-hidden="true" className="header-accent" />
       </header>
 
@@ -190,7 +190,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
       {children}
 
       <footer className="campus-dark-section bg-campus-dark text-campus-dark-foreground">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 sm:py-16 lg:px-8">
+        <div className="mx-auto grid max-w-portal gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 sm:py-16 lg:px-8">
           <div>
             <div className="flex items-start gap-3">
               <img src={fhUmkendariLogo.url} alt="" className="size-14 shrink-0 object-contain" />
@@ -209,7 +209,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" variant="secondary" className="mt-6" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
           </div>
         </div>
-        <div className="border-t border-campus-dark-foreground/10"><div className="mx-auto max-w-7xl px-4 py-5 text-xs text-campus-dark-foreground/45 sm:px-6 lg:px-8">© {new Date().getFullYear()} Fakultas Hukum UM Kendari. Hak cipta dilindungi.</div></div>
+        <div className="border-t border-campus-dark-foreground/10"><div className="mx-auto max-w-portal px-4 py-5 text-xs text-campus-dark-foreground/45 sm:px-6 lg:px-8">© {new Date().getFullYear()} Fakultas Hukum UM Kendari. Hak cipta dilindungi.</div></div>
       </footer>
     </div>
   );

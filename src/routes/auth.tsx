@@ -155,7 +155,7 @@ function AuthPage() {
 
   return (
     <PortalShell portal={portal}>
-      <main className="mx-auto flex min-h-[72vh] max-w-7xl items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
+      <main className="mx-auto flex min-h-[72vh] max-w-portal items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
         <section className="w-full max-w-md border bg-card p-6 shadow-sm sm:p-8" aria-labelledby="auth-title">
           <div className="mb-7">
             <p className="text-xs font-bold uppercase text-primary">Akun portal</p>

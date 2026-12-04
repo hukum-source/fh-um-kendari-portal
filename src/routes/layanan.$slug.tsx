@@ -68,7 +68,7 @@ function ServicePage() {
   const Icon = serviceIcons[service.icon];
   return (
     <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-4xl px-4 py-10 sm:px-6 sm:py-16">
+      <main className="mx-auto min-h-[65vh] max-w-5xl px-4 py-10 sm:px-6 sm:py-16">
         <Button asChild variant="ghost" className="mb-8 px-0"><Link to="/"><ArrowLeft aria-hidden="true" /> Beranda</Link></Button>
         <div className="portal-card bg-card p-6 sm:p-10">
           <span className="portal-gradient flex size-14 items-center justify-center rounded-xl text-primary-foreground"><Icon aria-hidden="true" className="size-7" /></span>

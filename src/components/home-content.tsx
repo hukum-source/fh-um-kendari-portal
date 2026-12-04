@@ -69,7 +69,7 @@ function SectionHeading({ title, subtitle, align = "left", dark = false, action 
 function Section({ id, title, subtitle, muted = false, dark = false, center = false, action, children }: { id: string; title: string; subtitle?: string; muted?: boolean; dark?: boolean; center?: boolean; action?: ReactNode; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-title`} className={`${dark ? "campus-dark-section bg-campus-dark" : muted ? "bg-muted/35" : "bg-background"}`}>
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+      <div className="mx-auto max-w-portal px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
         <div id={`${id}-title`} className="contents"><SectionHeading title={title} subtitle={subtitle} align={center ? "center" : "left"} dark={dark} action={action} /></div>
         {children}
       </div>
@@ -95,7 +95,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
   if (!current) {
     return (
       <section className="portal-gradient text-primary-foreground">
-        <div className="mx-auto flex min-h-[34rem] max-w-7xl flex-col justify-center px-4 py-20 sm:px-6 lg:px-8">
+        <div className="mx-auto flex min-h-[34rem] max-w-portal flex-col justify-center px-4 py-20 sm:px-6 lg:px-8">
           <p className="text-sm font-bold uppercase tracking-widest">Portal Fakultas Hukum</p>
           <h1 className="mt-4 max-w-4xl text-4xl font-extrabold leading-tight sm:text-6xl">Fakultas Hukum<span className="block">Universitas Muhammadiyah Kendari</span></h1>
           <p className="mt-5 max-w-2xl leading-7 text-primary-foreground/75">Informasi fakultas, program studi, agenda, dan layanan mahasiswa.</p>
@@ -109,7 +109,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       {current.media_url && <img key={current.id} src={current.media_url} alt="" className="hero-image absolute inset-0 size-full object-cover" />}
       <div className="absolute inset-0 bg-gradient-to-r from-campus-dark via-campus-dark/80 to-campus-dark/20" />
       <div className="absolute inset-0 bg-gradient-to-t from-campus-dark/60 via-transparent to-transparent" />
-      <div className="relative mx-auto flex min-h-[38rem] max-w-7xl flex-col justify-center px-4 pb-32 pt-16 sm:min-h-[43rem] sm:px-6 sm:pb-36 lg:px-8">
+      <div className="relative mx-auto flex min-h-[38rem] max-w-portal flex-col justify-center px-4 pb-32 pt-16 sm:min-h-[43rem] sm:px-6 sm:pb-36 lg:px-8">
         <div className="max-w-3xl portal-reveal" key={`content-${current.id}`}>
           <div className="mb-6 h-1 w-16 bg-campus-red" />
           {current.subtitle && <p className="text-xs font-bold uppercase tracking-[0.18em] text-campus-dark-foreground/70">{current.subtitle}</p>}
@@ -134,9 +134,9 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
 }
 
 function Statistics({ items }: { items: HomeItem[] }) {
-  if (items.length === 0) return <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"><EmptyState>Data statistik resmi belum tersedia.</EmptyState></div>;
+  if (items.length === 0) return <div className="mx-auto max-w-portal px-4 py-8 sm:px-6 lg:px-8"><EmptyState>Data statistik resmi belum tersedia.</EmptyState></div>;
   return (
-    <section aria-label="Statistik fakultas" className="relative z-10 mx-auto -mt-20 max-w-7xl px-4 sm:px-6 lg:px-8">
+    <section aria-label="Statistik fakultas" className="relative z-10 mx-auto -mt-20 max-w-portal px-4 sm:px-6 lg:px-8">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
         {items.map((item, index) => {
           const Icon = statisticIcons[index % statisticIcons.length] ?? GraduationCap;
@@ -173,7 +173,7 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
         {items.map((item) => {
           const Icon = quickAccessIcon(item.title);
           return (
-            <ContentLink key={item.id} item={item} className="quick-access-link group basis-[85%] flex-none snap-start sm:basis-[46%] lg:basis-[23.5%]">
+            <ContentLink key={item.id} item={item} className="quick-access-link group basis-[85%] flex-none snap-start sm:basis-[46%] lg:basis-[23.5%] xl:basis-[19%]">
               <article className="quick-access-card relative flex h-full min-h-56 flex-col items-center overflow-hidden rounded-2xl border bg-card px-5 py-7 text-center shadow-sm transition-all group-hover:-translate-y-1 group-hover:border-primary/30 group-hover:shadow-xl">
                 <span className="portal-gradient flex size-14 items-center justify-center rounded-2xl text-primary-foreground shadow-lg"><Icon aria-hidden="true" className="size-6" /></span>
                 <h3 className="mt-5 text-sm font-bold text-foreground">{item.title}</h3>
@@ -247,7 +247,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
       <Section id="akses" title="Akses Cepat" subtitle="Portal layanan dan sistem informasi" center><QuickAccessCarousel items={home.quick_access} /></Section>
 
       <section id="layanan" aria-labelledby="layanan-title" className="bg-muted/30">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
+        <div className="mx-auto max-w-portal px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
           <div id="layanan-title" className="contents"><SectionHeading title="Layanan Mahasiswa" subtitle="Ajukan permohonan layanan secara online" align="center" /></div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {services.map(({ slug, label, description, icon: Icon }) => (
@@ -298,7 +298,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         )}
       </Section>
 
-      {horizontalBanner && <section aria-label="Banner beranda" className="bg-background"><div className="mx-auto max-w-7xl px-4 pb-14 sm:px-6 lg:px-8"><ContentLink item={horizontalBanner}><img src={horizontalBanner.image_url} alt={horizontalBanner.title} className="max-h-96 w-full rounded-2xl border object-contain shadow-lg" /></ContentLink></div></section>}
+      {horizontalBanner && <section aria-label="Banner beranda" className="bg-background"><div className="mx-auto max-w-portal px-4 pb-14 sm:px-6 lg:px-8"><ContentLink item={horizontalBanner}><img src={horizontalBanner.image_url} alt={horizontalBanner.title} className="max-h-96 w-full rounded-2xl border object-contain shadow-lg" /></ContentLink></div></section>}
 
       <Section id="berita" title="Berita Terkini" subtitle="Informasi terbaru seputar Fakultas Hukum" action={<Button asChild variant="outline" className="rounded-full"><Link to="/berita">Lihat semua <ArrowRight aria-hidden="true" /></Link></Button>}>
         {!featuredNews ? <EmptyState>Belum ada berita yang dipublikasikan.</EmptyState> : (

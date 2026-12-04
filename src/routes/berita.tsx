@@ -28,7 +28,7 @@ function NewsArchivePage() {
   const { portal, news, error } = Route.useLoaderData();
   return (
     <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+      <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <Button asChild variant="ghost" className="mb-8 px-0"><Link to="/"><ArrowLeft aria-hidden="true" /> Beranda</Link></Button>
         <p className="text-xs font-bold uppercase text-primary">Informasi fakultas</p>
         <h1 className="mt-3 text-3xl font-bold text-foreground sm:text-4xl">Arsip Berita</h1>

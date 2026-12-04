@@ -84,7 +84,7 @@ function LecturerDetailPage() {
   const { portal, lecturer, entries, error } = Route.useLoaderData();
   return (
     <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+      <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <Button asChild variant="ghost" className="mb-8 px-0"><Link to="/dosen"><ArrowLeft aria-hidden="true" /> Direktori dosen</Link></Button>
         {error && <div role="alert" className="mb-6 border-l-2 border-destructive bg-muted px-5 py-4 text-sm text-muted-foreground">{error}</div>}
         {!lecturer ? (
@@ -112,7 +112,7 @@ function LecturerDetailPage() {
                 </div>
               </div>
             </header>
-            {lecturer.biography && <section className="border-b py-8"><h2 className="text-xl font-semibold">Biografi</h2><p className="mt-3 max-w-4xl whitespace-pre-wrap leading-7 text-muted-foreground">{lecturer.biography}</p></section>}
+            {lecturer.biography && <section className="border-b py-8"><h2 className="text-xl font-semibold">Biografi</h2><p className="mt-3 max-w-5xl whitespace-pre-wrap leading-7 text-muted-foreground">{lecturer.biography}</p></section>}
             <section className="py-8" aria-labelledby="academic-record-title">
               <h2 id="academic-record-title" className="text-2xl font-bold">Rekam Jejak Akademik</h2>
               <p className="mt-2 text-sm text-muted-foreground">Entri terbaru ditampilkan lebih dahulu. Geser deretan tab pada layar ponsel.</p>

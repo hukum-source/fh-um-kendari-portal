@@ -57,7 +57,7 @@ function ResetPasswordPage() {
 
   return (
     <PortalShell portal={portal}>
-      <main className="mx-auto flex min-h-[72vh] max-w-7xl items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
+      <main className="mx-auto flex min-h-[72vh] max-w-portal items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
         <section className="w-full max-w-md border bg-card p-6 shadow-sm sm:p-8" aria-labelledby="reset-title">
           <p className="text-xs font-bold uppercase text-primary">Pemulihan akun</p>
           <h1 id="reset-title" className="mt-2 text-2xl font-bold text-foreground">Atur kata sandi baru</h1>

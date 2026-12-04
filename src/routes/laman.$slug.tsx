@@ -36,7 +36,7 @@ function PublicPage() {
 
   return (
     <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
+      <main className="mx-auto min-h-[65vh] max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
         <Button asChild variant="ghost" className="mb-8 px-0">
           <Link to="/">
             <ArrowLeft aria-hidden="true" /> Beranda
