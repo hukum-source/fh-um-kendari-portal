@@ -1,3 +1,4 @@
+import { ImageUploadField } from "@/components/image-upload-field";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
@@ -153,8 +154,7 @@ export function BannerManager({ initialBanners, onBannersChange }: { initialBann
               <Input id="banner-title" value={draft.title} maxLength={200} onChange={(event) => setDraft((current) => current && ({ ...current, title: event.target.value }))} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="banner-image">URL gambar HTTPS</Label>
-              <Input id="banner-image" type="url" value={draft.image_url} maxLength={2048} placeholder="https://…" onChange={(event) => setDraft((current) => current && ({ ...current, image_url: event.target.value }))} />
+              <ImageUploadField id="banner-image" label="Gambar banner" required folder="banners" value={draft.image_url} onChange={(url) => setDraft((current) => current && ({ ...current, image_url: url }))} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="banner-link">Tujuan saat diklik (opsional)</Label>

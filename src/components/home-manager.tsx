@@ -1,3 +1,4 @@
+import { ImageUploadField } from "@/components/image-upload-field";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
@@ -208,8 +209,7 @@ export function HomeManager({ initialItems, onItemsChange }: { initialItems: Hom
             )}
             {draft.section !== "statistics" && draft.section !== "quick_access" && draft.section !== "video" && (
               <div className="grid gap-2">
-                <Label htmlFor="home-media">URL gambar HTTPS (opsional)</Label>
-                <Input id="home-media" type="url" value={draft.media_url} maxLength={2048} placeholder="https://…" onChange={(event) => setDraft((current) => current && ({ ...current, media_url: event.target.value }))} />
+                <ImageUploadField id="home-media" label="Gambar (opsional)" folder="home" value={draft.media_url} onChange={(url) => setDraft((current) => current && ({ ...current, media_url: url }))} />
               </div>
             )}
             {draft.section !== "statistics" && (

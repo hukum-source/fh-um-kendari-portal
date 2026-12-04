@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-const pathPattern = /^(news|pages|inline)\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/;
+const pathPattern = /^(news|pages|inline|banners|home)\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/;
 
 export const Route = createFileRoute("/media/$")({
   server: {
