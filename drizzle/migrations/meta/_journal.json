@@ -141,6 +141,13 @@
       "when": 1796490000000,
       "tag": "0019_profile_photo_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796491000000,
+      "tag": "0020_add_tendik_role",
+      "breakpoints": true
     }
   ]
 }
