@@ -9,22 +9,23 @@ export const Route = createFileRoute("/")({
     const [portal, content] = await Promise.all([getPublicPortal(), getPublicHomeContent()]);
     return { portal, content };
   },
-  head: () => ({
-    meta: [
-      { title: "Portal Fakultas Hukum UM Kendari" },
-      {
-        name: "description",
-        content: "Informasi Fakultas Hukum Universitas Muhammadiyah Kendari, program studi, agenda, dan layanan mahasiswa.",
-      },
-      { property: "og:title", content: "Portal Fakultas Hukum UM Kendari" },
-      {
-        property: "og:description",
-        content: "Informasi fakultas, program studi, agenda, dan layanan mahasiswa.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: ({ loaderData }) => {
+    const heroImage = loaderData?.content.home.hero.find((item) => item.media_url)?.media_url ?? null;
+    return {
+      meta: [
+        { title: "Portal Fakultas Hukum UM Kendari" },
+        { name: "description", content: "Informasi Fakultas Hukum Universitas Muhammadiyah Kendari, program studi, agenda, dan layanan mahasiswa." },
+        { property: "og:title", content: "Portal Fakultas Hukum UM Kendari" },
+        { property: "og:description", content: "Informasi fakultas, program studi, agenda, dan layanan mahasiswa." },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: heroImage ? "summary_large_image" : "summary" },
+        ...(heroImage ? [
+          { property: "og:image", content: heroImage },
+          { name: "twitter:image", content: heroImage },
+        ] : []),
+      ],
+    };
+  },
   component: IndexPage,
 });
 

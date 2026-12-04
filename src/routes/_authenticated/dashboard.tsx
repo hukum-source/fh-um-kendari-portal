@@ -6,7 +6,9 @@ import {
   FileText,
   Globe,
   Info,
+  Image,
   LayoutList,
+  LayoutTemplate,
   LogOut,
   Menu,
   Newspaper,
@@ -87,9 +89,11 @@ function DashboardPage() {
   type DashSection = SectionKey | "accounts" | "profile" | "overview";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon }> = isContentAdmin
     ? [
+        { key: "home", label: "Beranda", icon: LayoutTemplate },
         { key: "pages", label: "Laman", icon: FileText },
         { key: "news", label: "Berita", icon: Newspaper },
         { key: "agendas", label: "Agenda", icon: CalendarDays },
+        { key: "banners", label: "Banner", icon: Image },
         { key: "navigation", label: "Menu", icon: LayoutList },
         { key: "identity", label: "Identitas", icon: Info },
         ...(isSuperAdmin && accounts ? [{ key: "accounts" as const, label: "Akun & Peran", icon: Users }] : []),
@@ -103,7 +107,7 @@ function DashboardPage() {
   const [active, setActive] = useState<DashSection>(items[0]?.key ?? "overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const cmsSection: SectionKey | null =
-    active === "pages" || active === "news" || active === "agendas" || active === "navigation" || active === "identity"
+    active === "home" || active === "pages" || active === "news" || active === "agendas" || active === "banners" || active === "navigation" || active === "identity"
       ? active
       : null;
 

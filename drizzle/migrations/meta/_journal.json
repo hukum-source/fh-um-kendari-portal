@@ -29,6 +29,20 @@
       "when": 1796389770023,
       "tag": "0003_add_news_and_agendas",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796392416340,
+      "tag": "0004_add_home_content_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796392434120,
+      "tag": "0005_add_scheduled_banners",
+      "breakpoints": true
     }
   ]
 }

@@ -28,11 +28,13 @@ import {
 import type { PortalIdentity, SocialProvider } from "@/lib/portal.functions";
 import { NewsManager } from "@/components/news-manager";
 import { AgendaManager } from "@/components/agenda-manager";
+import { HomeManager } from "@/components/home-manager";
+import { BannerManager } from "@/components/banner-manager";
 
 type Workspace = Awaited<ReturnType<typeof getCmsWorkspace>>;
 type PageRow = Workspace["pages"][number];
 type MenuRow = Workspace["navigation"][number];
-export type SectionKey = "pages" | "news" | "agendas" | "navigation" | "identity";
+export type SectionKey = "home" | "pages" | "news" | "agendas" | "banners" | "navigation" | "identity";
 type PageDraft = {
   id?: string;
   title: string;
@@ -537,9 +539,13 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
         </div>
       )}
 
+      {activeSection === "home" && <HomeManager initialItems={workspace.homeItems} />}
+
       {activeSection === "news" && <NewsManager initialNews={workspace.news} />}
 
       {activeSection === "agendas" && <AgendaManager initialAgendas={workspace.agendas} />}
+
+      {activeSection === "banners" && <BannerManager initialBanners={workspace.banners} />}
 
       {activeSection === "navigation" && (
         <div className="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">

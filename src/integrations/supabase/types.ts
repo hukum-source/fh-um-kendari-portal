@@ -63,6 +63,61 @@ export type Database = {
         }
         Relationships: []
       }
+      banners: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          ends_at: string | null
+          frequency: string
+          id: string
+          image_url: string
+          link_url: string | null
+          placement: string
+          priority: number
+          published_at: string | null
+          starts_at: string | null
+          status: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          frequency?: string
+          id?: string
+          image_url: string
+          link_url?: string | null
+          placement: string
+          priority?: number
+          published_at?: string | null
+          starts_at?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          frequency?: string
+          id?: string
+          image_url?: string
+          link_url?: string | null
+          placement?: string
+          priority?: number
+          published_at?: string | null
+          starts_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       cms_pages: {
         Row: {
           body: string
@@ -106,6 +161,64 @@ export type Database = {
           title?: string
           updated_at?: string
           updated_by?: string | null
+        }
+        Relationships: []
+      }
+      home_content_items: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          id: string
+          link_label: string
+          link_url: string | null
+          media_url: string | null
+          published_at: string | null
+          section: string
+          sort_order: number
+          status: string
+          subtitle: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          link_label?: string
+          link_url?: string | null
+          media_url?: string | null
+          published_at?: string | null
+          section: string
+          sort_order?: number
+          status?: string
+          subtitle?: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          link_label?: string
+          link_url?: string | null
+          media_url?: string | null
+          published_at?: string | null
+          section?: string
+          sort_order?: number
+          status?: string
+          subtitle?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: string
         }
         Relationships: []
       }
