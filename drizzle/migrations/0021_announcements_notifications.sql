@@ -6,12 +6,10 @@ CREATE TABLE public.announcements (
   audience_roles text[] NOT NULL DEFAULT ARRAY['student','lecturer','tendik','admin','super_admin']::text[],
   status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','archived')),
   published_at timestamptz,
-  expires_at timestamptz,
   created_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   updated_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (expires_at IS NULL OR published_at IS NULL OR expires_at > published_at)
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX announcements_status_published_idx ON public.announcements (status, published_at DESC);
 
@@ -79,8 +77,8 @@ CREATE OR REPLACE FUNCTION public.deliver_announcement_notifications()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
-AS $$
+SET search_path = ''
+AS $
 BEGIN
   IF NEW.status = 'published' AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'published') THEN
     INSERT INTO public.notifications (recipient_id, announcement_id, notification_type, title, body, href)
