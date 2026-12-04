@@ -122,7 +122,7 @@
 }
 
 .header-accent {
-  height: 3px;
+  height: 1px;
   background: linear-gradient(90deg, var(--brand-maroon), var(--brand-red));
 }
 
