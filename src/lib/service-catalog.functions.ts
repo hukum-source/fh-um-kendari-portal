@@ -124,3 +124,32 @@ export const listCustomServiceSubmissions = createServerFn({ method: "GET" }).mi
     const byId = new Map(profiles.map((profile) => [profile.user_id, profile]));
     return { submissions: (data ?? []).map((row) => ({ ...row, student_name: byId.get(row.student_id)?.display_name ?? "Mahasiswa", student_nim: byId.get(row.student_id)?.nim ?? "" })) };
   });
+
+export const editCustomServiceSubmission = createServerFn({ method: "POST" }).middleware([requireAuth])
+  .inputValidator(input => z.object({ id: z.string().uuid(), answers: z.record(z.string(), z.string().max(5000)) }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const client = catalogClient(context.supabase);
+    const { data: current, error: readError } = await client.from("service_catalog_submissions").select("fields_snapshot,answers").eq("id", data.id).maybeSingle();
+    if (readError || !current) throw new Error("Pengajuan tidak ditemukan.");
+    const fields = z.array(fieldSchema).parse(current.fields_snapshot);
+    const answers: Record<string, string> = {};
+    for (const field of fields) {
+      const value = (data.answers[field.id] ?? "").trim();
+      if (field.required && !value) throw new Error(`${field.label} wajib diisi.`);
+      if (["multiple_choice", "dropdown"].includes(field.type) && value && !field.options.includes(value)) throw new Error(`Pilihan ${field.label} tidak valid.`);
+      if (field.type === "checkboxes" && value && value.split(", ").some(option => !field.options.includes(option))) throw new Error(`Pilihan ${field.label} tidak valid.`);
+      if (field.type === "number" && value && !Number.isFinite(Number(value))) throw new Error(`${field.label} harus berupa angka.`);
+      answers[field.id] = value;
+    }
+    const { data: row, error } = await client.from("service_catalog_submissions").update({ answers, updated_at: new Date().toISOString() }).eq("id", data.id).select("id").maybeSingle();
+    if (error || !row) throw new Error("Pengajuan belum dapat disimpan.");
+    return { saved: true };
+  });
+export const deleteCustomServiceSubmission = createServerFn({ method: "POST" }).middleware([requireAuth])
+  .inputValidator(input => z.object({ id: z.string().uuid() }).parse(input)).handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { data: row, error } = await catalogClient(context.supabase).from("service_catalog_submissions").delete().eq("id", data.id).select("id").maybeSingle();
+    if (error || !row) throw new Error("Pengajuan tidak ditemukan atau belum dapat dihapus.");
+    return { deleted: true };
+  });

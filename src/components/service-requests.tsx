@@ -1,4 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
+import { SubmissionEditDialog, type EditableSubmission } from "./submission-edit-dialog";
+import { useBuiltinServices } from "@/hooks/use-builtin-services";
 import { ServiceReportControls } from "@/components/service-report-controls";
 import { useEffect, useMemo, useState } from "react";
 import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, Archive, ArchiveRestore, type LucideIcon } from "lucide-react";
@@ -17,7 +19,7 @@ import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { supabase } from "@/integrations/supabase/client";
 import { formatWitaDateTime } from "@/lib/portal-dates";
 import { reviewTransitions, serviceConfig, serviceKeys, statusLabels, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
-import { deleteServiceRequest, reviewServiceRequest, submitServiceRequest, listMyServiceRequests, setServiceRequestArchived, type ServiceRequestRow } from "@/lib/services.functions";
+import { editServiceRequest, deleteServiceRequest, reviewServiceRequest, submitServiceRequest, listMyServiceRequests, setServiceRequestArchived, type ServiceRequestRow } from "@/lib/services.functions";
 
 const serviceIcons: Record<ServiceKey, LucideIcon> = { judul_skripsi: BookOpenCheck, cek_plagiasi: FileCheck2, validasi_jurnal: FileText };
 const statusStyles: Record<ServiceStatus, string> = {
@@ -87,6 +89,7 @@ function printRequest(row: ServiceRequestRow, kop: string) {
 /* ---------------- Mahasiswa ---------------- */
 
 export function StudentServices({ userId, initialRequests, publicService, profile }: { userId: string; initialRequests: ServiceRequestRow[]; publicService?: ServiceKey; profile?: { display_name: string | null; nim: string | null } | null }) {
+  const { config: serviceConfig, settings, ready: servicesReady, error: servicesError } = useBuiltinServices();
   const kop = useKop();
   const identity = (service: ServiceKey, details: Record<string, string> = {}) => ["cek_plagiasi", "judul_skripsi"].includes(service) ? { ...details, nama_lengkap: profile?.display_name || details["nama_lengkap"] || "", nim: profile?.nim || details["nim"] || "" } : details;
   const [requests, setRequests] = useState(initialRequests);
@@ -117,12 +120,13 @@ export function StudentServices({ userId, initialRequests, publicService, profil
   const pager = usePagination(scopedRequests, 10);
 
   function start(service: ServiceKey, row?: ServiceRequestRow) {
+    if (!row && !settings.find(item => item.service === service)?.enabled) return;
     setError(null); setFile(null);
     setForm(row ? { id: row.id, service: row.service, title: row.title, details: identity(service, row.details), file_path: row.file_path } : { service, title: "", details: identity(service), file_path: null });
   }
 
   async function send() {
-    if (!form) return;
+    if (!form || (!form.id && !settings.find(item => item.service === form.service)?.enabled)) return;
     setBusy(true); setError(null);
     let uploaded: string | null = null;
     try {
@@ -155,9 +159,12 @@ export function StudentServices({ userId, initialRequests, publicService, profil
     }
   }
 
-  const config = form ? serviceConfig[form.service] : null;
+  const activeForm = form && (form.id || settings.find(item => item.service === form.service)?.enabled);
+  const config = activeForm && servicesReady ? serviceConfig[form.service] : null;
   return (
     <section aria-labelledby="svc-title" className="space-y-5">
+      {servicesError && <p role="alert" className="text-sm text-destructive">{servicesError}</p>}
+      {servicesReady && publicService && !settings.find(item => item.service === publicService)?.enabled && <p role="status" className="text-sm text-muted-foreground">Layanan ini sudah dinonaktifkan. Riwayat pengajuan tetap tersedia.</p>}
       <div className="rounded-2xl border bg-gradient-to-br from-card via-card to-muted/60 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -177,7 +184,7 @@ export function StudentServices({ userId, initialRequests, publicService, profil
       <div>
         <h3 className="mb-3 text-sm font-semibold text-foreground">Pilih layanan yang ingin diajukan</h3>
         <div className="grid gap-3 sm:grid-cols-3">
-        {(publicService ? [publicService] : serviceKeys).map((key) => {
+        {(publicService ? [publicService] : serviceKeys).filter(key => servicesReady && settings.find(item => item.service === key)?.enabled).map((key) => {
           const Icon = serviceIcons[key];
           return (
             <button key={key} type="button" onClick={() => start(key)} className="group flex items-start gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md">
@@ -283,6 +290,10 @@ function DetailDialog({ row, onClose }: { row: ServiceRequestRow | null; onClose
 /* ---------------- Admin ---------------- */
 
 export function AdminServices({ initialRequests }: { initialRequests: ServiceRequestRow[] }) {
+  const { config: serviceConfig } = useBuiltinServices();
+  const [editing,setEditing]=useState<EditableSubmission|null>(null);
+  const [editingService,setEditingService]=useState<ServiceKey>("judul_skripsi");
+  const edit=useSavingServerFn(editServiceRequest);
   const [requests, setRequests] = useState(initialRequests);
   useEffect(() => { setRequests(initialRequests); }, [initialRequests]);
   const [service, setService] = useState<ServiceKey | "all">("all");
@@ -323,6 +334,13 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
     } finally { setBusy(false); }
   }
 
+  async function saveEdit() {
+    if (!editing) return;
+    setBusy(true); setError(null);
+    try { const result = await edit({ data: editing }); setRequests(current => current.map(row => row.id === editing.id ? { ...row, title: result.title, details: result.details } : row)); setEditing(null); setMessage("Pengajuan berhasil disimpan."); }
+    catch(e) { setError(e instanceof Error ? e.message : "Pengajuan gagal disimpan."); }
+    finally { setBusy(false); }
+  }
   async function removeRow(row: ServiceRequestRow) {
     if (!(await confirmAction(`Hapus pengajuan ${row.code}?`, { description: "Pengajuan, riwayat, dan berkasnya akan dihapus permanen." }))) return;
     try { await remove({ data: { id: row.id } }); setRequests((c) => c.filter((r) => r.id !== row.id)); setMessage("Pengajuan dihapus."); }
@@ -420,6 +438,7 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
                   <TableCell><div className="space-y-1"><StatusBadge status={r.status} />{r.archived_at && <span className="block text-xs font-semibold text-muted-foreground">Diarsipkan</span>}</div></TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatWitaDateTime(r.created_at)}</TableCell>
                   <TableCell><ActionMenu label={r.code} items={[
+                    { label: "Edit", icon: Pencil, onSelect: () => { setError(null); setEditingService(r.service); setEditing({ id:r.id, code:r.code, title:r.title, details:{...r.details} }); } },
                     { label: "Tinjau", icon: History, hidden: showArchived, onSelect: () => { setError(null); setReview({ row: r, status: reviewTransitions[r.status][0] ?? r.status, note: r.admin_note, result: r.result_value }); } },
                     { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r, kop) },
                     { label: showArchived ? "Pulihkan" : "Arsipkan", icon: showArchived ? ArchiveRestore : Archive, onSelect: () => void (async () => { try { await setArchived({ data: { id: r.id, archived: !showArchived } }); setRequests((c) => c.map((x) => x.id === r.id ? { ...x, archived_at: showArchived ? null : new Date().toISOString(), archived_by: null } : x)); setMessage(showArchived ? "Pengajuan dipulihkan." : "Pengajuan diarsipkan."); } catch (e) { setMessage(e instanceof Error ? e.message : "Status arsip gagal diubah."); } })() },
@@ -432,6 +451,7 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
       </div>
       <PaginationBar {...pager} onPage={pager.setPage} label="pengajuan" />
 
+      <SubmissionEditDialog value={editing} fields={serviceConfig[editingService].fields} {...(editingService === "validasi_jurnal" ? { titleLabel:serviceConfig[editingService].titleLabel } : {})} onChange={setEditing} onSave={()=>void saveEdit()} busy={busy} error={error??""}/>
       <Dialog open={review !== null} onOpenChange={(o) => { if (!o && !busy) setReview(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           {review && (

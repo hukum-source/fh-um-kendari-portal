@@ -1,0 +1,2 @@
+GRANT DELETE ON public.service_catalog_submissions TO authenticated;
+CREATE POLICY "Admins delete custom submissions" ON public.service_catalog_submissions FOR DELETE TO authenticated USING ((select public.has_role((select auth.uid()), 'admin')) OR (select public.has_role((select auth.uid()), 'super_admin')));

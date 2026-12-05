@@ -9,3 +9,6 @@
 - [x] Layanan bawaan ditampilkan pada Form Layanan dalam tabel bersama layanan tambahan
 - [x] Tabel pengajuan formulir mahasiswa dan pemeriksaan dashboard
 - [x] Unggah template kop surat Word (.docx), pratinjau, simpan, unduh ulang dan integrasi kop ekspor
+- [x] Edit dan hapus formulir layanan bawaan tanpa menghapus riwayat pengajuan
+- [x] Edit dan hapus pengajuan mahasiswa bawaan serta tambahan
+- [x] Uji penyimpanan setelah muat ulang, penghapusan, halaman publik, dan tampilan ponsel melalui dashboard dengan akun uji; data contoh dan peran sementara dibersihkan

@@ -1,3 +1,4 @@
+import { builtinSlugs } from "@/lib/builtin-service-settings";
 import { CountUp } from "@/components/count-up";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -236,6 +237,10 @@ function PopupBanner({ banner }: { banner: Banner }) {
 
 export function HomeContent({ content }: { content: HomeContentData }) {
   const { home } = content;
+  const visibleServices = services.flatMap(item => {
+    const setting = content.builtinServices.find(setting => builtinSlugs[setting.service] === item.slug);
+    return setting ? setting.enabled ? [{ ...item, label:setting.label, description:setting.description }] : [] : item.slug === "pendaftaran-ujian" ? [item] : [];
+  });
   const horizontalBanner = content.banners.find((item) => item.placement === "horizontal");
   const popupBanner = content.banners.find((item) => item.placement === "popup");
   const dean = home.dean_welcome[0];
@@ -257,7 +262,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         <div className="mx-auto max-w-portal px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
           <div id="layanan-title" className="contents"><SectionHeading title="Layanan Mahasiswa" subtitle="Ajukan permohonan layanan secara online" align="center" /></div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {services.map(({ slug, label, description, icon: Icon }) => (
+            {visibleServices.map(({ slug, label, description, icon: Icon }) => (
               <Link key={slug} to="/layanan/$slug" params={{ slug }} className="group">
                 <article className="service-card flex h-full min-h-40 flex-col items-center bg-card px-4 py-5 text-center">
                   <span className="portal-gradient flex size-10 items-center justify-center rounded-lg text-primary-foreground shadow-md transition-transform group-hover:-translate-y-1"><Icon aria-hidden="true" className="size-5 text-campus-gold" /></span>

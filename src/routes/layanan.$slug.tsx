@@ -6,6 +6,8 @@ import { listMyServiceRequests, type ServiceRequestRow } from "@/lib/services.fu
 import { StudentServices } from "@/components/service-requests";
 import { CustomServiceForm } from "@/components/custom-service-form";
 import { getPublishedServiceBySlug } from "@/lib/service-catalog.functions";
+import { getBuiltinServices } from "@/lib/builtin-services.functions";
+import { builtinSlugs } from "@/lib/builtin-service-settings";
 import type { ServiceKey } from "@/lib/service-config";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, BookOpenCheck, FileCheck2, FileText, LoaderCircle } from "lucide-react";
@@ -46,7 +48,11 @@ function isServiceSlug(value: string): value is ServiceSlug {
 export const Route = createFileRoute("/layanan/$slug")({
   loader: async ({ params }) => {
     const portal = await getPublicPortal();
-    if (isServiceSlug(params.slug)) return { portal, service: services[params.slug], customService: null };
+    if (isServiceSlug(params.slug)) {
+      const settings = (await getBuiltinServices()).services.find(item => builtinSlugs[item.service] === params.slug);
+      if (!settings) throw notFound();
+      return { portal, service: { ...services[params.slug], title:settings.label, description:settings.description }, customService: null };
+    }
     const { service } = await getPublishedServiceBySlug({ data: { slug: params.slug } });
     if (!service) throw notFound();
     return { portal, service: { title: service.title, description: service.description, icon: "file" as const }, customService: service };

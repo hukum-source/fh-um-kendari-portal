@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createPublicPortalClient } from "./portal-data.server";
 import { homeSections, isBannerActive, type HomeSection } from "./home-content";
 import { listPublicLecturers } from "./lecturer-public.functions";
+import { getBuiltinServices } from "./builtin-services.functions";
 import { catalogClient } from "./service-catalog-database";
 
 const slugSchema = z.string().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -15,15 +16,16 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
   const emptyHome: Record<HomeSection, never[]> = {
     hero: [], statistics: [], quick_access: [], dean_welcome: [], program_leaders: [], about: [], partnerships: [], video: [],
   };
-  if (!client) return { news: [], agendas: [], home: emptyHome, banners: [], customServices: [], error: "Konten beranda belum dapat dimuat." };
+  if (!client) return { news: [], agendas: [], home: emptyHome, banners: [], customServices: [], builtinServices: [], error: "Konten beranda belum dapat dimuat." };
   const now = new Date().toISOString();
-  const [newsResult, agendaResult, homeResult, bannerResult, lecturerResult, serviceResult] = await Promise.all([
+  const [newsResult, agendaResult, homeResult, bannerResult, lecturerResult, serviceResult, builtinResult] = await Promise.all([
     client.from("news_posts").select(newsListFields).eq("status", "published").lte("published_at", now).order("published_at", { ascending: false }).limit(5),
     client.from("agendas").select(agendaFields).eq("status", "published").lte("published_at", now).gte("starts_at", now).order("starts_at", { ascending: true }).limit(6),
     client.from("home_content_items").select("id,section,title,subtitle,body,value,media_url,link_url,link_label,sort_order,status,published_at").eq("status", "published").lte("published_at", now).order("sort_order").limit(300),
     client.from("banners").select("id,title,image_url,link_url,placement,priority,frequency,starts_at,ends_at,status,published_at").eq("status", "published").lte("published_at", now).order("priority", { ascending: false }).limit(50),
     listPublicLecturers(),
     catalogClient(client).from("service_catalog").select("id,slug,title,description").eq("is_published", true).order("created_at").limit(100),
+    getBuiltinServices(),
   ]);
   type HomeRow = NonNullable<typeof homeResult.data>[number] & { lecturer_slug?: string | null };
   const home: Record<HomeSection, HomeRow[]> = {
@@ -54,6 +56,7 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
     home,
     banners,
     customServices: serviceResult.data ?? [],
+    builtinServices: builtinResult.services,
     error: slideError || newsResult.error || agendaResult.error || homeResult.error || bannerResult.error || lecturerResult.error ? "Sebagian konten beranda belum dapat dimuat." : null,
   };
 });

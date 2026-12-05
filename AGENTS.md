@@ -54,3 +54,6 @@ use the editor.
 - Tendik career records are validated structured JSON on each profile; they inherit publication and staff access rules and save atomically with the profile.
 - Public lecturer and tendik directories share PersonProfileCard and ProfilePortrait so portrait framing, navigation, and motion stay consistent across directory and detail views.
 - Word letterheads are converted in the browser (header first, otherwise document body), sanitized on the server, stored in existing letterhead settings, and rendered by the shared export helper; original Word files remain in private letter-templates storage.
+
+- Built-in service form labels and availability are stored per service in public portal settings; deletion disables new submissions without removing historical requests or changing fixed service field keys and validation. Why: editable forms with safe history and stable reporting.
+- Admin submission edits update only answers/title, leaving ownership, status, attachments, and field snapshots unchanged; custom form edits validate against the saved snapshot. Why: corrections must not alter review decisions or old form structure.

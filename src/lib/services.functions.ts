@@ -3,6 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
+import { readBuiltinSettings } from "./builtin-services.functions";
+import { configuredService } from "./builtin-service-settings";
+import { editServiceRequestSchema, validateAdminRequest } from "./service-admin-schema";
 import { normalizeLink } from "@/lib/link-normalize";
 import { isPlagiarismAttempt, reviewTransitions, serviceConfig, serviceKeys, serviceStatuses, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
 
@@ -86,7 +89,9 @@ export const submitServiceRequest = createServerFn({ method: "POST" })
   .inputValidator((input) => submitSchema.parse(input))
   .handler(async ({ data, context }) => {
     if (!(await hasRole(context.supabase, context.userId, "student"))) throw new Error("Layanan ini khusus akun mahasiswa.");
-    const config = serviceConfig[data.service];
+    const settings = await readBuiltinSettings(context.supabase, data.service);
+    if (!data.id && !settings.enabled) throw new Error("Layanan ini sudah dinonaktifkan.");
+    const config = configuredService(settings);
     const details: Record<string, string> = {};
     const supplied = { ...data.details };
     if (data.service === "cek_plagiasi" || data.service === "judul_skripsi") {
@@ -241,4 +246,17 @@ export const serviceReportPage = createServerFn({ method: "POST" })
         student_nim: names.get(student_id)?.nim ?? null,
       })),
     };
+  });
+
+export const editServiceRequest = createServerFn({ method: "POST" }).middleware([requireAuth])
+  .inputValidator(input => editServiceRequestSchema.parse(input)).handler(async ({ data, context }) => {
+    if (!(await isServiceAdmin(context.supabase, context.userId))) throw new Error("Akses ditolak.");
+    const { data: current, error: readError } = await context.supabase.from("service_requests").select("service,status").eq("id", data.id).maybeSingle();
+    if (readError || !current) throw new Error("Pengajuan tidak ditemukan.");
+    const service = z.enum(serviceKeys).parse(current.service);
+    const payload = validateAdminRequest(service, data);
+    const { data: row, error } = await context.supabase.from("service_requests").update({ ...payload, updated_at: new Date().toISOString() }).eq("id", data.id).select("id").maybeSingle();
+    if (error || !row) throw new Error("Pengajuan belum dapat disimpan.");
+    await context.supabase.from("service_request_events").insert({ request_id: data.id, actor_id: context.userId, status: current.status, note: "Data pengajuan diperbarui Admin." });
+    return { saved: true, ...payload };
   });
