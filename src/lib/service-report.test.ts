@@ -17,7 +17,7 @@ const row: ReportRow = {
   admin_note: "",
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
-  details: { bidang: "Hukum Pidana" },
+  details: { judul_2: "Hukum Pidana" },
 };
 const sample: ReportRow[] = [
   row,
@@ -37,9 +37,9 @@ const sample: ReportRow[] = [
 it("separates all three services and keeps their own columns", () => {
   const groups = groupReport(sample, "");
   expect(groups).toHaveLength(3);
-  expect(groups[0].headers).not.toContain("Nama jurnal");
-  expect(groups[2].headers).toContain("Nama jurnal");
-  expect(groups[2].rows[0]).toContain("00123");
+  expect(groups[0]!.headers).not.toContain("Nama jurnal");
+  expect(groups[2]!.headers).toContain("Nama jurnal");
+  expect(groups[2]!.rows[0]).toContain("00123");
   expect(reportCsv(groups)).toContain("'=1+2");
   expect(workbook(groups).slice(0, 2)).toEqual(new Uint8Array([80, 75]));
 });
@@ -47,7 +47,7 @@ it("filters before grouping and handles more than one screen", () => {
   expect(groupReport(sample, "p01").map((g) => g.name)).toEqual([
     "Cek Plagiasi",
   ]);
-  expect(groupReport(Array(125).fill(row), "00123")[0].rows).toHaveLength(125);
+  expect(groupReport(Array(125).fill(row), "00123")[0]!.rows).toHaveLength(125);
   expect(groupReport(sample, "tidak ditemukan")).toEqual([]);
 });
 it("escapes print content and includes each service separately", () => {

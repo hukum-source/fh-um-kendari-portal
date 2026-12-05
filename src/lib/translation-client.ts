@@ -12,7 +12,7 @@ export function createBatchTranslator(
       while (
         waiting.length &&
         batch.length < 24 &&
-        length + waiting[0].text.length + 1 <= 1000
+        length + waiting[0]!.text.length + 1 <= 1000
       ) {
         const item = waiting.shift()!;
         batch.push(item);
@@ -23,7 +23,7 @@ export function createBatchTranslator(
         .then((values) => {
           if (values.length !== batch.length || values.some((v) => !v?.trim()))
             throw Error("Incomplete translation");
-          batch.forEach((item, i) => item.resolve(values[i]));
+          batch.forEach((item, i) => item.resolve(values[i] ?? item.text));
         })
         .catch(() => batch.forEach((item) => item.reject()))
         .finally(() => {
@@ -44,7 +44,7 @@ export function createBatchTranslator(
         while (rest.length > 900) {
           let end = rest.lastIndexOf(" ", 900);
           if (end < 1) end = 899;
-          if (/[\uD800-\uDBFF]/.test(rest[end - 1])) end--;
+          if (/[\uD800-\uDBFF]/.test(rest[end - 1] ?? "")) end--;
           chunks.push(rest.slice(0, end));
           rest = rest.slice(end);
         }

@@ -103,7 +103,14 @@ function NavigationLink({ item }: { item: PublicNavigationItem }) {
 function NavigationBranch({ node }: { node: NavigationNode }) {
   if (node.children.length === 0 && node.item.target_type !== "submenu") return <NavigationLink item={node.item} />;
   return (
-    
+    <details className="menu-dropdown" onMouseLeave={(event) => { event.currentTarget.open = false; }}>
+      <summary className="nav-link flex cursor-pointer list-none items-center gap-1">
+        {node.item.label}<ChevronDown aria-hidden="true" className="size-3.5" />
+      </summary>
+      <div className="menu-dropdown-panel">
+        {node.children.map((child) => <div className="menu-dropdown-child" key={child.item.id}><NavigationBranch node={child} /></div>)}
+      </div>
+    </details>
   );
 }
 

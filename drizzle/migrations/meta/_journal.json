@@ -176,6 +176,13 @@
       "when": 1796495000000,
       "tag": "0024_service_archive_and_file_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796495000001,
+      "tag": "0025_service_requests_archive",
+      "breakpoints": true
     }
   ]
 }

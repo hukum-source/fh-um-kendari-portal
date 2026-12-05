@@ -78,7 +78,7 @@ function printRequest(row: ServiceRequestRow) {
 /* ---------------- Mahasiswa ---------------- */
 
 export function StudentServices({ userId, initialRequests, publicService, profile }: { userId: string; initialRequests: ServiceRequestRow[]; publicService?: ServiceKey; profile?: { display_name: string | null; nim: string | null } | null }) {
-  const identity = (service: ServiceKey, details: Record<string, string> = {}) => ["cek_plagiasi", "judul_skripsi"].includes(service) ? { ...details, nama_lengkap: profile?.display_name || details.nama_lengkap || "", nim: profile?.nim || details.nim || "" } : details;
+  const identity = (service: ServiceKey, details: Record<string, string> = {}) => ["cek_plagiasi", "judul_skripsi"].includes(service) ? { ...details, nama_lengkap: profile?.display_name || details["nama_lengkap"] || "", nim: profile?.nim || details["nim"] || "" } : details;
   const [requests, setRequests] = useState(initialRequests);
   const [statusFilter, setStatusFilter] = useState<ServiceStatus | "all">("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -126,7 +126,7 @@ export function StudentServices({ userId, initialRequests, publicService, profil
         if (up.error) throw new Error("Berkas belum dapat diunggah.");
         filePath = uploaded;
       }
-      const title = form.service === "cek_plagiasi" ? `Cek Plagiasi ke-${form.details.plagiasi_ke} - ${form.details.nama_lengkap}` : form.service === "judul_skripsi" ? `Pendaftaran ${form.details.jenis_tugas_akhir} - ${form.details.nama_lengkap}: ${form.details.judul_1}` : form.title;
+      const title = form.service === "cek_plagiasi" ? `Cek Plagiasi ke-${form.details["plagiasi_ke"]} - ${form.details["nama_lengkap"]}` : form.service === "judul_skripsi" ? `Pendaftaran ${form.details["jenis_tugas_akhir"]} - ${form.details["nama_lengkap"]}: ${form.details["judul_1"]}` : form.title;
       await submit({ data: { ...(form.id ? { id: form.id } : {}), service: form.service, title, details: form.details, file_path: filePath } });
       if (uploaded && form.file_path) void supabase.storage.from("service-files").remove([form.file_path]);
       const now = new Date().toISOString();

@@ -63,6 +63,46 @@ export type Database = {
         }
         Relationships: []
       }
+      announcements: {
+        Row: {
+          audience_roles: string[]
+          body: string
+          created_at: string
+          created_by: string
+          id: string
+          published_at: string | null
+          status: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          audience_roles?: string[]
+          body: string
+          created_at?: string
+          created_by: string
+          id?: string
+          published_at?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          audience_roles?: string[]
+          body?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          published_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       audit_logs: {
         Row: {
           action: string
@@ -424,16 +464,56 @@ export type Database = {
           },
         ]
       }
+      letter_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          event_type: string
+          id: string
+          letter_id: string
+          note: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          event_type: string
+          id?: string
+          letter_id: string
+          note?: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          event_type?: string
+          id?: string
+          letter_id?: string
+          note?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "letter_events_letter_id_fkey"
+            columns: ["letter_id"]
+            isOneToOne: false
+            referencedRelation: "letters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       letters: {
         Row: {
           body: string
           code: string
           created_at: string
           created_by: string | null
+          direction: string
+          disposition_note: string
+          document_url: string
           id: string
           issued_at: string | null
           letter_number: string
           letter_type: string
+          received_at: string | null
           recipient_identifier: string
           recipient_name: string
           signer_name: string
@@ -449,10 +529,14 @@ export type Database = {
           code?: string
           created_at?: string
           created_by?: string | null
+          direction?: string
+          disposition_note?: string
+          document_url?: string
           id?: string
           issued_at?: string | null
           letter_number: string
           letter_type: string
+          received_at?: string | null
           recipient_identifier?: string
           recipient_name?: string
           signer_name?: string
@@ -467,10 +551,14 @@ export type Database = {
           code?: string
           created_at?: string
           created_by?: string | null
+          direction?: string
+          disposition_note?: string
+          document_url?: string
           id?: string
           issued_at?: string | null
           letter_number?: string
           letter_type?: string
+          received_at?: string | null
           recipient_identifier?: string
           recipient_name?: string
           signer_name?: string
@@ -610,6 +698,51 @@ export type Database = {
         }
         Relationships: []
       }
+      notifications: {
+        Row: {
+          announcement_id: string | null
+          body: string
+          created_at: string
+          href: string
+          id: string
+          notification_type: string
+          read_at: string | null
+          recipient_id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          announcement_id?: string | null
+          body?: string
+          created_at?: string
+          href?: string
+          id?: string
+          notification_type?: string
+          read_at?: string | null
+          recipient_id: string
+          title: string
+        }
+        Update: {
+          announcement_id?: string | null
+          body?: string
+          created_at?: string
+          href?: string
+          id?: string
+          notification_type?: string
+          read_at?: string | null
+          recipient_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "announcements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       opinion_posts: {
         Row: {
           author_name: string
@@ -684,6 +817,73 @@ export type Database = {
           id?: never
           path?: string
           visitor_hash?: string
+        }
+        Relationships: []
+      }
+      partners: {
+        Row: {
+          agreement_number: string
+          category: string
+          contact_email: string
+          contact_person: string
+          contact_phone: string
+          cooperation_type: string
+          created_at: string
+          created_by: string
+          description: string
+          end_date: string | null
+          id: string
+          logo_url: string
+          name: string
+          notes: string
+          start_date: string | null
+          status: string
+          updated_at: string
+          updated_by: string | null
+          website_url: string
+        }
+        ComputedFields: never
+        Insert: {
+          agreement_number?: string
+          category?: string
+          contact_email?: string
+          contact_person?: string
+          contact_phone?: string
+          cooperation_type?: string
+          created_at?: string
+          created_by: string
+          description?: string
+          end_date?: string | null
+          id?: string
+          logo_url?: string
+          name: string
+          notes?: string
+          start_date?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          website_url?: string
+        }
+        Update: {
+          agreement_number?: string
+          category?: string
+          contact_email?: string
+          contact_person?: string
+          contact_phone?: string
+          cooperation_type?: string
+          created_at?: string
+          created_by?: string
+          description?: string
+          end_date?: string | null
+          id?: string
+          logo_url?: string
+          name?: string
+          notes?: string
+          start_date?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          website_url?: string
         }
         Relationships: []
       }
@@ -802,6 +1002,8 @@ export type Database = {
       service_requests: {
         Row: {
           admin_note: string
+          archived_at: string | null
+          archived_by: string | null
           code: string
           created_at: string
           details: NonNullable<Json>
@@ -819,6 +1021,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           admin_note?: string
+          archived_at?: string | null
+          archived_by?: string | null
           code?: string
           created_at?: string
           details?: NonNullable<Json>
@@ -835,6 +1039,8 @@ export type Database = {
         }
         Update: {
           admin_note?: string
+          archived_at?: string | null
+          archived_by?: string | null
           code?: string
           created_at?: string
           details?: NonNullable<Json>
@@ -948,7 +1154,7 @@ export type Database = {
       }
     }
     Enums: {
-      app_role: "super_admin" | "admin" | "lecturer" | "student"
+      app_role: "super_admin" | "admin" | "lecturer" | "student" | "tendik"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1076,7 +1282,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["super_admin", "admin", "lecturer", "student"],
+      app_role: ["super_admin", "admin", "lecturer", "student", "tendik"],
     },
   },
 } as const

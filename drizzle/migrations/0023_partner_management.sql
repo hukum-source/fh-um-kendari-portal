@@ -33,30 +33,30 @@ CREATE POLICY "Staff read partners" ON public.partners FOR SELECT TO authenticat
 USING (
   (select public.has_role((select auth.uid()),'admin')) OR
   (select public.has_role((select auth.uid()),'super_admin')) OR
-  (select public.has_role((select auth.uid()),'tendik'))
+  (select EXISTS (SELECT 1 FROM public.user_roles ur_t WHERE ur_t.user_id = (select auth.uid()) AND ur_t.role::text = 'tendik'))
 );
 CREATE POLICY "Staff create partners" ON public.partners FOR INSERT TO authenticated
 WITH CHECK (
   created_by = (select auth.uid()) AND (
     (select public.has_role((select auth.uid()),'admin')) OR
     (select public.has_role((select auth.uid()),'super_admin')) OR
-    (select public.has_role((select auth.uid()),'tendik'))
+    (select EXISTS (SELECT 1 FROM public.user_roles ur_t WHERE ur_t.user_id = (select auth.uid()) AND ur_t.role::text = 'tendik'))
   )
 );
 CREATE POLICY "Staff update partners" ON public.partners FOR UPDATE TO authenticated
 USING (
   (select public.has_role((select auth.uid()),'admin')) OR
   (select public.has_role((select auth.uid()),'super_admin')) OR
-  (select public.has_role((select auth.uid()),'tendik'))
+  (select EXISTS (SELECT 1 FROM public.user_roles ur_t WHERE ur_t.user_id = (select auth.uid()) AND ur_t.role::text = 'tendik'))
 )
 WITH CHECK (
   (select public.has_role((select auth.uid()),'admin')) OR
   (select public.has_role((select auth.uid()),'super_admin')) OR
-  (select public.has_role((select auth.uid()),'tendik'))
+  (select EXISTS (SELECT 1 FROM public.user_roles ur_t WHERE ur_t.user_id = (select auth.uid()) AND ur_t.role::text = 'tendik'))
 );
 CREATE POLICY "Staff delete partners" ON public.partners FOR DELETE TO authenticated
 USING (
   (select public.has_role((select auth.uid()),'admin')) OR
   (select public.has_role((select auth.uid()),'super_admin')) OR
-  (select public.has_role((select auth.uid()),'tendik'))
+  (select EXISTS (SELECT 1 FROM public.user_roles ur_t WHERE ur_t.user_id = (select auth.uid()) AND ur_t.role::text = 'tendik'))
 );

@@ -23,32 +23,32 @@ CREATE POLICY "Staff read internal letters" ON public.letters FOR SELECT TO auth
 USING (
   (select public.has_role((select auth.uid()),'admin')) OR
   (select public.has_role((select auth.uid()),'super_admin')) OR
-  (select public.has_role((select auth.uid()),'tendik'))
+  (select EXISTS (SELECT 1 FROM public.user_roles ur_t WHERE ur_t.user_id = (select auth.uid()) AND ur_t.role::text = 'tendik'))
 );
 CREATE POLICY "Staff create internal letters" ON public.letters FOR INSERT TO authenticated
 WITH CHECK (
   created_by = (select auth.uid()) AND (
     (select public.has_role((select auth.uid()),'admin')) OR
     (select public.has_role((select auth.uid()),'super_admin')) OR
-    (select public.has_role((select auth.uid()),'tendik'))
+    (select EXISTS (SELECT 1 FROM public.user_roles ur_t WHERE ur_t.user_id = (select auth.uid()) AND ur_t.role::text = 'tendik'))
   )
 );
 CREATE POLICY "Staff update internal letters" ON public.letters FOR UPDATE TO authenticated
 USING (
   (select public.has_role((select auth.uid()),'admin')) OR
   (select public.has_role((select auth.uid()),'super_admin')) OR
-  (select public.has_role((select auth.uid()),'tendik'))
+  (select EXISTS (SELECT 1 FROM public.user_roles ur_t WHERE ur_t.user_id = (select auth.uid()) AND ur_t.role::text = 'tendik'))
 )
 WITH CHECK (
   (select public.has_role((select auth.uid()),'admin')) OR
   (select public.has_role((select auth.uid()),'super_admin')) OR
-  (select public.has_role((select auth.uid()),'tendik'))
+  (select EXISTS (SELECT 1 FROM public.user_roles ur_t WHERE ur_t.user_id = (select auth.uid()) AND ur_t.role::text = 'tendik'))
 );
 CREATE POLICY "Staff delete internal letters" ON public.letters FOR DELETE TO authenticated
 USING (
   (select public.has_role((select auth.uid()),'admin')) OR
   (select public.has_role((select auth.uid()),'super_admin')) OR
-  (select public.has_role((select auth.uid()),'tendik'))
+  (select EXISTS (SELECT 1 FROM public.user_roles ur_t WHERE ur_t.user_id = (select auth.uid()) AND ur_t.role::text = 'tendik'))
 );
 
 CREATE TABLE public.letter_events (
@@ -67,14 +67,14 @@ CREATE POLICY "Staff read letter events" ON public.letter_events FOR SELECT TO a
 USING (
   (select public.has_role((select auth.uid()),'admin')) OR
   (select public.has_role((select auth.uid()),'super_admin')) OR
-  (select public.has_role((select auth.uid()),'tendik'))
+  (select EXISTS (SELECT 1 FROM public.user_roles ur_t WHERE ur_t.user_id = (select auth.uid()) AND ur_t.role::text = 'tendik'))
 );
 CREATE POLICY "Staff create letter events" ON public.letter_events FOR INSERT TO authenticated
 WITH CHECK (
   actor_id = (select auth.uid()) AND (
     (select public.has_role((select auth.uid()),'admin')) OR
     (select public.has_role((select auth.uid()),'super_admin')) OR
-    (select public.has_role((select auth.uid()),'tendik'))
+    (select EXISTS (SELECT 1 FROM public.user_roles ur_t WHERE ur_t.user_id = (select auth.uid()) AND ur_t.role::text = 'tendik'))
   )
 );
 

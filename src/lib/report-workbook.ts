@@ -27,7 +27,7 @@ function zip(files: Record<string, string>) {
     const name = encoder.encode(path),
       bytes = encoder.encode(text);
     let crc = -1;
-    for (const byte of bytes) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+    for (const byte of bytes) crc = (crcTable[(crc ^ byte) & 255] ?? 0) ^ (crc >>> 8);
     const meta = [
       ...u16(20),
       0,

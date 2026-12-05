@@ -199,7 +199,7 @@ export function HomeManager({ initialItems, onItemsChange, news }: { news: Table
                 <select id="slide-source" className="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm" value={linkedId ?? ""}
                   onChange={event => {
                     const article = news.find(row => row.id === event.target.value);
-                    setDraft({ ...blankItem("hero"), id: draft.id, sort_order: draft.sort_order,
+                    setDraft({ ...blankItem("hero"), ...(draft.id ? { id: draft.id } : {}), sort_order: draft.sort_order,
                       title: article?.title.slice(0, 200) ?? "", value: article ? newsSlideKey(article.id) : "" });
                   }}>
                   <option value="">Slide manual</option>

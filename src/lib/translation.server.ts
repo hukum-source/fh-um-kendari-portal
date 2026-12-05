@@ -46,7 +46,7 @@ export async function translatePublicBatch(lines: string[]) {
     const aligned =
       parts.length === missing.length && parts.every((s) => s.trim());
     for (const [i, s] of missing.entries()) {
-      const value = aligned ? parts[i].trim() : await request(s);
+      const value = aligned ? (parts[i] ?? "").trim() : await request(s);
       results.set(s, value);
       cache.set(s, value);
       if (cache.size > 2500) cache.delete(cache.keys().next().value!);

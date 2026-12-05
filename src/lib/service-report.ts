@@ -91,7 +91,7 @@ export function printHtml(groups: Groups, caption: string) {
             .map((v, i) =>
               v
                 ? "<div><b>" +
-                  esc(g.headers[start + i]) +
+                  esc(g.headers[start + i] ?? "") +
                   "</b><br>" +
                   esc(v) +
                   "</div>"
@@ -110,12 +110,12 @@ export function printHtml(groups: Groups, caption: string) {
             .map(
               (r) =>
                 "<tr><td>" +
-                esc(r[0]) +
+                esc(r[0] ?? "") +
                 "</td><td>" +
-                esc(r[1]) +
+                esc(r[1] ?? "") +
                 cells(r, r.length - 2, r.length) +
                 "</td><td>" +
-                esc(r[2]) +
+                esc(r[2] ?? "") +
                 "<br>NIM " +
                 esc(r[3] || "—") +
                 "</td><td>" +

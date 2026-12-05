@@ -14,7 +14,7 @@ it("groups requests and preserves long paragraphs and line breaks", async () => 
   ]);
   for (const [lines] of send.mock.calls)
     expect(lines.join("\n").length).toBeLessThanOrEqual(1000);
-  expect(send.mock.calls[0][0].slice(0, 2)).toEqual(["satu", "dua"]);
+  expect(send.mock.calls[0]![0].slice(0, 2)).toEqual(["satu", "dua"]);
 });
 it("maps provider segments in order and reuses cached results", async () => {
   const fetcher = vi.fn(async () =>

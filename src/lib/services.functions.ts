@@ -92,10 +92,10 @@ export const submitServiceRequest = createServerFn({ method: "POST" })
     if (data.service === "cek_plagiasi" || data.service === "judul_skripsi") {
       const { data: profile, error } = await context.supabase.from("profiles").select("display_name,nim").eq("user_id", context.userId).maybeSingle();
       if (error) throw new Error("Profil mahasiswa belum dapat dimuat.");
-      supplied.nama_lengkap = profile?.display_name?.trim() || supplied.nama_lengkap || "";
-      supplied.nim = profile?.nim?.trim() || supplied.nim || "";
-      if (data.service === "cek_plagiasi" && !isPlagiarismAttempt((supplied.plagiasi_ke ?? "").trim())) throw new Error("Plagiasi ke berapa harus berupa bilangan bulat positif.");
-      if (data.service === "judul_skripsi" && !["Tesis", "Skripsi", "Jurnal", "Legal Memorandum"].includes((supplied.jenis_tugas_akhir ?? "").trim())) throw new Error("Jenis tugas akhir tidak valid.");
+      supplied["nama_lengkap"] = profile?.display_name?.trim() || supplied["nama_lengkap"] || "";
+      supplied["nim"] = profile?.nim?.trim() || supplied["nim"] || "";
+      if (data.service === "cek_plagiasi" && !isPlagiarismAttempt((supplied["plagiasi_ke"] ?? "").trim())) throw new Error("Plagiasi ke berapa harus berupa bilangan bulat positif.");
+      if (data.service === "judul_skripsi" && !["Tesis", "Skripsi", "Jurnal", "Legal Memorandum"].includes((supplied["jenis_tugas_akhir"] ?? "").trim())) throw new Error("Jenis tugas akhir tidak valid.");
     }
     for (const field of config.fields) {
       let value = (supplied[field.key] ?? "").trim().slice(0, field.max ?? 300);
@@ -104,7 +104,7 @@ export const submitServiceRequest = createServerFn({ method: "POST" })
       if (field.required && !value) throw new Error(`${field.label} wajib diisi.`);
       details[field.key] = value;
     }
-    const title = data.service === "cek_plagiasi" ? `Cek Plagiasi ke-${details.plagiasi_ke} - ${details.nama_lengkap}` : data.service === "judul_skripsi" ? `Pendaftaran ${details.jenis_tugas_akhir} - ${details.nama_lengkap}: ${details.judul_1}` : data.title;
+    const title = data.service === "cek_plagiasi" ? `Cek Plagiasi ke-${details["plagiasi_ke"]} - ${details["nama_lengkap"]}` : data.service === "judul_skripsi" ? `Pendaftaran ${details["jenis_tugas_akhir"]} - ${details["nama_lengkap"]}: ${details["judul_1"]}` : data.title;
     if (title.length < 3) throw new Error("Judul minimal 3 karakter.");
     if (data.file_path && (!data.file_path.startsWith(`${context.userId}/`) || data.file_path.includes(".."))) throw new Error("Berkas tidak valid.");
     if (config.fileRequired && !data.file_path) throw new Error(`${config.fileLabel} wajib diunggah.`);

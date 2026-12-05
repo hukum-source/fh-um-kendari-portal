@@ -15,7 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 type AuthMode = "signin" | "signup" | "forgot" | "confirm";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>): { service?: string } => ({ service: typeof search.service === "string" && ["judul-skripsi", "cek-plagiasi", "validasi-jurnal"].includes(search.service) ? search.service : undefined }),
+  validateSearch: (search: Record<string, unknown>): { service?: string } => (typeof search["service"] === "string" && ["judul-skripsi", "cek-plagiasi", "validasi-jurnal"].includes(search["service"]) ? { service: search["service"] } : {}),
   loader: () => getPublicPortal(),
   head: () => ({
     meta: [
