@@ -1,6 +1,6 @@
 import { TrafficWidget } from "@/components/traffic-widget";
 import { LanguageSwitch } from "@/lib/language-switch";
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -180,6 +180,31 @@ function AccountActions({ stacked = false }: { stacked?: boolean }) {
 
 export function PortalShell({ portal, children }: { portal: PortalData; children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+
+  const closeNavigation = useCallback(() => {
+    setMobileOpen(false);
+    headerRef.current?.querySelectorAll<HTMLDetailsElement>("details.menu-dropdown[open]").forEach((menu) => {
+      menu.open = false;
+    });
+  }, []);
+
+  useEffect(() => {
+    function dismissOutside(event: Event) {
+      if (!(event.target instanceof Element)) return;
+      const control = event.target.closest('nav, [aria-controls="mobile-primary-navigation"]');
+      if (!control || !headerRef.current?.contains(control)) closeNavigation();
+    }
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    desktop.addEventListener("change", closeNavigation);
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    return () => {
+      desktop.removeEventListener("change", closeNavigation);
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
+    };
+  }, [closeNavigation]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const identity = portal.identity;
@@ -220,7 +245,17 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
         </div>
       </div>
 
-      <header className="portal-header-shadow sticky top-0 z-40 bg-background/95 backdrop-blur">
+      <header className="portal-header-shadow sticky top-0 z-40 bg-background/95 backdrop-blur"
+        ref={headerRef}
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest("a")) closeNavigation();
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !mobileOpen) return;
+          closeNavigation();
+          headerRef.current?.querySelector<HTMLButtonElement>('[aria-controls="mobile-primary-navigation"]')?.focus();
+        }}
+      >
         <div className="mx-auto flex max-w-portal items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <Link to="/" className="flex min-w-0 items-center gap-3 lg:max-w-[15rem] lg:shrink-0" aria-label={`${institutionName}, beranda`}>
             <img src={fhUmkendariLogo.url} alt="" className="size-12 shrink-0 object-contain" />
@@ -241,7 +276,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             <Button size="icon" variant="outline" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
           </div>
         </div>
-        {mobileOpen && <nav onClick={event => { if (event.target instanceof Element && event.target.closest("a")) setMobileOpen(false); }} id="mobile-primary-navigation" aria-label="Navigasi utama" className="max-h-[min(75vh,calc(100dvh-9rem))] overflow-y-auto overscroll-contain border-t bg-background px-4 py-3 lg:hidden"><div className="mx-auto flex max-w-portal flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-2 border-t pt-3"><AccountActions stacked /></div></div></nav>}
+        {mobileOpen && <nav id="mobile-primary-navigation" aria-label="Navigasi utama" className="max-h-[min(75vh,calc(100dvh-9rem))] overflow-y-auto overscroll-contain border-t bg-background px-4 py-3 lg:hidden"><div className="mx-auto flex max-w-portal flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-2 border-t pt-3"><AccountActions stacked /></div></div></nav>}
         <div aria-hidden="true" className="header-accent" />
       </header>
 

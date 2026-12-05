@@ -66,6 +66,8 @@ import { supabase } from "@/integrations/supabase/client";
 import fhUmkendariLogo from "@/assets/fh-umkendari-logo.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
+  validateSearch: (search: Record<string, unknown>): { menu?: string } =>
+    typeof search.menu === "string" ? { menu: search.menu } : {},
   loader: async () => {
     const state = await getDashboardState();
     const isContentAdmin = roleCanManageContent(state.role);
@@ -197,7 +199,10 @@ function DashboardPage() {
           { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
         ]
       : [{ key: "overview", label: "Ringkasan", icon: Info, group: "Utama" }];
-  const [active, setActive] = useState<DashSection>(items[0]?.key ?? "overview");
+  const { menu } = Route.useSearch();
+  // Resolve deep links only against the current user's available sections.
+  const activeItem = items.find((item) => item.key === menu) ?? items[0];
+  const active = activeItem?.key ?? "overview";
   const [menuOpen, setMenuOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -209,12 +214,17 @@ function DashboardPage() {
     setCompact(!compact);
     try { localStorage.setItem("fh-sidebar", compact ? "expanded" : "compact"); } catch { /* optional */ }
   }
-  const activeItem = items.find((item) => item.key === active);
   const activeLabel = activeItem?.label ?? "Dashboard";
   const filteredMenu = items.filter(item => `${item.label} ${item.group}`.toLocaleLowerCase("id-ID").includes(menuQuery.trim().toLocaleLowerCase("id-ID")));
   const quickItems = items.filter(item => item.key !== "overview" && item.key !== "profile").slice(0, 4);
   function openSection(key: DashSection) {
-    setActive(key);
+    if (!items.some((item) => item.key === key)) return;
+    if (key !== active || (menu && menu !== key)) {
+      void navigate({
+        to: "/dashboard",
+        search: (previous) => ({ ...previous, menu: key === "overview" ? undefined : key }),
+      });
+    }
     setMenuOpen(false);
     setSearchOpen(false);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -374,7 +384,7 @@ function DashboardPage() {
           <div className="dashboard-panel dashboard-module portal-reveal" key={active}>
           {isContentAdmin && cmsSection ? (
             workspace ? (
-              <CmsWorkspace initialData={workspace} section={cmsSection} onSectionChange={setActive} />
+              <CmsWorkspace initialData={workspace} section={cmsSection} onSectionChange={openSection} />
             ) : (
               <p role="status">Memuat ruang pengelolaan…</p>
             )
@@ -389,7 +399,7 @@ function DashboardPage() {
           ) : active === "files" ? (
             <FileManager userId={state.userId} />
           ) : active === "service-catalog" && isContentAdmin ? (
-            <ServiceCatalogManager studentLetters={studentLetters} onOpenRequests={() => setActive("services")} />
+            <ServiceCatalogManager studentLetters={studentLetters} onOpenRequests={() => openSection("services")} />
           ) : active === "services" && !services ? (
             <section className="space-y-4">
               <h2 className="font-bold">{activeLabel}</h2>
