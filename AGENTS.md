@@ -38,3 +38,5 @@ use the editor.
 - Confirmations and short inputs use `confirmAction`/`promptInput` from src/components/confirm-dialog.tsx (host mounted in __root), never window.confirm/prompt/alert. Why: consistent portal-styled dialogs.
 - Dashboard/editor writes use `useSavingServerFn` (src/hooks/use-saving-server-fn.ts), which invalidates the router after success. Why: managers seed local state from loader data, so stale loader cache made saved changes look lost after switching sections.
 - Link inputs are normalized server-side with `normalizeLink` (src/lib/link-normalize.ts) before HTTPS checks. Why: links pasted without https:// made whole saves fail.
+- Visitor stats: `recordPageView`/`getTrafficSummary` (src/lib/traffic.functions.ts) store only a daily SHA-256 hash of IP+UA in `page_views`; dashboard paths are not counted. Why: real-time stats without storing raw IPs.
+- Letter QR codes point to public `/verifikasi-surat/$code`, which reads via the `verify_letter` RPC (issued/revoked only). Why: verification without exposing drafts.

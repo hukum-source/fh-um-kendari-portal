@@ -24,6 +24,7 @@ import { Route as DosenSlugRouteImport } from './routes/dosen_.$slug'
 import { Route as LamanSlugRouteImport } from './routes/laman.$slug'
 import { Route as LayananSlugRouteImport } from './routes/layanan.$slug'
 import { Route as MediaSplatRouteImport } from './routes/media.$'
+import { Route as VerifikasiSuratCodeRouteImport } from './routes/verifikasi-surat.$code'
 import { Route as AuthenticatedDashboardBeritaTulisRouteImport } from './routes/_authenticated/dashboard_.berita.tulis'
 import { Route as AuthenticatedDashboardLamanTulisRouteImport } from './routes/_authenticated/dashboard_.laman.tulis'
 
@@ -101,6 +102,11 @@ const MediaSplatRoute = MediaSplatRouteImport.update({
   path: '/media/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VerifikasiSuratCodeRoute = VerifikasiSuratCodeRouteImport.update({
+  id: '/verifikasi-surat/$code',
+  path: '/verifikasi-surat/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedDashboardBeritaTulisRoute =
   AuthenticatedDashboardBeritaTulisRouteImport.update({
     id: '/dashboard_/berita/tulis',
@@ -129,6 +135,7 @@ export interface FileRoutesByFullPath {
   '/laman/$slug': typeof LamanSlugRoute
   '/layanan/$slug': typeof LayananSlugRoute
   '/media/$': typeof MediaSplatRoute
+  '/verifikasi-surat/$code': typeof VerifikasiSuratCodeRoute
   '/dashboard/berita/tulis': typeof AuthenticatedDashboardBeritaTulisRoute
   '/dashboard/laman/tulis': typeof AuthenticatedDashboardLamanTulisRoute
 }
@@ -147,6 +154,7 @@ export interface FileRoutesByTo {
   '/laman/$slug': typeof LamanSlugRoute
   '/layanan/$slug': typeof LayananSlugRoute
   '/media/$': typeof MediaSplatRoute
+  '/verifikasi-surat/$code': typeof VerifikasiSuratCodeRoute
   '/dashboard/berita/tulis': typeof AuthenticatedDashboardBeritaTulisRoute
   '/dashboard/laman/tulis': typeof AuthenticatedDashboardLamanTulisRoute
 }
@@ -167,6 +175,7 @@ export interface FileRoutesById {
   '/laman/$slug': typeof LamanSlugRoute
   '/layanan/$slug': typeof LayananSlugRoute
   '/media/$': typeof MediaSplatRoute
+  '/verifikasi-surat/$code': typeof VerifikasiSuratCodeRoute
   '/_authenticated/dashboard_/berita/tulis': typeof AuthenticatedDashboardBeritaTulisRoute
   '/_authenticated/dashboard_/laman/tulis': typeof AuthenticatedDashboardLamanTulisRoute
 }
@@ -187,6 +196,7 @@ export interface FileRouteTypes {
     | '/laman/$slug'
     | '/layanan/$slug'
     | '/media/$'
+    | '/verifikasi-surat/$code'
     | '/dashboard/berita/tulis'
     | '/dashboard/laman/tulis'
   fileRoutesByTo: FileRoutesByTo
@@ -205,6 +215,7 @@ export interface FileRouteTypes {
     | '/laman/$slug'
     | '/layanan/$slug'
     | '/media/$'
+    | '/verifikasi-surat/$code'
     | '/dashboard/berita/tulis'
     | '/dashboard/laman/tulis'
   id:
@@ -224,6 +235,7 @@ export interface FileRouteTypes {
     | '/laman/$slug'
     | '/layanan/$slug'
     | '/media/$'
+    | '/verifikasi-surat/$code'
     | '/_authenticated/dashboard_/berita/tulis'
     | '/_authenticated/dashboard_/laman/tulis'
   fileRoutesById: FileRoutesById
@@ -243,6 +255,7 @@ export interface RootRouteChildren {
   LamanSlugRoute: typeof LamanSlugRoute
   LayananSlugRoute: typeof LayananSlugRoute
   MediaSplatRoute: typeof MediaSplatRoute
+  VerifikasiSuratCodeRoute: typeof VerifikasiSuratCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -352,6 +365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MediaSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/verifikasi-surat/$code': {
+      id: '/verifikasi-surat/$code'
+      path: '/verifikasi-surat/$code'
+      fullPath: '/verifikasi-surat/$code'
+      preLoaderRoute: typeof VerifikasiSuratCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/dashboard_/berita/tulis': {
       id: '/_authenticated/dashboard_/berita/tulis'
       path: '/dashboard/berita/tulis'
@@ -400,6 +420,7 @@ const rootRouteChildren: RootRouteChildren = {
   LamanSlugRoute: LamanSlugRoute,
   LayananSlugRoute: LayananSlugRoute,
   MediaSplatRoute: MediaSplatRoute,
+  VerifikasiSuratCodeRoute: VerifikasiSuratCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

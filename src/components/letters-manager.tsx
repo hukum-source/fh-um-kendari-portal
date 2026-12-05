@@ -1,18 +1,19 @@
 import { useMemo, useState } from "react";
 import { PaginationBar, usePagination } from "@/components/paged-list";
-import { ArrowDownToLine, FilePlus2, Pencil, Search, Trash2 } from "lucide-react";
+import { ArrowDownToLine, FilePlus2, Pencil, QrCode, Search, Trash2 } from "lucide-react";
+import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { listLetters, saveLetter, deleteLetter } from "@/lib/letters.functions";
 
 type Letter = {
-  id: string; letter_number: string; letter_type: string; subject: string; direction: "incoming" | "outgoing";
+  id: string; code: string; letter_number: string; letter_type: string; subject: string; direction: "incoming" | "outgoing";
   recipient_name: string; recipient_identifier: string; body: string; signer_name: string; signer_title: string;
   document_url: string; disposition_note: string; status: "draft" | "received" | "processed" | "dispositioned" | "approved" | "rejected" | "completed" | "issued" | "revoked"; issued_at: string | null; created_at: string;
 };
 type LetterEvent = { id: string; letter_id: string; event_type: string; note: string; created_at: string };
 type InitialData = Awaited<ReturnType<typeof listLetters>>;
-type LetterForm = Omit<Letter, "id" | "issued_at" | "created_at">;
+type LetterForm = Omit<Letter, "id" | "code" | "issued_at" | "created_at">;
 
 const blankForm: LetterForm = {
   letter_number: "", letter_type: "", subject: "", direction: "incoming", recipient_name: "", recipient_identifier: "",
@@ -22,6 +23,17 @@ const statusLabels: Record<string, string> = {
   draft: "Draf", received: "Diterima", processed: "Diproses", dispositioned: "Didisposisikan",
   approved: "Disetujui", rejected: "Ditolak", completed: "Selesai", issued: "Diterbitkan", revoked: "Dibatalkan",
 };
+
+const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+
+async function printQr(letter: Letter) {
+  const url = `${window.location.origin}/verifikasi-surat/${letter.code}`;
+  const svg = await QRCode.toString(url, { type: "svg", margin: 1, width: 220, color: { dark: "#5c0000" } });
+  const w = window.open("", "_blank");
+  if (!w) return;
+  w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>QR Validasi ${esc(letter.letter_number)}</title><style>body{font:11pt Arial,sans-serif;text-align:center;padding:24px;color:#222}h1{color:#8b0000;font-size:14pt}svg{width:220px;height:220px}small{word-break:break-all;color:#555}</style></head><body><h1>Fakultas Hukum Universitas Muhammadiyah Kendari</h1><p><b>${esc(letter.letter_number)}</b><br>${esc(letter.subject)}</p>${svg}<p>Pindai untuk memverifikasi keaslian surat</p><small>${esc(url)}</small><p><button onclick="window.print()">Cetak</button></p></body></html>`);
+  w.document.close();
+}
 
 export function LettersManager({ initialData }: { initialData: InitialData }) {
   const [letters, setLetters] = useState(initialData.letters as Letter[]);
@@ -110,7 +122,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
           return <article key={letter.id} className="rounded-xl border bg-card p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{letter.direction === "incoming" ? "Masuk" : "Keluar"}</span><span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{statusLabels[letter.status] ?? letter.status}</span></div><h4 className="mt-2 font-semibold">{letter.subject}</h4><p className="mt-1 text-xs text-muted-foreground">{letter.letter_number} · {letter.letter_type} · {letter.recipient_name || "—"}</p>{letter.disposition_note && <p className="mt-2 text-sm text-muted-foreground">Disposisi: {letter.disposition_note}</p>}{letter.document_url && <a href={letter.document_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm text-primary underline"><ArrowDownToLine className="size-4" />Buka dokumen</a>}</div>
-              <div className="flex shrink-0 gap-1"><Button type="button" size="icon" variant="ghost" aria-label="Ubah surat" onClick={() => edit(letter)}><Pencil className="size-4" /></Button><Button type="button" size="icon" variant="ghost" aria-label="Hapus surat" onClick={() => void remove(letter.id)}><Trash2 className="size-4" /></Button></div>
+              <div className="flex shrink-0 gap-1">{letter.direction === "outgoing" && letter.status === "issued" && letter.code && <Button type="button" size="icon" variant="ghost" aria-label="Cetak QR validasi" title="Cetak QR validasi" onClick={() => void printQr(letter)}><QrCode className="size-4" /></Button>}<Button type="button" size="icon" variant="ghost" aria-label="Ubah surat" onClick={() => edit(letter)}><Pencil className="size-4" /></Button><Button type="button" size="icon" variant="ghost" aria-label="Hapus surat" onClick={() => void remove(letter.id)}><Trash2 className="size-4" /></Button></div>
             </div>
             <details className="mt-3 border-t pt-3"><summary className="cursor-pointer text-sm font-medium">Riwayat aktivitas ({history.length})</summary><ol className="mt-3 space-y-2">{history.map((event) => <li key={event.id} className="border-l-2 border-primary/30 pl-3"><p className="text-sm">{event.note}</p><time className="text-xs text-muted-foreground">{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Makassar" }).format(new Date(event.created_at))}</time></li>)}</ol></details>
           </article>;

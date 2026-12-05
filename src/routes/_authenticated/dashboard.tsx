@@ -310,14 +310,9 @@ function DashboardPage() {
                 <span className="rounded-full bg-campus-gold px-3 py-1 text-xs font-bold text-campus-dark">{roleLabel}</span>
                 <span className="text-xs text-primary-foreground/80">{todayLabel}</span>
               </div>
-              <div className="mt-3 flex items-center gap-3">
-                <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-campus-gold/70 bg-primary-foreground/10">
-                  {state.profile?.photo_url ? <img src={state.profile.photo_url} alt={`Foto ${state.profile.display_name || "akun"}`} className="size-full object-cover" /> : <UserRoundIcon aria-hidden="true" className="size-7 text-primary-foreground/80" />}
-                </span>
-                <h1 className="text-2xl font-bold sm:text-3xl">
+              <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
                   {state.profile?.display_name ? `Selamat datang, ${state.profile.display_name}` : "Selamat datang"}
                 </h1>
-              </div>
               <div aria-hidden="true" className="mt-3 h-1 w-16 rounded-full bg-campus-gold" />
               <p className="mt-3 text-sm text-primary-foreground/85">
                 Anda sedang membuka <strong className="font-semibold text-primary-foreground">{activeLabel}</strong> · Fakultas Hukum Universitas Muhammadiyah Kendari

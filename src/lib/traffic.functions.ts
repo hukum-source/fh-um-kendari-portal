@@ -1,0 +1,26 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+export const recordPageView = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ path: z.string().min(1).max(300).startsWith("/") }).parse(input))
+  .handler(async ({ data }) => {
+    const { getRequestHeader, getRequestIP } = await import("@tanstack/react-start/server");
+    const ip = getRequestIP({ xForwardedFor: true }) ?? "";
+    const ua = getRequestHeader("user-agent") ?? "";
+    const country = (getRequestHeader("cf-ipcountry") ?? "").slice(0, 2).toUpperCase();
+    const day = new Date().toISOString().slice(0, 10);
+    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ip}|${ua}|${day}`));
+    const visitorHash = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("").slice(0, 40);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.path.startsWith("/dashboard") || data.path.startsWith("/media")) return { ok: true };
+    await supabaseAdmin.from("page_views").insert({ path: data.path, visitor_hash: visitorHash, country: country === "XX" ? "" : country });
+    return { ok: true };
+  });
+
+export const getTrafficSummary = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.rpc("traffic_summary");
+  const row = data?.[0];
+  if (error || !row) return { online: 0, today: 0, total: 0, todayViews: 0, available: false };
+  return { online: Number(row.online), today: Number(row.today), total: Number(row.total), todayViews: Number(row.today_views), available: true };
+});

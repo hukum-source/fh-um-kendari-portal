@@ -1,3 +1,4 @@
+import { TrafficWidget } from "@/components/traffic-widget";
 import { LanguageSwitch } from "@/lib/language-switch";
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -226,6 +227,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" className="mt-6 bg-campus-gold text-campus-dark hover:bg-campus-gold/85" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
           </div>
         </div>
+        <div className="mx-auto max-w-portal px-4 pb-6 sm:px-6 lg:px-8"><TrafficWidget /></div>
         <div className="border-t border-campus-dark-foreground/10"><div className="mx-auto max-w-portal px-4 py-5 text-xs text-campus-dark-foreground/45 sm:px-6 lg:px-8">© {new Date().getFullYear()} Fakultas Hukum UM Kendari. Hak cipta dilindungi.</div></div>
       </footer>
     </div>
