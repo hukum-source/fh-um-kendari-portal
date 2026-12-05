@@ -364,7 +364,7 @@ function DashboardPage() {
           ) : active === "files" ? (
             <FileManager userId={state.userId} />
           ) : active === "service-catalog" && isContentAdmin ? (
-            <ServiceCatalogManager />
+            <ServiceCatalogManager onOpenRequests={() => setActive("services")} />
           ) : active === "services" && !services ? (
             <section className="space-y-4">
               <h2 className="font-bold">{activeLabel}</h2>

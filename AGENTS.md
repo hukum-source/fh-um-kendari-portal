@@ -53,3 +53,4 @@ use the editor.
 - Public tendik profiles are independent CMS records in `tendik_profiles`, managed by Admin/Super Admin with RLS; login accounts and roles remain separate so profile management cannot grant account access.
 - Tendik career records are validated structured JSON on each profile; they inherit publication and staff access rules and save atomically with the profile.
 - Public lecturer and tendik directories share PersonProfileCard and ProfilePortrait so portrait framing, navigation, and motion stay consistent across directory and detail views.
+- Word letterheads are converted in the browser (header first, otherwise document body), sanitized on the server, stored in existing letterhead settings, and rendered by the shared export helper; original Word files remain in private letter-templates storage.

@@ -6,3 +6,6 @@
 - [x] Uji penyimpanan dan tampilan tab tendik
 - [x] Penyegaran kartu direktori dosen dan tendik serta foto detail
 - [x] Pemeriksaan komputer dan ponsel pada profil tendik; direktori dosen masih kosong sehingga detail dosen belum diuji dengan data publik
+- [x] Layanan bawaan ditampilkan pada Form Layanan dalam tabel bersama layanan tambahan
+- [x] Tabel pengajuan formulir mahasiswa dan pemeriksaan dashboard
+- [x] Unggah template kop surat Word (.docx), pratinjau, simpan, unduh ulang dan integrasi kop ekspor

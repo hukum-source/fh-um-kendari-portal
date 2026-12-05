@@ -3,11 +3,15 @@ import { z } from "zod";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { emptyLetterhead, type Letterhead } from "./letterhead";
+import { sanitizeRichHtml } from './rich-text.server';
 
 const schema = z.object({
   logo_url: z.string().max(1000).refine((v) => v === "" || v.startsWith("/media/") || v.startsWith("https://"), "Logo tidak valid."),
   line1: z.string().trim().max(160), line2: z.string().trim().max(160), line3: z.string().trim().max(160),
   address: z.string().trim().max(300), contact: z.string().trim().max(300),
+  template_html: z.string().max(100000).default('').transform(sanitizeRichHtml),
+  template_name: z.string().max(200).default(''),
+  template_path: z.string().regex(/^$|^[a-f0-9-]{36}\.docx$/).default(''),
 });
 
 export const getLetterhead = createServerFn({ method: "GET" })

@@ -5,6 +5,9 @@ export type Letterhead = {
   line3: string;
   address: string;
   contact: string;
+  template_html?: string;
+  template_name?: string;
+  template_path?: string;
 };
 
 export const emptyLetterhead: Letterhead = { logo_url: "", line1: "", line2: "", line3: "", address: "", contact: "" };
@@ -15,11 +18,12 @@ export const pageMarginCss = "margin:4cm 3cm 3cm 4cm";
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
 export const letterheadCss =
-  ".kop{color:#000;border-bottom:3px double #000;padding-bottom:6px;margin-bottom:14px}.kop *{color:#000}.kop .row{display:flex;align-items:center;gap:12px}.kop .logo{flex:0 0 76px}.kop .logo img{width:76px;height:76px;object-fit:contain;display:block}.kop .names{flex:1;text-align:center;line-height:1.3}.kop .addr{flex:0 0 32%;text-align:right;font-size:9pt;line-height:1.35}.kop .l1{font-size:13pt;font-weight:700;text-transform:uppercase}.kop .l2{font-size:15pt;font-weight:700;text-transform:uppercase}.kop .l3{font-size:11pt;font-weight:600}.kop .contact{text-align:center;font-size:9pt;margin-top:4px}";
+  ".kop{color:#000;border-bottom:3px double #000;padding-bottom:6px;margin-bottom:14px}.kop *{color:#000}.kop .row{display:flex;align-items:center;gap:12px}.kop .logo{flex:0 0 76px}.kop .logo img{width:76px;height:76px;object-fit:contain;display:block}.kop .names{flex:1;text-align:center;line-height:1.3}.kop .addr{flex:0 0 32%;text-align:right;font-size:9pt;line-height:1.35}.kop .l1{font-size:13pt;font-weight:700;text-transform:uppercase}.kop .l2{font-size:15pt;font-weight:700;text-transform:uppercase}.kop .l3{font-size:11pt;font-weight:600}.kop .contact{text-align:center;font-size:9pt;margin-top:4px}.kop-word table{width:100%;border-collapse:collapse;table-layout:fixed}.kop-word td{vertical-align:middle;padding:4px;overflow-wrap:anywhere}.kop-word p{margin:3px 0;line-height:1.3}.kop-word img{max-width:100%;max-height:100px;object-fit:contain}.kop-word h1,.kop-word h2,.kop-word h3{font-size:15pt;margin:4px 0}.kop-word a{pointer-events:none}";
 
 /** Kop layout: logo left, institution names centre, address right; phone/website centred below. All text black. */
 export function letterheadHtml(k: Letterhead | null, origin = "") {
   const h = k ?? emptyLetterhead;
+  if (h.template_html) return `<div class="kop kop-word">${h.template_html}</div>`;
   const hasText = h.line1 || h.line2 || h.line3 || h.address || h.contact;
   if (!hasText && !h.logo_url) return '<div class="kop"><div class="row"><div class="names"><span class="l2">Fakultas Hukum Universitas Muhammadiyah Kendari</span></div></div></div>';
   const logo = h.logo_url ? `<div class="logo"><img src="${esc(h.logo_url.startsWith("/") ? origin + h.logo_url : h.logo_url)}" alt=""></div>` : "";
