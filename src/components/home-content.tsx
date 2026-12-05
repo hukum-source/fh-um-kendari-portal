@@ -41,7 +41,6 @@ const services: Array<{ slug: string; label: string; description: string; icon: 
   { slug: "cek-plagiasi", label: "Cek Plagiasi", description: "Pengecekan plagiasi Fakultas Hukum.", icon: FileCheck2 },
   { slug: "judul-skripsi", label: "Pendaftaran Judul Tugas Akhir", description: "Pengajuan dan pendaftaran judul tugas akhir atau skripsi.", icon: BookOpenCheck },
   { slug: "validasi-jurnal", label: "Validasi Jurnal", description: "Validasi dan verifikasi publikasi jurnal ilmiah.", icon: FileText },
-  { slug: "pendaftaran-ujian", label: "Pendaftaran Ujian", description: "Pendaftaran ujian akhir bagi mahasiswa.", icon: GraduationCap },
 ];
 
 const statisticIcons = [GraduationCap, Users, BriefcaseBusiness, Handshake];
@@ -239,7 +238,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
   const { home } = content;
   const visibleServices = services.flatMap(item => {
     const setting = content.builtinServices.find(setting => builtinSlugs[setting.service] === item.slug);
-    return setting ? setting.enabled ? [{ ...item, label:setting.label, description:setting.description }] : [] : item.slug === "pendaftaran-ujian" ? [item] : [];
+    return setting?.enabled ? [{ ...item, label:setting.label, description:setting.description }] : [];
   });
   const horizontalBanner = content.banners.find((item) => item.placement === "horizontal");
   const popupBanner = content.banners.find((item) => item.placement === "popup");
