@@ -21,6 +21,8 @@ export const Route = createFileRoute("/tendik")({
     ],
   }),
   component: TendikDirectoryPage,
+  errorComponent: () => <main className="mx-auto max-w-portal px-4 py-16"><h1 className="text-2xl font-bold">Direktori tendik belum dapat dimuat</h1><Link to="/" className="mt-4 inline-block text-primary">Kembali ke beranda</Link></main>,
+  notFoundComponent: () => <main className="mx-auto max-w-portal px-4 py-16"><h1 className="text-2xl font-bold">Direktori tidak ditemukan</h1><Link to="/" className="mt-4 inline-block text-primary">Kembali ke beranda</Link></main>,
 });
 
 function TendikDirectoryPage() {
