@@ -1,21 +1,42 @@
 import { createPublicPortalClient } from './portal-data.server';
+import { isBannerActive } from './home-content';
 import { ownsLecturerPhoto } from './lecturer-photo-path';
 
+function containsMedia(value: unknown, ref: string): boolean {
+  if (typeof value === 'string') return value.includes(ref);
+  if (Array.isArray(value)) return value.some(item => containsMedia(item, ref));
+  if (value && typeof value === 'object') return Object.values(value).some(item => containsMedia(item, ref));
+  return false;
+}
+
+/**
+ * Public media is served only when a currently published record references
+ * the exact /media path. Compare returned values in application code rather
+ * than relying on a compound PostgREST OR/ILIKE expression.
+ */
 export async function publishedMedia(path: string) {
+  if (!/^(news|pages|inline|banners|home)\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/i.test(path)) return false;
   const client = createPublicPortalClient();
   if (!client) return false;
   const ref = `/media/${path}`;
-  const results = await Promise.all([
-    client.from('cms_pages').select('id').eq('status', 'published').or(`cover_image_url.ilike.%${ref}%,body.ilike.%${ref}%`).limit(1),
-    client.from('news_posts').select('id').eq('status', 'published').lte('published_at', new Date().toISOString()).or(`cover_image_url.ilike.%${ref}%,body.ilike.%${ref}%`).limit(1),
-    client.from('home_content_items').select('id').eq('status', 'published').lte('published_at', new Date().toISOString()).or(`media_url.ilike.%${ref}%,body.ilike.%${ref}%`).limit(1),
-    client.from('banners').select('id').eq('status', 'published').lte('published_at', new Date().toISOString()).or(`starts_at.is.null,starts_at.lte.${new Date().toISOString()}`).or(`ends_at.is.null,ends_at.gte.${new Date().toISOString()}`).ilike('image_url', `%${ref}%`).limit(1),
-    client.from('tendik_profiles').select('id').eq('is_published', true).ilike('photo_url', `%${ref}%`).limit(1),
+  const now = new Date().toISOString();
+  const [pages, news, home, banners, tendik, settings] = await Promise.all([
+    client.from('cms_pages').select('cover_image_url,body').eq('status', 'published').limit(1000),
+    client.from('news_posts').select('cover_image_url,body').eq('status', 'published').lte('published_at', now).limit(1000),
+    client.from('home_content_items').select('media_url,body').eq('status', 'published').lte('published_at', now).limit(1000),
+    client.from('banners').select('image_url,link_url,placement,priority,frequency,starts_at,ends_at,status,published_at').eq('status', 'published').lte('published_at', now).limit(500),
+    client.from('tendik_profiles').select('photo_url').eq('is_published', true).limit(1000),
     client.from('portal_settings').select('value').eq('is_public', true).limit(100),
   ]);
-  return results.some((result, index) => !result.error && (index === 5
-    ? (result.data ?? []).some(row => JSON.stringify(row).includes(ref))
-    : Boolean(result.data?.length)));
+
+  const referenced = [pages, news, home, tendik].some(result =>
+    !result.error && (result.data ?? []).some(row => containsMedia(row, ref))
+  );
+  const activeBannerReferences = !banners.error && (banners.data ?? []).some(banner =>
+    isBannerActive(banner, new Date(now)) && containsMedia(banner, ref)
+  );
+  const publicSettingReferences = !settings.error && (settings.data ?? []).some(row => containsMedia(row.value, ref));
+  return referenced || activeBannerReferences || publicSettingReferences;
 }
 
 export async function publishedLecturerPhoto(id: string) {
