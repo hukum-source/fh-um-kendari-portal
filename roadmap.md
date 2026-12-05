@@ -1,4 +1,7 @@
 # Roadmap
+- [ ] Batasi kolom Pendaftaran Judul, Cek Plagiasi dan Validasi Jurnal sesuai permintaan tanpa kolom data tambahan
+- [ ] Unggah hasil layanan bawaan/tambahan dan pastikan mahasiswa dapat mengunduhnya; pertahankan unggah hasil surat aktif kuliah
+- [ ] Uji kolom, unggah hasil dan unduh sebagai mahasiswa; bersihkan data uji
 - [x] Akun berperan Tendik otomatis memiliki profil terbit di Tenaga Kependidikan, termasuk akun lama yang belum memiliki profil
 - [x] Uji penetapan peran melalui dashboard, kemunculan profil publik/detail, penyimpanan setelah muat ulang dan pencegahan duplikat; data uji dibersihkan
 - [x] Pusatkan seluruh pengajuan termasuk surat aktif kuliah di Layanan Mahasiswa; Form Layanan hanya pengaturan/template, diperiksa dengan pengajuan contoh lalu data uji dibersihkan
