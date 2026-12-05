@@ -1,0 +1,1 @@
+GRANT UPDATE (updated_at) ON public.profiles TO authenticated;

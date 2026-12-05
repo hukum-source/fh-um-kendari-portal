@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getLetterhead } from "@/lib/letterhead.functions";
+import { letterheadHtml } from "@/lib/letterhead";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,11 +30,15 @@ type Props =
       query: string;
     };
 export function ServiceReportControls(props: Props) {
-  const [own, setOwn] = useState<ServiceKey | "all">("all");
+  const initial: ServiceKey = props.scope === "admin" && props.service !== "all" ? props.service : "judul_skripsi";
+  const [own, setOwn] = useState<ServiceKey>(initial);
+  const adminService = props.scope === "admin" ? props.service : "all";
+  useEffect(() => { if (adminService !== "all") setOwn(adminService); }, [adminService]);
+  const fetchKop = useServerFn(getLetterhead);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const fetchPage = useServerFn(serviceReportPage);
-  const service = props.scope === "mine" ? own : props.service;
+  const service: ServiceKey = own;
   const status = props.scope === "mine" ? "all" : props.status;
   const query = props.scope === "mine" ? "" : props.query.trim();
   async function run(format: "xlsx" | "csv" | "print") {
@@ -69,7 +75,7 @@ export function ServiceReportControls(props: Props) {
       const now = new Date().toISOString();
       const name =
         "rekap-" +
-        (service === "all" ? "semua-layanan" : service.replaceAll("_", "-")) +
+        service.replaceAll("_", "-") +
         "-" +
         status +
         "-" +
@@ -83,7 +89,8 @@ export function ServiceReportControls(props: Props) {
           .filter(Boolean)
           .join(" · ");
         preview.document.open();
-        preview.document.write(printHtml(groups, caption));
+        const kop = await fetchKop().then((r) => letterheadHtml(r.letterhead, window.location.origin)).catch(() => letterheadHtml(null));
+        preview.document.write(printHtml(groups, caption, kop));
         preview.document.close();
         preview.focus();
         preview.print();
@@ -106,9 +113,7 @@ export function ServiceReportControls(props: Props) {
       setMessage(
         "Laporan siap. " +
           count +
-          " pengajuan dari " +
-          groups.length +
-          " jenis layanan.",
+          " pengajuan " + serviceConfig[service].label + ".",
       );
     } catch (e) {
       preview?.close();
@@ -125,30 +130,25 @@ export function ServiceReportControls(props: Props) {
         <div>
           <h3 className="text-sm font-semibold">
             Rekap{" "}
-            {props.scope === "mine"
-              ? "pengajuan saya"
-              : service === "all"
-                ? "semua layanan"
-                : serviceConfig[service].label}
+            {serviceConfig[service].label}{props.scope === "mine" ? " (pengajuan saya)" : ""}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">
             {props.scope === "admin"
-              ? "Mengikuti jenis layanan, status, dan pencarian di seluruh halaman. "
+              ? "Mengikuti status dan pencarian di halaman. "
               : ""}
-            Setiap layanan memiliki lembar Excel dan bagian cetak tersendiri.
+            Ekspor dilakukan per layanan; kolom mengikuti isian formulir layanan.
           </p>
         </div>
-        {props.scope === "mine" && (
+        {(
           <select
             aria-label="Layanan untuk laporan"
             className="max-w-full rounded-md border bg-background px-3 py-2 text-sm"
             value={own}
             onChange={(e) => {
-              setOwn(e.target.value as ServiceKey | "all");
+              setOwn(e.target.value as ServiceKey);
               setMessage("");
             }}
           >
-            <option value="all">Semua layanan</option>
             {serviceKeys.map((k) => (
               <option key={k} value={k}>
                 {serviceConfig[k].label}

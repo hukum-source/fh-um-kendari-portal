@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { UserRound as UserRoundIcon } from "lucide-react";
 import { AuditLog } from "@/components/audit-log";
+import { LetterheadManager } from "@/components/letterhead-manager";
 import {
   History,
   CalendarDays,
@@ -120,11 +121,20 @@ function DashboardPage() {
               ? "Mahasiswa"
               : "Belum ada peran";
 
+  const sidebarAccount = (icons = false) => (
+    <div className={`mt-4 flex items-center gap-3 border-t pt-4 ${icons ? "justify-center" : ""}`}>
+      <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-campus-gold/60 bg-muted">
+        {state.profile?.photo_url ? <img src={state.profile.photo_url} alt={`Foto ${state.profile.display_name || "akun"}`} className="size-full object-cover" /> : <UserRoundIcon aria-hidden="true" className="size-5 text-muted-foreground" />}
+      </span>
+      {!icons && <span className="min-w-0"><span className="block truncate text-sm font-semibold">{state.profile?.display_name || "Akun"}</span><span className="block truncate text-xs text-muted-foreground">{roleLabel}</span></span>}
+    </div>
+  );
+
   const isContentAdmin = roleCanManageContent(state.role);
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit";
+  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon; group: string }> = isContentAdmin
     ? [
         { key: "overview", label: "Beranda", icon: LayoutTemplate, group: "Utama" },
@@ -133,6 +143,7 @@ function DashboardPage() {
         { key: "files", label: "Penyimpanan Berkas", icon: FileText, group: "Akademik & Layanan" },
         { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone, group: "Komunikasi" },
         { key: "letters", label: "Persuratan Internal", icon: Mail, group: "Komunikasi" },
+        { key: "letterhead", label: "Kop Surat & Ekspor", icon: FileText, group: "Komunikasi" },
         { key: "home", label: "Pengelolaan Portal", icon: Globe, group: "Konten Portal" },
         { key: "pages", label: "Laman", icon: FileText, group: "Konten Portal" },
         { key: "news", label: "Berita", icon: Newspaper, group: "Konten Portal" },
@@ -264,9 +275,6 @@ function DashboardPage() {
           </Button>
           <Link to="/" className="flex min-w-0 items-center gap-3">
             <img src={fhUmkendariLogo.url} alt="" className="size-10 shrink-0 object-contain" />
-            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted">
-              {state.profile?.photo_url ? <img src={state.profile.photo_url} alt="" className="size-full object-cover" /> : <UserRoundIcon aria-hidden="true" className="size-5 text-muted-foreground" />}
-            </span>
             <span className="min-w-0">
               <span className="block font-bold leading-tight text-foreground">Ruang Kerja Fakultas</span>
               <span className="block truncate text-xs text-muted-foreground">{state.email}</span>
@@ -286,6 +294,7 @@ function DashboardPage() {
             <SheetTitle>Menu {roleLabel}</SheetTitle>
           </SheetHeader>
           <SidebarNav />
+          {sidebarAccount()}
         </SheetContent>
       </Sheet>
 
@@ -300,6 +309,7 @@ function DashboardPage() {
             <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Menu</p>
             </>}
             <SidebarNav icons={compact} />
+            {sidebarAccount(compact)}
           </div>
         </aside>
 
@@ -346,6 +356,8 @@ function DashboardPage() {
             </section>
           ) : active === "services" && services ? (
             isContentAdmin ? <AdminServices initialRequests={services.requests} /> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
+          ) : active === "letterhead" && isContentAdmin ? (
+            <LetterheadManager />
           ) : active === "audit" && isSuperAdmin ? (
             <AuditLog />
           ) : active === "accounts" && isSuperAdmin && accounts ? (

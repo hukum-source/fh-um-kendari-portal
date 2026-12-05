@@ -46,7 +46,14 @@ export const signInWithIdentifier = createServerFn({ method: "POST" })
           .maybeSingle();
         if (nimError) return { session: null, error: genericLoginError };
 
-        const profile = usernameProfile ?? nimProfile;
+        const { data: nidnProfile, error: nidnError } = await supabaseAdmin
+          .from("profiles")
+          .select("user_id")
+          .eq("nidn", normalized.toUpperCase())
+          .maybeSingle();
+        if (nidnError) return { session: null, error: genericLoginError };
+
+        const profile = usernameProfile ?? nimProfile ?? nidnProfile;
         if (!profile) return { session: null, error: genericLoginError };
 
         const { data: account, error: accountError } = await supabaseAdmin.auth.admin.getUserById(profile.user_id);

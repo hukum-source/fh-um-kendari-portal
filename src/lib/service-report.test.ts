@@ -58,3 +58,9 @@ it("escapes print content and includes each service separately", () => {
   expect(html).toContain("Hukum Pidana");
   expect(html).toContain("break-before:page");
 });
+it("uses 4-4-3-3 cm margins, the letterhead and one column per form field", () => {
+  const html = printHtml(groupReport(sample, ""), "x", '<div class="kop">KOP FH</div>');
+  expect(html).toContain("margin:4cm 3cm 3cm 4cm");
+  expect(html).toContain("KOP FH");
+  expect(html).toContain("<th>Nama jurnal</th>");
+});

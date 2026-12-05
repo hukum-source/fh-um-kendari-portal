@@ -172,14 +172,14 @@ function AuthPage() {
                   ? "Masukkan email akun untuk menerima tautan pemulihan."
                   : mode === "confirm"
                     ? "Masukkan email akun untuk menerima tautan konfirmasi baru."
-                    : "Gunakan email, username, atau NIM yang terdaftar."}
+                    : "Gunakan email, username, NIM, atau NIDN yang terdaftar."}
             </p>
           </div>
 
           {mode === "signin" && (
             <form className="grid gap-4" onSubmit={(event) => void submitSignIn(event)}>
               <div className="grid gap-2">
-                <Label htmlFor="login-identifier">Email, username, atau NIM</Label>
+                <Label htmlFor="login-identifier">Email, username, NIM, atau NIDN</Label>
                 <Input
                   id="login-identifier"
                   autoComplete="username"

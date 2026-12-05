@@ -8,6 +8,7 @@ import {
 } from "./service-config";
 import { formatWitaDateTime } from "./portal-dates";
 import { escapeText as esc } from "./report-workbook";
+import { letterheadCss, pageMarginCss } from "./letterhead";
 export type ReportRow = {
   service: ServiceKey;
   code: string;
@@ -80,54 +81,19 @@ export function reportCsv(groups: Groups) {
     ),
   );
 }
-export function printHtml(groups: Groups, caption: string) {
+export function printHtml(groups: Groups, caption: string, kop = "") {
+  const head =
+    '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Rekap layanan mahasiswa</title><style>@page{size:A4 landscape;' + pageMarginCss + '}body{font:8.5pt/1.4 Arial,sans-serif;color:#222;margin:0}' + letterheadCss + 'section+section{break-before:page}h2{font-size:12pt;margin:4px 0;text-align:center;text-transform:uppercase}p.cap{text-align:center;margin:0 0 8px;font-size:8.5pt}table{border-collapse:collapse;width:100%}thead{display:table-header-group}th,td{border:1px solid #999;padding:4px;vertical-align:top;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#f5eeee}tr{break-inside:avoid}@media print{button{display:none}}button{margin:12px;padding:8px}</style></head><body><button onclick="window.print()">Cetak / Simpan PDF</button>';
   return (
-    '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Rekap layanan mahasiswa</title><style>@page{size:A4 landscape;margin:12mm}body{font:10pt/1.45 Arial,sans-serif;color:#222;margin:0}section+section{break-before:page}h1{color:#8b0000;font-size:16pt;margin:0}h2{font-size:13pt;margin:5px 0}table{border-collapse:collapse;width:100%;table-layout:fixed}thead{display:table-header-group}th,td{border:1px solid #aaa;padding:6px;vertical-align:top;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#f5eeee}tr{break-inside:avoid}td div+div{margin-top:4px}@media print{button{display:none}}button{margin:12px;padding:8px}</style></head><body><button onclick="window.print()">Cetak / Simpan PDF</button>' +
+    head +
     groups
-      .map((g) => {
-        const cells = (row: string[], start: number, end: number) =>
-          row
-            .slice(start, end)
-            .map((v, i) =>
-              v
-                ? "<div><b>" +
-                  esc(g.headers[start + i] ?? "") +
-                  "</b><br>" +
-                  esc(v) +
-                  "</div>"
-                : "",
-            )
-            .join("");
-        return (
-          "<section><h1>Fakultas Hukum Universitas Muhammadiyah Kendari</h1><h2>Rekap " +
-          esc(g.name) +
-          "</h2><p>" +
-          g.rows.length +
-          " pengajuan · " +
-          esc(caption) +
-          '</p><table><thead><tr><th style="width:4%">No</th><th style="width:19%">Pengajuan</th><th style="width:18%">Mahasiswa</th><th>Rincian layanan</th><th style="width:21%">Status dan hasil</th></tr></thead><tbody>' +
-          g.rows
-            .map(
-              (r) =>
-                "<tr><td>" +
-                esc(r[0] ?? "") +
-                "</td><td>" +
-                esc(r[1] ?? "") +
-                cells(r, r.length - 2, r.length) +
-                "</td><td>" +
-                esc(r[2] ?? "") +
-                "<br>NIM " +
-                esc(r[3] || "—") +
-                "</td><td>" +
-                cells(r, 4, r.length - 5) +
-                "</td><td>" +
-                cells(r, r.length - 5, r.length - 2) +
-                "</td></tr>",
-            )
-            .join("") +
-          "</tbody></table></section>"
-        );
-      })
+      .map(
+        (g) =>
+          "<section>" + kop + "<h2>Rekap " + esc(g.name) + "</h2><p class=\"cap\">" + g.rows.length + " pengajuan · " + esc(caption) +
+          "</p><table><thead><tr>" + g.headers.map((h) => "<th>" + esc(h) + "</th>").join("") + "</tr></thead><tbody>" +
+          g.rows.map((r) => "<tr>" + r.map((v) => "<td>" + esc(v) + "</td>").join("") + "</tr>").join("") +
+          "</tbody></table></section>",
+      )
       .join("") +
     "</body></html>"
   );

@@ -9,6 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ActionMenu } from "@/components/action-menu";
+import { getLetterhead } from "@/lib/letterhead.functions";
+import { letterheadCss, letterheadHtml, pageMarginCss } from "@/lib/letterhead";
 import { confirmAction } from "@/components/confirm-dialog";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
@@ -63,7 +65,14 @@ function Details({ row }: { row: ServiceRequestRow }) {
   );
 }
 
-function printRequest(row: ServiceRequestRow) {
+function useKop() {
+  const load = useServerFn(getLetterhead);
+  const [kop, setKop] = useState("");
+  useEffect(() => { load().then((r) => setKop(letterheadHtml(r.letterhead, window.location.origin))).catch(() => setKop(letterheadHtml(null))); }, [load]);
+  return kop;
+}
+
+function printRequest(row: ServiceRequestRow, kop: string) {
   const config = serviceConfig[row.service];
   const w = window.open("", "_blank", "noopener=no");
   if (!w) return;
@@ -71,13 +80,14 @@ function printRequest(row: ServiceRequestRow) {
   const rows = [["Kode pengajuan", row.code], ["Layanan", config.label], ["Mahasiswa", `${row.student_name ?? ""} ${row.student_nim ? `(${row.student_nim})` : ""}`], [config.titleLabel, row.title],
     ...config.fields.map((f) => [f.label, row.details[f.key] ?? ""]), ["Status", statusLabels[row.status]], [config.resultLabel, row.result_value], ["Catatan petugas", row.admin_note],
     ["Diajukan", formatWitaDateTime(row.created_at)], ["Diperbarui", formatWitaDateTime(row.updated_at)]].filter(([, v]) => v);
-  w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>body{font-family:Roboto,Arial,sans-serif;padding:32px;color:#222}h1{color:#8B0000;font-size:20px;margin:0}h2{font-size:14px;margin:4px 0 20px;color:#555}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}</style></head><body><h1>Fakultas Hukum Universitas Muhammadiyah Kendari</h1><h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table><script>window.onload=()=>window.print()</script></body></html>`);
+  w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>@page{size:A4;${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;color:#222}${letterheadCss}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}</style></head><body>${kop || letterheadHtml(null)}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table><script>window.onload=()=>window.print()</script></body></html>`);
   w.document.close();
 }
 
 /* ---------------- Mahasiswa ---------------- */
 
 export function StudentServices({ userId, initialRequests, publicService, profile }: { userId: string; initialRequests: ServiceRequestRow[]; publicService?: ServiceKey; profile?: { display_name: string | null; nim: string | null } | null }) {
+  const kop = useKop();
   const identity = (service: ServiceKey, details: Record<string, string> = {}) => ["cek_plagiasi", "judul_skripsi"].includes(service) ? { ...details, nama_lengkap: profile?.display_name || details["nama_lengkap"] || "", nim: profile?.nim || details["nim"] || "" } : details;
   const [requests, setRequests] = useState(initialRequests);
   const [statusFilter, setStatusFilter] = useState<ServiceStatus | "all">("all");
@@ -209,7 +219,7 @@ export function StudentServices({ userId, initialRequests, publicService, profil
                   <TableCell><ActionMenu label={r.code} items={[
                     { label: "Lihat detail", icon: History, onSelect: () => setDetail(r) },
                     { label: "Perbaiki & kirim ulang", icon: Pencil, hidden: r.status !== "revision", onSelect: () => start(r.service, r) },
-                    { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r) },
+                    { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r, kop) },
                   ]} /></TableCell>
                 </TableRow>
               ))}
@@ -286,6 +296,7 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
   const remove = useSavingServerFn(deleteServiceRequest);
   const setArchived = useSavingServerFn(setServiceRequestArchived);
   const [showArchived, setShowArchived] = useState(false);
+  const kop = useKop();
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -349,21 +360,27 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
         {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
       </div>
       <ServiceReportControls scope="admin" service={service} status={status} query={query} />
-      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+      <div className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
         <Table>
           <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">
             <TableHead className="text-primary-foreground">Kode</TableHead>
+            {service === "all" ? <>
             <TableHead className="text-primary-foreground">Layanan</TableHead>
             <TableHead className="text-primary-foreground">Rincian permohonan</TableHead>
+            </> : <>
+              <TableHead className="text-primary-foreground">{serviceConfig[service].titleLabel}</TableHead>
+              {serviceConfig[service].fields.filter((f) => f.key !== "judul_1").map((f) => <TableHead key={f.key} className="whitespace-nowrap text-primary-foreground">{f.label}</TableHead>)}
+              <TableHead className="text-primary-foreground">{serviceConfig[service].resultLabel}</TableHead>
+            </>}
             <TableHead className="text-primary-foreground">Status</TableHead><TableHead className="text-primary-foreground">Tanggal bermohon</TableHead>
             <TableHead className="w-24 text-primary-foreground">Aksi</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">{showArchived ? "Belum ada pengajuan yang diarsipkan." : "Belum ada pengajuan aktif yang sesuai dengan filter."}</TableCell></TableRow>
+            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={service === "all" ? 6 : serviceConfig[service].fields.length + 6} className="py-10 text-center text-sm text-muted-foreground">{showArchived ? "Belum ada pengajuan yang diarsipkan." : "Belum ada pengajuan aktif yang sesuai dengan filter."}</TableCell></TableRow>
               : pager.pageItems.map((r) => (
                 <TableRow key={r.id} className="odd:bg-background even:bg-muted/40 hover:bg-campus-gold/10">
                   <TableCell className="font-mono text-xs">{r.code}</TableCell>
-                  <TableCell className="text-sm">{serviceConfig[r.service].label.replace("Pengajuan ", "")}</TableCell>
+{service === "all" ? <>                  <TableCell className="text-sm">{serviceConfig[r.service].label.replace("Pengajuan ", "")}</TableCell>
                   <TableCell className="min-w-[260px] max-w-md">
                     <dl className="space-y-2 text-sm">
                       {serviceConfig[r.service].fields.map((field) => {
@@ -371,12 +388,16 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
                         return value ? <div key={field.key}><dt className="text-xs font-semibold text-muted-foreground">{field.label}</dt><dd className="whitespace-pre-wrap break-words">{value}</dd></div> : null;
                       })}
                     </dl>
-                  </TableCell>
+                  </TableCell></> : <>
+                    <TableCell className="min-w-[200px] max-w-xs whitespace-pre-wrap break-words text-sm">{r.title}</TableCell>
+                    {serviceConfig[service].fields.filter((f) => f.key !== "judul_1").map((f) => <TableCell key={f.key} className="max-w-xs whitespace-pre-wrap break-words text-sm">{r.details[f.key] || "—"}</TableCell>)}
+                    <TableCell className="text-sm font-semibold text-primary">{r.result_value || "—"}</TableCell>
+                  </>}
                   <TableCell><div className="space-y-1"><StatusBadge status={r.status} />{r.archived_at && <span className="block text-xs font-semibold text-muted-foreground">Diarsipkan</span>}</div></TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatWitaDateTime(r.created_at)}</TableCell>
                   <TableCell><ActionMenu label={r.code} items={[
                     { label: "Tinjau", icon: History, hidden: showArchived, onSelect: () => { setError(null); setReview({ row: r, status: reviewTransitions[r.status][0] ?? r.status, note: r.admin_note, result: r.result_value }); } },
-                    { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r) },
+                    { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r, kop) },
                     { label: showArchived ? "Pulihkan" : "Arsipkan", icon: showArchived ? ArchiveRestore : Archive, onSelect: () => void (async () => { try { await setArchived({ data: { id: r.id, archived: !showArchived } }); setRequests((c) => c.map((x) => x.id === r.id ? { ...x, archived_at: showArchived ? null : new Date().toISOString(), archived_by: null } : x)); setMessage(showArchived ? "Pengajuan dipulihkan." : "Pengajuan diarsipkan."); } catch (e) { setMessage(e instanceof Error ? e.message : "Status arsip gagal diubah."); } })() },
                     { label: "Hapus permanen", icon: Trash2, destructive: true, onSelect: () => void removeRow(r) },
                   ]} /></TableCell>
