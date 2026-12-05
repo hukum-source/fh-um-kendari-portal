@@ -13,7 +13,7 @@ import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { deliverFile } from "@/lib/file-download";
 
 type Workspace = Awaited<ReturnType<typeof getStudentLetterWorkspace>>;
-export function StudentLetters({ initialData }: { initialData: Workspace }) {
+export function StudentLetters({ initialData, view = "all" }: { initialData: Workspace; view?: "all" | "settings" | "submissions" }) {
   const [workspace, setWorkspace] = useState(initialData);
   const [settings, setSettings] = useState(initialData.settings ?? emptyActiveLetterSettings);
   const [templates, setTemplates] = useState<LetterTemplate[]>([]);
@@ -69,7 +69,7 @@ export function StudentLetters({ initialData }: { initialData: Workspace }) {
   const hasIdentity = Boolean(workspace.identity.name && workspace.identity.nim && workspace.identity.program);
   return <div className="space-y-6">
     <div className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary"><FileCheck2 /></span><h2 className="text-xl font-bold">Surat Keterangan Aktif Kuliah</h2></div>
-    {workspace.staff ? <>
+    {view !== "submissions" && (workspace.staff ? <>
       <section className="space-y-4 border-t pt-5">
         <h3 className="font-semibold">Pengaturan surat aktif kuliah</h3>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -85,14 +85,14 @@ export function StudentLetters({ initialData }: { initialData: Workspace }) {
       {!hasIdentity && <p role="alert" className="text-sm text-destructive">Lengkapi nama, NIM, dan program studi pada profil akun terlebih dahulu.</p>}
       <div className="grid gap-4 sm:grid-cols-2">{workspace.fields.map(field => <label key={field.key} className="grid gap-1.5 text-sm font-medium">{field.label}<Input required maxLength={5000} value={answers[field.key] ?? ""} onChange={e => { setAnswers({ ...answers, [field.key]: e.target.value }); setRequestId(null); }} /></label>)}</div>
       <Button type="submit" disabled={busy || !hasIdentity}>{busy ? <LoaderCircle className="animate-spin" /> : <FileCheck2 />}{workspace.available?"Buat surat":"Kirim pengajuan surat"}</Button>
-    </form>}
+    </form>)}
     {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
     {ready && <div className="flex flex-wrap items-center gap-3 border-l-4 border-campus-gold bg-muted/40 p-4"><FileCheck2 className="text-primary" /><span className="font-medium">Surat siap diunduh</span><Button onClick={() => void deliverFile(ready.blob, ready.filename)}><Download />Unduh surat Word</Button></div>}
-    <section className="space-y-3 border-t pt-5"><h3 className="font-semibold">{workspace.staff ? "Riwayat surat mahasiswa" : "Surat saya"}</h3>
+    {view !== "settings" && <section className="space-y-3 border-t pt-5"><h3 className="font-semibold">{workspace.staff ? "Riwayat surat mahasiswa" : "Surat saya"}</h3>
       {!workspace.letters.length ? <p className="py-5 text-sm text-muted-foreground">Belum ada surat aktif kuliah.</p> : <div className="overflow-x-auto rounded-lg border"><table className="w-full text-sm"><thead className="bg-muted"><tr><th className="p-3 text-left">Nomor surat / pengajuan</th><th className="p-3 text-left">Mahasiswa</th><th className="p-3 text-left">Tanggal</th><th className="p-3 text-left">Status</th><th className="p-3 text-right">Dokumen / aksi</th></tr></thead><tbody>{workspace.letters.map(letter => {
         const values = letter.answers && typeof letter.answers === "object" && !Array.isArray(letter.answers) ? letter.answers : {};
         return <tr key={letter.id} className="border-t"><td className="max-w-64 break-all p-3">{letter.letter_number}</td><td className="p-3">{String(values["nama_mahasiswa"] ?? "—")}{workspace.staff&&<details className="mt-2"><summary className="cursor-pointer text-xs text-primary">Isian pengajuan</summary><dl className="mt-2 space-y-1 text-xs">{Object.entries(values).filter(([key])=>!["penandatangan","jabatan_penandatangan","nomor_surat","penerima","perihal","jenis_surat"].includes(key)).map(([key,value])=><div key={key}><dt className="font-medium">{key.replace(/_/g," ")}</dt><dd>{String(value??"")}</dd></div>)}</dl></details>}</td><td className="whitespace-nowrap p-3">{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Makassar" }).format(new Date(letter.created_at))}</td><td className="p-3">{statusLabels[letter.status as ServiceStatus]??letter.status}{letter.admin_note&&<p className="text-xs text-muted-foreground">{letter.admin_note}</p>}</td><td className="p-3 text-right">{letter.status==="approved"&&letter.file_path?<Button variant="outline" size="sm" disabled={busy} onClick={() => void prepareHistory(letter.id)}><Download />Siapkan unduhan</Button>:workspace.staff&&["submitted","in_review"].includes(letter.status)?<div className="flex flex-wrap justify-end gap-2"><Button size="sm" variant="outline" disabled={busy||letter.status==="in_review"} onClick={()=>void reviewManual(letter.id,"in_review")}>Proses</Button><Button size="sm" variant="outline" disabled={busy} onClick={()=>void reviewManual(letter.id,"rejected")}>Tolak</Button><Button asChild size="sm" variant="outline"><label className="cursor-pointer"><FileUp/>Unggah hasil Word<input type="file" className="sr-only" accept=".docx" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void reviewManual(letter.id,"in_review",file);e.target.value="";}}/></label></Button></div>:"Belum tersedia"}</td></tr>;
       })}</tbody></table></div>}
-    </section>
+    </section>}
   </div>;
 }

@@ -31,7 +31,7 @@ use the editor.
 
 ## Portal architecture
 
-- Reuse catalog submission views in Form Layanan and Layanan Mahasiswa. Why: both show the same forms and answers.
+- Show all admin submissions only in Layanan Mahasiswa; Form Layanan holds settings/templates. Why: one review location.
 
 - Custom submission tables group by service slug and use current fields plus historical snapshots as columns. Why: form-specific answers and retired fields remain visible.
 

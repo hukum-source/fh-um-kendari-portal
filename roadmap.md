@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Pusatkan seluruh pengajuan termasuk surat aktif kuliah di Layanan Mahasiswa; Form Layanan hanya pengaturan/template, diperiksa dengan pengajuan contoh lalu data uji dibersihkan
 - [x] Selaraskan tabel Layanan Mahasiswa dengan isian layanan bawaan dan tambahan dari Form Layanan
 - [x] Pastikan formulir aktif tampil di laman utama; aktivasi dan pengajuan diuji dengan akun uji, jawaban terbaca di kedua tabel, data contoh dibersihkan
 - [x] Perbaiki penyimpanan broadcast; draf, penerbitan langsung, notifikasi penerima, penyimpanan setelah berpindah bagian/muat ulang dan konfirmasi hapus diuji dengan akun uji

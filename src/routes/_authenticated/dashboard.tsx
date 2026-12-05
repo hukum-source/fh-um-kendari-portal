@@ -378,7 +378,7 @@ function DashboardPage() {
               <Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>Muat ulang layanan</Button>
             </section>
           ) : active === "services" && services ? (
-            isContentAdmin ? <AdminServices initialRequests={services.requests} /> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
+            isContentAdmin ? <div className="space-y-6"><AdminServices initialRequests={services.requests} />{studentLetters ? <StudentLetters initialData={studentLetters} view="submissions" /> : <p role="alert">Pengajuan surat aktif kuliah belum dapat dimuat. Muat ulang halaman.</p>}</div> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
           ) : active === "letterhead" && isContentAdmin ? (
             <LetterheadManager />
           ) : active === "partners" && isContentAdmin ? (
