@@ -31,6 +31,8 @@ use the editor.
 
 ## Portal architecture
 
+- Reuse catalog submission views in Form Layanan and Layanan Mahasiswa. Why: both show the same forms and answers.
+
 - Custom submission tables group by service slug and use current fields plus historical snapshots as columns. Why: form-specific answers and retired fields remain visible.
 
 - Broadcast notification delivery runs in an AFTER trigger; timestamps use a separate BEFORE trigger. Why: recipient notifications reference the saved announcement and must not precede its insert.

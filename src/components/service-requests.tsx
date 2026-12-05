@@ -3,6 +3,7 @@ import { SubmissionEditDialog, type EditableSubmission } from "./submission-edit
 import { useBuiltinServices } from "@/hooks/use-builtin-services";
 import { ServiceResultDownload } from "./service-result-download";
 import { CustomSubmissionHistory } from "./custom-submission-history";
+import { ServiceCatalogManager } from "./service-catalog-manager";
 import { ServiceReportControls } from "@/components/service-report-controls";
 import { useEffect, useMemo, useState } from "react";
 import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, Archive, ArchiveRestore, type LucideIcon } from "lucide-react";
@@ -390,21 +391,19 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
             {service === "all" ? <>
             <TableHead className="text-primary-foreground">Layanan</TableHead>
             <TableHead className="text-primary-foreground">Rincian permohonan</TableHead>
-            </> : service === "judul_skripsi" ? <>
-              <TableHead className="min-w-[190px] text-primary-foreground">Mahasiswa</TableHead>
-              <TableHead className="min-w-[170px] text-primary-foreground">Program & konsentrasi</TableHead>
-              <TableHead className="min-w-[360px] text-primary-foreground">Pilihan judul tugas akhir</TableHead>
-              <TableHead className="min-w-[170px] text-primary-foreground">Pembimbing</TableHead>
             </> : <>
-              <TableHead className="text-primary-foreground">{serviceConfig[service].titleLabel}</TableHead>
+              <TableHead className="min-w-44 text-primary-foreground">Mahasiswa / NIM</TableHead>
+              {service === "validasi_jurnal" && <TableHead className="text-primary-foreground">{serviceConfig[service].titleLabel}</TableHead>}
               {serviceConfig[service].fields.map((f) => <TableHead key={f.key} className="whitespace-nowrap text-primary-foreground">{f.label}</TableHead>)}
+              <TableHead className="text-primary-foreground">{serviceConfig[service].fileLabel}</TableHead>
               <TableHead className="text-primary-foreground">{serviceConfig[service].resultLabel}</TableHead>
+              <TableHead className="text-primary-foreground">Hasil layanan</TableHead>
             </>}
             <TableHead className="text-primary-foreground">Status</TableHead><TableHead className="text-primary-foreground">Tanggal bermohon</TableHead>
             <TableHead className="w-24 text-primary-foreground">Aksi</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={service === "all" ? 6 : service === "judul_skripsi" ? 7 : serviceConfig[service].fields.length + 5} className="py-10 text-center text-sm text-muted-foreground">{showArchived ? "Belum ada pengajuan yang diarsipkan." : "Belum ada pengajuan aktif yang sesuai dengan filter."}</TableCell></TableRow>
+            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={service === "all" ? 6 : serviceConfig[service].fields.length + (service === "validasi_jurnal" ? 8 : 7)} className="py-10 text-center text-sm text-muted-foreground">{showArchived ? "Belum ada pengajuan yang diarsipkan." : "Belum ada pengajuan aktif yang sesuai dengan filter."}</TableCell></TableRow>
               : pager.pageItems.map((r) => (
                 <TableRow key={r.id} className="odd:bg-background even:bg-muted/40 hover:bg-campus-gold/10">
                   <TableCell className="font-mono text-xs">{r.code}</TableCell>
@@ -416,29 +415,13 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
                         return value ? <div key={field.key}><dt className="text-xs font-semibold text-muted-foreground">{field.label}</dt><dd className="whitespace-pre-wrap break-words">{value}</dd></div> : null;
                       })}
                     </dl>
-                  </TableCell></> : service === "judul_skripsi" ? <>
-                    <TableCell className="align-top">
-                      <p className="font-semibold text-foreground">{r.details["nama_lengkap"] || r.student_name || "—"}</p>
-                      <p className="mt-1 font-mono text-xs text-muted-foreground">{r.details["nim"] || r.student_nim || "NIM tidak tersedia"}</p>
-                    </TableCell>
-                    <TableCell className="align-top text-sm">
-                      <p>{r.details["program_studi"] || "—"}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{r.details["konsentrasi"] || "Konsentrasi —"}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{r.details["jenis_tugas_akhir"] || "—"}</p>
-                    </TableCell>
-                    <TableCell className="align-top">
-                      <div className="space-y-3">
-                        {(["judul_1", "judul_2", "judul_3"] as const).map((key, index) => r.details[key] ? <div key={key}>
-                          <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Judul {index + 1}{index > 0 ? " (opsional)" : ""}</p>
-                          <p className="whitespace-normal break-words text-sm leading-relaxed">{r.details[key]}</p>
-                        </div> : null)}
-                      </div>
-                    </TableCell>
-                    <TableCell className="align-top text-sm font-medium">{r.result_value || <span className="text-muted-foreground">Belum ditetapkan</span>}</TableCell>
-                  </> : <>
-                    <TableCell className="min-w-[200px] max-w-xs whitespace-pre-wrap break-words text-sm">{r.title}</TableCell>
-                    {serviceConfig[service].fields.map((f) => <TableCell key={f.key} className="max-w-xs whitespace-pre-wrap break-words text-sm">{r.details[f.key] || "—"}</TableCell>)}
+                  </TableCell></> : <>
+                    <TableCell className="align-top"><p className="font-semibold">{r.student_name || r.details["nama_lengkap"] || "—"}</p><p className="mt-1 text-xs text-muted-foreground">{r.student_nim || r.details["nim"] || "—"}</p></TableCell>
+                    {service === "validasi_jurnal" && <TableCell className="min-w-[200px] max-w-xs whitespace-pre-wrap break-words text-sm">{r.title}</TableCell>}
+                    {serviceConfig[service].fields.map((f) => <TableCell key={f.key} className="min-w-40 max-w-xs whitespace-pre-wrap break-words text-sm">{r.details[f.key] || "—"}</TableCell>)}
+                    <TableCell>{r.file_path ? <Button size="sm" variant="outline" onClick={() => { if (r.file_path) void openFile(r.file_path); }}><Paperclip className="size-4" />Buka berkas</Button> : "—"}</TableCell>
                     <TableCell className="text-sm font-semibold text-primary">{r.result_value || "—"}</TableCell>
+                    <TableCell>{r.result_file_path && r.status === "approved" ? <ServiceResultDownload id={r.id} kind="builtin" /> : "—"}</TableCell>
                   </>}
                   <TableCell><div className="space-y-1"><StatusBadge status={r.status} />{r.archived_at && <span className="block text-xs font-semibold text-muted-foreground">Diarsipkan</span>}</div></TableCell>
                   <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatWitaDateTime(r.created_at)}</TableCell>
@@ -456,6 +439,7 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
       </div>
       <PaginationBar {...pager} onPage={pager.setPage} label="pengajuan" />
 
+      <ServiceCatalogManager submissionsOnly />
       <SubmissionEditDialog value={editing} fields={serviceConfig[editingService].fields} {...(editingService === "validasi_jurnal" ? { titleLabel:serviceConfig[editingService].titleLabel } : {})} onChange={setEditing} onSave={()=>void saveEdit()} busy={busy} error={error??""}/>
       <Dialog open={review !== null} onOpenChange={(o) => { if (!o && !busy) setReview(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">

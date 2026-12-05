@@ -1,0 +1,2 @@
+ALTER POLICY "Public can read published services" ON public.service_catalog TO anon USING (is_published = true);
+CREATE POLICY "Authenticated can read active service forms" ON public.service_catalog FOR SELECT TO authenticated USING (is_published = true);

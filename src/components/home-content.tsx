@@ -1,4 +1,4 @@
-import { builtinSlugs } from "@/lib/builtin-service-settings";
+import { activeServiceList } from "@/lib/public-service-list";
 import { CountUp } from "@/components/count-up";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -37,11 +37,7 @@ type HomeContentData = Awaited<ReturnType<typeof getPublicHomeContent>>;
 type HomeItem = HomeContentData["home"][HomeSection][number];
 type Banner = HomeContentData["banners"][number];
 
-const services: Array<{ slug: string; label: string; description: string; icon: LucideIcon }> = [
-  { slug: "cek-plagiasi", label: "Cek Plagiasi", description: "Pengecekan plagiasi Fakultas Hukum.", icon: FileCheck2 },
-  { slug: "judul-skripsi", label: "Pendaftaran Judul Tugas Akhir", description: "Pengajuan dan pendaftaran judul tugas akhir atau skripsi.", icon: BookOpenCheck },
-  { slug: "validasi-jurnal", label: "Validasi Jurnal", description: "Validasi dan verifikasi publikasi jurnal ilmiah.", icon: FileText },
-];
+const serviceIcons = { cek_plagiasi: FileCheck2, judul_skripsi: BookOpenCheck, validasi_jurnal: FileText, custom: FileText };
 
 const statisticIcons = [GraduationCap, Users, BriefcaseBusiness, Handshake];
 
@@ -236,10 +232,7 @@ function PopupBanner({ banner }: { banner: Banner }) {
 
 export function HomeContent({ content }: { content: HomeContentData }) {
   const { home } = content;
-  const visibleServices = services.flatMap(item => {
-    const setting = content.builtinServices.find(setting => builtinSlugs[setting.service] === item.slug);
-    return setting?.enabled ? [{ ...item, label:setting.label, description:setting.description }] : [];
-  });
+  const visibleServices = activeServiceList(content.builtinServices, content.customServices);
   const horizontalBanner = content.banners.find((item) => item.placement === "horizontal");
   const popupBanner = content.banners.find((item) => item.placement === "popup");
   const dean = home.dean_welcome[0];
@@ -261,7 +254,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         <div className="mx-auto max-w-portal px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
           <div id="layanan-title" className="contents"><SectionHeading title="Layanan Mahasiswa" subtitle="Ajukan permohonan layanan secara online" align="center" /></div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {visibleServices.map(({ slug, label, description, icon: Icon }) => (
+            {visibleServices.map(({ slug, label, description, icon }) => { const Icon = serviceIcons[icon]; return (
               <Link key={slug} to="/layanan/$slug" params={{ slug }} className="group">
                 <article className="service-card flex h-full min-h-40 flex-col items-center bg-card px-4 py-5 text-center">
                   <span className="portal-gradient flex size-10 items-center justify-center rounded-lg text-primary-foreground shadow-md transition-transform group-hover:-translate-y-1"><Icon aria-hidden="true" className="size-5 text-campus-gold" /></span>
@@ -269,16 +262,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p>
                 </article>
               </Link>
-            ))}
-            {content.customServices.map((service) => (
-              <Link key={service.slug} to="/layanan/$slug" params={{ slug: service.slug }} className="group">
-                <article className="service-card flex h-full min-h-40 flex-col items-center bg-card px-4 py-5 text-center">
-                  <span className="portal-gradient flex size-10 items-center justify-center rounded-lg text-primary-foreground shadow-md transition-transform group-hover:-translate-y-1"><FileText aria-hidden="true" className="size-5 text-campus-gold" /></span>
-                  <h3 className="mt-3 text-sm font-bold leading-5 text-foreground">{service.title}</h3>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">{service.description || "Layanan mahasiswa Fakultas Hukum."}</p>
-                </article>
-              </Link>
-            ))}
+            );})}
           </div>
         </div>
       </section>

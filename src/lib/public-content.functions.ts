@@ -24,7 +24,7 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
     client.from("home_content_items").select("id,section,title,subtitle,body,value,media_url,link_url,link_label,sort_order,status,published_at").eq("status", "published").lte("published_at", now).order("sort_order").limit(300),
     client.from("banners").select("id,title,image_url,link_url,placement,priority,frequency,starts_at,ends_at,status,published_at").eq("status", "published").lte("published_at", now).order("priority", { ascending: false }).limit(50),
     listPublicLecturers(),
-    catalogClient(client).from("service_catalog").select("id,slug,title,description").eq("is_published", true).order("created_at").limit(100),
+    catalogClient(client).from("service_catalog").select("id,slug,title,description,is_published").eq("is_published", true).order("created_at", { ascending: false }).limit(100),
     getBuiltinServices(),
   ]);
   type HomeRow = NonNullable<typeof homeResult.data>[number] & { lecturer_slug?: string | null };
@@ -57,7 +57,7 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
     banners,
     customServices: serviceResult.data ?? [],
     builtinServices: builtinResult.services,
-    error: slideError || newsResult.error || agendaResult.error || homeResult.error || bannerResult.error || lecturerResult.error ? "Sebagian konten beranda belum dapat dimuat." : null,
+    error: slideError || newsResult.error || agendaResult.error || homeResult.error || bannerResult.error || lecturerResult.error || serviceResult.error ? "Sebagian konten beranda belum dapat dimuat." : null,
   };
 });
 
