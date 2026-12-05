@@ -43,9 +43,12 @@ function LecturerDirectoryPage() {
     <PortalShell portal={portal}>
       <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <Button asChild variant="ghost" className="mb-8 px-0"><Link to="/"><ArrowLeft aria-hidden="true" /> Beranda</Link></Button>
-        <p className="text-xs font-bold uppercase text-primary">Sumber daya manusia</p>
+        <header className="person-directory-heading flex flex-wrap items-end justify-between gap-6">
+        <div><p className="text-xs font-bold uppercase text-primary">Sumber daya manusia</p>
         <h1 className="mt-3 text-3xl font-bold text-foreground sm:text-4xl">Direktori Dosen</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">Profil dosen aktif dan rekam jejak akademik yang telah ditinjau serta diterbitkan.</p>
+        <p className="mt-3 max-w-2xl text-muted-foreground">Profil dosen aktif dan rekam jejak akademik yang telah ditinjau serta diterbitkan.</p></div>
+        <div className="flex items-center gap-3"><UsersRound aria-hidden="true" className="size-9 text-primary" /><div><p className="text-2xl font-bold tabular-nums">{lecturers.length}</p><p className="text-xs text-muted-foreground">Profil dosen</p></div></div>
+        </header>
         {error && <div role="alert" className="mt-8 border-l-2 border-destructive bg-muted px-5 py-4 text-sm text-muted-foreground">{error}</div>}
         {lecturers.length > 0 && (
           <div className="mt-8 grid gap-4 sm:grid-cols-[minmax(0,1fr)_16rem]">

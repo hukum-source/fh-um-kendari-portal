@@ -138,10 +138,23 @@
   transition: transform 300ms ease;
 }
 
-.person-directory-card::before { opacity: 1; height: 3px; }
+.person-directory-card::before { opacity: 1; height: 4px; }
 .person-directory-card.portal-reveal { animation-name: person-card-enter; }
 @keyframes person-card-enter { from { opacity: 0; } to { opacity: 1; } }
-.person-directory-portrait { background: var(--muted); border-bottom: 1px solid var(--border); }
+.person-directory-portrait {
+  background: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.person-directory-portrait .profile-portrait { width: 176px; padding: 5px; }
+.person-directory-portrait::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 28px;
+  background: var(--card);
+  content: '';
+}
+.person-directory-portrait .profile-portrait { z-index: 1; }
+.person-directory-heading { border-bottom: 1px solid var(--border); padding-bottom: 2rem; }
 .profile-portrait {
   position: relative;
   width: 144px;
@@ -175,6 +188,7 @@
 .person-detail-header { border-top: 3px solid var(--primary); }
 @media (hover: hover) {
   .person-directory-card:hover .profile-portrait { transform: translateY(-3px); box-shadow: var(--shadow-card-hover); }
+  .person-directory-card:hover { border-color: var(--primary); }
 }
 @media (prefers-reduced-motion: reduce) {
   .profile-portrait { transition: none; }

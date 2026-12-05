@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BriefcaseBusiness } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { PersonProfileCard } from "@/components/person-profile-card";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { PortalShell } from "@/components/portal-shell";
@@ -32,9 +33,13 @@ function TendikDirectoryPage() {
   return (
     <PortalShell portal={portal}>
       <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-        <p className="text-xs font-bold uppercase text-primary">Sumber daya manusia</p>
+        <Button asChild variant="ghost" className="mb-8 px-0"><Link to="/"><ArrowLeft aria-hidden="true" /> Beranda</Link></Button>
+        <header className="person-directory-heading flex flex-wrap items-end justify-between gap-6">
+        <div><p className="text-xs font-bold uppercase text-primary">Sumber daya manusia</p>
         <h1 className="mt-3 text-3xl font-bold text-foreground sm:text-4xl">Direktori Tenaga Kependidikan</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">Profil tenaga kependidikan Fakultas Hukum Universitas Muhammadiyah Kendari.</p>
+        <p className="mt-3 max-w-2xl text-muted-foreground">Profil tenaga kependidikan Fakultas Hukum Universitas Muhammadiyah Kendari.</p></div>
+        <div className="flex items-center gap-3"><BriefcaseBusiness aria-hidden="true" className="size-9 text-primary" /><div><p className="text-2xl font-bold tabular-nums">{tendik.length}</p><p className="text-xs text-muted-foreground">Profil tendik</p></div></div>
+        </header>
         {error && <div role="alert" className="mt-8 border-l-2 border-destructive bg-muted px-5 py-4 text-sm text-muted-foreground">{error}</div>}
         {!error && tendik.length === 0 && (
           <div className="mt-8 flex items-center gap-3 border-l-2 border-primary/30 bg-muted/50 px-5 py-6 text-muted-foreground">
