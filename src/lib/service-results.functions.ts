@@ -9,6 +9,7 @@ import { serviceKeys, serviceConfig } from "./service-config";
 import { catalogClient } from "./service-catalog-database";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { canUploadServiceResult, validateResultUpload } from './service-result-upload';
 async function assertAdmin(db:SupabaseClient<Database>,userId:string) {
   const [a,s]=await Promise.all([db.rpc("has_role",{_user_id:userId,_role:"admin"}),db.rpc("has_role",{_user_id:userId,_role:"super_admin"})]);
   if(a.error||s.error||(!a.data&&!s.data))throw new Error("Akses ditolak.");
@@ -44,8 +45,45 @@ export const getServiceResultDownload=createServerFn({method:"POST"}).middleware
   if(file.error||!file.data)throw new Error("Hasil belum dapat diunduh.");
   const bytes=new Uint8Array(await file.data.arrayBuffer());let binary="";
   for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-  return {base64:btoa(binary),filename:`hasil-layanan-${data.id}.docx`};
+  const pdf = row.data.result_file_path.toLowerCase().endsWith('.pdf');
+  return {base64:btoa(binary),filename:`hasil-layanan-${data.id}.${pdf?'pdf':'docx'}`,mime:pdf?'application/pdf':'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
 });
+export const uploadServiceResult = createServerFn({ method: 'POST' }).middleware([requireAuth])
+  .inputValidator((input: FormData) => {
+    const id = z.string().uuid().parse(input.get('id'));
+    const kind = z.enum(['builtin', 'custom']).parse(input.get('kind'));
+    const file = input.get('file');
+    if (!(file instanceof File)) throw new Error('Pilih dokumen hasil.');
+    validateResultUpload(file);
+    return { id, kind, file };
+  }).handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const table = data.kind === 'builtin' ? 'service_requests' : 'service_catalog_submissions';
+    const read = data.kind === 'builtin'
+      ? context.supabase.from('service_requests').select('student_id,status,result_file_path').eq('id', data.id)
+      : catalogClient(context.supabase).from('service_catalog_submissions').select('student_id,status,result_file_path').eq('id', data.id);
+    const row = await read.maybeSingle();
+    if (row.error || !row.data || !canUploadServiceResult(row.data.status, row.data.result_file_path)) throw new Error('Pengajuan ditolak, tidak ditemukan, atau sudah memiliki hasil.');
+    const format = validateResultUpload(data.file);
+    const bytes = new Uint8Array(await data.file.arrayBuffer());
+    if (format.extension === 'pdf') {
+      if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new Error('Dokumen PDF tidak valid.');
+    } else {
+      try { extractFields(bytes.buffer as ArrayBuffer); } catch { throw new Error('Dokumen Word tidak valid.'); }
+    }
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const path = `${row.data.student_id}/${crypto.randomUUID()}.${format.extension}`;
+    const uploaded = await supabaseAdmin.storage.from(resultBucket).upload(path, bytes, { contentType: format.mime });
+    if (uploaded.error) throw new Error('Dokumen hasil belum dapat diunggah.');
+    const payload = { status: 'approved', result_file_path: path, admin_note: 'Hasil layanan diunggah oleh petugas.', updated_at: new Date().toISOString() };
+    const update = table === 'service_requests'
+      ? supabaseAdmin.from('service_requests').update({ ...payload, reviewed_by: context.userId, reviewed_at: payload.updated_at }).eq('id', data.id).eq('status', row.data.status).is('result_file_path', null).select('id')
+      : catalogClient(supabaseAdmin).from('service_catalog_submissions').update(payload).eq('id', data.id).eq('status', row.data.status).is('result_file_path', null).select('id');
+    const saved = await update.maybeSingle();
+    if (saved.error || !saved.data) { await supabaseAdmin.storage.from(resultBucket).remove([path]); throw new Error('Hasil belum dapat disimpan atau pengajuan sudah berubah.'); }
+    if (data.kind === 'builtin') await supabaseAdmin.from('service_request_events').insert({ request_id: data.id, actor_id: context.userId, status: 'approved', note: payload.admin_note });
+    return { saved: true };
+  });
 export const listMyCustomSubmissions=createServerFn({method:"GET"}).middleware([requireAuth]).handler(async({context})=>{
   const rows=await catalogClient(context.supabase).from("service_catalog_submissions").select("id,code,service_title,status,admin_note,result_file_path,created_at").eq("student_id",context.userId).order("created_at",{ascending:false}).limit(100);
   if(rows.error)throw new Error("Pengajuan tambahan belum dapat dimuat.");

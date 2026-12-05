@@ -65,4 +65,5 @@ use the editor.
 - Admin submission edits update only answers/title, leaving ownership, status, attachments, and field snapshots unchanged; custom form edits validate against the saved snapshot. Why: corrections must not alter review decisions or old form structure.
 
 - Custom service choice answers are validated per field; checkbox arrays are JSON-encoded with legacy comma-separated reads, and documents use JSON metadata in existing answers plus private storage. Why: preserve item values including commas and enforce owned uploads with bounded file sizes without exposing permanent document URLs.
-- Service result templates are private, configured per service in portal settings, mapped to validated answers, and generated server-side with profile identity; immutable Word results use owner/admin storage reads. Without a template, submissions remain pending for Admin. Why: instant delivery without granting students issuance privileges.
+- Service results use private owner/admin storage reads; templates generate from validated answers, or Admin uploads PDF/DOCX through an authorized server function. Existing results cannot be overwritten. Why: students cannot issue results.
+- Built-in submission tables use explicit service-specific column keys; actions/detail dialogs hold status and results. Why: avoid unwanted columns.

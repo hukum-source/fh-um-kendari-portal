@@ -2,11 +2,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { SubmissionEditDialog, type EditableSubmission } from "./submission-edit-dialog";
 import { useBuiltinServices } from "@/hooks/use-builtin-services";
 import { ServiceResultDownload } from "./service-result-download";
+import { ServiceResultUploadDialog, type ResultUploadTarget } from "./service-result-upload-dialog";
+import { canUploadServiceResult } from "@/lib/service-result-upload";
+import { serviceTableColumns, serviceTableValue } from "@/lib/service-table-columns";
 import { CustomSubmissionHistory } from "./custom-submission-history";
 import { ServiceCatalogManager } from "./service-catalog-manager";
 import { ServiceReportControls } from "@/components/service-report-controls";
 import { useEffect, useMemo, useState } from "react";
-import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, Archive, ArchiveRestore, type LucideIcon } from "lucide-react";
+import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, Archive, ArchiveRestore, FileUp, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,7 +42,7 @@ function StatusBadge({ status }: { status: ServiceStatus }) {
 }
 
 async function openFile(path: string) {
-  const { data, error } = await supabase.storage.from("service-files").createSignedUrl(path, 300);
+  const { data, error } = await supabase.storage.from("service-files").createSignedUrl(path, 60, { download: true });
   if (!error && data) window.open(data.signedUrl, "_blank", "noopener");
 }
 
@@ -67,7 +70,7 @@ function Details({ row }: { row: ServiceRequestRow }) {
       {row.result_value && <div><dt className="text-xs font-semibold uppercase text-muted-foreground">{config.resultLabel}</dt><dd className="font-semibold text-primary">{row.result_value}</dd></div>}
       {row.result_file_path&&row.status==="approved"&&<div><dt className="text-xs font-semibold text-muted-foreground">Hasil layanan</dt><dd className="mt-2"><ServiceResultDownload id={row.id} kind="builtin"/></dd></div>}
       {row.admin_note && <div className="rounded-xl bg-campus-gold/10 p-3"><dt className="text-xs font-semibold uppercase text-muted-foreground">Catatan petugas</dt><dd className="whitespace-pre-wrap">{row.admin_note}</dd></div>}
-      {row.file_path && <div><Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => void openFile(row.file_path!)}><Paperclip className="text-campus-gold" /> Buka berkas</Button></div>}
+      {row.file_path && <div><Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => row.file_path && void openFile(row.file_path)}><Paperclip className="text-campus-gold" /> Buka berkas</Button></div>}
     </dl>
   );
 }
@@ -297,6 +300,7 @@ function DetailDialog({ row, onClose }: { row: ServiceRequestRow | null; onClose
 
 export function AdminServices({ initialRequests }: { initialRequests: ServiceRequestRow[] }) {
   const { config: serviceConfig } = useBuiltinServices();
+  const [uploadTarget, setUploadTarget] = useState<ResultUploadTarget | null>(null);
   const [editing,setEditing]=useState<EditableSubmission|null>(null);
   const [editingService,setEditingService]=useState<ServiceKey>("judul_skripsi");
   const edit=useSavingServerFn(editServiceRequest);
@@ -384,62 +388,40 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
         {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
       </div>
       <ServiceReportControls scope="admin" service={service} status={status} query={query} />
-      <div className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
-        <Table>
-          <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">
-            <TableHead className="text-primary-foreground">Kode</TableHead>
-            {service === "all" ? <>
-            <TableHead className="text-primary-foreground">Layanan</TableHead>
-            <TableHead className="text-primary-foreground">Rincian permohonan</TableHead>
-            </> : <>
-              <TableHead className="min-w-44 text-primary-foreground">Mahasiswa / NIM</TableHead>
-              {service === "validasi_jurnal" && <TableHead className="text-primary-foreground">{serviceConfig[service].titleLabel}</TableHead>}
-              {serviceConfig[service].fields.map((f) => <TableHead key={f.key} className="whitespace-nowrap text-primary-foreground">{f.label}</TableHead>)}
-              <TableHead className="text-primary-foreground">{serviceConfig[service].fileLabel}</TableHead>
-              <TableHead className="text-primary-foreground">{serviceConfig[service].resultLabel}</TableHead>
-              <TableHead className="text-primary-foreground">Hasil layanan</TableHead>
-            </>}
-            <TableHead className="text-primary-foreground">Status</TableHead><TableHead className="text-primary-foreground">Tanggal bermohon</TableHead>
-            <TableHead className="w-24 text-primary-foreground">Aksi</TableHead>
-          </TableRow></TableHeader>
-          <TableBody>
-            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={service === "all" ? 6 : serviceConfig[service].fields.length + (service === "validasi_jurnal" ? 8 : 7)} className="py-10 text-center text-sm text-muted-foreground">{showArchived ? "Belum ada pengajuan yang diarsipkan." : "Belum ada pengajuan aktif yang sesuai dengan filter."}</TableCell></TableRow>
-              : pager.pageItems.map((r) => (
-                <TableRow key={r.id} className="odd:bg-background even:bg-muted/40 hover:bg-campus-gold/10">
-                  <TableCell className="font-mono text-xs">{r.code}</TableCell>
-{service === "all" ? <>                  <TableCell className="text-sm">{serviceConfig[r.service].label.replace("Pengajuan ", "")}</TableCell>
-                  <TableCell className="min-w-[260px] max-w-md">
-                    <dl className="space-y-2 text-sm">
-                      {serviceConfig[r.service].fields.map((field) => {
-                        const value = r.details[field.key];
-                        return value ? <div key={field.key}><dt className="text-xs font-semibold text-muted-foreground">{field.label}</dt><dd className="whitespace-pre-wrap break-words">{value}</dd></div> : null;
-                      })}
-                    </dl>
-                  </TableCell></> : <>
-                    <TableCell className="align-top"><p className="font-semibold">{r.student_name || r.details["nama_lengkap"] || "—"}</p><p className="mt-1 text-xs text-muted-foreground">{r.student_nim || r.details["nim"] || "—"}</p></TableCell>
-                    {service === "validasi_jurnal" && <TableCell className="min-w-[200px] max-w-xs whitespace-pre-wrap break-words text-sm">{r.title}</TableCell>}
-                    {serviceConfig[service].fields.map((f) => <TableCell key={f.key} className="min-w-40 max-w-xs whitespace-pre-wrap break-words text-sm">{r.details[f.key] || "—"}</TableCell>)}
-                    <TableCell>{r.file_path ? <Button size="sm" variant="outline" onClick={() => { if (r.file_path) void openFile(r.file_path); }}><Paperclip className="size-4" />Buka berkas</Button> : "—"}</TableCell>
-                    <TableCell className="text-sm font-semibold text-primary">{r.result_value || "—"}</TableCell>
-                    <TableCell>{r.result_file_path && r.status === "approved" ? <ServiceResultDownload id={r.id} kind="builtin" /> : "—"}</TableCell>
-                  </>}
-                  <TableCell><div className="space-y-1"><StatusBadge status={r.status} />{r.archived_at && <span className="block text-xs font-semibold text-muted-foreground">Diarsipkan</span>}</div></TableCell>
-                  <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{formatWitaDateTime(r.created_at)}</TableCell>
+      {(service === "all" ? serviceKeys : [service]).map(tableService => {
+        const columns = serviceTableColumns[tableService];
+        const rows = pager.pageItems.filter(r => r.service === tableService);
+        return <section key={tableService} className="space-y-3">
+          {service === "all" && <h3 className="font-semibold">{serviceConfig[tableService].label}</h3>}
+          <div className="overflow-x-auto rounded-lg border bg-card"><Table aria-label={serviceConfig[tableService].label}>
+            <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">
+              {columns.map(column => <TableHead key={column.key} className="whitespace-nowrap text-primary-foreground">{column.label}</TableHead>)}
+              <TableHead className="w-16 text-primary-foreground"><span className="sr-only">Aksi</span></TableHead>
+            </TableRow></TableHeader>
+            <TableBody>{!rows.length ? <TableRow><TableCell colSpan={columns.length + 1} className="py-10 text-center text-sm text-muted-foreground">Belum ada pengajuan yang sesuai.</TableCell></TableRow> : rows.map(r => <TableRow key={r.id} className="odd:bg-background even:bg-muted/40">
+              {columns.map(column => <TableCell key={column.key} className="min-w-36 max-w-xs whitespace-pre-wrap break-words align-top text-sm">
+                {column.key === "identity" ? <><p className="font-semibold">{r.student_name || r.details["nama_lengkap"] || "—"}</p><p className="mt-1 text-xs text-muted-foreground">{r.student_nim || r.details["nim"] || "—"}</p></>
+                : column.key === "attachment" ? r.file_path ? <Button size="sm" variant="outline" onClick={() => { if (r.file_path) void openFile(r.file_path); }}><Download className="size-4" />Unduh dokumen</Button> : "—"
+                : column.key === "url_artikel" && /^https:\/\//i.test(serviceTableValue(column.key, r)) ? <a href={serviceTableValue(column.key, r)} target="_blank" rel="noopener noreferrer" className="text-primary underline">{serviceTableValue(column.key, r)}</a>
+                : serviceTableValue(column.key, r) || "—"}
+              </TableCell>)}
                   <TableCell><ActionMenu label={r.code} items={[
+                    { label: "Unggah hasil layanan", icon: FileUp, hidden: !canUploadServiceResult(r.status, r.result_file_path ?? null), onSelect: () => setUploadTarget({ id: r.id, kind: "builtin", label: r.title }) },
+                    { label: "Lihat detail / hasil", icon: History, onSelect: () => { setError(null); setReview({ row: r, status: r.status, note: r.admin_note, result: r.result_value }); } },
                     { label: "Edit", icon: Pencil, onSelect: () => { setError(null); setEditingService(r.service); setEditing({ id:r.id, code:r.code, title:r.title, details:{...r.details} }); } },
                     { label: "Tinjau", icon: History, hidden: showArchived, onSelect: () => { setError(null); setReview({ row: r, status: reviewTransitions[r.status][0] ?? r.status, note: r.admin_note, result: r.result_value }); } },
                     { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r, kop) },
                     { label: showArchived ? "Pulihkan" : "Arsipkan", icon: showArchived ? ArchiveRestore : Archive, onSelect: () => void (async () => { try { await setArchived({ data: { id: r.id, archived: !showArchived } }); setRequests((c) => c.map((x) => x.id === r.id ? { ...x, archived_at: showArchived ? null : new Date().toISOString(), archived_by: null } : x)); setMessage(showArchived ? "Pengajuan dipulihkan." : "Pengajuan diarsipkan."); } catch (e) { setMessage(e instanceof Error ? e.message : "Status arsip gagal diubah."); } })() },
                     { label: "Hapus permanen", icon: Trash2, destructive: true, onSelect: () => void removeRow(r) },
                   ]} /></TableCell>
-                </TableRow>
-              ))}
-          </TableBody>
-        </Table>
-      </div>
+            </TableRow>)}</TableBody>
+          </Table></div>
+        </section>;
+      })}
       <PaginationBar {...pager} onPage={pager.setPage} label="pengajuan" />
 
       <ServiceCatalogManager submissionsOnly />
+      <ServiceResultUploadDialog target={uploadTarget} onClose={() => setUploadTarget(null)} onSaved={() => setMessage("Hasil layanan sudah tersedia bagi mahasiswa.")} />
       <SubmissionEditDialog value={editing} fields={serviceConfig[editingService].fields} {...(editingService === "validasi_jurnal" ? { titleLabel:serviceConfig[editingService].titleLabel } : {})} onChange={setEditing} onSave={()=>void saveEdit()} busy={busy} error={error??""}/>
       <Dialog open={review !== null} onOpenChange={(o) => { if (!o && !busy) setReview(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">

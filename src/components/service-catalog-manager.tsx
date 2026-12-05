@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Trash2, GripVertical, Save, LoaderCircle, Pencil, Eye, ExternalLink, ClipboardList, CircleCheck, CirclePause } from "lucide-react";
+import { Plus, Trash2, GripVertical, Save, LoaderCircle, Pencil, Eye, ExternalLink, ClipboardList, CircleCheck, CirclePause, FileUp } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ServiceDocumentLink } from "./service-document-link";
 import { StudentLetters } from "./student-letters";
 import { ServiceResultManager } from "./service-result-manager";
+import { ServiceResultUploadDialog, type ResultUploadTarget } from "./service-result-upload-dialog";
+import { canUploadServiceResult } from "@/lib/service-result-upload";
 import { ServiceResultDownload } from "./service-result-download";
 import { CustomServiceSubmissionTables } from "./custom-service-submission-tables";
 import type { getStudentLetterWorkspace } from "@/lib/student-letters.functions";
@@ -32,6 +34,7 @@ type Service={id?:string;slug:string;title:string;description:string;icon:"file-
 const empty=():Service=>({slug:"",title:"",description:"",icon:"file-text",is_published:false,fields:[{id:crypto.randomUUID(),label:"Pertanyaan tanpa judul",type:"short_text",required:false,options:[],helpText:""}]});
 const types:[Field["type"],string][]=[["short_text","Jawaban singkat"],["paragraph","Paragraf"],["multiple_choice","Pilihan ganda"],["checkboxes","Kotak centang"],["dropdown","Dropdown"],["date","Tanggal"],["number","Angka"],["file","Unggah dokumen (maks. 20 MB)"]];
 export function ServiceCatalogManager({ onOpenRequests, studentLetters, submissionsOnly = false }: { onOpenRequests?: () => void; studentLetters?: Awaited<ReturnType<typeof getStudentLetterWorkspace>> | null; submissionsOnly?: boolean }){
+ const [uploadTarget,setUploadTarget]=useState<ResultUploadTarget|null>(null);
  const [showResultTemplates,setShowResultTemplates]=useState(false);
  const navigate=useNavigate();
  const [builtIn,setBuiltIn]=useState<ServiceKey|null>(null),[selectedSubmission,setSelectedSubmission]=useState<Submission|null>(null);
@@ -74,6 +77,7 @@ export function ServiceCatalogManager({ onOpenRequests, studentLetters, submissi
  {submissionsOnly&&<section className="space-y-3 border-t pt-5"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">Pengajuan Formulir Mahasiswa</h3></div>
  <CustomServiceSubmissionTables services={items} submissions={submissions} actions={s=><ActionMenu label={s.code} disabled={busy} items={[
  {label:"Rincian",icon:Eye,onSelect:()=>setSelectedSubmission(s)},
+ {label:"Unggah hasil layanan",icon:FileUp,hidden:!canUploadServiceResult(s.status,s.result_file_path??null),onSelect:()=>setUploadTarget({id:s.id,kind:"custom",label:s.service_title})},
  {label:"Edit",icon:Pencil,onSelect:()=>{setError("");setEditFields(s.fields_snapshot as unknown as Field[]);setSubmissionEdit({id:s.id,code:s.code,title:s.service_title,details:Object.fromEntries(Object.entries(s.answers as Record<string,unknown>).map(([key,value])=>[key,String(value??"")]))});}},
  {label:"Hapus",icon:Trash2,destructive:true,onSelect:()=>void eraseSubmission(s)},
  ]}/>}/>
@@ -81,6 +85,7 @@ export function ServiceCatalogManager({ onOpenRequests, studentLetters, submissi
  <Dialog open={builtIn!==null} onOpenChange={open=>{if(!open)setBuiltIn(null);}}><DialogContent className="max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>{builtIn?serviceConfig[builtIn].label:''}</DialogTitle><DialogDescription>Formulir layanan bawaan</DialogDescription></DialogHeader>{builtIn&&<><Table><TableHeader><TableRow><TableHead>Isian</TableHead><TableHead>Kewajiban</TableHead></TableRow></TableHeader><TableBody>{serviceConfig[builtIn].fields.map(field=><TableRow key={field.key}><TableCell>{field.label}</TableCell><TableCell>{field.required?'Wajib':'Opsional'}</TableCell></TableRow>)}<TableRow><TableCell>{serviceConfig[builtIn].fileLabel}</TableCell><TableCell>{serviceConfig[builtIn].fileRequired?'Wajib':'Opsional'}</TableCell></TableRow></TableBody></Table><Button asChild><Link to="/layanan/$slug" params={{slug:builtinSlugs[builtIn]}}><ExternalLink className="size-4"/>Buka formulir</Link></Button></>}</DialogContent></Dialog>
  <Dialog open={selectedSubmission!==null} onOpenChange={open=>{if(!open)setSelectedSubmission(null);}}><DialogContent className="max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>{selectedSubmission?.service_title}</DialogTitle><DialogDescription>{selectedSubmission?.student_name} · {selectedSubmission?.code}</DialogDescription></DialogHeader>{selectedSubmission&&<><dl className="space-y-4">{(selectedSubmission.fields_snapshot as unknown as Field[]).map(field=><div key={field.id}><dt className="text-xs text-muted-foreground">{field.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm">{field.type==="file"?<ServiceDocumentLink value={String((selectedSubmission.answers as Record<string,unknown>)[field.id]??"")}/>:field.type==="checkboxes"?readChoices(String((selectedSubmission.answers as Record<string,unknown>)[field.id]??"")).join("; ")||"—":String((selectedSubmission.answers as Record<string,unknown>)[field.id]??"—")}</dd></div>)}</dl>{selectedSubmission.result_file_path&&selectedSubmission.status==="approved"&&<ServiceResultDownload id={selectedSubmission.id} kind="custom"/>}</>}</DialogContent></Dialog>
 
+ <ServiceResultUploadDialog target={uploadTarget} onClose={()=>setUploadTarget(null)} onSaved={()=>{setNotice("Hasil layanan sudah tersedia bagi mahasiswa.");void refresh();}}/>
  <BuiltinServiceEditor value={builtinEdit} onChange={setBuiltinEdit} onSave={()=>void persistBuiltin()} busy={busy} error={error}/>
  <SubmissionEditDialog value={submissionEdit} fields={editFields.map(f=>({key:f.id,label:f.label,type:f.type,required:f.required,options:f.options}))} onChange={setSubmissionEdit} onSave={()=>void persistSubmission()} busy={busy} error={error}/>
  {form&&<div className="space-y-5 rounded-2xl border bg-card p-4 sm:p-6"><div className="flex items-center justify-between"><h3 className="text-lg font-bold">{form.id?"Edit layanan":"Layanan baru"}</h3><Button variant="ghost" onClick={()=>setForm(null)}>Tutup</Button></div>

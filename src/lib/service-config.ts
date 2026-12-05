@@ -51,6 +51,8 @@ export const serviceConfig: Record<ServiceKey, {
     resultLabel: "Nomor validasi",
     fields: [
       { key: "nama_jurnal", label: "Nama jurnal", type: "text", required: true, max: 300 },
+      { key: "autor_correspondence", label: "Autor Correspondence", type: "text", max: 300 },
+      { key: "bulan_tahun_terbit", label: "Bulan / Tahun Terbit", type: "text", max: 120 },
       { key: "peringkat", label: "Peringkat jurnal", type: "select", required: true, options: ["SINTA 1", "SINTA 2", "SINTA 3", "SINTA 4", "SINTA 5", "SINTA 6", "Scopus", "Belum terakreditasi"] },
       { key: "issn", label: "ISSN / e-ISSN", type: "text", max: 40 },
       { key: "terbitan", label: "Volume, nomor, tahun terbit", type: "text", max: 120 },
