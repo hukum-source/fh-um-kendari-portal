@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createPublicPortalClient } from "./portal-data.server";
 import { homeSections, isBannerActive, type HomeSection } from "./home-content";
+import { listPublicLecturers } from "./lecturer-public.functions";
 
 const slugSchema = z.string().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const newsListFields = "id,title,slug,summary,cover_image_url,published_at";
@@ -15,11 +16,12 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
   };
   if (!client) return { news: [], agendas: [], home: emptyHome, banners: [], error: "Konten beranda belum dapat dimuat." };
   const now = new Date().toISOString();
-  const [newsResult, agendaResult, homeResult, bannerResult] = await Promise.all([
+  const [newsResult, agendaResult, homeResult, bannerResult, lecturerResult] = await Promise.all([
     client.from("news_posts").select(newsListFields).eq("status", "published").lte("published_at", now).order("published_at", { ascending: false }).limit(5),
     client.from("agendas").select(agendaFields).eq("status", "published").lte("published_at", now).gte("starts_at", now).order("starts_at", { ascending: true }).limit(6),
     client.from("home_content_items").select("id,section,title,subtitle,body,value,media_url,link_url,link_label,sort_order,status,published_at").eq("status", "published").lte("published_at", now).order("sort_order").limit(300),
     client.from("banners").select("id,title,image_url,link_url,placement,priority,frequency,starts_at,ends_at,status,published_at").eq("status", "published").lte("published_at", now).order("priority", { ascending: false }).limit(50),
+    listPublicLecturers(),
   ]);
   const home: Record<HomeSection, NonNullable<typeof homeResult.data>> = {
     hero: [], statistics: [], quick_access: [], dean_welcome: [], program_leaders: [], about: [], partnerships: [], video: [],
@@ -38,13 +40,17 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
     linked.push(...(result.data ?? []));
   }
   home.hero = resolveNewsSlides(home.hero, linked);
+  const normalizeName = (value: string) => value.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const lecturerByName = new Map(lecturerResult.lecturers.map((lecturer) => [normalizeName(lecturer.full_name), lecturer.slug]));
+  home.dean_welcome = home.dean_welcome.map((item) => ({ ...item, lecturer_slug: lecturerByName.get(normalizeName(item.title)) ?? null }));
+  home.program_leaders = home.program_leaders.map((item) => ({ ...item, lecturer_slug: lecturerByName.get(normalizeName(item.title)) ?? null }));
   const banners = (bannerResult.data ?? []).filter((banner) => isBannerActive(banner, new Date(now)));
   return {
     news: newsResult.data ?? [],
     agendas: agendaResult.data ?? [],
     home,
     banners,
-    error: slideError || newsResult.error || agendaResult.error || homeResult.error || bannerResult.error ? "Sebagian konten beranda belum dapat dimuat." : null,
+    error: slideError || newsResult.error || agendaResult.error || homeResult.error || bannerResult.error || lecturerResult.error ? "Sebagian konten beranda belum dapat dimuat." : null,
   };
 });
 
