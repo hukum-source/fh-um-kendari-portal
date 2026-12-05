@@ -8,8 +8,8 @@ function countryName(code: string) {
   catch { return code; }
 }
 
-function Metric({ label, value, note }: { label: string; value: number; note: string }) {
-  return <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm font-medium text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-bold tracking-tight tabular-nums">{value.toLocaleString("id-ID")}</p><p className="mt-1 text-xs text-muted-foreground">{note}</p></article>;
+function Metric({ label, value, note }: { label: string; value: number; note?: string }) {
+  return <article className="rounded-2xl border bg-card p-5 shadow-sm"><p className="text-sm font-medium text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-bold tracking-tight tabular-nums">{value.toLocaleString("id-ID")}</p>{note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}</article>;
 }
 
 export function VisitorAnalytics({ data }: { data: Analytics }) {
@@ -17,7 +17,7 @@ export function VisitorAnalytics({ data }: { data: Analytics }) {
     <section aria-labelledby="visitor-analytics-title" className="space-y-6">
       <header><h2 id="visitor-analytics-title" className="text-xl font-bold">Statistik Pengunjung</h2><p className="mt-1 text-sm text-muted-foreground">Ringkasan aktivitas pengunjung portal berdasarkan catatan aktual selama 30 hari terakhir.</p></header>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Total pengunjung" value={data.totalVisitors} note={`Angka awal ${data.startingTotal.toLocaleString("id-ID")}. Total asli yang tercatat di database ${data.measuredVisitors.toLocaleString("id-ID")}.`} />
+        <Metric label="Total pengunjung" value={data.totalVisitors} />
         <Metric label="Total kunjungan" value={data.totalViews} note="Akumulasi halaman yang dibuka" />
         <Metric label="Pengunjung hari ini" value={data.todayVisitors} note="Pengunjung unik hari ini" />
         <Metric label="Sedang online" value={data.online} note="Aktif dalam 5 menit terakhir" />

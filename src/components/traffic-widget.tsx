@@ -38,7 +38,6 @@ export function TrafficWidget() {
           <div key={label} className="min-w-0"><dt className="truncate text-[11px] opacity-75">{label}</dt><dd className="text-lg font-bold">{value === undefined ? "…" : <CountUp value={fmt(value)} />}</dd></div>
         ))}
       </dl>
-      {summary?.available && <p className="mt-2 text-[11px] opacity-75">Total mencakup angka awal {fmt(summary.startingTotal)} dan pengunjung yang tercatat setelah penyesuaian.</p>}
       <div className="mt-4 border-t border-white/10 pt-3">
         <p className="text-[11px] opacity-75">Negara pengunjung (30 hari terakhir)</p>
         {summary && summary.countries.length === 0 ? <p className="mt-1 text-xs opacity-60">Belum ada data negara.</p> : (
