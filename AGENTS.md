@@ -46,3 +46,4 @@ use the editor.
 - Translation: `translatePublicBatch` tries Google gtx, then falls back to the AI Gateway (openai/gpt-6-astra, JSON schema); the page translator covers public and dashboard text. Why: gtx is often blocked, and the owner wants the whole site translated.
 - Backup/restore: Super Admin only, via `exportBackup`/`restoreBackup` (src/lib/backup.functions.ts). Tables come from `BACKUP_TABLES` (src/lib/backup.ts) in parent-first order, and restore upserts by primary key. Storage files and auth accounts are excluded. Why: a full data restore without touching login accounts.
 - Sign-in is email/username/NIM/NIDN with a password only; Google and Lovable providers are disabled. Why: owner request.
+- Partners: public `/mitra` lists `partners` with status active via `listPublicPartners`; staff manage them in the dashboard section "Mitra Kerja Sama" (RLS staff policies). Why: owner wants a partner table with logo, type and SK link.
