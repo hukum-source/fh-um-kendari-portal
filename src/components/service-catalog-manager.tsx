@@ -33,7 +33,7 @@ type Field={id:string;label:string;type:"short_text"|"paragraph"|"multiple_choic
 type Service={id?:string;slug:string;title:string;description:string;icon:"file-text"|"book-open"|"clipboard-list";fields:Field[];is_published:boolean};
 const empty=():Service=>({slug:"",title:"",description:"",icon:"file-text",is_published:false,fields:[{id:crypto.randomUUID(),label:"Pertanyaan tanpa judul",type:"short_text",required:false,options:[],helpText:""}]});
 const types:[Field["type"],string][]=[["short_text","Jawaban singkat"],["paragraph","Paragraf"],["multiple_choice","Pilihan ganda"],["checkboxes","Kotak centang"],["dropdown","Dropdown"],["date","Tanggal"],["number","Angka"],["file","Unggah dokumen (maks. 20 MB)"]];
-export function ServiceCatalogManager({ onOpenRequests, studentLetters, submissionsOnly = false }: { onOpenRequests?: () => void; studentLetters?: Awaited<ReturnType<typeof getStudentLetterWorkspace>> | null; submissionsOnly?: boolean }){
+export function ServiceCatalogManager({ onOpenRequests, studentLetters, submissionsOnly = false, selectedSlug }: { onOpenRequests?: () => void; studentLetters?: Awaited<ReturnType<typeof getStudentLetterWorkspace>> | null; submissionsOnly?: boolean; selectedSlug?: string }){
  const [uploadTarget,setUploadTarget]=useState<ResultUploadTarget|null>(null);
  const [showResultTemplates,setShowResultTemplates]=useState(false);
  const navigate=useNavigate();
@@ -74,8 +74,8 @@ export function ServiceCatalogManager({ onOpenRequests, studentLetters, submissi
  </TableBody></Table></div>
  <section className="space-y-4 border-t pt-5"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">Template Hasil Layanan</h3><Button variant="outline" onClick={()=>setShowResultTemplates(!showResultTemplates)}><Pencil className="size-4"/>{showResultTemplates?"Tutup pengaturan":"Kelola template hasil"}</Button></div>{showResultTemplates&&<><ServiceResultManager/>{studentLetters?<StudentLetters initialData={studentLetters} view="settings"/>:<p role="alert" className="text-sm text-destructive">Pengaturan surat aktif kuliah belum dapat dimuat. Muat ulang halaman.</p>}</>}</section>
  {onOpenRequests&&<Button variant="outline" onClick={onOpenRequests}><ClipboardList className="size-4"/>Layanan Mahasiswa</Button>}</>}
- {submissionsOnly&&<section className="space-y-3 border-t pt-5"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">Pengajuan Formulir Mahasiswa</h3></div>
- <CustomServiceSubmissionTables services={items} submissions={submissions} actions={s=><ActionMenu label={s.code} disabled={busy} items={[
+ {submissionsOnly&&<section className="space-y-3">
+ <CustomServiceSubmissionTables services={selectedSlug?items.filter(s=>s.slug===selectedSlug):items} submissions={selectedSlug?submissions.filter(s=>s.service_slug===selectedSlug):submissions} actions={s=><ActionMenu label={s.code} disabled={busy} items={[
  {label:"Rincian",icon:Eye,onSelect:()=>setSelectedSubmission(s)},
  {label:"Unggah hasil layanan",icon:FileUp,hidden:!canUploadServiceResult(s.status,s.result_file_path??null),onSelect:()=>setUploadTarget({id:s.id,kind:"custom",label:s.service_title})},
  {label:"Edit",icon:Pencil,onSelect:()=>{setError("");setEditFields(s.fields_snapshot as unknown as Field[]);setSubmissionEdit({id:s.id,code:s.code,title:s.service_title,details:Object.fromEntries(Object.entries(s.answers as Record<string,unknown>).map(([key,value])=>[key,String(value??"")]))});}},

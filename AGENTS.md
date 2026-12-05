@@ -31,7 +31,7 @@ use the editor.
 
 ## Portal architecture
 
-- Show all admin submissions only in Layanan Mahasiswa; Form Layanan holds settings/templates. Why: one review location.
+- All admin submissions use per-service tabs in Layanan Mahasiswa; Form Layanan holds settings/templates. Why: one review location.
 
 - Custom submission tables group by service slug and use current fields plus historical snapshots as columns. Why: form-specific answers and retired fields remain visible.
 

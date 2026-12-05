@@ -54,7 +54,8 @@ import { getLecturerWorkspace } from "@/lib/lecturer.functions";
 import { getCmsWorkspace } from "@/lib/cms.functions";
 import { listPortalAccounts } from "@/lib/accounts.functions";
 import { listAllServiceRequests, listMyServiceRequests } from "@/lib/services.functions";
-import { AdminServices, StudentServices } from "@/components/service-requests";
+import { StudentServices } from "@/components/service-requests";
+import { AdminServiceTabs } from "@/components/admin-service-tabs";
 import { roleCanManageAccounts, roleCanManageContent } from "@/lib/access-rules";
 import { supabase } from "@/integrations/supabase/client";
 import fhUmkendariLogo from "@/assets/fh-umkendari-logo.png.asset.json";
@@ -378,7 +379,7 @@ function DashboardPage() {
               <Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>Muat ulang layanan</Button>
             </section>
           ) : active === "services" && services ? (
-            isContentAdmin ? <div className="space-y-6"><AdminServices initialRequests={services.requests} />{studentLetters ? <StudentLetters initialData={studentLetters} view="submissions" /> : <p role="alert">Pengajuan surat aktif kuliah belum dapat dimuat. Muat ulang halaman.</p>}</div> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
+            isContentAdmin ? <AdminServiceTabs requests={services.requests} letters={studentLetters} /> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
           ) : active === "letterhead" && isContentAdmin ? (
             <LetterheadManager />
           ) : active === "partners" && isContentAdmin ? (

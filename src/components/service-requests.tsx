@@ -6,7 +6,6 @@ import { ServiceResultUploadDialog, type ResultUploadTarget } from "./service-re
 import { canUploadServiceResult } from "@/lib/service-result-upload";
 import { serviceTableColumns, serviceTableValue } from "@/lib/service-table-columns";
 import { CustomSubmissionHistory } from "./custom-submission-history";
-import { ServiceCatalogManager } from "./service-catalog-manager";
 import { ServiceReportControls } from "@/components/service-report-controls";
 import { useEffect, useMemo, useState } from "react";
 import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, Archive, ArchiveRestore, FileUp, type LucideIcon } from "lucide-react";
@@ -298,7 +297,7 @@ function DetailDialog({ row, onClose }: { row: ServiceRequestRow | null; onClose
 
 /* ---------------- Admin ---------------- */
 
-export function AdminServices({ initialRequests }: { initialRequests: ServiceRequestRow[] }) {
+export function AdminServices({ initialRequests, selectedService }: { initialRequests: ServiceRequestRow[]; selectedService: ServiceKey }) {
   const { config: serviceConfig } = useBuiltinServices();
   const [uploadTarget, setUploadTarget] = useState<ResultUploadTarget | null>(null);
   const [editing,setEditing]=useState<EditableSubmission|null>(null);
@@ -306,7 +305,7 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
   const edit=useSavingServerFn(editServiceRequest);
   const [requests, setRequests] = useState(initialRequests);
   useEffect(() => { setRequests(initialRequests); }, [initialRequests]);
-  const [service, setService] = useState<ServiceKey | "all">("all");
+  const service = selectedService;
   const [status, setStatus] = useState<ServiceStatus | "all">("all");
   const [query, setQuery] = useState("");
   const [review, setReview] = useState<{ row: ServiceRequestRow; status: ServiceStatus; note: string; result: string } | null>(null);
@@ -321,14 +320,14 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return requests.filter((r) => Boolean(r.archived_at) === showArchived && (service === "all" || r.service === service) && (status === "all" || r.status === status)
+    return requests.filter((r) => Boolean(r.archived_at) === showArchived && r.service === service && (status === "all" || r.status === status)
       && (!q || [r.code, r.title, r.student_name ?? "", r.student_nim ?? ""].some((v) => v.toLowerCase().includes(q))));
   }, [requests, service, status, query, showArchived]);
   const pager = usePagination(filtered, 10);
-  const activeRequests = requests.filter((r) => !r.archived_at);
-  const archivedRequests = requests.filter((r) => Boolean(r.archived_at));
+  const activeRequests = requests.filter((r) => r.service === service && !r.archived_at);
+  const archivedRequests = requests.filter((r) => r.service === service && Boolean(r.archived_at));
   const visibleScopeRequests = showArchived ? archivedRequests : activeRequests;
-  const counts = (s: ServiceStatus) => visibleScopeRequests.filter((r) => (service === "all" || r.service === service) && r.status === s).length;
+  const counts = (s: ServiceStatus) => visibleScopeRequests.filter((r) => r.status === s).length;
 
   async function submitReview() {
     if (!review) return;
@@ -358,21 +357,10 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
   }
 
   return (
-    <section aria-labelledby="adm-svc" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h2 id="adm-svc" className="text-lg font-bold text-foreground">Layanan Mahasiswa</h2><p className="text-sm text-muted-foreground">Kelola, tinjau, dan pantau seluruh pengajuan mahasiswa. Data aktif dan arsip ditampilkan terpisah.</p></div>
-      </div>
+    <section className="space-y-4">
       <div className="flex gap-2 rounded-xl border bg-muted/50 p-1.5">
         <button type="button" onClick={() => { setShowArchived(false); pager.setPage(1); }} className={`rounded-lg px-4 py-2 text-sm font-semibold ${!showArchived ? "portal-gradient text-primary-foreground" : "text-muted-foreground"}`}>Aktif</button>
         <button type="button" onClick={() => { setShowArchived(true); pager.setPage(1); }} className={`rounded-lg px-4 py-2 text-sm font-semibold ${showArchived ? "portal-gradient text-primary-foreground" : "text-muted-foreground"}`}>Arsip ({archivedRequests.length})</button>
-      </div>
-      <div className="flex gap-2 overflow-x-auto rounded-2xl border bg-muted/50 p-1.5">
-        {(["all", ...serviceKeys] as const).map((k) => (
-          <button key={k} type="button" onClick={() => { setService(k); pager.setPage(1); }}
-            className={`shrink-0 rounded-xl px-4 py-2 text-sm font-medium ${service === k ? "portal-gradient text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-card"}`}>
-            {k === "all" ? "Semua layanan" : serviceConfig[k].label.replace("Pengajuan ", "")}
-          </button>
-        ))}
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {(["submitted", "in_review", "revision", "approved", "rejected"] as const).map((s) => (
@@ -388,11 +376,10 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
         {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
       </div>
       <ServiceReportControls scope="admin" service={service} status={status} query={query} />
-      {(service === "all" ? serviceKeys : [service]).map(tableService => {
+      {[service].map(tableService => {
         const columns = serviceTableColumns[tableService];
         const rows = pager.pageItems.filter(r => r.service === tableService);
         return <section key={tableService} className="space-y-3">
-          {service === "all" && <h3 className="font-semibold">{serviceConfig[tableService].label}</h3>}
           <div className="overflow-x-auto rounded-lg border bg-card"><Table aria-label={serviceConfig[tableService].label}>
             <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">
               {columns.map(column => <TableHead key={column.key} className="whitespace-nowrap text-primary-foreground">{column.label}</TableHead>)}
@@ -420,7 +407,6 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
       })}
       <PaginationBar {...pager} onPage={pager.setPage} label="pengajuan" />
 
-      <ServiceCatalogManager submissionsOnly />
       <ServiceResultUploadDialog target={uploadTarget} onClose={() => setUploadTarget(null)} onSaved={() => setMessage("Hasil layanan sudah tersedia bagi mahasiswa.")} />
       <SubmissionEditDialog value={editing} fields={serviceConfig[editingService].fields} {...(editingService === "validasi_jurnal" ? { titleLabel:serviceConfig[editingService].titleLabel } : {})} onChange={setEditing} onSave={()=>void saveEdit()} busy={busy} error={error??""}/>
       <Dialog open={review !== null} onOpenChange={(o) => { if (!o && !busy) setReview(null); }}>

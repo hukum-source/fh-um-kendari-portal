@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Satukan layanan bawaan, surat aktif kuliah, dan setiap formulir tambahan dalam satu deretan tab Layanan Mahasiswa
+- [x] Periksa pergantian tab dengan pengajuan contoh yang tersimpan dan tampilan ponsel; data contoh dibersihkan
 - [x] Batasi kolom Pendaftaran Judul, Cek Plagiasi dan Validasi Jurnal sesuai permintaan tanpa kolom data tambahan
 - [x] Unggah hasil layanan bawaan/tambahan dan pastikan mahasiswa dapat mengunduhnya; pertahankan unggah hasil surat aktif kuliah
 - [x] Uji kolom, unggah hasil dan unduh PDF tiga layanan bawaan serta satu tambahan sebagai mahasiswa; data dan berkas uji dibersihkan
