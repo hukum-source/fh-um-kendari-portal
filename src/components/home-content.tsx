@@ -104,13 +104,13 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
   return (
     <section aria-roledescription="carousel" aria-label="Sorotan fakultas" className="relative min-h-[30rem] overflow-hidden bg-campus-dark text-campus-dark-foreground sm:min-h-[32rem]">
       {current.media_url && <img key={current.id} src={current.media_url} alt="" className="hero-image absolute inset-0 size-full object-cover" />}
-      <div className="absolute inset-0 bg-gradient-to-t from-campus-dark/85 via-campus-dark/25 to-campus-dark/5" />
-      <div className="absolute inset-0 bg-gradient-to-r from-campus-dark/20 via-transparent to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-r from-campus-dark via-campus-dark/80 to-campus-dark/20" />
+      <div className="absolute inset-0 bg-gradient-to-t from-campus-dark/60 via-transparent to-transparent" />
       <div className="relative mx-auto flex min-h-[30rem] max-w-portal flex-col justify-center px-4 pb-32 pt-12 sm:min-h-[32rem] sm:px-6 sm:pb-32 lg:px-8">
-        <div className="max-w-xl rounded-xl border border-campus-dark-foreground/15 bg-campus-dark/60 p-4 shadow-xl backdrop-blur-sm sm:p-5 portal-reveal" key={`content-${current.id}`}>
-          <div className="mb-5 h-1 w-16 bg-campus-gold" />
+        <div className="max-w-3xl portal-reveal" key={`content-${current.id}`}>
+          <div className="mb-6 h-1 w-16 bg-campus-gold" />
           {current.subtitle && <p className="text-xs font-bold uppercase tracking-[0.18em] text-campus-gold">{current.subtitle}</p>}
-          <h1 className={`mt-3 break-words font-extrabold leading-tight ${current.title.length > 75 ? "text-xl sm:text-2xl lg:text-3xl" : "text-2xl sm:text-3xl lg:text-4xl"}` }>{current.title}</h1>
+          <h1 className={`mt-3 max-w-2xl break-words font-extrabold leading-tight ${current.title.length > 75 ? "text-xl sm:text-2xl lg:text-3xl" : "text-2xl sm:text-3xl lg:text-4xl"}`}>{current.title}</h1>
           {current.body && <p className="mt-3 line-clamp-3 max-w-xl whitespace-pre-wrap text-xs leading-6 text-campus-dark-foreground/90 sm:text-sm sm:leading-6">{current.body}</p>}
           {current.link_url && <Button asChild className="mt-7 rounded-lg bg-campus-gold text-campus-dark hover:bg-campus-gold/85"><ContentLink item={current}>{current.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}
         </div>
