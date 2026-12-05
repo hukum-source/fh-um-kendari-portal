@@ -13,8 +13,9 @@ import { PaginationBar, usePagination } from './paged-list';
 import { useSavingServerFn } from '@/hooks/use-saving-server-fn';
 import { saveTendik, deleteTendik } from '@/lib/tendik.functions';
 import { uploadContentImage } from '@/lib/content-media';
-import type { TendikDraft, TendikProfile } from '@/lib/tendik-schema';
-const blank = (): TendikDraft => ({ slug: '', full_name: '', position: '', unit: '', education: '', bio: '', photo_url: null, is_published: false });
+import { readTendikRecords, type TendikDraft, type TendikProfile } from '@/lib/tendik-schema';
+import { TendikRecordTabs } from './tendik-record-tabs';
+const blank = (): TendikDraft => ({ slug: '', full_name: '', position: '', unit: '', education: '', bio: '', photo_url: null, is_published: false, career_records: [] });
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120);
 export function TendikManager({ profiles }: { profiles: TendikProfile[] }) {
   const save = useSavingServerFn(saveTendik), remove = useSavingServerFn(deleteTendik);
@@ -48,12 +49,13 @@ export function TendikManager({ profiles }: { profiles: TendikProfile[] }) {
           {draft.photo_url && <Button type="button" variant="ghost" size="sm" disabled={uploading} onClick={() => patch({ photo_url: null })}><Trash2 />Hapus foto</Button>}
         </div>
       </div>
+      <TendikRecordTabs records={draft.career_records} onChange={career_records => patch({ career_records })} disabled={busy || uploading} />
       <div className="flex items-center gap-2"><Checkbox id="tendik-published" checked={draft.is_published} onCheckedChange={v => patch({ is_published: v === true })} /><Label htmlFor="tendik-published">Tampilkan di direktori publik</Label></div>
       <div className="flex gap-3"><Button type="submit" disabled={busy || uploading}><Save />{busy ? 'Menyimpan…' : 'Simpan profil'}</Button><Button type="button" variant="outline" disabled={busy || uploading} onClick={() => setDraft(null)}>Batal</Button></div>
     </form> : <>
       <div className="relative max-w-md"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input aria-label="Cari tendik" placeholder="Cari nama, jabatan, unit kerja" className="pl-9" value={search} onChange={e => { setSearch(e.target.value); pager.setPage(1); }} /></div>
       <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Nama</TableHead><TableHead>Jabatan / Unit</TableHead><TableHead>Status</TableHead><TableHead>Aksi</TableHead></TableRow></TableHeader><TableBody>
-        {pager.pageItems.map(p => <TableRow key={p.id}><TableCell className="font-semibold">{p.full_name}</TableCell><TableCell><p>{p.position || '—'}</p><p className="text-xs text-muted-foreground">{p.unit || '—'}</p></TableCell><TableCell>{p.is_published ? 'Terbit' : 'Draf'}</TableCell><TableCell><DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={busy}>Aksi</Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => { setDraft({ id: p.id, slug: p.slug, full_name: p.full_name, position: p.position, unit: p.unit, education: p.education, bio: p.bio, photo_url: p.photo_url, is_published: p.is_published }); setError(''); }}><Pencil />Edit</DropdownMenuItem>{p.is_published && <DropdownMenuItem asChild><Link to="/tendik/$slug" params={{ slug: p.slug }}><ExternalLink />Lihat profil</Link></DropdownMenuItem>}<DropdownMenuItem onSelect={() => void erase(p)} className="text-destructive"><Trash2 />Hapus profil</DropdownMenuItem></DropdownMenuContent></DropdownMenu></TableCell></TableRow>)}
+        {pager.pageItems.map(p => <TableRow key={p.id}><TableCell className="font-semibold">{p.full_name}</TableCell><TableCell><p>{p.position || '—'}</p><p className="text-xs text-muted-foreground">{p.unit || '—'}</p></TableCell><TableCell>{p.is_published ? 'Terbit' : 'Draf'}</TableCell><TableCell><DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={busy}>Aksi</Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => { setDraft({ id: p.id, slug: p.slug, full_name: p.full_name, position: p.position, unit: p.unit, education: p.education, bio: p.bio, photo_url: p.photo_url, is_published: p.is_published, career_records: readTendikRecords(p.career_records) }); setError(''); }}><Pencil />Edit</DropdownMenuItem>{p.is_published && <DropdownMenuItem asChild><Link to="/tendik/$slug" params={{ slug: p.slug }}><ExternalLink />Lihat profil</Link></DropdownMenuItem>}<DropdownMenuItem onSelect={() => void erase(p)} className="text-destructive"><Trash2 />Hapus profil</DropdownMenuItem></DropdownMenuContent></DropdownMenu></TableCell></TableRow>)}
         {!pager.total && <TableRow><TableCell colSpan={4} className="py-10 text-center text-muted-foreground">Belum ada data tendik yang sesuai.</TableCell></TableRow>}
       </TableBody></Table></div><PaginationBar {...pager} onPage={pager.setPage} label="tendik" />
     </>}

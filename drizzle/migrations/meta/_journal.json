@@ -246,6 +246,13 @@
       "when": 1796495000010,
       "tag": "0034_tendik_profile_lookup_index",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796495000011,
+      "tag": "0035_tendik_career_records",
+      "breakpoints": true
     }
   ]
 }

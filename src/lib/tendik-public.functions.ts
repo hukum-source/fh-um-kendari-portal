@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { createPublicPortalClient } from './portal-data.server';
-const fields = 'id,slug,full_name,position,unit,education,bio,photo_url';
+const fields = 'id,slug,full_name,position,unit,education,bio,photo_url,career_records';
 export const listPublicTendik = createServerFn({ method: 'GET' }).handler(async () => {
   const client = createPublicPortalClient();
   if (!client) return { tendik: [], error: 'Direktori tenaga kependidikan belum dapat dimuat.' };

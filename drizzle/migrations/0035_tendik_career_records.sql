@@ -1,0 +1,1 @@
+ALTER TABLE public.tendik_profiles ADD COLUMN career_records jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(career_records) = 'array');

@@ -1236,6 +1236,7 @@ export type Database = {
       tendik_profiles: {
         Row: {
           bio: string
+          career_records: NonNullable<Json>
           created_at: string
           education: string
           full_name: string
@@ -1251,6 +1252,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           bio?: string
+          career_records?: NonNullable<Json>
           created_at?: string
           education?: string
           full_name: string
@@ -1265,6 +1267,7 @@ export type Database = {
         }
         Update: {
           bio?: string
+          career_records?: NonNullable<Json>
           created_at?: string
           education?: string
           full_name?: string

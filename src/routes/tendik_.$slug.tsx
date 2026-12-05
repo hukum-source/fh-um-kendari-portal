@@ -3,6 +3,8 @@ import { ArrowLeft, UserRound, BriefcaseBusiness, Building2, GraduationCap, File
 import { PortalShell } from '@/components/portal-shell';
 import { getPublicPortal } from '@/lib/portal.functions';
 import { getPublicTendik } from '@/lib/tendik-public.functions';
+import { readTendikRecords } from '@/lib/tendik-schema';
+import { TendikRecordTabs } from '@/components/tendik-record-tabs';
 export const Route = createFileRoute('/tendik_/$slug')({
   loader: async ({ params }) => {
     const [portal, person] = await Promise.all([getPublicPortal(), getPublicTendik({ data: { slug: params.slug } })]);
@@ -29,5 +31,6 @@ function TendikDetail() {
         <section className="mt-8 border-t pt-6"><h2 className="flex items-center gap-2 text-lg font-bold"><FileText className="size-5 text-primary" />Biodata</h2><p className="mt-4 whitespace-pre-wrap break-words leading-7 text-muted-foreground">{person.bio || 'Biodata belum tersedia.'}</p></section>
       </div>
     </div>
+    <div className="mt-8"><TendikRecordTabs records={readTendikRecords(person.career_records)} /></div>
   </main></PortalShell>;
 }

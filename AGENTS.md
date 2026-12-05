@@ -51,3 +51,4 @@ use the editor.
 - Pending service-catalog migration types live in a separate typed client adapter, not generated integration files; this keeps the app compilable without modifying the live schema.
 
 - Public tendik profiles are independent CMS records in `tendik_profiles`, managed by Admin/Super Admin with RLS; login accounts and roles remain separate so profile management cannot grant account access.
+- Tendik career records are validated structured JSON on each profile; they inherit publication and staff access rules and save atomically with the profile.
