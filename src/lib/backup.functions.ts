@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { BACKUP_TABLES, type BackupFile } from "./backup";
 
 async function assertSuperAdmin(supabase: { rpc: (fn: "has_role", args: { _user_id: string; _role: "super_admin" }) => PromiseLike<{ data: boolean | null; error: unknown }> }, userId: string) {
@@ -10,7 +10,7 @@ async function assertSuperAdmin(supabase: { rpc: (fn: "has_role", args: { _user_
 
 /** Exports every portal table as JSON. Storage files and login accounts are not included. */
 export const exportBackup = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -38,7 +38,7 @@ const backupSchema = z.object({
 
 /** Restores a backup by inserting or overwriting rows with the same id. Rows not in the backup stay. */
 export const restoreBackup = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => backupSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);

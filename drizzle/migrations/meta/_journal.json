@@ -204,6 +204,20 @@
       "when": 1796495000004,
       "tag": "0028_partners_sk_document",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796495000005,
+      "tag": "0029_lecturer_owner_requires_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796495000006,
+      "tag": "0030_letters_issue_admin_only",
+      "breakpoints": true
     }
   ]
 }

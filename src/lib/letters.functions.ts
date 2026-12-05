@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 import type { Database } from "@/integrations/supabase/types";
 
 async function assertCorrespondenceStaff(supabase: any, userId: string) {
@@ -14,7 +14,7 @@ async function assertCorrespondenceStaff(supabase: any, userId: string) {
 }
 
 export const listLetters = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     const db = context.supabase as any;
     await assertCorrespondenceStaff(db, context.userId);
@@ -52,7 +52,7 @@ const templateSchema = z.object({
 });
 
 export const listLetterTemplates = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     await assertCorrespondenceStaff(context.supabase, context.userId);
     const { data, error } = await context.supabase.from("letter_templates").select("id,name,file_path,fields,created_at").order("name");
@@ -61,7 +61,7 @@ export const listLetterTemplates = createServerFn({ method: "GET" })
   });
 
 export const saveLetterTemplate = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => templateSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertCorrespondenceStaff(context.supabase, context.userId);
@@ -74,7 +74,7 @@ export const saveLetterTemplate = createServerFn({ method: "POST" })
   });
 
 export const deleteLetterTemplate = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertCorrespondenceStaff(context.supabase, context.userId);
@@ -86,12 +86,24 @@ export const deleteLetterTemplate = createServerFn({ method: "POST" })
   });
 
 export const saveLetter = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => letterSchema.parse(input))
   .handler(async ({ data, context }) => {
     const db = context.supabase as any;
     await assertCorrespondenceStaff(db, context.userId);
     const { id, ...fields } = data;
+    if (fields.status === "issued" || fields.status === "revoked") {
+      const [admin, superAdmin] = await Promise.all([
+        db.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+        db.rpc("has_role", { _user_id: context.userId, _role: "super_admin" }),
+      ]);
+      if (!admin.data && !superAdmin.data) throw new Error("Hanya Admin atau Super Admin yang dapat menerbitkan atau membatalkan surat.");
+      const { data: me } = await db.from("profiles").select("display_name,nim,nidn").eq("user_id", context.userId).maybeSingle();
+      const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
+      const ids = [me?.nim, me?.nidn].map(norm).filter(Boolean);
+      if ((me?.display_name && norm(fields.recipient_name) === norm(me.display_name)) || (norm(fields.recipient_identifier) && ids.includes(norm(fields.recipient_identifier))))
+        throw new Error("Anda tidak dapat menerbitkan surat untuk diri sendiri.");
+    }
     let current: { status?: string; issued_at?: string | null; received_at?: string | null } | null = null;
     if (id) {
       const result = await db.from("letters").select("status,issued_at,received_at").eq("id", id).maybeSingle();
@@ -127,7 +139,7 @@ export const saveLetter = createServerFn({ method: "POST" })
   });
 
 export const deleteLetter = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const db = context.supabase as any;

@@ -24,7 +24,9 @@ export const signInWithIdentifier = createServerFn({ method: "POST" })
 
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const identifierHash = await hashIdentifier(normalized);
+      // Throttle per identifier *and* caller IP, so a stranger cannot lock someone else out.
+      const { getRequestIP } = await import("@tanstack/react-start/server");
+      const identifierHash = await hashIdentifier(`${normalized}|${getRequestIP({ xForwardedFor: true }) ?? ""}`);
       const { data: allowed, error: rateLimitError } = await supabaseAdmin.rpc("allow_login_attempt", {
         _identifier_hash: identifierHash,
       });

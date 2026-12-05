@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePortalRole, roleCanManageContent } from "./access-rules";
 import { isLecturerCategory } from "./lecturer";
 
@@ -29,7 +29,7 @@ const slugSchema = z.string().trim().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-
 const detailsSchema = z.record(z.string(), z.string().max(2000)).refine((value) => Object.keys(value).length <= 20);
 
 export const getLecturerWorkspace = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     const [rolesResult, programsResult] = await Promise.all([
       context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
@@ -96,7 +96,7 @@ const profileInput = z.object({
 });
 
 export const saveLecturerProfile = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => profileInput.parse(input))
   .handler(async ({ data, context }) => {
     const reviewer = await isReviewer(context.supabase);
@@ -149,7 +149,7 @@ export const saveLecturerProfile = createServerFn({ method: "POST" })
   });
 
 export const reviewLecturerProfile = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid(), action: z.enum(["publish", "revise"]), note: z.string().trim().max(2000) }).parse(input))
   .handler(async ({ data, context }) => {
     await assertReviewer(context.supabase);
@@ -168,7 +168,7 @@ export const reviewLecturerProfile = createServerFn({ method: "POST" })
   });
 
 export const deleteLecturerProfile = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertReviewer(context.supabase);
@@ -190,7 +190,7 @@ const entryInput = z.object({
 });
 
 export const saveAcademicEntry = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => entryInput.parse(input))
   .handler(async ({ data, context }) => {
     const reviewer = await isReviewer(context.supabase);
@@ -224,7 +224,7 @@ export const saveAcademicEntry = createServerFn({ method: "POST" })
   });
 
 export const reviewAcademicEntry = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid(), action: z.enum(["publish", "revise"]), note: z.string().trim().max(2000) }).parse(input))
   .handler(async ({ data, context }) => {
     await assertReviewer(context.supabase);
@@ -243,7 +243,7 @@ export const reviewAcademicEntry = createServerFn({ method: "POST" })
   });
 
 export const deleteAcademicEntry = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const result = await context.supabase.from("lecturer_academic_entries").delete().eq("id", data.id).select("id").maybeSingle();

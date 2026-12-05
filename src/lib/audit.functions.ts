@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 
 export const listAuditLogs = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ page: z.number().int().min(1).max(100000), entity: z.string().max(60), action: z.enum(["all", "insert", "update", "delete"]) }).parse(input))
   .handler(async ({ data, context }) => {
     const size = 20;

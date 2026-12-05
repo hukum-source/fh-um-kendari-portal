@@ -47,3 +47,4 @@ use the editor.
 - Backup/restore: Super Admin only, via `exportBackup`/`restoreBackup` (src/lib/backup.functions.ts). Tables come from `BACKUP_TABLES` (src/lib/backup.ts) in parent-first order, and restore upserts by primary key. Storage files and auth accounts are excluded. Why: a full data restore without touching login accounts.
 - Sign-in is email/username/NIM/NIDN with a password only; Google and Lovable providers are disabled. Why: owner request.
 - Partners: public `/mitra` lists `partners` with status active via `listPublicPartners`; staff manage them in the dashboard section "Mitra Kerja Sama" (RLS staff policies). Why: owner wants a partner table with logo, type and SK link.
+- Server functions use `requireAuth` (src/lib/auth-mfa-middleware.ts), which wraps requireSupabaseAuth and rejects aal1 sessions for accounts with 2FA. Why: the TOTP gate was client-only.

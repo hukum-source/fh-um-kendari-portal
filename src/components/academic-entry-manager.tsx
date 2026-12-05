@@ -85,7 +85,7 @@ export function AcademicEntryManager({
   }
 
   async function openEvidence(path: string) {
-    const { data, error } = await supabase.storage.from("lecturer-evidence").createSignedUrl(path, 300);
+    const { data, error } = await supabase.storage.from("lecturer-evidence").createSignedUrl(path, 60);
     if (error || !data?.signedUrl) {
       setMessage("Berkas bukti belum dapat dibuka.");
       return;

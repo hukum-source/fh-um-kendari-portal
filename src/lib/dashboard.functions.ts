@@ -1,13 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePortalRole, type PortalRole } from "./access-rules";
 
 export type { PortalRole } from "./access-rules";
 
 export const getDashboardState = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     const [profileResult, rolesResult] = await Promise.all([
       context.supabase
@@ -35,7 +35,7 @@ export const getDashboardState = createServerFn({ method: "GET" })
   });
 
 export const updateMyProfile = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) =>
     z
       .object({
@@ -65,7 +65,7 @@ export const updateMyProfile = createServerFn({ method: "POST" })
   });
 
 export const getPortalOverviewStats = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     const [adminRole, superAdminRole] = await Promise.all([
       context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),

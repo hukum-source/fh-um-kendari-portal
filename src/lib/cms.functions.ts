@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { cleanBody } from "./rich-text.server";
 import type { Database, Json } from "@/integrations/supabase/types";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 import type { PortalIdentity } from "./portal.functions";
 
 async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: string) {
@@ -26,7 +26,7 @@ function safeHttpsUrl(value: string | null) {
 }
 
 export const getCmsWorkspace = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     await assertContentAdmin(context.supabase, context.userId);
     const [pagesResult, navigationResult, identityResult, newsResult, agendaResult, homeResult, bannerResult] = await Promise.all([
@@ -65,7 +65,7 @@ const pageInputSchema = z.object({
 });
 
 export const saveCmsPage = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => pageInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
@@ -105,7 +105,7 @@ export const saveCmsPage = createServerFn({ method: "POST" })
   });
 
 export const deleteCmsPage = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
@@ -132,7 +132,7 @@ const navigationInputSchema = z.object({
 });
 
 export const saveNavigationItem = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => navigationInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
@@ -188,7 +188,7 @@ export const saveNavigationItem = createServerFn({ method: "POST" })
   });
 
 export const deleteNavigationItem = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
@@ -211,7 +211,7 @@ export const deleteNavigationItem = createServerFn({ method: "POST" })
   });
 
 export const reorderNavigationItem = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid(), direction: z.enum(["up", "down"]) }).parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
@@ -272,7 +272,7 @@ const identityInputSchema = z.object({
 });
 
 export const updatePortalIdentity = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => identityInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);

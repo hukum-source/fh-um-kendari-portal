@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { homeSections, isBannerActive } from "./home-content";
 import { resolvePublicationTime } from "./portal-dates";
 
@@ -45,7 +45,7 @@ const homeInputSchema = z.object({
 });
 
 export const saveHomeContentItem = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => homeInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
@@ -68,7 +68,7 @@ export const saveHomeContentItem = createServerFn({ method: "POST" })
       section: data.section,
       title: data.title,
       subtitle: data.subtitle,
-      body: data.body,
+      body: data.section === "dean_welcome" ? (await import("./rich-text.server")).cleanBody(data.body) : data.body,
       value: data.value,
       media_url: data.media_url || null,
       link_url: data.link_url || null,
@@ -88,7 +88,7 @@ export const saveHomeContentItem = createServerFn({ method: "POST" })
   });
 
 export const deleteHomeContentItem = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
@@ -116,7 +116,7 @@ const bannerInputSchema = z.object({
 });
 
 export const saveBanner = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => bannerInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
@@ -161,7 +161,7 @@ export const saveBanner = createServerFn({ method: "POST" })
   });
 
 export const deleteBanner = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);

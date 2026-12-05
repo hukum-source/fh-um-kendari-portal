@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { normalizeLink } from "@/lib/link-normalize";
 import { isPlagiarismAttempt, reviewTransitions, serviceConfig, serviceKeys, serviceStatuses, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
 
@@ -37,7 +37,7 @@ async function withEvents(supabase: SupabaseClient<Database>, rows: Array<Record
 }
 
 export const listMyServiceRequests = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     let result = await context.supabase.from("service_requests").select(requestColumns)
       .eq("student_id", context.userId).order("created_at", { ascending: false }).limit(500);
@@ -51,7 +51,7 @@ export const listMyServiceRequests = createServerFn({ method: "GET" })
   });
 
 export const listAllServiceRequests = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     if (!(await isServiceAdmin(context.supabase, context.userId))) throw new Error("Akses ditolak.");
     let result = await context.supabase.from("service_requests").select(requestColumns)
@@ -82,7 +82,7 @@ const submitSchema = z.object({
 });
 
 export const submitServiceRequest = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => submitSchema.parse(input))
   .handler(async ({ data, context }) => {
     if (!(await hasRole(context.supabase, context.userId, "student"))) throw new Error("Layanan ini khusus akun mahasiswa.");
@@ -126,7 +126,7 @@ export const submitServiceRequest = createServerFn({ method: "POST" })
   });
 
 export const reviewServiceRequest = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({
     id: z.string().uuid(),
     status: z.enum(serviceStatuses),
@@ -150,7 +150,7 @@ export const reviewServiceRequest = createServerFn({ method: "POST" })
   });
 
 export const setServiceRequestArchived = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid(), archived: z.boolean() }).parse(input))
   .handler(async ({ data, context }) => {
     if (!(await isServiceAdmin(context.supabase, context.userId))) throw new Error("Akses ditolak.");
@@ -162,14 +162,14 @@ export const setServiceRequestArchived = createServerFn({ method: "POST" })
   });
 
 export const deleteServiceRequest = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     if (!(await isServiceAdmin(context.supabase, context.userId))) throw new Error("Akses ditolak.");
-    const { data: row } = await context.supabase.from("service_requests").select("file_path").eq("id", data.id).maybeSingle();
+    const { data: row } = await context.supabase.from("service_requests").select("file_path,student_id").eq("id", data.id).maybeSingle();
     const { error } = await context.supabase.from("service_requests").delete().eq("id", data.id);
     if (error) throw new Error("Pengajuan belum dapat dihapus.");
-    if (row?.file_path) {
+    if (row?.file_path && row.file_path.startsWith(`${row.student_id}/`) && !row.file_path.includes("..")) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       await supabaseAdmin.storage.from("service-files").remove([row.file_path]);
     }
@@ -179,7 +179,7 @@ export const deleteServiceRequest = createServerFn({ method: "POST" })
 
 /** Read a fresh report in bounded pages, independent of dashboard pagination. */
 export const serviceReportPage = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator(
     (input: {
       scope: "mine" | "admin";

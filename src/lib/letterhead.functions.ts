@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { emptyLetterhead, type Letterhead } from "./letterhead";
 
@@ -11,7 +11,7 @@ const schema = z.object({
 });
 
 export const getLetterhead = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async () => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data } = await supabaseAdmin.from("portal_settings").select("value").eq("key", "letterhead").maybeSingle();
@@ -20,7 +20,7 @@ export const getLetterhead = createServerFn({ method: "GET" })
   });
 
 export const saveLetterhead = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => schema.parse(input))
   .handler(async ({ data, context }) => {
     const [a, s] = await Promise.all([

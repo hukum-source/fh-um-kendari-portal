@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { normalizeLink } from "./link-normalize";
 
 const cols = "id,name,cooperation_type,logo_url,website_url,sk_document_url,status,start_date,end_date";
@@ -14,7 +14,7 @@ export const listPublicPartners = createServerFn({ method: "GET" }).handler(asyn
 });
 
 export const listPartners = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase.from("partners").select(cols).order("name").limit(1000);
     if (error) throw new Error("Daftar mitra belum dapat dimuat.");
@@ -24,7 +24,7 @@ export const listPartners = createServerFn({ method: "GET" })
 const link = z.string().trim().max(1000).transform((v) => (v ? normalizeLink(v) ?? "" : ""));
 
 export const savePartner = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) =>
     z.object({
       id: z.string().uuid().nullable(),
@@ -48,7 +48,7 @@ export const savePartner = createServerFn({ method: "POST" })
   });
 
 export const deletePartner = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("partners").delete().eq("id", data.id);

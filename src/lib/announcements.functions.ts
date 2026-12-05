@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 
 async function assertAnnouncementStaff(supabase: any, userId: string) {
   const checks = await Promise.all(
@@ -13,7 +13,7 @@ async function assertAnnouncementStaff(supabase: any, userId: string) {
 }
 
 export const listAnnouncements = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     const db = context.supabase as any;
     await assertAnnouncementStaff(db, context.userId);
@@ -31,7 +31,7 @@ const announcementSchema = z.object({
 });
 
 export const saveAnnouncement = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => announcementSchema.parse(input))
   .handler(async ({ data, context }) => {
     const db = context.supabase as any;
@@ -46,7 +46,7 @@ export const saveAnnouncement = createServerFn({ method: "POST" })
   });
 
 export const deleteAnnouncement = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     const db = context.supabase as any;
@@ -57,7 +57,7 @@ export const deleteAnnouncement = createServerFn({ method: "POST" })
   });
 
 export const getMyNotifications = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     const db = context.supabase as any;
     const { data, error } = await db.from("notifications").select("id,title,body,href,read_at,created_at,notification_type").eq("recipient_id", context.userId).order("created_at", { ascending: false }).limit(30);
@@ -66,7 +66,7 @@ export const getMyNotifications = createServerFn({ method: "GET" })
   });
 
 export const markNotificationRead = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid().optional(), all: z.boolean().optional() }).refine((value) => Boolean(value.id) !== Boolean(value.all), "Pilih satu notifikasi atau tandai semua.").parse(input))
   .handler(async ({ data, context }) => {
     const db = context.supabase as any;

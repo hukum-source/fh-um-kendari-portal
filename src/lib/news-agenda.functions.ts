@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { cleanBody } from "./rich-text.server";
 import type { Database } from "@/integrations/supabase/types";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePublicationTime } from "./portal-dates";
 
 async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: string) {
@@ -43,7 +43,7 @@ const newsInputSchema = z.object({
 });
 
 export const saveNewsPost = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => newsInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
@@ -81,7 +81,7 @@ export const saveNewsPost = createServerFn({ method: "POST" })
   });
 
 export const deleteNewsPost = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
@@ -107,7 +107,7 @@ const agendaInputSchema = z.object({
 });
 
 export const saveAgenda = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => agendaInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
@@ -145,7 +145,7 @@ export const saveAgenda = createServerFn({ method: "POST" })
   });
 
 export const deleteAgenda = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);

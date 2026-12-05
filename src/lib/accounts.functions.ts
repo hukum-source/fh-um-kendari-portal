@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/lib/auth-mfa-middleware";
 
 async function assertSuperAdmin(supabase: SupabaseClient<Database>, userId: string) {
   const { data, error } = await supabase.rpc("has_role", {
@@ -14,7 +14,7 @@ async function assertSuperAdmin(supabase: SupabaseClient<Database>, userId: stri
 }
 
 export const listPortalAccounts = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -64,7 +64,7 @@ export const listPortalAccounts = createServerFn({ method: "GET" })
   });
 
 export const setPortalAccountRole = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) =>
     z
       .object({
@@ -116,7 +116,7 @@ async function assertNotLastSuperAdmin(userId: string) {
 const optionalId = z.string().trim().max(30).transform((v) => (v === "" ? null : v)).nullable();
 
 export const updatePortalAccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) =>
     z.object({
       userId: z.string().uuid(),
@@ -143,7 +143,7 @@ export const updatePortalAccount = createServerFn({ method: "POST" })
   });
 
 export const resetPortalAccountPassword = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) =>
     z.discriminatedUnion("mode", [
       z.object({ mode: z.literal("set"), userId: z.string().uuid(), password: z.string().min(8, "Kata sandi minimal 8 karakter.").max(72) }),
@@ -166,7 +166,7 @@ export const resetPortalAccountPassword = createServerFn({ method: "POST" })
   });
 
 export const deletePortalAccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ userId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
@@ -182,7 +182,7 @@ export const deletePortalAccount = createServerFn({ method: "POST" })
 
 /** Lets any signed-in user delete their own account and profile. The last Super Admin cannot. */
 export const deleteMyAccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input) => z.object({ confirm: z.literal("HAPUS") }).parse(input))
   .handler(async ({ context }) => {
     await assertNotLastSuperAdmin(context.userId);
