@@ -49,12 +49,28 @@ export const submitCustomServiceRequest = createServerFn({ method: "POST" })
       details[field.id] = value;
     }
     const title = service.title + " - " + new Date().toLocaleDateString("id-ID");
-    const { data: created, error: insertError } = await context.supabase.from("service_requests")
-      .insert({ service: service.slug, student_id: context.userId, title, details })
+    const { data: created, error: insertError } = await context.supabase.from("service_catalog_submissions")
+      .insert({ service_id: service.id, service_slug: service.slug, service_title: service.title, student_id: context.userId, answers: details, fields_snapshot: fields })
       .select("id,code").single();
     if (insertError || !created) throw new Error("Pengajuan belum dapat dikirim.");
-    await context.supabase.from("service_request_events").insert({
-      request_id: created.id, actor_id: context.userId, status: "submitted", note: "Pengajuan layanan kustom dibuat.",
-    });
     return { id: created.id, code: created.code };
+  });
+
+export const listCustomServiceSubmissions = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    const [admin, superAdmin] = await Promise.all([
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "super_admin" }),
+    ]);
+    if (admin.error || superAdmin.error || (!admin.data && !superAdmin.data)) throw new Error("Akses ditolak.");
+    const { data, error } = await context.supabase.from("service_catalog_submissions")
+      .select("id,code,service_title,service_slug,student_id,answers,fields_snapshot,status,admin_note,created_at")
+      .order("created_at", { ascending: false }).limit(500);
+    if (error) throw new Error("Daftar pengajuan formulir kustom belum dapat dimuat. Periksa migrasi database 0032.");
+    const ids = [...new Set((data ?? []).map((row) => row.student_id))];
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const profiles = ids.length ? (await supabaseAdmin.from("profiles").select("user_id,display_name,nim").in("user_id", ids)).data ?? [] : [];
+    const byId = new Map(profiles.map((p) => [p.user_id, p]));
+    return { submissions: (data ?? []).map((row) => ({ ...row, student_name: byId.get(row.student_id)?.display_name ?? "Mahasiswa", student_nim: byId.get(row.student_id)?.nim ?? "" })) };
   });
