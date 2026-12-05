@@ -1,3 +1,4 @@
+import { CountUp } from "@/components/count-up";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -143,7 +144,7 @@ function Statistics({ items }: { items: HomeItem[] }) {
           return (
             <article key={item.id} className="statistic-card bg-card px-3 py-6 text-center sm:px-5 sm:py-7">
               <span className="relative mx-auto flex size-14 items-center justify-center rounded-2xl portal-gradient text-white shadow-lg shadow-primary/30 ring-4 ring-campus-gold/30 sm:size-16"><Icon aria-hidden="true" className="size-6 sm:size-7" strokeWidth={2.2} /><span aria-hidden="true" className="absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-card bg-campus-gold" /></span>
-              <p className="mt-4 text-2xl font-extrabold text-foreground sm:text-3xl">{item.value}</p>
+              <p className="mt-4 text-2xl font-extrabold text-foreground sm:text-3xl"><CountUp value={item.value} /></p>
               <h2 className="mt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground sm:text-xs">{item.title}</h2>
               {item.subtitle && <p className="mt-2 text-[10px] leading-4 text-muted-foreground sm:text-xs">{item.subtitle}</p>}
             </article>

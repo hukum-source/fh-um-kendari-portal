@@ -1,0 +1,77 @@
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Handshake, LoaderCircle, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ImageUploadField } from "@/components/image-upload-field";
+import { confirmAction } from "@/components/confirm-dialog";
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
+import { deletePartner, listPartners, savePartner } from "@/lib/partners.functions";
+
+type Partner = Awaited<ReturnType<typeof listPartners>>["partners"][number];
+type Form = { id: string | null; name: string; cooperation_type: string; logo_url: string; website_url: string; sk_document_url: string; status: "active" | "inactive" | "expired" };
+const empty: Form = { id: null, name: "", cooperation_type: "", logo_url: "", website_url: "", sk_document_url: "", status: "active" };
+const statusLabel = { active: "Aktif (tampil)", inactive: "Tidak aktif", expired: "Berakhir" } as const;
+
+export function PartnersManager() {
+  const load = useServerFn(listPartners);
+  const save = useSavingServerFn(savePartner);
+  const remove = useSavingServerFn(deletePartner);
+  const [rows, setRows] = useState<Partner[] | null>(null);
+  const [form, setForm] = useState<Form | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const refresh = () => load().then((r) => setRows(r.partners)).catch(() => { setRows([]); setMessage("Daftar mitra belum dapat dimuat."); });
+  useEffect(() => { void refresh(); }, []);
+
+  async function submit() {
+    if (!form) return;
+    setBusy(true); setMessage("");
+    try { await save({ data: form }); setForm(null); setMessage("Mitra tersimpan."); await refresh(); }
+    catch (e) { setMessage(e instanceof Error ? e.message : "Mitra belum dapat disimpan."); }
+    finally { setBusy(false); }
+  }
+  async function del(p: Partner) {
+    if (!(await confirmAction(`Hapus mitra "${p.name}"?`))) return;
+    try { await remove({ data: { id: p.id } }); await refresh(); } catch (e) { setMessage(e instanceof Error ? e.message : "Mitra belum dapat dihapus."); }
+  }
+
+  return (
+    <section className="min-w-0 space-y-5 rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-soft-red text-primary"><Handshake className="size-5" /></span>
+          <div className="min-w-0"><h2 className="text-xl font-bold">Mitra Kerja Sama</h2><p className="text-sm text-muted-foreground">Mitra berstatus Aktif tampil di laman publik <a href="/mitra" target="_blank" rel="noreferrer" className="text-primary underline">/mitra</a>.</p></div></div>
+        {!form && <Button className="portal-gradient" onClick={() => setForm(empty)}><Plus /> Tambah mitra</Button>}
+      </div>
+      {form && (
+        <form className="grid gap-3 rounded-xl border bg-muted/30 p-4 md:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          <div className="md:col-span-2"><ImageUploadField id="partner-logo" label="Logo mitra" folder="home" value={form.logo_url} onChange={(url) => setForm({ ...form, logo_url: url })} /></div>
+          <div className="grid gap-1.5"><Label htmlFor="p-name">Nama instansi *</Label><Input id="p-name" required value={form.name} maxLength={200} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <div className="grid gap-1.5"><Label htmlFor="p-type">Jenis kerja sama</Label><Input id="p-type" value={form.cooperation_type} maxLength={200} placeholder="Contoh: MoU Penelitian & Magang" onChange={(e) => setForm({ ...form, cooperation_type: e.target.value })} /></div>
+          <div className="grid gap-1.5"><Label htmlFor="p-sk">Link dokumen SK</Label><Input id="p-sk" value={form.sk_document_url} placeholder="https://drive.google.com/…" onChange={(e) => setForm({ ...form, sk_document_url: e.target.value })} /></div>
+          <div className="grid gap-1.5"><Label htmlFor="p-web">Situs web mitra</Label><Input id="p-web" value={form.website_url} placeholder="https://…" onChange={(e) => setForm({ ...form, website_url: e.target.value })} /></div>
+          <div className="grid gap-1.5"><Label htmlFor="p-status">Status</Label>
+            <select id="p-status" className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as Form["status"] })}>
+              {Object.entries(statusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select></div>
+          <div className="flex flex-wrap items-end gap-2"><Button type="submit" disabled={busy} className="portal-gradient">{busy ? <LoaderCircle className="animate-spin" /> : <Save />} Simpan</Button><Button type="button" variant="ghost" onClick={() => setForm(null)}><X /> Batal</Button></div>
+        </form>
+      )}
+      {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+      {!rows ? <p className="text-sm text-muted-foreground">Memuat mitra…</p> : rows.length === 0 ? <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada mitra.</p> : (
+        <div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[640px] text-sm">
+          <thead className="bg-primary text-primary-foreground"><tr><th className="px-3 py-2 text-left">Logo</th><th className="px-3 py-2 text-left">Nama instansi</th><th className="px-3 py-2 text-left">Jenis kerja sama</th><th className="px-3 py-2 text-left">SK</th><th className="px-3 py-2 text-left">Status</th><th className="px-3 py-2 text-right">Aksi</th></tr></thead>
+          <tbody>{rows.map((p) => (
+            <tr key={p.id} className="border-t">
+              <td className="px-3 py-2">{p.logo_url ? <img src={p.logo_url} alt="" className="size-10 rounded border object-contain" /> : "—"}</td>
+              <td className="px-3 py-2 font-medium">{p.name}</td>
+              <td className="px-3 py-2">{p.cooperation_type || "—"}</td>
+              <td className="px-3 py-2">{p.sk_document_url ? <a href={p.sk_document_url} target="_blank" rel="noreferrer" className="text-primary underline">Buka</a> : "—"}</td>
+              <td className="px-3 py-2">{statusLabel[p.status as Form["status"]] ?? p.status}</td>
+              <td className="px-3 py-2 text-right"><Button size="sm" variant="ghost" onClick={() => setForm({ id: p.id, name: p.name, cooperation_type: p.cooperation_type ?? "", logo_url: p.logo_url ?? "", website_url: p.website_url ?? "", sk_document_url: p.sk_document_url ?? "", status: (p.status as Form["status"]) })}><Pencil /> Ubah</Button><Button size="sm" variant="ghost" className="text-destructive" onClick={() => void del(p)}><Trash2 /> Hapus</Button></td>
+            </tr>))}</tbody></table></div>
+      )}
+    </section>
+  );
+}

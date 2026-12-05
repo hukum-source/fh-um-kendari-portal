@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { UserRound as UserRoundIcon, DatabaseBackup } from "lucide-react";
+import { UserRound as UserRoundIcon, DatabaseBackup, Handshake } from "lucide-react";
 import { AuditLog } from "@/components/audit-log";
 import { BackupManager } from "@/components/backup-manager";
+import { PartnersManager } from "@/components/partners-manager";
 import { LetterheadManager } from "@/components/letterhead-manager";
 import {
   History,
@@ -135,7 +136,7 @@ function DashboardPage() {
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead" | "backup";
+  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead" | "backup" | "partners";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon; group: string }> = isContentAdmin
     ? [
         { key: "overview", label: "Beranda", icon: LayoutTemplate, group: "Utama" },
@@ -145,6 +146,7 @@ function DashboardPage() {
         { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone, group: "Komunikasi" },
         { key: "letters", label: "Persuratan Internal", icon: Mail, group: "Komunikasi" },
         { key: "letterhead", label: "Kop Surat & Ekspor", icon: FileText, group: "Komunikasi" },
+        { key: "partners", label: "Mitra Kerja Sama", icon: Handshake, group: "Konten Portal" },
         { key: "home", label: "Pengelolaan Portal", icon: Globe, group: "Konten Portal" },
         { key: "pages", label: "Laman", icon: FileText, group: "Konten Portal" },
         { key: "news", label: "Berita", icon: Newspaper, group: "Konten Portal" },
@@ -360,6 +362,8 @@ function DashboardPage() {
             isContentAdmin ? <AdminServices initialRequests={services.requests} /> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
           ) : active === "letterhead" && isContentAdmin ? (
             <LetterheadManager />
+          ) : active === "partners" && isContentAdmin ? (
+            <PartnersManager />
           ) : active === "backup" && isSuperAdmin ? (
             <BackupManager />
           ) : active === "audit" && isSuperAdmin ? (

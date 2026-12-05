@@ -15,6 +15,7 @@ import { Route as AgendaRouteImport } from './routes/agenda'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BeritaRouteImport } from './routes/berita'
 import { Route as DosenRouteImport } from './routes/dosen'
+import { Route as MitraRouteImport } from './routes/mitra'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TendikRouteImport } from './routes/tendik'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
@@ -55,6 +56,11 @@ const BeritaRoute = BeritaRouteImport.update({
 const DosenRoute = DosenRouteImport.update({
   id: '/dosen',
   path: '/dosen',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MitraRoute = MitraRouteImport.update({
+  id: '/mitra',
+  path: '/mitra',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -126,6 +132,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/berita': typeof BeritaRoute
   '/dosen': typeof DosenRoute
+  '/mitra': typeof MitraRoute
   '/reset-password': typeof ResetPasswordRoute
   '/tendik': typeof TendikRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -145,6 +152,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/berita': typeof BeritaRoute
   '/dosen': typeof DosenRoute
+  '/mitra': typeof MitraRoute
   '/reset-password': typeof ResetPasswordRoute
   '/tendik': typeof TendikRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
@@ -166,6 +174,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/berita': typeof BeritaRoute
   '/dosen': typeof DosenRoute
+  '/mitra': typeof MitraRoute
   '/reset-password': typeof ResetPasswordRoute
   '/tendik': typeof TendikRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
@@ -187,6 +196,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/berita'
     | '/dosen'
+    | '/mitra'
     | '/reset-password'
     | '/tendik'
     | '/dashboard'
@@ -206,6 +216,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/berita'
     | '/dosen'
+    | '/mitra'
     | '/reset-password'
     | '/tendik'
     | '/dashboard'
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/berita'
     | '/dosen'
+    | '/mitra'
     | '/reset-password'
     | '/tendik'
     | '/_authenticated/dashboard'
@@ -247,6 +259,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   BeritaRoute: typeof BeritaRoute
   DosenRoute: typeof DosenRoute
+  MitraRoute: typeof MitraRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TendikRoute: typeof TendikRoute
   AgendaSlugRoute: typeof AgendaSlugRoute
@@ -300,6 +313,13 @@ declare module '@tanstack/react-router' {
       path: '/dosen'
       fullPath: '/dosen'
       preLoaderRoute: typeof DosenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mitra': {
+      id: '/mitra'
+      path: '/mitra'
+      fullPath: '/mitra'
+      preLoaderRoute: typeof MitraRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -412,6 +432,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   BeritaRoute: BeritaRoute,
   DosenRoute: DosenRoute,
+  MitraRoute: MitraRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TendikRoute: TendikRoute,
   AgendaSlugRoute: AgendaSlugRoute,

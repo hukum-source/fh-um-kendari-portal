@@ -197,6 +197,13 @@
       "when": 1796495000003,
       "tag": "0027_letter_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796495000004,
+      "tag": "0028_partners_sk_document",
+      "breakpoints": true
     }
   ]
 }

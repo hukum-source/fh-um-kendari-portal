@@ -881,6 +881,7 @@ export type Database = {
           logo_url: string
           name: string
           notes: string
+          sk_document_url: string
           start_date: string | null
           status: string
           updated_at: string
@@ -903,6 +904,7 @@ export type Database = {
           logo_url?: string
           name: string
           notes?: string
+          sk_document_url?: string
           start_date?: string | null
           status?: string
           updated_at?: string
@@ -924,6 +926,7 @@ export type Database = {
           logo_url?: string
           name?: string
           notes?: string
+          sk_document_url?: string
           start_date?: string | null
           status?: string
           updated_at?: string

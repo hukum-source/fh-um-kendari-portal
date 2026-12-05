@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+const TRAFFIC_BASELINE = { total: 10000, indonesia: 9200 };
 
 export const recordPageView = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ path: z.string().min(1).max(300).startsWith("/") }).parse(input))

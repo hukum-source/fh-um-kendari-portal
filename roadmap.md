@@ -7,3 +7,6 @@
 - [x] Upload template surat; formulir surat mengikuti isian template
 - [x] Foto profil tersimpan (bucket)
 - [x] Dosen bisa login dengan NIDN
+- [ ] Animasi masuk berurutan pada laman publik
+- [ ] Angka statistik bergerak dari 0
+- [ ] Laman mitra dengan tabel (logo, instansi, jenis kerja sama, link SK)

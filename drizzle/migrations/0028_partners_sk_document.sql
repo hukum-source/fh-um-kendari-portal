@@ -1,0 +1,1 @@
+ALTER TABLE public.partners ADD COLUMN IF NOT EXISTS sk_document_url text NOT NULL DEFAULT '';
