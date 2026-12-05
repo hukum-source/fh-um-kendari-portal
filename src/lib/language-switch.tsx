@@ -63,7 +63,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
           title={
             code === "ID"
               ? "Bahasa Indonesia"
-              : "English · Public text translated via Google"
+              : "English · Translate the whole site"
           }
           aria-pressed={english === (code === "EN")}
           className="min-h-7 min-w-8 rounded-full px-1.5 aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2"

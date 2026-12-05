@@ -90,7 +90,7 @@ function PublicPage() {
               <article className="overflow-hidden rounded-2xl border bg-card shadow-sm">
                 {imageUrl && (
                   <div className="relative overflow-hidden bg-muted">
-                    <img src={imageUrl} alt={isDeanPage && !page ? dean?.title || title : title} className={isDeanPage ? "mx-auto max-h-[34rem] w-full object-cover object-top sm:max-w-xl" : "aspect-[16/7] w-full object-cover"} />
+                    <img src={imageUrl} alt={isDeanPage && !page ? dean?.title || title : title} className={isDeanPage ? "mx-auto h-auto max-h-[40rem] w-auto max-w-full object-contain sm:max-w-xl" : "mx-auto h-auto max-h-[48rem] w-auto max-w-full object-contain"} />
                     {page?.cover_image_url && <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-campus-dark/35 to-transparent" />}
                   </div>
                 )}

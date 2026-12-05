@@ -178,19 +178,8 @@ export function translatePage(
       put(known);
       return;
     }
-    // Only send visible public portal copy. Private routes use local labels.
-    const element = n instanceof Element ? n : n.parentElement;
-    const publicText =
-      element?.closest("[data-public-portal]") ||
-      (element?.tagName === "TITLE" &&
-        document.querySelector("[data-public-portal]"));
-    if (
-      !engine ||
-      !publicText ||
-      element?.closest("form,[data-private],[role=textbox],input,select") ||
-      /https?:\/\/|\S+@\S+\.\S+/.test(raw)
-    )
-      return;
+    // Translate all visible portal text, public pages and dashboard alike.
+    if (!engine || /https?:\/\/|\S+@\S+\.\S+/.test(raw)) return;
     let p = cache.get(raw);
     if (!p) {
       p = engine(raw);

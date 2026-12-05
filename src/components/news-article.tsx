@@ -34,7 +34,7 @@ export function NewsArticle({ news, eyebrow = "Berita Fakultas", emptyBody }: { 
       </div>
       {news.cover_image_url && (
         <figure className="mt-8">
-          <img src={news.cover_image_url} alt={news.cover_caption || ""} className="max-h-[32rem] w-full rounded-xl object-cover" />
+          <img src={news.cover_image_url} alt={news.cover_caption || ""} className="mx-auto h-auto max-h-[48rem] w-auto max-w-full rounded-xl object-contain" />
           {news.cover_caption && <figcaption className="mt-2 text-sm italic text-muted-foreground">{news.cover_caption}</figcaption>}
         </figure>
       )}

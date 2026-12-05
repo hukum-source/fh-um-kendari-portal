@@ -26,7 +26,7 @@ export function ImageUploadField({ id, label, value, folder, onChange, required 
       <input ref={input} id={id} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
       {value ? (
         <div className="space-y-2">
-          <img src={value} alt="" className="aspect-video w-full max-w-md rounded-xl border object-cover" />
+          <img src={value} alt="" className="aspect-video w-full max-w-md rounded-xl border bg-muted/40 object-contain" />
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => input.current?.click()}>
               {busy ? <LoaderCircle className="animate-spin" /> : <RefreshCw className="text-campus-gold" />} Ganti gambar

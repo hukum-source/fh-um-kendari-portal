@@ -15,12 +15,16 @@ export const pageMarginCss = "margin:4cm 3cm 3cm 4cm";
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
 export const letterheadCss =
-  ".kop{display:flex;align-items:center;gap:14px;border-bottom:3px double #222;padding-bottom:8px;margin-bottom:14px}.kop img{width:72px;height:72px;object-fit:contain}.kop div{flex:1;text-align:center;line-height:1.3}.kop .l1{font-size:13pt;font-weight:700;text-transform:uppercase}.kop .l2{font-size:15pt;font-weight:700;text-transform:uppercase;color:#8b0000}.kop .l3{font-size:11pt;font-weight:600}.kop .ad{font-size:9pt}";
+  ".kop{color:#000;border-bottom:3px double #000;padding-bottom:6px;margin-bottom:14px}.kop *{color:#000}.kop .row{display:flex;align-items:center;gap:12px}.kop .logo{flex:0 0 76px}.kop .logo img{width:76px;height:76px;object-fit:contain;display:block}.kop .names{flex:1;text-align:center;line-height:1.3}.kop .addr{flex:0 0 32%;text-align:right;font-size:9pt;line-height:1.35}.kop .l1{font-size:13pt;font-weight:700;text-transform:uppercase}.kop .l2{font-size:15pt;font-weight:700;text-transform:uppercase}.kop .l3{font-size:11pt;font-weight:600}.kop .contact{text-align:center;font-size:9pt;margin-top:4px}";
 
+/** Kop layout: logo left, institution names centre, address right; phone/website centred below. All text black. */
 export function letterheadHtml(k: Letterhead | null, origin = "") {
   const h = k ?? emptyLetterhead;
   const hasText = h.line1 || h.line2 || h.line3 || h.address || h.contact;
-  if (!hasText) return "<div class=\"kop\"><div><span class=\"l2\">Fakultas Hukum Universitas Muhammadiyah Kendari</span></div></div>";
-  const logo = h.logo_url ? `<img src="${esc(h.logo_url.startsWith("/") ? origin + h.logo_url : h.logo_url)}" alt="">` : "";
-  return `<div class="kop">${logo}<div>${h.line1 ? `<span class="l1">${esc(h.line1)}</span><br>` : ""}${h.line2 ? `<span class="l2">${esc(h.line2)}</span><br>` : ""}${h.line3 ? `<span class="l3">${esc(h.line3)}</span><br>` : ""}${h.address ? `<span class="ad">${esc(h.address)}</span><br>` : ""}${h.contact ? `<span class="ad">${esc(h.contact)}</span>` : ""}</div>${logo ? '<span style="width:72px"></span>' : ""}</div>`;
+  if (!hasText && !h.logo_url) return '<div class="kop"><div class="row"><div class="names"><span class="l2">Fakultas Hukum Universitas Muhammadiyah Kendari</span></div></div></div>';
+  const logo = h.logo_url ? `<div class="logo"><img src="${esc(h.logo_url.startsWith("/") ? origin + h.logo_url : h.logo_url)}" alt=""></div>` : "";
+  const names = `<div class="names">${h.line1 ? `<span class="l1">${esc(h.line1)}</span><br>` : ""}${h.line2 ? `<span class="l2">${esc(h.line2)}</span><br>` : ""}${h.line3 ? `<span class="l3">${esc(h.line3)}</span>` : ""}</div>`;
+  const addr = h.address ? `<div class="addr">${esc(h.address)}</div>` : "";
+  const contact = h.contact ? `<div class="contact">${esc(h.contact)}</div>` : "";
+  return `<div class="kop"><div class="row">${logo}${names}${addr}</div>${contact}</div>`;
 }

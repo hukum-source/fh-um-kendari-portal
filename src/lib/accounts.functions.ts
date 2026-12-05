@@ -179,3 +179,17 @@ export const deletePortalAccount = createServerFn({ method: "POST" })
     await supabaseAdmin.from("profiles").delete().eq("user_id", data.userId);
     return { deleted: true };
   });
+
+/** Lets any signed-in user delete their own account and profile. The last Super Admin cannot. */
+export const deleteMyAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ confirm: z.literal("HAPUS") }).parse(input))
+  .handler(async ({ context }) => {
+    await assertNotLastSuperAdmin(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(context.userId);
+    if (error) throw new Error("Akun belum dapat dihapus. Data yang masih terhubung dengan akun ini mungkin perlu dipindahkan dulu.");
+    await supabaseAdmin.from("user_roles").delete().eq("user_id", context.userId);
+    await supabaseAdmin.from("profiles").delete().eq("user_id", context.userId);
+    return { deleted: true };
+  });

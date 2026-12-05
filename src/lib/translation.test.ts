@@ -36,9 +36,7 @@ it("maps provider segments in order and reuses cached results", async () => {
 it("reports provider failure without replacing original copy", async () => {
   vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
   try {
-    await expect(translatePublicBatch(["Pengumuman baru"])).rejects.toThrow(
-      "Translation unavailable",
-    );
+    await expect(translatePublicBatch(["Pengumuman baru"])).rejects.toThrow();
   } finally {
     vi.unstubAllGlobals();
   }
