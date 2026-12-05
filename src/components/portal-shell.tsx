@@ -267,11 +267,45 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
               <Button size="icon" variant="outline" className="h-9 w-9 sm:h-10 sm:w-10" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
               <SheetContent id="mobile-primary-navigation" side="left" className="w-[min(88vw,22rem)] overflow-y-auto px-4 pb-6 pt-6" aria-describedby={undefined}>
                 <SheetHeader className="mb-5 border-b pb-4 pr-10 text-left">
-                  <SheetTitle className="text-base">{shortName}</SheetTitle>
+                  <Link to="/" onClick={closeNavigation} className="flex items-center gap-3 text-left">
+                    <img src={fhUmkendariLogo.url} alt="" className="size-14 shrink-0 object-contain" />
+                    <span className="min-w-0">
+                      <SheetTitle className="text-sm font-extrabold uppercase leading-tight">{shortName}</SheetTitle>
+                      <span className="mt-1 block text-xs leading-snug text-muted-foreground">{institutionName}</span>
+                    </span>
+                  </Link>
                 </SheetHeader>
                 <nav aria-label="Navigasi utama" onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) closeNavigation(); }}>
-                  <div className="flex flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-3 border-t pt-4"><AccountActions stacked /></div></div>
+                  <div className="flex flex-col gap-1">
+                    {navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}
+                  </div>
                 </nav>
+                <div className="mt-5 border-t pt-4">
+                  {ctaVisible && identity?.cta_url ? (
+                    <Button type="button" className="w-full bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => { closeNavigation(); void openContact(identity.cta_url ?? ""); }}>
+                      {identity.cta_label || "Pendaftaran"}
+                    </Button>
+                  ) : (
+                    <Button asChild className="w-full bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85">
+                      <Link to="/auth" onClick={closeNavigation}>Pendaftaran</Link>
+                    </Button>
+                  )}
+                  <div className="mt-3 border-t pt-4">
+                    <AccountActions stacked />
+                  </div>
+                </div>
+                {socialLinks.length > 0 && (
+                  <div className="mt-5 border-t pt-4">
+                    <p className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Media sosial</p>
+                    <div className="flex flex-wrap gap-2">
+                      {socialLinks.map((social, socialIndex) => (
+                        <a key={`${social.provider}-sidebar-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-10 items-center justify-center rounded-full border bg-muted/40 text-foreground/80 transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground">
+                          <SocialMark provider={social.provider} />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </SheetContent>
             </Sheet>
           </div>
