@@ -2,23 +2,24 @@ import PizZip from 'pizzip';
 import { supabase } from '@/integrations/supabase/client';
 import { uploadContentImage } from './content-media';
 
-export async function importWordLetterhead(file: File) {
+export async function importWordLetterhead(file: File, existingPath?: string) {
   if (!file.name.toLowerCase().endsWith('.docx') || file.size > 10 * 1024 * 1024) throw new Error('Gunakan file Word .docx, maksimal 10 MB.');
   const buffer = await file.arrayBuffer();
   const zip = new PizZip(buffer);
   if (!zip.file('word/document.xml')) throw new Error('File Word tidak dapat dibaca.');
   const header = Object.keys(zip.files).filter(name => /^word\/header\d+\.xml$/.test(name)).sort()[0];
-  if (header) {
-    const part = zip.file(header);
-    if (part) {
-      const xml = part.asText().replace(/<w:hdr\b([^>]*)>/, '<w:document$1><w:body>').replace('</w:hdr>', '</w:body></w:document>');
-      zip.file('word/document.xml', xml);
-      const rels = zip.file(`word/_rels/${header.split('/').pop()}.rels`);
-      zip.file('word/_rels/document.xml.rels', rels?.asText() ?? '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>');
-    }
-  }
+  const footer = Object.keys(zip.files).filter(name => /^word\/footer\d+\.xml$/.test(name)).sort()[0];
   const mammoth = (await import('mammoth/mammoth.browser')).default;
-  const result = await mammoth.convertToHtml({ arrayBuffer: zip.generate({ type: 'arraybuffer' }) }, {
+  async function convertPart(name?: string) {
+    const documentZip = new PizZip(buffer);
+    const part = name ? documentZip.file(name) : null;
+    if (part) {
+      const xml = part.asText().replace(/<w:(?:hdr|ftr)\b([^>]*)>/, '<w:document$1><w:body>').replace(/<\/w:(?:hdr|ftr)>/, '</w:body></w:document>');
+      documentZip.file('word/document.xml', xml);
+      const rels = documentZip.file(`word/_rels/${name?.split('/').pop()}.rels`);
+      documentZip.file('word/_rels/document.xml.rels', rels?.asText() ?? '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>');
+    }
+  const result = await mammoth.convertToHtml({ arrayBuffer: documentZip.generate({ type: 'arraybuffer' }) }, {
     externalFileAccess: false,
     convertImage: mammoth.images.imgElement(async image => {
       const bytes = await image.readAsArrayBuffer();
@@ -26,9 +27,15 @@ export async function importWordLetterhead(file: File) {
       return { src: await uploadContentImage(new File([bytes], `kop.${extension}`, { type: image.contentType }), 'home') };
     }),
   });
-  if (!result.value.trim()) throw new Error('Kop tidak ditemukan dalam file Word.');
-  const path = `${crypto.randomUUID()}.docx`;
+    return result.value;
+  }
+  const template_html = await convertPart(header);
+  const footer_html = footer ? await convertPart(footer) : '';
+  if (!template_html.trim()) throw new Error('Kop tidak ditemukan dalam file Word.');
+  const path = existingPath || `${crypto.randomUUID()}.docx`;
+  if (!existingPath) {
   const { error } = await supabase.storage.from('letter-templates').upload(path, file, { contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
   if (error) throw new Error('Template Word belum dapat diunggah.');
-  return { template_html: result.value, template_name: file.name, template_path: path };
+  }
+  return { template_html, footer_html, template_name: file.name, template_path: path };
 }

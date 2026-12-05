@@ -14,7 +14,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ActionMenu } from "@/components/action-menu";
 import { getLetterhead } from "@/lib/letterhead.functions";
-import { letterheadCss, letterheadHtml, pageMarginCss } from "@/lib/letterhead";
+import { letterheadCss as headerCss, documentFooterCss, letterheadHtml, pageMarginCss } from "@/lib/letterhead";
+const letterheadCss = headerCss + documentFooterCss;
 import { confirmAction } from "@/components/confirm-dialog";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";

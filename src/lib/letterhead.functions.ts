@@ -10,6 +10,7 @@ const schema = z.object({
   line1: z.string().trim().max(160), line2: z.string().trim().max(160), line3: z.string().trim().max(160),
   address: z.string().trim().max(300), contact: z.string().trim().max(300),
   template_html: z.string().max(100000).default('').transform(sanitizeRichHtml),
+  footer_html: z.string().max(100000).default('').transform(sanitizeRichHtml),
   template_name: z.string().max(200).default(''),
   template_path: z.string().regex(/^$|^[a-f0-9-]{36}\.docx$/).default(''),
 });
