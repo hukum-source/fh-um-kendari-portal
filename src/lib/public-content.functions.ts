@@ -14,9 +14,9 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
   const emptyHome: Record<HomeSection, never[]> = {
     hero: [], statistics: [], quick_access: [], dean_welcome: [], program_leaders: [], about: [], partnerships: [], video: [],
   };
-  if (!client) return { news: [], agendas: [], home: emptyHome, banners: [], error: "Konten beranda belum dapat dimuat." };
+  if (!client) return { news: [], agendas: [], home: emptyHome, banners: [], customServices: [], error: "Konten beranda belum dapat dimuat." };
   const now = new Date().toISOString();
-  const [newsResult, agendaResult, homeResult, bannerResult, lecturerResult] = await Promise.all([
+  const [newsResult, agendaResult, homeResult, bannerResult, lecturerResult, serviceResult] = await Promise.all([
     client.from("news_posts").select(newsListFields).eq("status", "published").lte("published_at", now).order("published_at", { ascending: false }).limit(5),
     client.from("agendas").select(agendaFields).eq("status", "published").lte("published_at", now).gte("starts_at", now).order("starts_at", { ascending: true }).limit(6),
     client.from("home_content_items").select("id,section,title,subtitle,body,value,media_url,link_url,link_label,sort_order,status,published_at").eq("status", "published").lte("published_at", now).order("sort_order").limit(300),
