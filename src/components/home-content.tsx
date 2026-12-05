@@ -288,7 +288,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 </div>
                 <div className="relative mt-7 max-w-sm">
                   <span className="mx-auto mb-3 block h-1 w-12 rounded-full bg-campus-gold" />
-                  <h3 className="text-xl font-extrabold tracking-tight text-foreground">{dean.title}</h3>
+                  {dean.lecturer_slug ? <Link to="/dosen/$slug" params={{ slug: dean.lecturer_slug }} className="text-xl font-extrabold tracking-tight text-foreground hover:text-primary hover:underline">{dean.title}</Link> : <h3 className="text-xl font-extrabold tracking-tight text-foreground">{dean.title}</h3>}
                   {dean.subtitle && <p className="mt-2 text-sm font-medium leading-6 text-muted-foreground">{dean.subtitle}</p>}
                   <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Fakultas Hukum · UM Kendari</p>
                 </div>
@@ -320,7 +320,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
             {home.program_leaders.map((item) => (
               <article key={item.id} className="leader-card w-full max-w-[15rem] flex-[1_1_9rem] overflow-hidden rounded-2xl bg-campus-dark-foreground/5 text-center sm:flex-[0_1_15rem]">
                 {item.media_url ? <div className="aspect-[4/5] w-full overflow-hidden bg-campus-dark-foreground/5"><img src={item.media_url} alt={`Foto ${item.title}`} loading="lazy" decoding="async" className="h-full w-full object-cover object-center" /></div> : <div className="flex aspect-[4/5] w-full items-center justify-center bg-campus-dark-foreground/5"><UserRound aria-hidden="true" className="size-14 text-campus-dark-foreground/30" /></div>}
-                <div className="p-4"><h3 className="text-sm font-bold text-campus-dark-foreground">{item.title}</h3>{item.subtitle && <p className="mt-2 text-sm text-campus-gold">{item.subtitle}</p>}{item.body && <p className="mt-3 text-sm leading-6 text-campus-dark-foreground/60">{item.body}</p>}</div>
+                {item.lecturer_slug ? <Link to="/dosen/$slug" params={{ slug: item.lecturer_slug }} className="block h-full transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-campus-gold">{<div className="p-4"><h3 className="text-sm font-bold text-campus-dark-foreground">{item.title}</h3>{item.subtitle && <p className="mt-2 text-sm text-campus-gold">{item.subtitle}</p>}{item.body && <p className="mt-3 text-sm leading-6 text-campus-dark-foreground/60">{item.body}</p>}</div>}</Link> : <div className="p-4"><h3 className="text-sm font-bold text-campus-dark-foreground">{item.title}</h3>{item.subtitle && <p className="mt-2 text-sm text-campus-gold">{item.subtitle}</p>}{item.body && <p className="mt-3 text-sm leading-6 text-campus-dark-foreground/60">{item.body}</p>}</div>}
               </article>
             ))}
           </div>
