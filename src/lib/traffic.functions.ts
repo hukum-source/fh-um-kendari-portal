@@ -36,3 +36,75 @@ export const getTrafficSummary = createServerFn({ method: "GET" }).handler(async
   return { countries: countries.slice(0, 8), online: Number(row.online), today: Number(row.today), total: Number(row.total) + base.total, todayViews: Number(row.today_views), available: true };
 });
 
+
+import { requireAuth } from "@/lib/auth-mfa-middleware";
+
+export const getVisitorAnalytics = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    const { data: isSuperAdmin, error: roleError } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "super_admin",
+    });
+    if (roleError || !isSuperAdmin) throw new Error("Akses statistik pengunjung hanya untuk Super Admin.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sinceDate = new Date(Date.now() - 29 * 86400000);
+    sinceDate.setUTCHours(0, 0, 0, 0);
+    const since = sinceDate.toISOString();
+    const [{ data: rows, error }, { data: summaryRows }] = await Promise.all([
+      supabaseAdmin.from("page_views")
+        .select("path,visitor_hash,country,created_at")
+        .gte("created_at", since)
+        .order("created_at", { ascending: true })
+        .limit(20000),
+      supabaseAdmin.rpc("traffic_summary"),
+    ]);
+    if (error) throw new Error("Data kunjungan belum dapat dibaca. Periksa migrasi database 0018.");
+
+    const daily = new Map<string, { views: number; visitors: Set<string> }>();
+    const pages = new Map<string, number>();
+    const countries = new Map<string, Set<string>>();
+    const allVisitors = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      const day = new Date(sinceDate);
+      day.setUTCDate(day.getUTCDate() + i);
+      daily.set(day.toISOString().slice(0, 10), { views: 0, visitors: new Set() });
+    }
+    for (const row of rows ?? []) {
+      const dayKey = row.created_at.slice(0, 10);
+      const day = daily.get(dayKey);
+      if (day) {
+        day.views += 1;
+        day.visitors.add(row.visitor_hash);
+      }
+      allVisitors.add(row.visitor_hash);
+      pages.set(row.path, (pages.get(row.path) ?? 0) + 1);
+      if (row.country) {
+        const visitors = countries.get(row.country) ?? new Set<string>();
+        visitors.add(row.visitor_hash);
+        countries.set(row.country, visitors);
+      }
+    }
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const today = daily.get(todayKey);
+    const rpc = summaryRows?.[0];
+    return {
+      available: true,
+      totalViews: Number(rpc?.total_views ?? rows?.length ?? 0),
+      totalVisitors: Number(rpc?.total ?? allVisitors.size),
+      todayViews: today?.views ?? 0,
+      todayVisitors: today?.visitors.size ?? 0,
+      online: Number(rpc?.online ?? 0),
+      daily: [...daily].map(([date, value]) => ({
+        date,
+        label: new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(date + "T12:00:00Z")),
+        views: value.views,
+        visitors: value.visitors.size,
+      })),
+      topPages: [...pages].map(([path, views]) => ({ path, views })).sort((a, b) => b.views - a.views).slice(0, 10),
+      countries: [...countries].map(([code, visitors]) => ({ code, visitors: visitors.size })).sort((a, b) => b.visitors - a.visitors).slice(0, 20),
+      truncated: (rows?.length ?? 0) >= 20000,
+    };
+  });
