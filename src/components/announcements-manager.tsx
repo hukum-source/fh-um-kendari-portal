@@ -4,6 +4,8 @@ import { Megaphone, Pencil, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { listAnnouncements, saveAnnouncement, deleteAnnouncement } from "@/lib/announcements.functions";
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
+import { confirmAction } from "@/components/confirm-dialog";
 
 type Announcement = {
   id: string; title: string; body: string; audience_roles: string[]; status: string; created_at: string;
@@ -15,6 +17,8 @@ const audiences = [
 ] as const;
 
 export function AnnouncementsManager({ initialData }: { initialData: InitialData }) {
+  const saveAnnouncementFn = useSavingServerFn(saveAnnouncement);
+  const deleteAnnouncementFn = useSavingServerFn(deleteAnnouncement);
   const [items, setItems] = useState(initialData.announcements as Announcement[]);
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [title, setTitle] = useState("");
@@ -35,7 +39,7 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
   async function save() {
     setBusy(true); setMessage("");
     try {
-      const result = await saveAnnouncement({ data: { ...(editing ? { id: editing.id } : {}), title, body, audience_roles: roles as ("student" | "lecturer" | "tendik" | "admin" | "super_admin")[], status } });
+      const result = await saveAnnouncementFn({ data: { ...(editing ? { id: editing.id } : {}), title, body, audience_roles: roles as ("student" | "lecturer" | "tendik" | "admin" | "super_admin")[], status } });
       setItems((current) => editing ? current.map((item) => item.id === editing.id ? result.announcement as Announcement : item) : [result.announcement as Announcement, ...current]);
       setMessage(status === "published" && !editing ? "Pengumuman diterbitkan dan notifikasi dikirim ke sasaran." : "Pengumuman tersimpan.");
       reset();
@@ -43,8 +47,8 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
     finally { setBusy(false); }
   }
   async function remove(id: string) {
-    if (!window.confirm("Hapus pengumuman ini?")) return;
-    try { await deleteAnnouncement({ data: { id } }); setItems((current) => current.filter((item) => item.id !== id)); }
+    if (!await confirmAction("Hapus pengumuman ini?")) return;
+    try { await deleteAnnouncementFn({ data: { id } }); setItems((current) => current.filter((item) => item.id !== id)); }
     catch { setMessage("Pengumuman belum dapat dihapus."); }
   }
 

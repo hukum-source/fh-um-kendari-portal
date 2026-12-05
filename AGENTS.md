@@ -31,6 +31,8 @@ use the editor.
 
 ## Portal architecture
 
+- Broadcast notification delivery runs in an AFTER trigger; timestamps use a separate BEFORE trigger. Why: recipient notifications reference the saved announcement and must not precede its insert.
+
 - Keep public CMS routes and role-specific dashboard routes in TanStack Start, with Cloud tables enforcing ownership and roles through RLS; this keeps public pages crawlable and access checks server-enforced.
 - Put database reads and writes in `createServerFn` handlers; load privileged clients only inside authorized handlers so credentials stay out of browser code.
 - News and page bodies are HTML from the TipTap editor, sanitized server-side with `cleanBody` (src/lib/rich-text.server.ts) on save; old plain-text bodies still render via `RichContent`. Why: rich formatting without XSS.

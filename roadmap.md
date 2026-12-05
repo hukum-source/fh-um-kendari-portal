@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Perbaiki penyimpanan broadcast; draf, penerbitan langsung, notifikasi penerima, penyimpanan setelah berpindah bagian/muat ulang dan konfirmasi hapus diuji dengan akun uji
 - [x] Template hasil per layanan bawaan/tambahan: otomatis menjadi hasil mahasiswa; tanpa template tetap diajukan ke Admin
 - [x] Surat aktif kuliah tanpa template menerima pengajuan untuk Admin, dengan proses/tolak/unggah hasil Word
 - [x] Template Word suket Validasi Jurnal dapat diunduh atau dipasang melalui Template Hasil Layanan

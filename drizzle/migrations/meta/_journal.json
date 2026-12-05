@@ -281,6 +281,13 @@
       "when": 1796495000015,
       "tag": "0039_service_template_results",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796495000016,
+      "tag": "0040_fix_broadcast_delivery_order",
+      "breakpoints": true
     }
   ]
 }
