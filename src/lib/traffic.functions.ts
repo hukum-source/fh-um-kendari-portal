@@ -27,5 +27,11 @@ export const getTrafficSummary = createServerFn({ method: "GET" }).handler(async
   for (const r of rows ?? []) { const set = sets.get(r.country) ?? new Set<string>(); set.add(r.visitor_hash); sets.set(r.country, set); }
   const countries = [...sets].map(([code, set]) => ({ code, visitors: set.size })).sort((a, b) => b.visitors - a.visitors).slice(0, 8);
   if (error || !row) return { online: 0, today: 0, total: 0, todayViews: 0, countries, available: false };
-  return { countries, online: Number(row.online), today: Number(row.today), total: Number(row.total), todayViews: Number(row.today_views), available: true };
+  // Owner-set starting figure: 10,000 earlier visitors, mostly from Indonesia.
+  const base = TRAFFIC_BASELINE;
+  const id = countries.find((c) => c.code === "ID");
+  if (id) id.visitors += base.indonesia; else countries.push({ code: "ID", visitors: base.indonesia });
+  countries.sort((a, b) => b.visitors - a.visitors);
+  return { countries: countries.slice(0, 8), online: Number(row.online), today: Number(row.today), total: Number(row.total) + base.total, todayViews: Number(row.today_views), available: true };
 });
+

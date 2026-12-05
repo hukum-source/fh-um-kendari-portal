@@ -142,7 +142,7 @@ function Statistics({ items }: { items: HomeItem[] }) {
           const Icon = statisticIcons[index % statisticIcons.length] ?? GraduationCap;
           return (
             <article key={item.id} className="statistic-card bg-card px-3 py-6 text-center sm:px-5 sm:py-7">
-              <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-campus-gold/20 text-[#9a7a00]"><Icon aria-hidden="true" className="size-5" /></span>
+              <span className="relative mx-auto flex size-14 items-center justify-center rounded-2xl portal-gradient text-white shadow-lg shadow-primary/30 ring-4 ring-campus-gold/30 sm:size-16"><Icon aria-hidden="true" className="size-6 sm:size-7" strokeWidth={2.2} /><span aria-hidden="true" className="absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-card bg-campus-gold" /></span>
               <p className="mt-4 text-2xl font-extrabold text-foreground sm:text-3xl">{item.value}</p>
               <h2 className="mt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground sm:text-xs">{item.title}</h2>
               {item.subtitle && <p className="mt-2 text-[10px] leading-4 text-muted-foreground sm:text-xs">{item.subtitle}</p>}
@@ -299,7 +299,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                   <div className="mb-7 h-1 w-14 rounded-full bg-campus-red" />
                   <div className="space-y-3 text-[0.95rem] leading-7 text-muted-foreground sm:text-base sm:leading-8">
                     {(dean.body || "").split(/\n{2,}/).filter((paragraph) => paragraph.trim()).map((paragraph, index) => (
-                      <p key={index} className="whitespace-pre-wrap">{paragraph.trim()}</p>
+                      <p key={index} className="whitespace-pre-wrap text-justify hyphens-auto">{paragraph.trim()}</p>
                     ))}
                   </div>
                   <div className="mt-9 flex items-center gap-3 border-t border-border pt-6">
