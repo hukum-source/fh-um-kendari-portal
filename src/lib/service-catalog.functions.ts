@@ -32,7 +32,7 @@ export const submitCustomServiceRequest = createServerFn({ method: "POST" })
     const { data: isStudent, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "student" });
     if (roleError || !isStudent) throw new Error("Pengajuan hanya tersedia untuk akun mahasiswa.");
     const { data: service, error } = await context.supabase.from("service_catalog")
-      .select("slug,title,fields").eq("slug", data.slug).eq("is_published", true).maybeSingle();
+      .select("id,slug,title,fields").eq("slug", data.slug).eq("is_published", true).maybeSingle();
     if (error || !service) throw new Error("Layanan tidak ditemukan atau belum dipublikasikan.");
     const fields = z.array(customField).parse(service.fields);
     const details: Record<string, string> = {};
@@ -48,7 +48,6 @@ export const submitCustomServiceRequest = createServerFn({ method: "POST" })
       }
       details[field.id] = value;
     }
-    const title = service.title + " - " + new Date().toLocaleDateString("id-ID");
     const { data: created, error: insertError } = await context.supabase.from("service_catalog_submissions")
       .insert({ service_id: service.id, service_slug: service.slug, service_title: service.title, student_id: context.userId, answers: details, fields_snapshot: fields })
       .select("id,code").single();
