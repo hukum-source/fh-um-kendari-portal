@@ -142,11 +142,11 @@ function Statistics({ items }: { items: HomeItem[] }) {
         {items.map((item, index) => {
           const Icon = statisticIcons[index % statisticIcons.length] ?? GraduationCap;
           return (
-            <article key={item.id} className="statistic-card bg-card px-3 py-6 text-center sm:px-5 sm:py-7">
-              <span className="relative mx-auto flex size-14 items-center justify-center rounded-2xl portal-gradient text-white shadow-lg shadow-primary/30 ring-4 ring-campus-gold/30 sm:size-16"><Icon aria-hidden="true" className="size-6 sm:size-7" strokeWidth={2.2} /><span aria-hidden="true" className="absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-card bg-campus-gold" /></span>
-              <p className="mt-4 text-2xl font-extrabold text-foreground sm:text-3xl"><CountUp value={item.value} /></p>
-              <h2 className="mt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground sm:text-xs">{item.title}</h2>
-              {item.subtitle && <p className="mt-2 text-[10px] leading-4 text-muted-foreground sm:text-xs">{item.subtitle}</p>}
+            <article key={item.id} className="statistic-card bg-card px-3 py-4 text-center sm:px-5 sm:py-5">
+              <span className="relative mx-auto flex size-11 items-center justify-center rounded-xl portal-gradient text-white shadow-md shadow-primary/25 ring-2 ring-campus-gold/30 sm:size-12"><Icon aria-hidden="true" className="size-5 sm:size-5" strokeWidth={2.2} /><span aria-hidden="true" className="absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-card bg-campus-gold" /></span>
+              <p className="mt-2 text-xl font-extrabold text-foreground sm:text-2xl"><CountUp value={item.value} /></p>
+              <h2 className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground sm:text-[11px]">{item.title}</h2>
+              {item.subtitle && <p className="mt-1 text-[10px] leading-4 text-muted-foreground sm:text-[11px]">{item.subtitle}</p>}
             </article>
           );
         })}
@@ -194,11 +194,11 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
           const Icon = quickAccessIcon(item.title);
           return (
             <ContentLink key={item.id} item={item} className="quick-access-link group basis-[85%] flex-none snap-start sm:basis-[46%] lg:basis-[23.5%] xl:basis-[19%]">
-              <article className="quick-access-card relative flex h-full min-h-56 flex-col items-center overflow-hidden rounded-2xl border bg-card px-5 py-7 text-center shadow-sm transition-all group-hover:-translate-y-1 group-hover:border-primary/30 group-hover:shadow-xl">
-                <span className="portal-gradient flex size-14 items-center justify-center rounded-2xl text-primary-foreground shadow-lg"><Icon aria-hidden="true" className="size-6 text-campus-gold" /></span>
-                <h3 className="mt-5 text-sm font-bold text-foreground">{item.title}</h3>
-                <p className="mt-2 line-clamp-3 flex-1 text-xs leading-5 text-muted-foreground">{item.subtitle || item.body || "Portal layanan dan sistem informasi fakultas."}</p>
-                <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-primary">{item.link_url ? "Kunjungi" : "Tautan belum diatur"}<ArrowRight aria-hidden="true" className="size-3.5" /></span>
+              <article className="quick-access-card relative flex h-full min-h-44 flex-col items-center overflow-hidden rounded-2xl border bg-card px-4 py-5 text-center shadow-sm transition-all group-hover:-translate-y-1 group-hover:border-primary/30 group-hover:shadow-xl">
+                <span className="portal-gradient flex size-11 items-center justify-center rounded-xl text-primary-foreground shadow-md"><Icon aria-hidden="true" className="size-4 text-campus-gold" /></span>
+                <h3 className="mt-3 text-sm font-bold text-foreground">{item.title}</h3>
+                <p className="mt-1 line-clamp-2 flex-1 text-xs leading-5 text-muted-foreground">{item.subtitle || item.body || "Portal layanan dan sistem informasi fakultas."}</p>
+                <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary">{item.link_url ? "Kunjungi" : "Tautan belum diatur"}<ArrowRight aria-hidden="true" className="size-3.5" /></span>
               </article>
             </ContentLink>
           );
@@ -259,10 +259,10 @@ export function HomeContent({ content }: { content: HomeContentData }) {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {services.map(({ slug, label, description, icon: Icon }) => (
               <Link key={slug} to="/layanan/$slug" params={{ slug }} className="group">
-                <article className="service-card flex h-full min-h-48 flex-col items-center bg-card px-5 py-7 text-center">
-                  <span className="portal-gradient flex size-12 items-center justify-center rounded-xl text-primary-foreground shadow-md transition-transform group-hover:-translate-y-1"><Icon aria-hidden="true" className="size-5 text-campus-gold" /></span>
-                  <h3 className="mt-4 text-sm font-bold leading-6 text-foreground">{label}</h3>
-                  <p className="mt-2 text-xs leading-5 text-muted-foreground">{description}</p>
+                <article className="service-card flex h-full min-h-40 flex-col items-center bg-card px-4 py-5 text-center">
+                  <span className="portal-gradient flex size-10 items-center justify-center rounded-lg text-primary-foreground shadow-md transition-transform group-hover:-translate-y-1"><Icon aria-hidden="true" className="size-5 text-campus-gold" /></span>
+                  <h3 className="mt-3 text-sm font-bold leading-5 text-foreground">{label}</h3>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p>
                 </article>
               </Link>
             ))}
