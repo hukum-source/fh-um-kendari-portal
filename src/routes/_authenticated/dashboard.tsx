@@ -2,7 +2,9 @@ import { createFileRoute, Link, useNavigate, useRouter, type ErrorComponentProps
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { UserRound as UserRoundIcon } from "lucide-react";
+import { AuditLog } from "@/components/audit-log";
 import {
+  History,
   CalendarDays,
   ClipboardList,
   FileText,
@@ -122,7 +124,7 @@ function DashboardPage() {
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files";
+  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon; group: string }> = isContentAdmin
     ? [
         { key: "overview", label: "Beranda", icon: LayoutTemplate, group: "Utama" },
@@ -140,6 +142,7 @@ function DashboardPage() {
         { key: "identity", label: "Identitas Portal", icon: Info, group: "Konten Portal" },
         { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
         ...(isSuperAdmin && accounts ? [{ key: "accounts" as const, label: "Akun & Peran", icon: Users, group: "Akun" }] : []),
+        ...(isSuperAdmin ? [{ key: "audit" as const, label: "Log Aktivitas", icon: History, group: "Akun" }] : []),
       ]
     : state.role === "tendik"
       ? [
@@ -343,6 +346,8 @@ function DashboardPage() {
             </section>
           ) : active === "services" && services ? (
             isContentAdmin ? <AdminServices initialRequests={services.requests} /> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
+          ) : active === "audit" && isSuperAdmin ? (
+            <AuditLog />
           ) : active === "accounts" && isSuperAdmin && accounts ? (
             <AccountsManager initialData={accounts} />
           ) : active === "lecturers" && lecturerWorkspace ? (

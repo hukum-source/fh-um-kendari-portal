@@ -4,4 +4,4 @@
 - [x] Tahap 3: Layanan mahasiswa (Judul Skripsi, Cek Plagiasi, Validasi Jurnal) — pengajuan, tinjauan, revisi
 - [x] Tahap 4: Persuratan dengan validasi QR
 - [x] Tahap 4: Statistik pengunjung real-time di footer
-- [ ] Tahap 4: Tampilan log audit di dashboard
+- [x] Tahap 4: Log aktivitas di dashboard Super Admin
