@@ -20,8 +20,13 @@ export function createBatchTranslator(
       }
       running++;
       void sendWithRetry(batch.map((x) => x.text))
-        .then((values) => batch.forEach((item, i) => item.resolve(values[i] ?? item.text)))
-        .catch(() => batch.forEach((item) => item.reject()))
+        .then((values) =>
+          batch.forEach((item, i) => {
+            const value = values[i];
+            if (value) item.resolve(value);
+            else item.reject();
+          }),
+        )
         .finally(() => {
           running--;
           void flush();
@@ -35,11 +40,11 @@ export function createBatchTranslator(
     return values;
   }
   // Retry a failed batch once, then split it so one bad line cannot block the rest.
-  async function sendWithRetry(lines: string[], tries = 2): Promise<string[]> {
+  async function sendWithRetry(lines: string[], tries = 2): Promise<(string | null)[]> {
     try {
       return await attempt(lines);
-    } catch (error) {
-      if (closed) throw error;
+    } catch {
+      if (closed) return lines.map(() => null);
       await new Promise((r) => setTimeout(r, 800));
       if (lines.length > 1) {
         const mid = Math.ceil(lines.length / 2);
@@ -50,7 +55,7 @@ export function createBatchTranslator(
         return parts.flat();
       }
       if (tries > 1) return sendWithRetry(lines, tries - 1);
-      throw error;
+      return [null];
     }
   }
   return {
