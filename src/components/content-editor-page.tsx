@@ -119,7 +119,7 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
       <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
         <div className="editor-page-toolbar mx-auto flex max-w-portal flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
           <Button asChild variant="ghost" size="sm">
-            <Link to="/dashboard"><ArrowLeft aria-hidden="true" /> Dashboard</Link>
+            <Link to="/dashboard" search={{ menu: isNews ? "news" : "pages" }}><ArrowLeft aria-hidden="true" /> {isNews ? "Daftar Berita" : "Daftar Laman"}</Link>
           </Button>
           <div className="min-w-0">
             <h1 className="truncate text-lg font-bold text-foreground">{draft.id ? `Edit ${noun}` : isNews ? "Tulis berita baru" : "Buat laman baru"}</h1>

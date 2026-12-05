@@ -43,13 +43,13 @@ function VerifyPage() {
           </div>
           {letter && (
             <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
-              <dt className="font-semibold text-muted-foreground">Nomor surat</dt><dd>{letter.letter_number}</dd>
-              <dt className="font-semibold text-muted-foreground">Jenis</dt><dd>{letter.letter_type}</dd>
-              <dt className="font-semibold text-muted-foreground">Perihal</dt><dd>{letter.subject}</dd>
-              <dt className="font-semibold text-muted-foreground">Ditujukan kepada</dt><dd>{letter.recipient_name || "-"}</dd>
-              <dt className="font-semibold text-muted-foreground">Penandatangan</dt><dd>{[letter.signer_name, letter.signer_title].filter(Boolean).join(", ") || "-"}</dd>
-              <dt className="font-semibold text-muted-foreground">Tanggal terbit</dt><dd>{fmt(letter.issued_at)}</dd>
-              <dt className="font-semibold text-muted-foreground">Status</dt><dd>{statusLabels[letter.status] ?? letter.status}</dd>
+              <dt className="font-semibold text-muted-foreground">Nomor surat</dt><dd data-private="">{letter.letter_number}</dd>
+              <dt className="font-semibold text-muted-foreground">Jenis</dt><dd data-private="">{letter.letter_type}</dd>
+              <dt className="font-semibold text-muted-foreground">Perihal</dt><dd data-private="">{letter.subject}</dd>
+              <dt className="font-semibold text-muted-foreground">Ditujukan kepada</dt><dd data-private="">{letter.recipient_name || "-"}</dd>
+              <dt className="font-semibold text-muted-foreground">Penandatangan</dt><dd data-private="">{[letter.signer_name, letter.signer_title].filter(Boolean).join(", ") || "-"}</dd>
+              <dt className="font-semibold text-muted-foreground">Tanggal terbit</dt><dd data-private="">{fmt(letter.issued_at)}</dd>
+              <dt className="font-semibold text-muted-foreground">Status</dt><dd data-private="">{statusLabels[letter.status] ?? letter.status}</dd>
             </dl>
           )}
         </div>

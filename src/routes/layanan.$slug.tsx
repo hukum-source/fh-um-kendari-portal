@@ -137,7 +137,7 @@ function StudentAccess({ userId, serviceKey }: { userId: string; serviceKey: Ser
     })();
     return () => { active = false; };
   }, [userId, getState, getRequests, attempt]);
-  return <div className="mt-8">
+  return <div data-local-translation="" className="mt-8">
     {state.kind === "loading" ? <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-4 py-5 text-sm text-muted-foreground" role="status" aria-live="polite"><LoaderCircle aria-hidden="true" className="size-5 animate-spin text-primary" /> Memuat formulir dan riwayat layanan…</div> : state.kind === "denied" ? <p>Layanan pengajuan hanya tersedia untuk akun mahasiswa.</p> : state.kind === "error" ? <div role="alert"><p>Layanan belum dapat dimuat.</p><Button onClick={() => { setState({ kind: "loading" }); setAttempt((n) => n + 1); }}>Coba lagi</Button></div> : state.kind === "ready" ? <StudentServices userId={userId} initialRequests={state.requests} publicService={serviceKey} profile={state.profile} /> : null}
   </div>;
 }

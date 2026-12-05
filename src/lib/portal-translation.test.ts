@@ -49,3 +49,25 @@ it("keeps private text local and ignores delayed results after switching back", 
   expect(document.querySelector("p")!.textContent).toBe("Kabar kampus");
   document.body.replaceChildren();
 });
+
+it("translates dashboard labels locally and excludes letter details and student records", () => {
+  document.body.innerHTML = `
+    <div data-dashboard-portal><button>Form Layanan</button><p>Nama pemohon</p></div>
+    <main data-public-portal>
+      <dd data-private title="Penerima surat">Berita</dd>
+      <section data-local-translation><p>Catatan pengajuan</p><button>Simpan</button></section>
+      <form><input placeholder="Identitas pemohon"></form>
+      <article>Pengumuman fakultas terbaru</article>
+    </main>`;
+  const engine = vi.fn(async (value: string) => value);
+  const stop = translatePage(engine, vi.fn());
+  try {
+    expect(engine.mock.calls).toEqual([["Pengumuman fakultas terbaru"]]);
+    expect(document.querySelector("button")!.textContent).toBe("Service Forms");
+    expect(document.querySelector("section button")!.textContent).toBe("Save");
+    expect(document.querySelector("dd")!.textContent).toBe("Berita");
+  } finally {
+    stop();
+    document.body.replaceChildren();
+  }
+});

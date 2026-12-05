@@ -1,6 +1,46 @@
 const labels = new Map(
   Object.entries({
     "Layanan Mahasiswa": "Student Services",
+    "Form Layanan": "Service Forms",
+    "Tenaga Kependidikan": "Administrative Staff",
+    "Penyimpanan Berkas": "File Storage",
+    "Pengumuman & Broadcast": "Announcements & Broadcasts",
+    "Persuratan Internal": "Internal Correspondence",
+    "Kop Surat & Ekspor": "Letterhead & Export",
+    "Mitra Kerja Sama": "Partners",
+    "Pengelolaan Portal": "Portal Management",
+    Banner: "Banners",
+    "Menu Navigasi": "Navigation Menu",
+    "Identitas Portal": "Portal Identity",
+    "Profil Akun": "Account Profile",
+    "Akun & Peran": "Accounts & Roles",
+    "Statistik Pengunjung": "Visitor Statistics",
+    "Log Aktivitas": "Activity Log",
+    "Cadangan & Pemulihan": "Backup & Restore",
+    "Layanan Saya": "My Services",
+    "Surat Aktif Kuliah": "Enrollment Certificate",
+    "Profil Akademik": "Academic Profile",
+    Ringkasan: "Overview",
+    Utama: "Main",
+    "Akademik & Layanan": "Academics & Services",
+    Komunikasi: "Communication",
+    "Konten Portal": "Portal Content",
+    Akun: "Account",
+    "Masuk sebagai": "Signed in as",
+    "Laman publik": "Public site",
+    "Cari menu dashboard": "Search dashboard menus",
+    "Cari menu sidebar": "Search sidebar menus",
+    "Cari menu": "Search menus",
+    "Perkecil sidebar": "Collapse sidebar",
+    "Perbesar sidebar": "Expand sidebar",
+    "Daftar Berita": "News List",
+    "Daftar Laman": "Page List",
+    "Nomor surat": "Letter number",
+    Jenis: "Type",
+    Perihal: "Subject",
+    "Ditujukan kepada": "Recipient",
+    Penandatangan: "Signatory",
+    "Tanggal terbit": "Issue date",
     "Buka dashboard": "Open dashboard",
     "Masuk ke portal": "Sign in to the portal",
     "Pilih berkas": "Choose file",
@@ -108,7 +148,7 @@ const labels = new Map(
 type RecordValue = { source: string; shown: string };
 const originals = new WeakMap<Node, Map<string, RecordValue>>();
 const skip =
-  'script,style,noscript,code,pre,textarea,[contenteditable]:not([contenteditable="false"]),[translate="no"],.notranslate,[data-translation-control]';
+  'script,style,noscript,code,pre,textarea,[data-private],[contenteditable]:not([contenteditable="false"]),[translate="no"],.notranslate,[data-translation-control]';
 const attrs = ["placeholder", "aria-label", "title", "alt"];
 function read(n: Node, key: string) {
   return key ? (n as Element).getAttribute(key) : n.nodeValue;
@@ -158,13 +198,20 @@ export function translatePage(
         !labels.has(raw.toLowerCase()))
     )
       return;
+    const element = n instanceof Element ? n : n.parentElement;
+    if (!element) return;
+    const canSend = () =>
+      !!element.closest("[data-public-portal]") &&
+      !element.closest("form, input, select, [data-local-translation], [data-dashboard-portal]");
+    const known = labels.get(raw.toLowerCase());
     const put = (s: string) => {
       if (
         !active ||
         !n.isConnected ||
         read(n, k) !== value ||
         !s?.trim() ||
-        n.parentElement?.closest(skip)
+        element.closest(skip) ||
+        (!known && !canSend())
       )
         return;
       const shown = value.replace(raw, () => s.trim());
@@ -173,12 +220,12 @@ export function translatePage(
       originals.get(n)!.set(k, { source: value, shown });
       write(n, k, shown);
     };
-    const known = labels.get(raw.toLowerCase());
     if (known) {
       put(known);
       return;
     }
-    // Translate all visible portal text, public pages and dashboard alike.
+    // Only published content may leave the browser. Private screens use local labels.
+    if (!canSend()) return;
     if (!engine || /https?:\/\/|\S+@\S+\.\S+/.test(raw)) return;
     let p = cache.get(raw);
     if (!p) {

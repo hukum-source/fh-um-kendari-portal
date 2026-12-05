@@ -1,3 +1,4 @@
+import { dashboardSearchFor, parseDashboardSearch } from "@/lib/dashboard-search";
 import { createFileRoute, Link, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -66,8 +67,7 @@ import { supabase } from "@/integrations/supabase/client";
 import fhUmkendariLogo from "@/assets/fh-umkendari-logo.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  validateSearch: (search: Record<string, unknown>): { menu?: string } =>
-    typeof search.menu === "string" ? { menu: search.menu } : {},
+  validateSearch: parseDashboardSearch,
   loader: async () => {
     const state = await getDashboardState();
     const isContentAdmin = roleCanManageContent(state.role);
@@ -222,7 +222,7 @@ function DashboardPage() {
     if (key !== active || (menu && menu !== key)) {
       void navigate({
         to: "/dashboard",
-        search: (previous) => ({ ...previous, menu: key === "overview" ? undefined : key }),
+        search: (previous) => dashboardSearchFor(previous, key),
       });
     }
     setMenuOpen(false);
