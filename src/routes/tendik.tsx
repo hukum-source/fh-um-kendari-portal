@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { BriefcaseBusiness, UserRound } from "lucide-react";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { PortalShell } from "@/components/portal-shell";
@@ -44,8 +44,9 @@ function TendikDirectoryPage() {
                 ? <img src={person.photo_url} alt={`Foto ${person.full_name}`} className="size-20 shrink-0 rounded-sm object-cover" />
                 : <span className="flex size-20 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground"><UserRound aria-hidden="true" className="size-8" /></span>}
               <div className="min-w-0">
-                <h2 className="text-lg font-semibold leading-6 text-foreground">{person.full_name}</h2>
+                <h2 className="text-lg font-semibold leading-6 text-foreground"><Link className="transition-colors hover:text-primary" to="/tendik/$userId" params={{ userId: person.user_id }}>{person.full_name}</Link></h2>
                 {person.bio && <p className="mt-2 line-clamp-4 text-sm leading-6 text-muted-foreground">{person.bio}</p>}
+                <Link className="mt-3 inline-flex text-sm font-semibold text-primary hover:underline" to="/tendik/$userId" params={{ userId: person.user_id }}>Lihat profil <span aria-hidden="true">→</span></Link>
                 <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-primary">Tenaga Kependidikan</p>
               </div>
             </article>
