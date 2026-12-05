@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Search, UserRound, UsersRound } from "lucide-react";
+import { ArrowLeft, Search, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublicLecturers } from "@/lib/lecturer-public.functions";
+import { PersonProfileCard } from "@/components/person-profile-card";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 
 export const Route = createFileRoute("/dosen")({
@@ -64,18 +65,7 @@ function LecturerDirectoryPage() {
         {!error && lecturers.length > 0 && filtered.length === 0 && <p className="mt-8 border-l-2 border-primary/30 bg-muted/50 px-5 py-6 text-muted-foreground">Tidak ada dosen yang sesuai dengan pencarian atau filter.</p>}
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {pager.pageItems.map((lecturer) => (
-            <article key={lecturer.id} className="portal-card portal-reveal flex flex-col bg-card p-5">
-              <div className="flex items-start gap-4">
-                {lecturer.photo_url ? <img src={lecturer.photo_url} alt={`Foto ${lecturer.full_name}`} className="size-20 shrink-0 rounded-sm object-cover" /> : <span className="flex size-20 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground"><UserRound aria-hidden="true" className="size-8" /></span>}
-                <div className="min-w-0">
-                  <h2 className="text-lg font-semibold leading-6 text-foreground"><Link to="/dosen/$slug" params={{ slug: lecturer.slug }}>{lecturer.full_name}</Link></h2>
-                  {lecturer.academic_rank && <p className="mt-1 text-sm text-muted-foreground">{lecturer.academic_rank}</p>}
-                </div>
-              </div>
-              {lecturer.program && <p className="mt-4 text-sm font-medium text-foreground">{lecturer.program.degree} {lecturer.program.name}</p>}
-              {lecturer.expertise && <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{lecturer.expertise}</p>}
-              <Button asChild variant="link" className="mt-4 justify-start self-start px-0"><Link to="/dosen/$slug" params={{ slug: lecturer.slug }}>Lihat profil <ArrowRight aria-hidden="true" /></Link></Button>
-            </article>
+            <PersonProfileCard key={lecturer.id} kind="dosen" slug={lecturer.slug} name={lecturer.full_name} photo={lecturer.photo_url} subtitle={lecturer.academic_rank || ''} unit={lecturer.program ? `${lecturer.program.degree} ${lecturer.program.name}` : ''} description={lecturer.expertise || ''} />
           ))}
         </div>
         <PaginationBar {...pager} onPage={(p) => { pager.setPage(p); window.scrollTo({ top: 0, behavior: "smooth" }); }} label="dosen" />

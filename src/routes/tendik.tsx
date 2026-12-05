@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BriefcaseBusiness, UserRound, ArrowRight } from "lucide-react";
+import { BriefcaseBusiness } from "lucide-react";
+import { PersonProfileCard } from "@/components/person-profile-card";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
@@ -43,18 +44,7 @@ function TendikDirectoryPage() {
         )}
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {pager.pageItems.map((person) => (
-            <article key={person.id} className="portal-card flex items-start gap-4 bg-card p-5">
-              {person.photo_url
-                ? <img src={person.photo_url} alt={`Foto ${person.full_name}`} className="size-20 shrink-0 rounded-sm object-cover" />
-                : <span className="flex size-20 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground"><UserRound aria-hidden="true" className="size-8" /></span>}
-              <div className="min-w-0">
-                <h2 className="text-lg font-semibold leading-6 text-foreground"><Link to="/tendik/$slug" params={{ slug: person.slug }} className="hover:text-primary">{person.full_name}</Link></h2>
-                {person.position && <p className="mt-1 text-sm text-primary">{person.position}</p>}
-                {person.unit && <p className="text-xs text-muted-foreground">{person.unit}</p>}
-                {person.bio && <p className="mt-2 line-clamp-4 text-sm leading-6 text-muted-foreground">{person.bio}</p>}
-                <Link to="/tendik/$slug" params={{ slug: person.slug }} className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-primary">Lihat profil<ArrowRight className="size-3.5" /></Link>
-              </div>
-            </article>
+            <PersonProfileCard key={person.id} kind="tendik" slug={person.slug} name={person.full_name} photo={person.photo_url} subtitle={person.position || ''} unit={person.unit || ''} description={person.bio || ''} />
           ))}
         </div>
         <PaginationBar {...pager} onPage={(page) => { pager.setPage(page); window.scrollTo({ top: 0, behavior: "smooth" }); }} label="tenaga kependidikan" />

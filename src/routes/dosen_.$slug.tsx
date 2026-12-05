@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ProfilePortrait } from "@/components/person-profile-card";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { getPublicLecturer } from "@/lib/lecturer-public.functions";
@@ -93,11 +94,11 @@ function LecturerDetailPage() {
           <div className="border-l-2 border-primary/30 bg-muted/50 px-5 py-6"><UserRound aria-hidden="true" className="size-6 text-primary" /><h1 className="mt-3 text-2xl font-bold">Profil dosen belum tersedia</h1><p className="mt-2 text-sm text-muted-foreground">Profil ini belum diterbitkan, tidak aktif, atau alamatnya tidak ditemukan.</p></div>
         ) : (
           <>
-            <header className="grid gap-6 border-b pb-8 sm:grid-cols-[auto_minmax(0,1fr)]">
-              {lecturer.photo_url ? <img src={lecturer.photo_url} alt={`Foto ${lecturer.full_name}`} className="size-40 rounded-sm object-cover sm:size-48" /> : <span className="flex size-40 items-center justify-center rounded-sm bg-muted text-muted-foreground sm:size-48"><UserRound aria-hidden="true" className="size-16" /></span>}
-              <div>
+            <header className="person-detail-header grid gap-8 border-b pb-8 pt-8 sm:grid-cols-[240px_minmax(0,1fr)]">
+              <div className="portal-reveal mx-auto self-start sm:mx-0"><ProfilePortrait photo={lecturer.photo_url} name={lecturer.full_name} detail /></div>
+              <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-xs font-bold uppercase text-primary"><BadgeCheck aria-hidden="true" className="size-4 text-campus-gold" />Profil Dosen</p>
-                <h1 className="mt-2 text-3xl font-bold leading-tight text-foreground sm:text-4xl">{lecturer.full_name}</h1>
+                <h1 className="mt-2 break-words text-3xl font-bold leading-tight text-foreground sm:text-4xl">{lecturer.full_name}</h1>
                 {lecturer.academic_rank && <p className="mt-2 text-lg text-muted-foreground">{lecturer.academic_rank}</p>}
                 <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
                   {lecturer.program && <div><dt className="flex items-center gap-1.5 text-xs text-muted-foreground"><GraduationCap aria-hidden="true" className="size-3.5 text-primary" />Program studi</dt><dd className="mt-1 font-medium">{lecturer.program.degree} {lecturer.program.name}</dd></div>}
