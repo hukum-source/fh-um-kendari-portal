@@ -139,7 +139,7 @@ function Statistics({ items }: { items: HomeItem[] }) {
           const Icon = statisticIcons[index % statisticIcons.length] ?? GraduationCap;
           return (
             <article key={item.id} className="statistic-card bg-card px-3 py-4 text-center sm:px-5 sm:py-5">
-              <span className="relative mx-auto flex size-11 items-center justify-center rounded-xl portal-gradient text-primary-foreground shadow-md shadow-primary/25 ring-2 ring-campus-gold/30 sm:size-12"><Icon aria-hidden="true" className="size-5 sm:size-5" strokeWidth={2.2} /><span aria-hidden="true" className="absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-card bg-campus-gold" /></span>
+              <span className={`relative mx-auto flex size-11 items-center justify-center rounded-xl portal-gradient text-primary-foreground shadow-md shadow-primary/25 ring-2 sm:size-12 ${index < 2 ? "ring-campus-gold/30" : "ring-border"}`}><Icon aria-hidden="true" className="size-5 sm:size-5" strokeWidth={2.2} /><span aria-hidden="true" className={`absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-card ${index < 2 ? "bg-campus-gold" : "bg-muted-foreground/35"}`} /></span>
               <p className="mt-2 text-xl font-extrabold text-foreground sm:text-2xl"><CountUp value={item.value} /></p>
               <h2 className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground sm:text-[11px]">{item.title}</h2>
               {item.subtitle && <p className="mt-1 text-[10px] leading-4 text-muted-foreground sm:text-[11px]">{item.subtitle}</p>}
