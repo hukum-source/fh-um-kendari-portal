@@ -1062,6 +1062,8 @@ export type Database = {
           created_at: string
           fields_snapshot: NonNullable<Json>
           id: string
+          result_file_path: string | null
+          result_template_id: string | null
           service_id: string
           service_slug: string
           service_title: string
@@ -1077,6 +1079,8 @@ export type Database = {
           created_at?: string
           fields_snapshot?: NonNullable<Json>
           id?: string
+          result_file_path?: string | null
+          result_template_id?: string | null
           service_id: string
           service_slug: string
           service_title: string
@@ -1091,6 +1095,8 @@ export type Database = {
           created_at?: string
           fields_snapshot?: NonNullable<Json>
           id?: string
+          result_file_path?: string | null
+          result_template_id?: string | null
           service_id?: string
           service_slug?: string
           service_title?: string
@@ -1099,6 +1105,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "service_catalog_submissions_result_template_id_fkey"
+            columns: ["result_template_id"]
+            isOneToOne: false
+            referencedRelation: "letter_templates"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "service_catalog_submissions_service_id_fkey"
             columns: ["service_id"]
@@ -1154,6 +1167,8 @@ export type Database = {
           details: NonNullable<Json>
           file_path: string | null
           id: string
+          result_file_path: string | null
+          result_template_id: string | null
           result_value: string
           reviewed_at: string | null
           reviewed_by: string | null
@@ -1173,6 +1188,8 @@ export type Database = {
           details?: NonNullable<Json>
           file_path?: string | null
           id?: string
+          result_file_path?: string | null
+          result_template_id?: string | null
           result_value?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -1191,6 +1208,8 @@ export type Database = {
           details?: NonNullable<Json>
           file_path?: string | null
           id?: string
+          result_file_path?: string | null
+          result_template_id?: string | null
           result_value?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -1200,36 +1219,50 @@ export type Database = {
           title?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "service_requests_result_template_id_fkey"
+            columns: ["result_template_id"]
+            isOneToOne: false
+            referencedRelation: "letter_templates"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       student_letters: {
         Row: {
+          admin_note: string
           answers: NonNullable<Json>
           created_at: string
           file_path: string
           id: string
           letter_number: string
+          status: string
           template_id: string | null
           template_name: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          admin_note?: string
           answers?: NonNullable<Json>
           created_at?: string
           file_path: string
           id?: string
           letter_number: string
+          status?: string
           template_id?: string | null
           template_name: string
           user_id: string
         }
         Update: {
+          admin_note?: string
           answers?: NonNullable<Json>
           created_at?: string
           file_path?: string
           id?: string
           letter_number?: string
+          status?: string
           template_id?: string | null
           template_name?: string
           user_id?: string

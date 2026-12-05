@@ -1,7 +1,11 @@
 # Roadmap
+- [x] Template hasil per layanan bawaan/tambahan: otomatis menjadi hasil mahasiswa; tanpa template tetap diajukan ke Admin
+- [x] Surat aktif kuliah tanpa template menerima pengajuan untuk Admin, dengan proses/tolak/unggah hasil Word
+- [x] Template Word suket Validasi Jurnal dapat diunduh atau dipasang melalui Template Hasil Layanan
+- [x] Uji otomatis/manual layanan bawaan dan tambahan, hasil unduhan/unduh ulang, tampilan ponsel, pengiriman hasil manual, serta penolakan akses dan perubahan hasil mahasiswa
 - [x] Layanan surat aktif kuliah otomatis: pengaturan template Admin, isian mahasiswa, hasil Word privat dan riwayat unduhan
 - [x] Uji penerbitan langsung sebagai Mahasiswa, pengisian template, unduh ulang dan tampilan ponsel; data contoh dibersihkan
-- [x] Manajemen Template Hasil Layanan pada Form Layanan; layanan nonaktif sampai pengguna mengunggah template resmi dan mengaktifkannya
+- [x] Manajemen Template Hasil Layanan pada Form Layanan; tanpa template menggunakan tinjauan Admin
 - [x] Isian pilihan per item dan unggah dokumen privat maksimal 20 MB; pengajuan, hasil pilihan, unduh dokumen tepat 20 MB, penolakan lebih dari batas, dan pembersihan data contoh diuji
 - [x] Halaman detail tendik dari direktori publik
 - [x] Manajemen tendik pada dashboard Admin dan Super Admin

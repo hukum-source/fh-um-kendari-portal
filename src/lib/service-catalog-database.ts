@@ -11,6 +11,7 @@ type Submission = {
   id: string; code: string; service_id: string; service_slug: string;
   service_title: string; student_id: string; answers: Json; fields_snapshot: Json;
   status: string; admin_note: string; created_at: string; updated_at: string;
+  result_file_path: string | null; result_template_id: string | null;
 };
 type Table<Row, Required extends keyof Row> = {
   Row: Row; Insert: Partial<Row> & Pick<Row, Required>; Update: Partial<Row>; Relationships: [];

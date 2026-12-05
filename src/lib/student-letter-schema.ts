@@ -6,7 +6,7 @@ export const activeLetterSettingsSchema = z.object({
   number_prefix: z.string().trim().max(60).regex(/^[A-Za-z0-9/_.-]*$/),
   signer_name: z.string().trim().max(200), signer_title: z.string().trim().max(200),
 }).superRefine((v, ctx) => {
-  if (v.enabled && (!v.template_id || !v.number_prefix || !v.signer_name || !v.signer_title)) ctx.addIssue({ code: "custom", message: "Pilih template, isi awalan nomor surat dan penandatangan sebelum mengaktifkan layanan." });
+  if (v.template_id && (!v.number_prefix || !v.signer_name || !v.signer_title)) ctx.addIssue({ code: "custom", message: "Isi awalan nomor surat dan penandatangan untuk template hasil." });
 });
 export type ActiveLetterSettings = z.infer<typeof activeLetterSettingsSchema>;
 export const emptyActiveLetterSettings: ActiveLetterSettings = { enabled: false, template_id: null, number_prefix: "", signer_name: "", signer_title: "" };

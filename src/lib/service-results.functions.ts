@@ -1,0 +1,53 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireAuth } from "./auth-mfa-middleware";
+import { readResultSettings, resultBucket } from "./service-result.server";
+import { automaticResultKeys, resultSettingsSchema, resultServiceKey } from "./service-result-schema";
+import { extractFields } from "./letter-template";
+import { renderStudentLetter } from "./student-letter-document.server";
+import { serviceKeys, serviceConfig } from "./service-config";
+import { catalogClient } from "./service-catalog-database";
+import type { Database } from "@/integrations/supabase/types";
+import type { SupabaseClient } from "@supabase/supabase-js";
+async function assertAdmin(db:SupabaseClient<Database>,userId:string) {
+  const [a,s]=await Promise.all([db.rpc("has_role",{_user_id:userId,_role:"admin"}),db.rpc("has_role",{_user_id:userId,_role:"super_admin"})]);
+  if(a.error||s.error||(!a.data&&!s.data))throw new Error("Akses ditolak.");
+}
+export const getResultTemplateSettings=createServerFn({method:"GET"}).middleware([requireAuth]).handler(async({context})=>{
+  await assertAdmin(context.supabase,context.userId);
+  const [templates,catalog]=await Promise.all([context.supabase.from("letter_templates").select("id,name,fields,file_path").order("name").limit(200),catalogClient(context.supabase).from("service_catalog").select("id,title,fields").order("title").limit(200)]);
+  if(templates.error||catalog.error)throw new Error("Template hasil belum dapat dimuat.");
+  const services=[...serviceKeys.map(key=>({key,label:serviceConfig[key].label,fields:serviceConfig[key].fields.map(f=>({key:f.key,label:f.label}))})),...(catalog.data??[]).map(s=>({key:`custom_${s.id}`,label:s.title,fields:z.array(z.object({id:z.string(),label:z.string()})).parse(s.fields).map(f=>({key:f.id,label:f.label}))}))];
+  const settings=await Promise.all(services.map(async s=>({service:s.key,value:await readResultSettings(context.supabase,s.key)})));
+  return {services,templates:(templates.data??[]).map(t=>({...t,fields:z.array(z.object({key:z.string(),label:z.string()})).parse(t.fields)})),settings};
+});
+export const saveResultTemplateSettings=createServerFn({method:"POST"}).middleware([requireAuth]).inputValidator(input=>z.object({service:resultServiceKey,value:resultSettingsSchema}).parse(input)).handler(async({data,context})=>{
+  await assertAdmin(context.supabase,context.userId);
+  if(data.value.template_id){
+    const t=await context.supabase.from("letter_templates").select("file_path").eq("id",data.value.template_id).maybeSingle();
+    if(t.error||!t.data)throw new Error("Template tidak ditemukan.");
+    const file=await context.supabase.storage.from("letter-templates").download(t.data.file_path);
+    if(file.error||!file.data)throw new Error("Berkas template tidak ditemukan.");
+    const buffer=await file.data.arrayBuffer();
+    for(const f of extractFields(buffer)) if(!automaticResultKeys.includes(f.key)&&!data.value.field_mapping[f.key]&&!Object.hasOwn(data.value.constants,f.key)) throw new Error(`Pilih sumber data untuk ${f.label}.`);
+    try{renderStudentLetter(buffer,{});}catch{throw new Error("Penulisan isian template Word tidak valid.");}
+  }
+  const result=await context.supabase.from("portal_settings").upsert({key:`service_result_${data.service}`,value:data.value,is_public:false,updated_by:context.userId,updated_at:new Date().toISOString()});
+  if(result.error)throw new Error("Template hasil belum dapat disimpan.");
+  return {saved:true};
+});
+export const getServiceResultDownload=createServerFn({method:"POST"}).middleware([requireAuth]).inputValidator(input=>z.object({id:z.string().uuid(),kind:z.enum(["builtin","custom"])}).parse(input)).handler(async({data,context})=>{
+  const query=data.kind==="builtin"?context.supabase.from("service_requests").select("result_file_path,status").eq("id",data.id):catalogClient(context.supabase).from("service_catalog_submissions").select("result_file_path,status").eq("id",data.id);
+  const row=await query.maybeSingle();
+  if(row.error||!row.data?.result_file_path||row.data.status!=="approved")throw new Error("Hasil belum tersedia atau Anda tidak memiliki akses.");
+  const file=await context.supabase.storage.from(resultBucket).download(row.data.result_file_path);
+  if(file.error||!file.data)throw new Error("Hasil belum dapat diunduh.");
+  const bytes=new Uint8Array(await file.data.arrayBuffer());let binary="";
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return {base64:btoa(binary),filename:`hasil-layanan-${data.id}.docx`};
+});
+export const listMyCustomSubmissions=createServerFn({method:"GET"}).middleware([requireAuth]).handler(async({context})=>{
+  const rows=await catalogClient(context.supabase).from("service_catalog_submissions").select("id,code,service_title,status,admin_note,result_file_path,created_at").eq("student_id",context.userId).order("created_at",{ascending:false}).limit(100);
+  if(rows.error)throw new Error("Pengajuan tambahan belum dapat dimuat.");
+  return {submissions:rows.data??[]};
+});

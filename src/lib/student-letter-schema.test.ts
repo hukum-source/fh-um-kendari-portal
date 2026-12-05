@@ -3,8 +3,8 @@ import PizZip from "pizzip";
 import { activeLetterSettingsSchema, buildStudentLetterData, emptyActiveLetterSettings, validateStudentLetterAnswers } from "./student-letter-schema";
 import { renderStudentLetter } from "./student-letter-document.server";
 
-it("requires an approved template and signer before enabling automatic issuance", () => {
-  expect(activeLetterSettingsSchema.safeParse({ ...emptyActiveLetterSettings, enabled: true }).success).toBe(false);
+it("requires a signer when a result template is selected", () => {
+  expect(activeLetterSettingsSchema.safeParse({ ...emptyActiveLetterSettings, template_id: "858a275c-3858-474b-8109-75e2d511fc99" }).success).toBe(false);
 });
 it("fills the certificate with student form answers and trusted identity", () => {
   const fields = [{ key: "semester", label: "Semester" }, { key: "nim", label: "NIM" }];

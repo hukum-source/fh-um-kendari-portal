@@ -1,6 +1,8 @@
 import { useServerFn } from "@tanstack/react-start";
 import { SubmissionEditDialog, type EditableSubmission } from "./submission-edit-dialog";
 import { useBuiltinServices } from "@/hooks/use-builtin-services";
+import { ServiceResultDownload } from "./service-result-download";
+import { CustomSubmissionHistory } from "./custom-submission-history";
 import { ServiceReportControls } from "@/components/service-report-controls";
 import { useEffect, useMemo, useState } from "react";
 import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, Archive, ArchiveRestore, type LucideIcon } from "lucide-react";
@@ -61,6 +63,7 @@ function Details({ row }: { row: ServiceRequestRow }) {
         <div key={f.key}><dt className="text-xs font-semibold uppercase text-muted-foreground">{f.label}</dt><dd className="whitespace-pre-wrap break-words">{row.details[f.key]}</dd></div>
       ) : null)}
       {row.result_value && <div><dt className="text-xs font-semibold uppercase text-muted-foreground">{config.resultLabel}</dt><dd className="font-semibold text-primary">{row.result_value}</dd></div>}
+      {row.result_file_path&&row.status==="approved"&&<div><dt className="text-xs font-semibold text-muted-foreground">Hasil layanan</dt><dd className="mt-2"><ServiceResultDownload id={row.id} kind="builtin"/></dd></div>}
       {row.admin_note && <div className="rounded-xl bg-campus-gold/10 p-3"><dt className="text-xs font-semibold uppercase text-muted-foreground">Catatan petugas</dt><dd className="whitespace-pre-wrap">{row.admin_note}</dd></div>}
       {row.file_path && <div><Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => void openFile(row.file_path!)}><Paperclip className="text-campus-gold" /> Buka berkas</Button></div>}
     </dl>
@@ -141,13 +144,13 @@ export function StudentServices({ userId, initialRequests, publicService, profil
         filePath = uploaded;
       }
       const title = form.service === "cek_plagiasi" ? `Cek Plagiasi ke-${form.details["plagiasi_ke"]} - ${form.details["nama_lengkap"]}` : form.service === "judul_skripsi" ? `Pendaftaran ${form.details["jenis_tugas_akhir"]} - ${form.details["nama_lengkap"]}: ${form.details["judul_1"]}` : form.title;
-      await submit({ data: { ...(form.id ? { id: form.id } : {}), service: form.service, title, details: form.details, file_path: filePath } });
+      const result = await submit({ data: { ...(form.id ? { id: form.id } : {}), service: form.service, title, details: form.details, file_path: filePath } });
       if (uploaded && form.file_path) void supabase.storage.from("service-files").remove([form.file_path]);
       const now = new Date().toISOString();
       setRequests((current) => form.id
         ? current.map((r) => r.id === form.id ? { ...r, title, details: form.details, file_path: filePath, status: "submitted", updated_at: now, events: [...r.events, { id: now, status: "submitted", note: "Revisi dikirim mahasiswa.", created_at: now }] } : r)
         : current);
-      setMessage(form.id ? "Revisi terkirim." : "Pengajuan terkirim.");
+      setMessage(result.automatic ? "Hasil layanan sudah tersedia. Buka detail pengajuan untuk mengunduh surat." : form.id ? "Revisi terkirim ke Admin." : "Pengajuan terkirim ke Admin untuk ditinjau.");
       setFile(null);
       setForm(publicService ? { service: publicService, title: "", details: identity(publicService), file_path: null } : null);
       try { setRequests((await refresh()).requests); } catch { setMessage("Pengajuan terkirim. Muat ulang halaman untuk memperbarui riwayat."); }
@@ -234,6 +237,7 @@ export function StudentServices({ userId, initialRequests, publicService, profil
         </Table>
       </div>
       <PaginationBar {...pager} onPage={pager.setPage} label="pengajuan" />
+      {!publicService&&<CustomSubmissionHistory/>}
 
       {(() => {
         const fields = form && config && (

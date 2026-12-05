@@ -3,6 +3,8 @@ import { z } from "zod";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { documentBucket, readDocument, validateDocument, validateChoice } from "./custom-service-answers";
 import { catalogClient } from "./service-catalog-database";
+import { generateServiceResult, resultBucket } from "./service-result.server";
+import { resultRoute } from "./service-result-schema";
 
 const fieldSchema = z.object({
   id: z.string().min(1).max(80),
@@ -109,18 +111,22 @@ export const submitCustomServiceRequest = createServerFn({ method: "POST" }).mid
       }
       details[field.id] = value;
     }
-    const { data: created, error: insertError } = await catalogClient(context.supabase).from("service_catalog_submissions")
-      .insert({ service_id: service.id, service_slug: service.slug, service_title: service.title, student_id: context.userId, answers: details, fields_snapshot: fields })
+    const id=crypto.randomUUID();
+    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+    const output=await generateServiceResult(supabaseAdmin,{service:`custom_${service.id}`,userId:context.userId,id,answers:details,title:service.title,label:service.title});
+    const status=resultRoute(output);
+    const { data: created, error: insertError } = await catalogClient(output?supabaseAdmin:context.supabase).from("service_catalog_submissions")
+      .insert({ id, service_id: service.id, service_slug: service.slug, service_title: service.title, student_id: context.userId, answers: details, fields_snapshot: fields,status,...(output?{result_file_path:output.path,result_template_id:output.templateId,admin_note:"Hasil diterbitkan otomatis dari template layanan."}:{}) })
       .select("id,code").single();
-    if (insertError || !created) throw new Error("Pengajuan belum dapat dikirim.");
-    return { id: created.id, code: created.code };
+    if (insertError || !created) {if(output)await supabaseAdmin.storage.from(resultBucket).remove([output.path]);throw new Error("Pengajuan belum dapat dikirim.");}
+    return { id: created.id, code: created.code,status,automatic:Boolean(output) };
   });
 
 export const listCustomServiceSubmissions = createServerFn({ method: "GET" }).middleware([requireAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { data, error } = await catalogClient(context.supabase).from("service_catalog_submissions")
-      .select("id,code,service_title,service_slug,student_id,answers,fields_snapshot,status,admin_note,created_at")
+      .select("id,code,service_title,service_slug,student_id,answers,fields_snapshot,status,admin_note,result_file_path,created_at")
       .order("created_at", { ascending: false }).limit(500);
     if (error) throw new Error("Daftar pengajuan formulir kustom belum dapat dimuat. Periksa migrasi database 0032.");
     const ids = [...new Set((data ?? []).map((row) => row.student_id))];
@@ -158,7 +164,7 @@ export const editCustomServiceSubmission = createServerFn({ method: "POST" }).mi
 export const deleteCustomServiceSubmission = createServerFn({ method: "POST" }).middleware([requireAuth])
   .inputValidator(input => z.object({ id: z.string().uuid() }).parse(input)).handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { data: row, error } = await catalogClient(context.supabase).from("service_catalog_submissions").delete().eq("id", data.id).select("id,student_id,answers,fields_snapshot").maybeSingle();
+    const { data: row, error } = await catalogClient(context.supabase).from("service_catalog_submissions").delete().eq("id", data.id).select("id,student_id,answers,fields_snapshot,result_file_path").maybeSingle();
     if (error || !row) throw new Error("Pengajuan tidak ditemukan atau belum dapat dihapus.");
     const fields = z.array(fieldSchema).parse(row.fields_snapshot);
     const paths = fields.filter(field => field.type === "file").flatMap(field => {
@@ -170,6 +176,7 @@ export const deleteCustomServiceSubmission = createServerFn({ method: "POST" }).
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       await supabaseAdmin.storage.from(documentBucket).remove(paths);
     }
+    if(row.result_file_path){const {supabaseAdmin}=await import("@/integrations/supabase/client.server");await supabaseAdmin.storage.from(resultBucket).remove([row.result_file_path]);}
     return { deleted: true };
   });
 

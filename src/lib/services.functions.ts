@@ -7,6 +7,8 @@ import { readBuiltinSettings } from "./builtin-services.functions";
 import { configuredService } from "./builtin-service-settings";
 import { editServiceRequestSchema, validateAdminRequest } from "./service-admin-schema";
 import { normalizeLink } from "@/lib/link-normalize";
+import { generateServiceResult, resultBucket } from "./service-result.server";
+import { resultRoute } from "./service-result-schema";
 import { isPlagiarismAttempt, reviewTransitions, serviceConfig, serviceKeys, serviceStatuses, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
 
 async function hasRole(supabase: SupabaseClient<Database>, userId: string, role: Database["public"]["Enums"]["app_role"]) {
@@ -19,7 +21,7 @@ async function isServiceAdmin(supabase: SupabaseClient<Database>, userId: string
   return a || s;
 }
 
-const requestColumns = "id,code,service,student_id,title,details,file_path,status,admin_note,result_value,reviewed_at,archived_at,archived_by,created_at,updated_at";
+const requestColumns = "id,code,service,student_id,title,details,file_path,status,admin_note,result_value,result_file_path,result_template_id,reviewed_at,archived_at,archived_by,created_at,updated_at";
 
 // Fallback for installations where the archive migration has not been applied yet.
 const legacyRequestColumns = "id,code,service,student_id,title,details,file_path,status,admin_note,result_value,reviewed_at,created_at,updated_at";
@@ -27,6 +29,7 @@ const legacyRequestColumns = "id,code,service,student_id,title,details,file_path
 export type ServiceRequestRow = {
   id: string; code: string; service: ServiceKey; student_id: string; title: string; details: Record<string, string>;
   file_path: string | null; status: ServiceStatus; admin_note: string; result_value: string; reviewed_at: string | null; archived_at: string | null; archived_by: string | null;
+  result_file_path?: string | null; result_template_id?: string | null;
   created_at: string; updated_at: string; student_name?: string; student_nim?: string | null;
   events: Array<{ id: string; status: string; note: string; created_at: string }>;
 };
@@ -115,19 +118,20 @@ export const submitServiceRequest = createServerFn({ method: "POST" })
     if (config.fileRequired && !data.file_path) throw new Error(`${config.fileLabel} wajib diunggah.`);
 
     if (data.id) {
-      const { data: updated, error } = await context.supabase.from("service_requests")
-        .update({ title, details, file_path: data.file_path, status: "submitted" })
-        .eq("id", data.id).eq("student_id", context.userId).eq("service", data.service).eq("status", "revision").select("id").maybeSingle();
-      if (error || !updated) throw new Error("Pengajuan hanya bisa diubah saat berstatus Perlu Revisi.");
-      await context.supabase.from("service_request_events").insert({ request_id: data.id, actor_id: context.userId, status: "submitted", note: "Revisi dikirim mahasiswa." });
-      return { id: data.id };
+      const current = await context.supabase.from("service_requests").select("id").eq("id",data.id).eq("student_id",context.userId).eq("service",data.service).eq("status","revision").maybeSingle();
+      if(current.error||!current.data)throw new Error("Pengajuan hanya bisa diubah saat berstatus Perlu Revisi.");
     }
-    const { data: created, error } = await context.supabase.from("service_requests")
-      .insert({ service: data.service, student_id: context.userId, title, details, file_path: data.file_path })
-      .select("id").single();
-    if (error || !created) throw new Error("Pengajuan belum dapat dikirim.");
-    await context.supabase.from("service_request_events").insert({ request_id: created.id, actor_id: context.userId, status: "submitted", note: "Pengajuan dibuat." });
-    return { id: created.id };
+    const id=data.id??crypto.randomUUID();
+    // Privileged generation is limited to this authenticated student's validated submission.
+    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+    const output=await generateServiceResult(supabaseAdmin,{service:data.service,userId:context.userId,id,answers:details,title,label:config.label});
+    const status=resultRoute(output);
+    const payload={title,details,file_path:data.file_path,status,...(output?{result_file_path:output.path,result_template_id:output.templateId,result_value:output.number,reviewed_at:new Date().toISOString(),admin_note:"Hasil diterbitkan otomatis dari template layanan."}:{})};
+    const writer=output?supabaseAdmin:context.supabase;
+    const saved=data.id?await writer.from("service_requests").update(payload).eq("id",id).eq("student_id",context.userId).eq("status","revision").select("id").maybeSingle():await writer.from("service_requests").insert({...payload,id,service:data.service,student_id:context.userId}).select("id").single();
+    if(saved.error||!saved.data){if(output)await supabaseAdmin.storage.from(resultBucket).remove([output.path]);throw new Error("Pengajuan belum dapat dikirim.");}
+    await (output?supabaseAdmin:context.supabase).from("service_request_events").insert({request_id:id,actor_id:context.userId,status,note:output?"Hasil diterbitkan otomatis dari template layanan.":data.id?"Revisi dikirim mahasiswa.":"Pengajuan dibuat."});
+    return {id,status,automatic:Boolean(output)};
   });
 
 export const reviewServiceRequest = createServerFn({ method: "POST" })
@@ -171,13 +175,14 @@ export const deleteServiceRequest = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     if (!(await isServiceAdmin(context.supabase, context.userId))) throw new Error("Akses ditolak.");
-    const { data: row } = await context.supabase.from("service_requests").select("file_path,student_id").eq("id", data.id).maybeSingle();
+    const { data: row } = await context.supabase.from("service_requests").select("file_path,student_id,result_file_path").eq("id", data.id).maybeSingle();
     const { error } = await context.supabase.from("service_requests").delete().eq("id", data.id);
     if (error) throw new Error("Pengajuan belum dapat dihapus.");
     if (row?.file_path && row.file_path.startsWith(`${row.student_id}/`) && !row.file_path.includes("..")) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       await supabaseAdmin.storage.from("service-files").remove([row.file_path]);
     }
+    if(row?.result_file_path){const {supabaseAdmin}=await import("@/integrations/supabase/client.server");await supabaseAdmin.storage.from(resultBucket).remove([row.result_file_path]);}
     return { deleted: true };
   });
 
