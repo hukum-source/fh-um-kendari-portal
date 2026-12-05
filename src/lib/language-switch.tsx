@@ -52,7 +52,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       data-translation-control=""
       translate="no"
       lang="id"
-      className="inline-flex items-center rounded-full border border-current/30 bg-background p-0.5 text-xs font-semibold text-foreground"
+      className="inline-flex items-center rounded-full border border-current/30 bg-background p-0.5 text-[10px] font-semibold text-foreground"
       role="group"
       aria-label="Bahasa / Language"
     >
@@ -66,7 +66,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
               : "English · Translate the whole site"
           }
           aria-pressed={english === (code === "EN")}
-          className="min-h-7 min-w-8 rounded-full px-1.5 aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2"
+          className="min-h-6 min-w-7 rounded-full px-1 aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2"
           onClick={() => select(code === "EN")}
         >
           {code}
