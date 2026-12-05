@@ -52,15 +52,16 @@ export const getVisitorAnalytics = createServerFn({ method: "GET" })
     const sinceDate = new Date(Date.now() - 29 * 86400000);
     sinceDate.setUTCHours(0, 0, 0, 0);
     const since = sinceDate.toISOString();
-    const [{ data: rows, error }, { data: summaryRows }] = await Promise.all([
+    const [{ data: rows, error }, { data: summaryRows }, { count: totalViews, error: countError }] = await Promise.all([
       supabaseAdmin.from("page_views")
         .select("path,visitor_hash,country,created_at")
         .gte("created_at", since)
         .order("created_at", { ascending: true })
         .limit(20000),
       supabaseAdmin.rpc("traffic_summary"),
+      supabaseAdmin.from("page_views").select("id", { count: "exact", head: true }),
     ]);
-    if (error) throw new Error("Data kunjungan belum dapat dibaca. Periksa migrasi database 0018.");
+    if (error || countError) throw new Error("Data kunjungan belum dapat dibaca. Periksa migrasi database 0018.");
 
     const daily = new Map<string, { views: number; visitors: Set<string> }>();
     const pages = new Map<string, number>();
@@ -92,7 +93,7 @@ export const getVisitorAnalytics = createServerFn({ method: "GET" })
     const rpc = summaryRows?.[0];
     return {
       available: true,
-      totalViews: Number(rpc?.total_views ?? rows?.length ?? 0),
+      totalViews: totalViews ?? 0,
       totalVisitors: Number(rpc?.total ?? allVisitors.size),
       todayViews: today?.views ?? 0,
       todayVisitors: today?.visitors.size ?? 0,
