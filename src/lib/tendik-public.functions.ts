@@ -1,32 +1,17 @@
-import { createServerFn } from "@tanstack/react-start";
-
-export const listPublicTendik = createServerFn({ method: "GET" }).handler(async () => {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const rolesResult = await supabaseAdmin
-    .from("user_roles")
-    .select("user_id")
-    .eq("role", "tendik")
-    .range(0, 19999);
-
-  if (rolesResult.error) return { tendik: [], error: "Direktori tenaga kependidikan belum dapat dimuat." };
-  const userIds = Array.from(new Set((rolesResult.data ?? []).map((item) => item.user_id)));
-  if (userIds.length === 0) return { tendik: [], error: null };
-
-  const profilesResult = await supabaseAdmin
-    .from("profiles")
-    .select("user_id,display_name,bio,photo_url")
-    .in("user_id", userIds)
-    .order("display_name")
-    .range(0, 19999);
-
-  if (profilesResult.error) return { tendik: [], error: "Direktori tenaga kependidikan belum dapat dimuat." };
-  return {
-    tendik: (profilesResult.data ?? []).map((profile) => ({
-      user_id: profile.user_id,
-      full_name: profile.display_name || "Nama belum diisi",
-      bio: profile.bio,
-      photo_url: profile.photo_url,
-    })),
-    error: null,
-  };
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { createPublicPortalClient } from './portal-data.server';
+const fields = 'id,slug,full_name,position,unit,education,bio,photo_url';
+export const listPublicTendik = createServerFn({ method: 'GET' }).handler(async () => {
+  const client = createPublicPortalClient();
+  if (!client) return { tendik: [], error: 'Direktori tenaga kependidikan belum dapat dimuat.' };
+  const { data, error } = await client.from('tendik_profiles').select(fields).eq('is_published', true).order('full_name').limit(1000);
+  return { tendik: data ?? [], error: error ? 'Direktori tenaga kependidikan belum dapat dimuat.' : null };
+});
+export const getPublicTendik = createServerFn({ method: 'GET' }).inputValidator(input => z.object({ slug: z.string().min(1).max(120) }).parse(input)).handler(async ({ data }) => {
+  const client = createPublicPortalClient();
+  if (!client) throw Error('Profil tendik belum dapat dimuat.');
+  const result = await client.from('tendik_profiles').select(fields).eq('slug', data.slug).eq('is_published', true).maybeSingle();
+  if (result.error) throw Error('Profil tendik belum dapat dimuat.');
+  return result.data;
 });

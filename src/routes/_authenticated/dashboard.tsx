@@ -5,6 +5,8 @@ import { UserRound as UserRoundIcon, DatabaseBackup, Handshake } from "lucide-re
 import { AuditLog } from "@/components/audit-log";
 import { BackupManager } from "@/components/backup-manager";
 import { VisitorAnalytics } from "@/components/visitor-analytics";
+import { TendikManager } from "@/components/tendik-manager";
+import { listManagedTendik } from "@/lib/tendik.functions";
 import { ServiceCatalogManager } from "@/components/service-catalog-manager";
 import { PartnersManager } from "@/components/partners-manager";
 import { LetterheadManager } from "@/components/letterhead-manager";
@@ -62,7 +64,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     const canManageAnnouncements = isContentAdmin || state.role === "tendik";
     const canManageCorrespondence = isContentAdmin || state.role === "tendik";
     // Fetch in parallel so the dashboard loads faster and one slow request cannot hold up the rest.
-    const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics] = await Promise.all([
+    const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics, tendikProfiles] = await Promise.all([
       isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
       roleCanManageAccounts(state.role) ? listPortalAccounts().catch(() => null) : Promise.resolve(null),
       isContentAdmin || state.role === "lecturer" ? getLecturerWorkspace() : Promise.resolve(null),
@@ -71,8 +73,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       canManageAnnouncements ? listAnnouncements().catch(() => null) : Promise.resolve(null),
       canManageCorrespondence ? listLetters().catch(() => null) : Promise.resolve(null),
       state.role === "super_admin" ? getVisitorAnalytics().catch(() => null) : Promise.resolve(null),
+      isContentAdmin ? listManagedTendik().catch(() => null) : Promise.resolve(null),
     ]);
-    return { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics };
+    return { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics, tendikProfiles };
   },
   errorComponent: DashboardError,
   head: ({ loaderData }) => {
@@ -103,7 +106,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function DashboardPage() {
-  const { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics } = Route.useLoaderData();
+  const { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics, tendikProfiles } = Route.useLoaderData();
   const dashboardRouter = useRouter();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -141,13 +144,14 @@ function DashboardPage() {
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "service-catalog" | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead" | "backup" | "partners" | "traffic";
+  type DashSection = SectionKey | "tendik" | "service-catalog" | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead" | "backup" | "partners" | "traffic";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon; group: string }> = isContentAdmin
     ? [
         { key: "overview", label: "Beranda", icon: LayoutTemplate, group: "Utama" },
         { key: "services", label: "Layanan Mahasiswa", icon: ClipboardList, group: "Akademik & Layanan" },
         { key: "service-catalog", label: "Form Layanan", icon: ClipboardList, group: "Akademik & Layanan" },
         { key: "lecturers", label: "Dosen", icon: GraduationCap, group: "Akademik & Layanan" },
+        { key: "tendik", label: "Tenaga Kependidikan", icon: Users, group: "Akademik & Layanan" },
         { key: "files", label: "Penyimpanan Berkas", icon: FileText, group: "Akademik & Layanan" },
         { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone, group: "Komunikasi" },
         { key: "letters", label: "Persuratan Internal", icon: Mail, group: "Komunikasi" },
@@ -381,6 +385,8 @@ function DashboardPage() {
             <AuditLog />
           ) : active === "accounts" && isSuperAdmin && accounts ? (
             <AccountsManager initialData={accounts} />
+          ) : active === "tendik" && isContentAdmin ? (
+            tendikProfiles ? <TendikManager profiles={tendikProfiles} /> : <section><p role="alert">Daftar tendik belum dapat dimuat.</p><Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>Muat ulang tendik</Button></section>
           ) : active === "lecturers" && lecturerWorkspace ? (
             <LecturerWorkspace initialData={lecturerWorkspace} />
           ) : active === "profile" ? (
@@ -391,7 +397,7 @@ function DashboardPage() {
             </div>
           ) : state.role === "tendik" ? (
             <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
-              Profil tenaga kependidikan dan foto akun ditampilkan pada direktori Tendik. Perbarui informasi dan foto melalui menu Profil Akun.
+              Profil publik tenaga kependidikan dikelola oleh Admin. Informasi akun Anda dapat diperbarui melalui menu Profil Akun.
             </div>
           ) : state.role === "student" ? (
             <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">

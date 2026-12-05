@@ -14,6 +14,7 @@ export const BACKUP_TABLES = [
   { name: "announcements", key: "id" },
   { name: "notifications", key: "id" },
   { name: "lecturer_profiles", key: "id" },
+  { name: "tendik_profiles", key: "id" },
   { name: "lecturer_academic_entries", key: "id" },
   { name: "service_requests", key: "id" },
   { name: "service_request_events", key: "id" },

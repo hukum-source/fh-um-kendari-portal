@@ -1011,6 +1011,103 @@ export type Database = {
           },
         ]
       }
+      service_catalog: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string
+          fields: NonNullable<Json>
+          icon: string
+          id: string
+          is_published: boolean
+          slug: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          fields?: NonNullable<Json>
+          icon?: string
+          id?: string
+          is_published?: boolean
+          slug: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          fields?: NonNullable<Json>
+          icon?: string
+          id?: string
+          is_published?: boolean
+          slug?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      service_catalog_submissions: {
+        Row: {
+          admin_note: string
+          answers: NonNullable<Json>
+          code: string
+          created_at: string
+          fields_snapshot: NonNullable<Json>
+          id: string
+          service_id: string
+          service_slug: string
+          service_title: string
+          status: string
+          student_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string
+          answers?: NonNullable<Json>
+          code?: string
+          created_at?: string
+          fields_snapshot?: NonNullable<Json>
+          id?: string
+          service_id: string
+          service_slug: string
+          service_title: string
+          status?: string
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          admin_note?: string
+          answers?: NonNullable<Json>
+          code?: string
+          created_at?: string
+          fields_snapshot?: NonNullable<Json>
+          id?: string
+          service_id?: string
+          service_slug?: string
+          service_title?: string
+          status?: string
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_catalog_submissions_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "service_catalog"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       service_request_events: {
         Row: {
           actor_id: string | null
@@ -1135,6 +1232,60 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      tendik_profiles: {
+        Row: {
+          bio: string
+          created_at: string
+          education: string
+          full_name: string
+          id: string
+          is_published: boolean
+          photo_url: string | null
+          position: string
+          slug: string
+          unit: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bio?: string
+          created_at?: string
+          education?: string
+          full_name: string
+          id?: string
+          is_published?: boolean
+          photo_url?: string | null
+          position?: string
+          slug: string
+          unit?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          bio?: string
+          created_at?: string
+          education?: string
+          full_name?: string
+          id?: string
+          is_published?: boolean
+          photo_url?: string | null
+          position?: string
+          slug?: string
+          unit?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tendik_profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
       }
       user_roles: {
         Row: {

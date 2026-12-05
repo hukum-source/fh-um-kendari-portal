@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS tendik_profiles_user_id_idx ON public.tendik_profiles(user_id);
