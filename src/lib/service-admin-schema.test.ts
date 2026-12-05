@@ -20,6 +20,15 @@ describe("Edit pengajuan Admin", () => {
   });
 });
 describe("Formulir layanan bawaan", () => {
+  it("status dapat diubah tidak aktif lalu aktif tanpa mengubah isian", () => {
+    const original = defaultBuiltinSettings("validasi_jurnal");
+    const inactive = builtinSettingsSchema.parse({ ...original, enabled: false });
+    expect(inactive.enabled).toBe(false);
+    const active = builtinSettingsSchema.parse({ ...inactive, enabled: true });
+    expect(active.enabled).toBe(true);
+    expect(active.fieldLabels).toEqual(original.fieldLabels);
+    expect(active.service).toBe("validasi_jurnal");
+  });
   it("hapus menonaktifkan formulir dan tetap mempertahankan isian", () => {
     const defaults = defaultBuiltinSettings("judul_skripsi");
     const deleted = resolveBuiltinSettings("judul_skripsi", { ...defaults, enabled:false });
