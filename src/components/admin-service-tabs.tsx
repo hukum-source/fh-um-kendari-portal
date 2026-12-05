@@ -7,6 +7,7 @@ import { StudentLetters } from './student-letters';
 import { ServiceCatalogManager } from './service-catalog-manager';
 import { useBuiltinServices } from '@/hooks/use-builtin-services';
 import { serviceKeys } from '@/lib/service-config';
+import { groupCustomServiceTabs, showNativeLetterHistory } from '@/lib/service-tab-groups';
 import type { ServiceRequestRow } from '@/lib/services.functions';
 import type { getStudentLetterWorkspace } from '@/lib/student-letters.functions';
 import { listServiceCatalog, listCustomServiceSubmissions } from '@/lib/service-catalog.functions';
@@ -31,6 +32,7 @@ export function AdminServiceTabs({ requests, letters }: {
     }).catch(() => { if (live) setError('Daftar formulir tambahan belum dapat dimuat.'); });
     return () => { live = false; };
   }, [list, submissions]);
+  const { activeLetters, otherServices } = groupCustomServiceTabs(custom);
   return <section className="min-w-0 space-y-4">
     <h2 className="sr-only">Jenis layanan mahasiswa</h2>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -39,12 +41,15 @@ export function AdminServiceTabs({ requests, letters }: {
         <TabsList aria-label="Jenis layanan mahasiswa" className="h-auto w-max justify-start gap-1">
           {serviceKeys.map(key => { const Icon = icons[key]; return <TabsTrigger key={key} value={key} className="gap-2 px-4 py-2"><Icon className="size-4 shrink-0" />{config[key].label.replace('Pengajuan ', '')}</TabsTrigger>; })}
           <TabsTrigger value="active-letter" className="gap-2 px-4 py-2"><FileText className="size-4 shrink-0" />Suket Aktif Kuliah</TabsTrigger>
-          {custom.map(service => <TabsTrigger key={service.slug} value={`custom:${service.slug}`} className="gap-2 px-4 py-2"><ClipboardList className="size-4 shrink-0" />{service.title}</TabsTrigger>)}
+          {otherServices.map(service => <TabsTrigger key={service.slug} value={`custom:${service.slug}`} className="gap-2 px-4 py-2"><ClipboardList className="size-4 shrink-0" />{service.title}</TabsTrigger>)}
         </TabsList>
       </div>
       {serviceKeys.map(key => <TabsContent key={key} value={key} className="mt-5"><AdminServices initialRequests={requests} selectedService={key} /></TabsContent>)}
-      <TabsContent value="active-letter" className="mt-5">{letters ? <StudentLetters initialData={letters} view="submissions" /> : <p role="alert">Pengajuan surat aktif kuliah belum dapat dimuat. Muat ulang halaman.</p>}</TabsContent>
-      {custom.map(service => <TabsContent key={service.slug} value={`custom:${service.slug}`} className="mt-5"><ServiceCatalogManager submissionsOnly selectedSlug={service.slug} /></TabsContent>)}
+      <TabsContent value="active-letter" className="mt-5 space-y-5">
+        {showNativeLetterHistory(activeLetters.length, letters?.letters.length ?? 0) && (letters ? <StudentLetters initialData={letters} view="submissions" /> : <p role="alert">Pengajuan surat aktif kuliah belum dapat dimuat. Muat ulang halaman.</p>)}
+        {activeLetters.map(service => <ServiceCatalogManager key={service.slug} submissionsOnly selectedSlug={service.slug} />)}
+      </TabsContent>
+      {otherServices.map(service => <TabsContent key={service.slug} value={`custom:${service.slug}`} className="mt-5"><ServiceCatalogManager submissionsOnly selectedSlug={service.slug} /></TabsContent>)}
     </Tabs>
   </section>;
 }
