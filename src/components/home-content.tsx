@@ -109,10 +109,10 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       <div className="relative mx-auto flex min-h-[30rem] max-w-portal flex-col justify-center px-4 pb-32 pt-12 sm:min-h-[32rem] sm:px-6 sm:pb-32 lg:px-8">
         <div className="max-w-3xl portal-reveal" key={`content-${current.id}`}>
           <div className="mb-6 h-1 w-16 bg-campus-gold" />
-          {current.subtitle && <p className="text-xs font-bold uppercase tracking-[0.18em] text-campus-gold">{current.subtitle}</p>}
-          <h1 className={`mt-3 max-w-2xl break-words font-extrabold leading-tight ${current.title.length > 75 ? "text-xl sm:text-2xl lg:text-3xl" : "text-2xl sm:text-3xl lg:text-4xl"}`}>{current.title}</h1>
-          {current.body && <p className="mt-3 line-clamp-3 max-w-xl whitespace-pre-wrap text-xs leading-6 text-campus-dark-foreground/90 sm:text-sm sm:leading-6">{current.body}</p>}
-          {current.link_url && <Button asChild className="mt-7 rounded-lg bg-campus-gold text-campus-dark hover:bg-campus-gold/85"><ContentLink item={current}>{current.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}
+          {current.subtitle && <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-campus-gold sm:text-xs sm:tracking-[0.18em]">{current.subtitle}</p>}
+          <h1 className={`mt-3 max-w-2xl break-words font-extrabold leading-tight ${current.title.length > 75 ? "text-base leading-snug sm:text-2xl sm:leading-tight lg:text-3xl" : "text-lg leading-snug sm:text-3xl sm:leading-tight lg:text-4xl"}`}>{current.title}</h1>
+          {current.body && <p className="mt-3 line-clamp-3 max-w-xl whitespace-pre-wrap text-[11px] leading-5 text-campus-dark-foreground/90 sm:text-sm sm:leading-6">{current.body}</p>}
+          {current.link_url && <Button asChild size="sm" className="mt-5 rounded-lg bg-campus-gold sm:mt-7 text-campus-dark hover:bg-campus-gold/85"><ContentLink item={current}>{current.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}
         </div>
         {items.length > 1 && (
           <div className="absolute bottom-24 left-4 right-4 flex items-center justify-between sm:left-6 sm:right-6 lg:left-8 lg:right-8">
