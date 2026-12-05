@@ -5,6 +5,7 @@ import { documentBucket, readDocument, validateDocument, validateChoice } from "
 import { catalogClient } from "./service-catalog-database";
 import { generateServiceResult, resultBucket } from "./service-result.server";
 import { resultRoute } from "./service-result-schema";
+import { filePayload } from './file-payload';
 
 const fieldSchema = z.object({
   id: z.string().min(1).max(80),
@@ -183,7 +184,9 @@ export const deleteCustomServiceSubmission = createServerFn({ method: "POST" }).
 export const getCustomServiceDocument = createServerFn({ method: "POST" }).middleware([requireAuth])
   .inputValidator(input => z.object({path:z.string().regex(/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.[a-z]+$/)}).parse(input)).handler(async ({data,context})=>{
     if (!data.path.startsWith(`${context.userId}/`)) await assertAdmin(context.supabase,context.userId);
-    const {data: signed,error}=await context.supabase.storage.from(documentBucket).createSignedUrl(data.path,60,{download:true});
-    if(error||!signed) throw new Error("Dokumen belum dapat diunduh.");
-    return {url:signed.signedUrl};
+    const account = await context.supabase.auth.getUser();
+    if(account.error || account.data.user?.id !== context.userId) throw new Error("Akses ditolak.");
+    const {data: file,error}=await context.supabase.storage.from(documentBucket).download(data.path);
+    if(error||!file) throw new Error("Dokumen belum dapat diunduh.");
+    return filePayload(file, data.path.split('/').at(-1) || 'dokumen');
   });

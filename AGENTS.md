@@ -40,13 +40,13 @@ use the editor.
 - Keep public CMS routes and role-specific dashboard routes in TanStack Start, with Cloud tables enforcing ownership and roles through RLS; this keeps public pages crawlable and access checks server-enforced.
 - Put database reads and writes in `createServerFn` handlers; load privileged clients only inside authorized handlers so credentials stay out of browser code.
 - News and page bodies are HTML from the TipTap editor, sanitized server-side with `cleanBody` (src/lib/rich-text.server.ts) on save; old plain-text bodies still render via `RichContent`. Why: rich formatting without XSS.
-- Content images live in the private `content-media` bucket and are served through `/media/$` (public buckets are blocked in this workspace).
+- Content-media is private; /media and public photos recheck publication/ownership; private reads return authenticated RLS-checked bytes. Why: no reusable access links.
 - Confirmations and short inputs use `confirmAction`/`promptInput` from src/components/confirm-dialog.tsx (host mounted in __root), never window.confirm/prompt/alert. Why: consistent portal-styled dialogs.
 - Dashboard/editor writes use `useSavingServerFn` (src/hooks/use-saving-server-fn.ts), which invalidates the router after success. Why: managers seed local state from loader data, so stale loader cache made saved changes look lost after switching sections.
 - Link inputs are normalized server-side with `normalizeLink` (src/lib/link-normalize.ts) before HTTPS checks. Why: links pasted without https:// made whole saves fail.
 - Visitor stats: `recordPageView`/`getTrafficSummary` (src/lib/traffic.functions.ts) store only a daily SHA-256 hash of IP+UA in `page_views`; dashboard paths are not counted. Why: real-time stats without storing raw IPs.
 - Letter QR codes point to public `/verifikasi-surat/$code`, which reads via the `verify_letter` RPC (issued/revoked only). Why: verification without exposing drafts.
-- Exported/printed documents use `letterheadHtml` + `pageMarginCss` (src/lib/letterhead.ts); kop lives in `portal_settings` key `letterhead`. Why: one kop and 4-4-3-3 cm margins everywhere.
+- Exports use letterheadHtml/pageMarginCss and letterhead_print; letterhead template metadata is staff-only. Why: protect originals while preserving print output.
 - Service exports are per service (no "all" export) and columns come from `serviceConfig[...].fields`. Why: owner wants tables/exports to mirror each form.
 - Letter templates are .docx files in private `letter-templates`; `{{key}}` placeholders become form fields (src/lib/letter-template.ts), filled client-side with docxtemplater. Why: form adapts to whatever data a template needs.
 - Translation: `translatePublicBatch` tries Google gtx, then falls back to the AI Gateway (openai/gpt-6-astra, JSON schema); the page translator covers public and dashboard text. Why: gtx is often blocked, and the owner wants the whole site translated.

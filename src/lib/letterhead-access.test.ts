@@ -1,0 +1,31 @@
+import { describe, expect, it, vi } from 'vitest';
+
+const collected = vi.hoisted(() => ({ handlers: [] as Array<(args: any) => Promise<any>> }));
+vi.mock('@tanstack/react-start', () => ({ createServerFn: () => {
+  const builder = { middleware: () => builder, inputValidator: () => builder, handler: (fn: (args: any) => Promise<any>) => { collected.handlers.push(fn); return fn; } };
+  return builder;
+} }));
+vi.mock('./auth-mfa-middleware', () => ({ requireAuth: {} }));
+import './letterhead.functions';
+
+const value = { logo_url: '', line1: 'Universitas', line2: 'Fakultas', line3: '', address: '', contact: '', template_path: '00000000-0000-4000-8000-000000000001.docx', template_name: 'private.docx' };
+function context(staff: boolean) {
+  const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: { value }, error: null }) };
+  return { userId: '00000000-0000-4000-8000-000000000002', supabase: { rpc: async () => ({ data: staff, error: null }), from: () => query } };
+}
+describe('Kop privat dan salinan cetak', () => {
+  it('menolak non-pengelola membaca pengaturan template privat', async () => {
+    const handler = collected.handlers[0];
+    if (!handler) throw new Error('Missing handler');
+    await expect(handler({ context: context(false) })).rejects.toThrow('Akses ditolak');
+    expect((await handler({ context: context(true) })).letterhead.template_name).toBe('private.docx');
+  });
+  it('salinan cetak mempertahankan kop tanpa metadata template privat', async () => {
+    const handler = collected.handlers[1];
+    if (!handler) throw new Error('Missing handler');
+    const result = await handler({ context: context(false) });
+    expect(result.letterhead.line1).toBe('Universitas');
+    expect(result.letterhead).not.toHaveProperty('template_path');
+    expect(result.letterhead).not.toHaveProperty('template_name');
+  });
+});

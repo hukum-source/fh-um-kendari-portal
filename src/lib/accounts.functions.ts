@@ -3,6 +3,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
+import { recoveryRedirect } from './recovery-redirect';
 
 async function assertSuperAdmin(supabase: SupabaseClient<Database>, userId: string) {
   const { data, error } = await supabase.rpc("has_role", {
@@ -160,7 +161,9 @@ export const resetPortalAccountPassword = createServerFn({ method: "POST" })
     }
     const { data: current, error: getError } = await supabaseAdmin.auth.admin.getUserById(data.userId);
     if (getError || !current.user?.email) throw new Error("Akun ini tidak memiliki email.");
-    const { error } = await supabaseAdmin.auth.resetPasswordForEmail(current.user.email, { redirectTo: data.redirectTo });
+    const { getRequest } = await import('@tanstack/react-start/server');
+    const redirectTo = recoveryRedirect(getRequest().url, data.redirectTo);
+    const { error } = await supabaseAdmin.auth.resetPasswordForEmail(current.user.email, { redirectTo });
     if (error) throw new Error("Tautan reset belum dapat dikirim. Coba lagi beberapa saat.");
     return { done: "email" as const };
   });

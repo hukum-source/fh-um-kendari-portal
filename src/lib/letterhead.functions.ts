@@ -17,10 +17,22 @@ const schema = z.object({
 
 export const getLetterhead = createServerFn({ method: "GET" })
   .middleware([requireAuth])
-  .handler(async () => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin.from("portal_settings").select("value").eq("key", "letterhead").maybeSingle();
+  .handler(async ({ context }) => {
+    const [admin, superAdmin] = await Promise.all([
+      context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' }),
+      context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'super_admin' }),
+    ]);
+    if (admin.error || superAdmin.error || (!admin.data && !superAdmin.data)) throw new Error('Akses ditolak.');
+    const { data } = await context.supabase.from("portal_settings").select("value").eq("key", "letterhead").maybeSingle();
     const parsed = schema.safeParse(data?.value ?? {});
+    return { letterhead: (parsed.success ? parsed.data : emptyLetterhead) as Letterhead };
+  });
+
+export const getPrintableLetterhead = createServerFn({ method: 'GET' })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    const row = await context.supabase.from('portal_settings').select('value').eq('key', 'letterhead_print').eq('is_public', true).maybeSingle();
+    const parsed = schema.omit({ template_path: true, template_name: true }).safeParse(row.data?.value ?? {});
     return { letterhead: (parsed.success ? parsed.data : emptyLetterhead) as Letterhead };
   });
 
@@ -33,9 +45,10 @@ export const saveLetterhead = createServerFn({ method: "POST" })
       context.supabase.rpc("has_role", { _user_id: context.userId, _role: "super_admin" }),
     ]);
     if (!a.data && !s.data) throw new Error("Akses ditolak.");
-    const { error } = await context.supabase.from("portal_settings").upsert({
+    const { template_path: _path, template_name: _name, ...printable } = data;
+    const { error } = await context.supabase.from("portal_settings").upsert([{
       key: "letterhead", value: data as unknown as NonNullable<Json>, is_public: false, updated_by: context.userId, updated_at: new Date().toISOString(),
-    });
+    }, { key: 'letterhead_print', value: printable as NonNullable<Json>, is_public: true, updated_by: context.userId, updated_at: new Date().toISOString() }]);
     if (error) throw new Error("Kop belum dapat disimpan.");
     return { saved: true };
   });

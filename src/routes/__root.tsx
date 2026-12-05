@@ -15,6 +15,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthSessionProvider } from "@/lib/auth-session";
+import { PrivateMediaPreview } from '@/components/private-media-preview';
 
 function NotFoundComponent() {
   return (
@@ -142,6 +143,7 @@ function RootComponent() {
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <LanguageProvider>
           <Outlet />
+          <PrivateMediaPreview />
           <ConfirmHost />
         </LanguageProvider>
       </AuthSessionProvider>

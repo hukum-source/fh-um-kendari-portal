@@ -1,3 +1,6 @@
+import { downloadPrivateFile } from "@/lib/private-files.functions";
+import { payloadBlob } from "@/lib/file-payload";
+import { deliverFile } from "@/lib/file-download";
 import { useServerFn } from "@tanstack/react-start";
 import { SubmissionEditDialog, type EditableSubmission } from "./submission-edit-dialog";
 import { useBuiltinServices } from "@/hooks/use-builtin-services";
@@ -16,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ActionMenu } from "@/components/action-menu";
-import { getLetterhead } from "@/lib/letterhead.functions";
+import { getPrintableLetterhead } from "@/lib/letterhead.functions";
 import { letterheadCss as headerCss, documentFooterCss, letterheadHtml, pageMarginCss } from "@/lib/letterhead";
 const letterheadCss = headerCss + documentFooterCss;
 import { confirmAction } from "@/components/confirm-dialog";
@@ -41,8 +44,10 @@ function StatusBadge({ status }: { status: ServiceStatus }) {
 }
 
 async function openFile(path: string) {
-  const { data, error } = await supabase.storage.from("service-files").createSignedUrl(path, 60, { download: true });
-  if (!error && data) window.open(data.signedUrl, "_blank", "noopener");
+  try {
+    const data = await downloadPrivateFile({ data: { bucket: "service-files", path } });
+    await deliverFile(payloadBlob(data), data.filename);
+  } catch { await confirmAction("Berkas tidak tersedia atau akses ditolak.", { confirmLabel: "Tutup" }); }
 }
 
 function Timeline({ row }: { row: ServiceRequestRow }) {
@@ -75,7 +80,7 @@ function Details({ row }: { row: ServiceRequestRow }) {
 }
 
 function useKop() {
-  const load = useServerFn(getLetterhead);
+  const load = useServerFn(getPrintableLetterhead);
   const [kop, setKop] = useState("");
   useEffect(() => { load().then((r) => setKop(letterheadHtml(r.letterhead, window.location.origin))).catch(() => setKop(letterheadHtml(null))); }, [load]);
   return kop;

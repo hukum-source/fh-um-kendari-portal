@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getLetterhead } from "@/lib/letterhead.functions";
+import { getPrintableLetterhead } from "@/lib/letterhead.functions";
 import { letterheadHtml } from "@/lib/letterhead";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Printer } from "lucide-react";
@@ -34,7 +34,7 @@ export function ServiceReportControls(props: Props) {
   const [own, setOwn] = useState<ServiceKey>(initial);
   const adminService = props.scope === "admin" ? props.service : "all";
   useEffect(() => { if (adminService !== "all") setOwn(adminService); }, [adminService]);
-  const fetchKop = useServerFn(getLetterhead);
+  const fetchKop = useServerFn(getPrintableLetterhead);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const fetchPage = useServerFn(serviceReportPage);

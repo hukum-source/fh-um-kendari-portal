@@ -1,3 +1,7 @@
+import { useServerFn } from "@tanstack/react-start";
+import { downloadPrivateFile } from "@/lib/private-files.functions";
+import { payloadBlob } from "@/lib/file-payload";
+import { deliverFile } from "@/lib/file-download";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Download, File, Folder, FolderPlus, Pencil, Search, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +17,7 @@ const join = (...parts: string[]) => parts.filter(Boolean).join("/");
 const safeName = (value: string) => value.trim().replace(/[\\/]+/g, "-").replace(/^\.+|\.+$/g, "").slice(0, 100);
 
 export function FileManager({ userId }: { userId: string }) {
+  const getFile = useServerFn(downloadPrivateFile);
   const [path, setPath] = useState("");
   const [folders, setFolders] = useState<Entry[]>([]);
   const [files, setFiles] = useState<Entry[]>([]);
@@ -149,9 +154,10 @@ export function FileManager({ userId }: { userId: string }) {
   }
 
   async function download(entry: Entry) {
-    const { data, error } = await supabase.storage.from(bucket).createSignedUrl(join(current, entry.name), 60);
-    if (error || !data) { setNotice("Tautan unduhan belum dapat dibuat."); return; }
-    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+    try {
+      const data = await getFile({ data: { bucket, path: join(current, entry.name) } });
+      await deliverFile(payloadBlob(data), entry.name);
+    } catch { setNotice("Berkas tidak tersedia atau akses ditolak."); }
   }
 
   const foldersShown = folders.filter((item) => item.name.toLowerCase().includes(search.toLowerCase()));

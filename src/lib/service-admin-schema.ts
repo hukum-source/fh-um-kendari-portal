@@ -4,9 +4,9 @@ import { normalizeLink } from "./link-normalize";
 
 export const editServiceRequestSchema = z.object({ id: z.string().uuid(), title: z.string().trim().max(500), details: z.record(z.string(), z.string().max(5000)) });
 export function validateAdminRequest(service: (typeof serviceKeys)[number], input: z.infer<typeof editServiceRequestSchema>) {
-  const details = { ...input.details };
+  const details: Record<string, string> = {};
   for (const field of serviceConfig[service].fields) {
-    let value = (details[field.key] ?? "").trim();
+    let value = (input.details[field.key] ?? "").trim();
     if (field.required && !value) throw new Error(`${field.label} wajib diisi.`);
     if (value.length > (field.max ?? 300)) throw new Error(`${field.label} terlalu panjang.`);
     if (field.type === "select" && value && !field.options?.includes(value)) throw new Error(`Pilihan ${field.label} tidak valid.`);

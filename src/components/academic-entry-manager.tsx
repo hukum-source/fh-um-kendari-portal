@@ -1,3 +1,6 @@
+import { downloadPrivateFile } from "@/lib/private-files.functions";
+import { payloadBlob } from "@/lib/file-payload";
+import { deliverFile } from "@/lib/file-download";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
@@ -71,6 +74,7 @@ export function AcademicEntryManager({
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const getFile = useServerFn(downloadPrivateFile);
   const save = useSavingServerFn(saveAcademicEntry);
   const review = useSavingServerFn(reviewAcademicEntry);
   const remove = useSavingServerFn(deleteAcademicEntry);
@@ -85,12 +89,10 @@ export function AcademicEntryManager({
   }
 
   async function openEvidence(path: string) {
-    const { data, error } = await supabase.storage.from("lecturer-evidence").createSignedUrl(path, 60);
-    if (error || !data?.signedUrl) {
-      setMessage("Berkas bukti belum dapat dibuka.");
-      return;
-    }
-    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+    try {
+      const data = await getFile({ data: { bucket: "lecturer-evidence", path } });
+      await deliverFile(payloadBlob(data), data.filename);
+    } catch { setMessage("Berkas bukti tidak tersedia atau akses ditolak."); }
   }
 
   async function submit(action: "draft" | "submit") {

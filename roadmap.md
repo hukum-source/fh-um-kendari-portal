@@ -1,8 +1,10 @@
 # Roadmap
-- [ ] Gabungkan tab Surat Aktif Kuliah yang ganda tanpa menghapus riwayat pengajuan
-- [ ] Rapikan navigasi publik dan dashboard semua peran, tambahkan pencarian menu dan akses langsung ke modul
-- [ ] Seragamkan tata letak modul, tabel, tab, formulir, dialog, dan halaman editor tanpa mengubah data/alur layanan
-- [ ] Periksa halaman publik dan dashboard berisi data pada komputer/ponsel serta metadata halaman
+- [x] Tinjau 22 pilihan keamanan: 14 diperbaiki dan status diperbarui, 23 tes lulus; unduhan privat diuji melalui akun Mahasiswa dan aturan persuratan yang sudah ada ditegakkan pada penulisan langsung; satu pilihan lama tidak lagi aktif, temuan di luar pilihan tidak disentuh
+- [ ] Tujuh temuan terpilih menunggu persetujuan pemilik untuk larangan persetujuan pengajuan/profil sendiri, pembatasan pemulihan catatan terlindungi, dan pembatasan cadangan terjemahan berbayar bagi pengunjung tanpa akun
+- [x] Gabungkan tab Surat Aktif Kuliah yang ganda tanpa menghapus riwayat; formulir draf contoh diuji di tab tunggal lalu dihapus
+- [x] Rapikan navigasi publik dan dashboard semua peran, tambahkan pencarian menu dan akses langsung ke modul
+- [x] Seragamkan tata letak modul, tabel, tab, formulir, dialog, dan halaman editor tanpa mengubah data/alur layanan
+- [x] Periksa halaman publik, editor, daftar akun tersimpan, dan menu semua peran pada komputer/ponsel serta metadata halaman; profil Tendik dan berkas uji dibersihkan
 - [x] Satukan layanan bawaan, surat aktif kuliah, dan setiap formulir tambahan dalam satu deretan tab Layanan Mahasiswa
 - [x] Periksa pergantian tab dengan pengajuan contoh yang tersimpan dan tampilan ponsel; data contoh dibersihkan
 - [x] Batasi kolom Pendaftaran Judul, Cek Plagiasi dan Validasi Jurnal sesuai permintaan tanpa kolom data tambahan

@@ -1,3 +1,4 @@
+import { downloadPrivateFile } from "@/lib/private-files.functions";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useEffect, useState } from "react";
@@ -65,6 +66,7 @@ function toDraft(profile: Profile): ProfileDraft {
 }
 
 function PhotoPreview({ path }: { path: string }) {
+  const getFile = useServerFn(downloadPrivateFile);
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
@@ -72,11 +74,11 @@ function PhotoPreview({ path }: { path: string }) {
       setUrl(path);
       return;
     }
-    void supabase.storage.from("lecturer-photos").createSignedUrl(path, 300).then(({ data }) => {
-      if (active) setUrl(data?.signedUrl ?? null);
-    });
+    void getFile({ data: { bucket: "lecturer-photos", path } }).then(data => {
+      if (active) setUrl(`data:${data.mime};base64,${data.base64}`);
+    }).catch(() => { if (active) setUrl(null); });
     return () => { active = false; };
-  }, [path]);
+  }, [path, getFile]);
   return url ? <img src={url} alt="Pratinjau foto profil" className="size-28 rounded-md border object-cover" /> : null;
 }
 

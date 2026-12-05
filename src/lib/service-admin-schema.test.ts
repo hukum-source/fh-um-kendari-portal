@@ -4,6 +4,11 @@ import { builtinSettingsSchema, defaultBuiltinSettings, resolveBuiltinSettings, 
 
 const id = "aabbccdd-1122-4334-8556-123456789abc";
 describe("Edit pengajuan Admin", () => {
+  it("hanya menyimpan key isian yang ditentukan formulir layanan", () => {
+    const result = validateAdminRequest("validasi_jurnal", { id, title: "Artikel diperbaiki", details: { nama_jurnal: "Jurnal Uji", peringkat: "SINTA 2", injected: "approved" } });
+    expect(result.details).not.toHaveProperty("injected");
+    expect(result.details["nama_jurnal"]).toBe("Jurnal Uji");
+  });
   it("tidak menerima perubahan kepemilikan atau status lewat edit", () => {
     const data = editServiceRequestSchema.parse({ id, title: "Artikel diperbaiki", details: {}, student_id: id, status: "approved", file_path: "other/file.pdf" });
     expect(data).not.toHaveProperty("student_id");
