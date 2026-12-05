@@ -1047,6 +1047,20 @@ export type Database = {
           },
         ]
       }
+      service_catalog: {
+        Row: { created_at: string; created_by: string | null; description: string; fields: Json; icon: string; id: string; is_published: boolean; slug: string; title: string; updated_at: string; updated_by: string | null }
+        Insert: { created_at?: string; created_by?: string | null; description?: string; fields?: Json; icon?: string; id?: string; is_published?: boolean; slug: string; title: string; updated_at?: string; updated_by?: string | null }
+        Update: { created_at?: string; created_by?: string | null; description?: string; fields?: Json; icon?: string; id?: string; is_published?: boolean; slug?: string; title?: string; updated_at?: string; updated_by?: string | null }
+        Relationships: []
+      }
+      service_catalog_submissions: {
+        Row: { admin_note: string; answers: Json; code: string; created_at: string; fields_snapshot: Json; id: string; service_id: string; service_slug: string; service_title: string; status: string; student_id: string; updated_at: string }
+        Insert: { admin_note?: string; answers?: Json; code?: string; created_at?: string; fields_snapshot?: Json; id?: string; service_id: string; service_slug: string; service_title: string; status?: string; student_id: string; updated_at?: string }
+        Update: { admin_note?: string; answers?: Json; code?: string; created_at?: string; fields_snapshot?: Json; id?: string; service_id?: string; service_slug?: string; service_title?: string; status?: string; student_id?: string; updated_at?: string }
+        Relationships: [
+          { foreignKeyName: "service_catalog_submissions_service_id_fkey"; columns: ["service_id"]; isOneToOne: false; referencedRelation: "service_catalog"; referencedColumns: ["id"] },
+        ]
+      }
       service_requests: {
         Row: {
           admin_note: string

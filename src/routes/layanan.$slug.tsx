@@ -4,6 +4,8 @@ import { useAuthSession } from "@/lib/auth-session";
 import { getDashboardState } from "@/lib/dashboard.functions";
 import { listMyServiceRequests, type ServiceRequestRow } from "@/lib/services.functions";
 import { StudentServices } from "@/components/service-requests";
+import { CustomServiceForm } from "@/components/custom-service-form";
+import { getPublishedServiceBySlug } from "@/lib/service-catalog.functions";
 import type { ServiceKey } from "@/lib/service-config";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, BookOpenCheck, FileCheck2, FileText, LoaderCircle } from "lucide-react";
@@ -43,9 +45,11 @@ function isServiceSlug(value: string): value is ServiceSlug {
 
 export const Route = createFileRoute("/layanan/$slug")({
   loader: async ({ params }) => {
-    if (!isServiceSlug(params.slug)) throw notFound();
     const portal = await getPublicPortal();
-    return { portal, service: services[params.slug] };
+    if (isServiceSlug(params.slug)) return { portal, service: services[params.slug], customService: null };
+    const { service } = await getPublishedServiceBySlug({ data: { slug: params.slug } });
+    if (!service) throw notFound();
+    return { portal, service: { title: service.title, description: service.description, icon: "file" as const }, customService: service };
   },
   head: ({ loaderData }) => {
     const title = loaderData ? `${loaderData.service.title} | FH UM Kendari` : "Layanan Mahasiswa | FH UM Kendari";
@@ -79,8 +83,8 @@ function ServicePagePending() {
 }
 
 function ServicePage() {
-  const { portal, service } = Route.useLoaderData();
-  const Icon = serviceIcons[service.icon];
+  const { portal, service, customService } = Route.useLoaderData();
+  const Icon = customService ? FileText : serviceIcons[service.icon as keyof typeof serviceIcons];
   const { slug } = Route.useParams();
   const keys: Partial<Record<string, ServiceKey>> = { "judul-skripsi": "judul_skripsi", "cek-plagiasi": "cek_plagiasi", "validasi-jurnal": "validasi_jurnal" };
   const serviceKey = keys[slug];
@@ -93,7 +97,7 @@ function ServicePage() {
           <p className="mt-6 text-xs font-bold uppercase tracking-wider text-primary">Layanan Mahasiswa</p>
           <h1 className="mt-2 text-3xl font-bold text-foreground sm:text-4xl">{service.title}</h1>
           <p className="mt-4 text-lg leading-8 text-muted-foreground">{service.description}</p>
-          {serviceKey ? <PublicServiceAccess key={slug} slug={slug} serviceKey={serviceKey} /> : <p className="mt-8 text-muted-foreground">Pendaftaran ujian belum tersedia secara daring.</p>}
+          {customService ? <CustomServiceForm service={customService} /> : serviceKey ? <PublicServiceAccess key={slug} slug={slug} serviceKey={serviceKey} /> : <p className="mt-8 text-muted-foreground">Pendaftaran ujian belum tersedia secara daring.</p>}
           <div className="mt-8"><Button asChild variant="outline"><Link to="/dashboard">Buka dashboard</Link></Button></div>
         </div>
       </main>

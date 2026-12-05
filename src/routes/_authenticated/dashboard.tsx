@@ -5,6 +5,7 @@ import { UserRound as UserRoundIcon, DatabaseBackup, Handshake } from "lucide-re
 import { AuditLog } from "@/components/audit-log";
 import { BackupManager } from "@/components/backup-manager";
 import { VisitorAnalytics } from "@/components/visitor-analytics";
+import { ServiceCatalogManager } from "@/components/service-catalog-manager";
 import { PartnersManager } from "@/components/partners-manager";
 import { LetterheadManager } from "@/components/letterhead-manager";
 import {
@@ -140,11 +141,12 @@ function DashboardPage() {
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead" | "backup" | "partners" | "traffic";
+  type DashSection = SectionKey | "service-catalog" | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead" | "backup" | "partners" | "traffic";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon; group: string }> = isContentAdmin
     ? [
         { key: "overview", label: "Beranda", icon: LayoutTemplate, group: "Utama" },
         { key: "services", label: "Layanan Mahasiswa", icon: ClipboardList, group: "Akademik & Layanan" },
+        { key: "service-catalog", label: "Form Layanan", icon: ClipboardList, group: "Akademik & Layanan" },
         { key: "lecturers", label: "Dosen", icon: GraduationCap, group: "Akademik & Layanan" },
         { key: "files", label: "Penyimpanan Berkas", icon: FileText, group: "Akademik & Layanan" },
         { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone, group: "Komunikasi" },
@@ -357,6 +359,8 @@ function DashboardPage() {
             announcements ? <AnnouncementsManager initialData={announcements} /> : <p role="status">Pengumuman belum dapat dimuat. Muat ulang halaman atau periksa migrasi database.</p>
           ) : active === "files" ? (
             <FileManager userId={state.userId} />
+          ) : active === "service-catalog" && isContentAdmin ? (
+            <ServiceCatalogManager />
           ) : active === "services" && !services ? (
             <section className="space-y-4">
               <h2 className="font-bold">{activeLabel}</h2>

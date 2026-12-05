@@ -266,6 +266,15 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 </article>
               </Link>
             ))}
+            {content.customServices.map((service) => (
+              <Link key={service.slug} to="/layanan/$slug" params={{ slug: service.slug }} className="group">
+                <article className="service-card flex h-full min-h-40 flex-col items-center bg-card px-4 py-5 text-center">
+                  <span className="portal-gradient flex size-10 items-center justify-center rounded-lg text-primary-foreground shadow-md transition-transform group-hover:-translate-y-1"><FileText aria-hidden="true" className="size-5 text-campus-gold" /></span>
+                  <h3 className="mt-3 text-sm font-bold leading-5 text-foreground">{service.title}</h3>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">{service.description || "Layanan mahasiswa Fakultas Hukum."}</p>
+                </article>
+              </Link>
+            ))}
           </div>
         </div>
       </section>
