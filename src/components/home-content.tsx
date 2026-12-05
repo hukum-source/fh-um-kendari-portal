@@ -102,11 +102,11 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
   }
 
   return (
-    <section aria-roledescription="carousel" aria-label="Sorotan fakultas" className="relative min-h-[30rem] overflow-hidden bg-campus-dark text-campus-dark-foreground sm:min-h-[32rem]">
+    <section aria-roledescription="carousel" aria-label="Sorotan fakultas" className="relative min-h-[36rem] overflow-hidden bg-campus-dark text-campus-dark-foreground sm:min-h-[42rem]">
       {current.media_url && <img key={current.id} src={current.media_url} alt="" className="hero-image absolute inset-0 size-full object-cover" />}
       <div className="absolute inset-0 bg-gradient-to-r from-campus-dark via-campus-dark/80 to-campus-dark/20" />
       <div className="absolute inset-0 bg-gradient-to-t from-campus-dark/60 via-transparent to-transparent" />
-      <div className="relative mx-auto flex min-h-[30rem] max-w-portal flex-col justify-center px-4 pb-32 pt-12 sm:min-h-[32rem] sm:px-6 sm:pb-32 lg:px-8">
+      <div className="relative mx-auto flex min-h-[36rem] max-w-portal flex-col justify-center px-4 pb-32 pt-12 sm:min-h-[42rem] sm:px-6 sm:pb-32 lg:px-8">
         <div className="max-w-3xl portal-reveal" key={`content-${current.id}`}>
           <div className="mb-6 h-1 w-16 bg-campus-gold" />
           {current.subtitle && <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-campus-gold sm:text-xs sm:tracking-[0.18em]">{current.subtitle}</p>}
