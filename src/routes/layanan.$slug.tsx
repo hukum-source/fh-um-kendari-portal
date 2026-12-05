@@ -84,7 +84,7 @@ function ServicePagePending() {
 
 function ServicePage() {
   const { portal, service, customService } = Route.useLoaderData();
-  const Icon = customService ? FileText : serviceIcons[service.icon];
+  const Icon = customService ? FileText : serviceIcons[service.icon as keyof typeof serviceIcons];
   const { slug } = Route.useParams();
   const keys: Partial<Record<string, ServiceKey>> = { "judul-skripsi": "judul_skripsi", "cek-plagiasi": "cek_plagiasi", "validasi-jurnal": "validasi_jurnal" };
   const serviceKey = keys[slug];
