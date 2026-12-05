@@ -73,7 +73,7 @@
   --brand-red: oklch(0.56 0.22 28);
   --soft-red: oklch(0.96 0.035 25);
   --campus-dark: oklch(0.18 0.018 270);
-  --campus-gold: #F2C200;
+  --campus-gold: #A88D50;
   --campus-dark-foreground: oklch(0.98 0.003 270);
   --font-interface: "Roboto", ui-sans-serif, system-ui, sans-serif;
   --brand-gradient: linear-gradient(110deg, var(--brand-maroon), var(--brand-red));
@@ -82,7 +82,7 @@
   --shadow-card-hover: 0 18px 40px oklch(0.39 0.17 29 / 15%);
   --overlay: oklch(0.19 0.015 25 / 65%);
   --status-pending: oklch(0.61 0.02 260);
-  --status-review: oklch(0.7 0.14 85);
+  --status-review: oklch(0.64 0.075 78);
   --status-revision: oklch(0.66 0.16 55);
   --status-success: oklch(0.53 0.13 155);
   --status-rejected: oklch(0.56 0.2 25);
@@ -520,7 +520,7 @@
 .rich-content hr { border-color: var(--border); margin: 1.5rem 0; }
 .rich-content img { max-width: 100%; height: auto; border-radius: 0.75rem; margin-inline: auto; }
 .rich-content img.ProseMirror-selectednode { outline: 3px solid var(--campus-gold); }
-.rich-content mark { background: color-mix(in oklab, var(--campus-gold) 45%, transparent); padding: 0 0.15em; }
+.rich-content mark { background: color-mix(in oklab, var(--campus-gold) 12%, transparent); padding: 0 0.15em; }
 .rich-content table { width: 100%; border-collapse: collapse; display: block; overflow-x: auto; }
 .rich-content th, .rich-content td { border: 1px solid var(--border); padding: 0.5rem 0.75rem; vertical-align: top; min-width: 6rem; }
 .rich-content th { background: var(--primary); color: var(--primary-foreground); font-weight: 600; text-align: left; }
