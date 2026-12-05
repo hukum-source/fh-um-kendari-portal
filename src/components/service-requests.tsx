@@ -395,13 +395,13 @@ export function AdminServices({ initialRequests }: { initialRequests: ServiceReq
                     </dl>
                   </TableCell></> : service === "judul_skripsi" ? <>
                     <TableCell className="align-top">
-                      <p className="font-semibold text-foreground">{r.details.nama_lengkap || r.student_name || "—"}</p>
-                      <p className="mt-1 font-mono text-xs text-muted-foreground">{r.details.nim || r.student_nim || "NIM tidak tersedia"}</p>
+                      <p className="font-semibold text-foreground">{r.details["nama_lengkap"] || r.student_name || "—"}</p>
+                      <p className="mt-1 font-mono text-xs text-muted-foreground">{r.details["nim"] || r.student_nim || "NIM tidak tersedia"}</p>
                     </TableCell>
                     <TableCell className="align-top text-sm">
-                      <p>{r.details.program_studi || "—"}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{r.details.konsentrasi || "Konsentrasi —"}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{r.details.jenis_tugas_akhir || "—"}</p>
+                      <p>{r.details["program_studi"] || "—"}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{r.details["konsentrasi"] || "Konsentrasi —"}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{r.details["jenis_tugas_akhir"] || "—"}</p>
                     </TableCell>
                     <TableCell className="align-top">
                       <div className="space-y-3">

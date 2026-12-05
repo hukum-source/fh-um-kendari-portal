@@ -1,2 +1,2 @@
 # Roadmap
-- [ ] Kecilkan kartu statistik, akses cepat, layanan mahasiswa di beranda
+- [x] Kecilkan kartu statistik, akses cepat, layanan mahasiswa di beranda

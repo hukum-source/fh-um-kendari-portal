@@ -290,7 +290,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 <div className="relative">
                   <div className="absolute -inset-3 rounded-[1.6rem] border border-campus-gold/60" />
                   {dean.media_url ? (
-                    {dean.lecturer_slug ? <Link to="/dosen/$slug" params={{ slug: dean.lecturer_slug }} aria-label={`Lihat profil ${dean.title}`}><img src={dean.media_url} alt={dean.title} className="dean-photo relative aspect-[4/5] w-52 rounded-2xl bg-muted object-cover shadow-xl transition-opacity hover:opacity-90 sm:w-60" /></Link> : <img src={dean.media_url} alt={dean.title} className="dean-photo relative aspect-[4/5] w-52 rounded-2xl bg-muted object-cover shadow-xl sm:w-60" />}
+                    dean.lecturer_slug ? <Link to="/dosen/$slug" params={{ slug: dean.lecturer_slug }} aria-label={`Lihat profil ${dean.title}`}><img src={dean.media_url} alt={dean.title} className="dean-photo relative aspect-[4/5] w-52 rounded-2xl bg-muted object-cover shadow-xl transition-opacity hover:opacity-90 sm:w-60" /></Link> : <img src={dean.media_url} alt={dean.title} className="dean-photo relative aspect-[4/5] w-52 rounded-2xl bg-muted object-cover shadow-xl sm:w-60" />
                   ) : (
                     <span className="relative flex aspect-[4/5] w-52 items-center justify-center rounded-2xl bg-background shadow-xl sm:w-60"><UserRound aria-hidden="true" className="size-20 text-muted-foreground" /></span>
                   )}

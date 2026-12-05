@@ -4,6 +4,7 @@ import { z } from "zod";
 import { createPublicPortalClient } from "./portal-data.server";
 import { homeSections, isBannerActive, type HomeSection } from "./home-content";
 import { listPublicLecturers } from "./lecturer-public.functions";
+import { catalogClient } from "./service-catalog-database";
 
 const slugSchema = z.string().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const newsListFields = "id,title,slug,summary,cover_image_url,published_at";
@@ -22,8 +23,10 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
     client.from("home_content_items").select("id,section,title,subtitle,body,value,media_url,link_url,link_label,sort_order,status,published_at").eq("status", "published").lte("published_at", now).order("sort_order").limit(300),
     client.from("banners").select("id,title,image_url,link_url,placement,priority,frequency,starts_at,ends_at,status,published_at").eq("status", "published").lte("published_at", now).order("priority", { ascending: false }).limit(50),
     listPublicLecturers(),
+    catalogClient(client).from("service_catalog").select("id,slug,title,description").eq("is_published", true).order("created_at").limit(100),
   ]);
-  const home: Record<HomeSection, NonNullable<typeof homeResult.data>> = {
+  type HomeRow = NonNullable<typeof homeResult.data>[number] & { lecturer_slug?: string | null };
+  const home: Record<HomeSection, HomeRow[]> = {
     hero: [], statistics: [], quick_access: [], dean_welcome: [], program_leaders: [], about: [], partnerships: [], video: [],
   };
   for (const item of homeResult.data ?? []) {
@@ -50,6 +53,7 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
     agendas: agendaResult.data ?? [],
     home,
     banners,
+    customServices: serviceResult.data ?? [],
     error: slideError || newsResult.error || agendaResult.error || homeResult.error || bannerResult.error || lecturerResult.error ? "Sebagian konten beranda belum dapat dimuat." : null,
   };
 });

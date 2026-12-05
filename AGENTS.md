@@ -48,3 +48,4 @@ use the editor.
 - Sign-in is email/username/NIM/NIDN with a password only; Google and Lovable providers are disabled. Why: owner request.
 - Partners: public `/mitra` lists `partners` with status active via `listPublicPartners`; staff manage them in the dashboard section "Mitra Kerja Sama" (RLS staff policies). Why: owner wants a partner table with logo, type and SK link.
 - Server functions use `requireAuth` (src/lib/auth-mfa-middleware.ts), which wraps requireSupabaseAuth and rejects aal1 sessions for accounts with 2FA. Why: the TOTP gate was client-only.
+- Pending service-catalog migration types live in a separate typed client adapter, not generated integration files; this keeps the app compilable without modifying the live schema.

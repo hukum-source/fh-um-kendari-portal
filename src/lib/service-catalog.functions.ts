@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
+import { catalogClient } from "./service-catalog-database";
 
 const fieldSchema = z.object({
   id: z.string().min(1).max(80),
@@ -37,9 +38,9 @@ async function assertAdmin(supabase: any, userId: string) {
 
 export const listServiceCatalog = createServerFn({ method: "GET" }).middleware([requireAuth]).handler(async ({ context }) => {
   await assertAdmin(context.supabase, context.userId);
-  const { data, error } = await context.supabase.from("service_catalog").select("*").order("created_at", { ascending: false });
+  const { data, error } = await catalogClient(context.supabase).from("service_catalog").select("*").order("created_at", { ascending: false });
   if (error) throw new Error("Daftar layanan belum dapat dimuat. Periksa migrasi service catalog.");
-  return { services: data ?? [] };
+  return { services: (data ?? []).map((row) => ({ ...row, ...serviceSchema.parse(row) })) };
 });
 
 export const saveServiceCatalog = createServerFn({ method: "POST" }).middleware([requireAuth])
@@ -47,8 +48,8 @@ export const saveServiceCatalog = createServerFn({ method: "POST" }).middleware(
     await assertAdmin(context.supabase, context.userId);
     const payload = { slug: data.slug, title: data.title, description: data.description, icon: data.icon, fields: data.fields, is_published: data.is_published, updated_by: context.userId };
     const query = data.id
-      ? context.supabase.from("service_catalog").update(payload).eq("id", data.id).select("id").maybeSingle()
-      : context.supabase.from("service_catalog").insert({ ...payload, created_by: context.userId }).select("id").single();
+      ? catalogClient(context.supabase).from("service_catalog").update(payload).eq("id", data.id).select("id").maybeSingle()
+      : catalogClient(context.supabase).from("service_catalog").insert({ ...payload, created_by: context.userId }).select("id").single();
     const { data: row, error } = await query;
     if (error || !row) throw new Error(error?.code === "23505" ? "Alamat layanan sudah digunakan." : "Layanan belum dapat disimpan.");
     return { id: row.id };
@@ -57,12 +58,12 @@ export const saveServiceCatalog = createServerFn({ method: "POST" }).middleware(
 export const deleteServiceCatalog = createServerFn({ method: "POST" }).middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input)).handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { data: service, error: readError } = await context.supabase.from("service_catalog").select("slug").eq("id", data.id).maybeSingle();
+    const { data: service, error: readError } = await catalogClient(context.supabase).from("service_catalog").select("slug").eq("id", data.id).maybeSingle();
     if (readError || !service) throw new Error("Layanan tidak ditemukan.");
-    const { count, error: countError } = await context.supabase.from("service_catalog_submissions").select("id", { count: "exact", head: true }).eq("service_id", data.id);
+    const { count, error: countError } = await catalogClient(context.supabase).from("service_catalog_submissions").select("id", { count: "exact", head: true }).eq("service_id", data.id);
     if (countError) throw new Error("Riwayat pengajuan belum dapat diperiksa. Pastikan migrasi database 0032 telah diterapkan.");
     if ((count ?? 0) > 0) throw new Error("Layanan memiliki riwayat pengajuan. Nonaktifkan publikasi agar riwayat mahasiswa tetap aman.");
-    const { error } = await context.supabase.from("service_catalog").delete().eq("id", data.id);
+    const { error } = await catalogClient(context.supabase).from("service_catalog").delete().eq("id", data.id);
     if (error) throw new Error("Layanan belum dapat dihapus.");
     return { deleted: true };
   });
@@ -72,7 +73,7 @@ export const getPublishedServiceBySlug = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ slug: z.string().min(1).max(80) }).parse(input))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: service, error } = await supabaseAdmin.from("service_catalog")
+    const { data: service, error } = await catalogClient(supabaseAdmin).from("service_catalog")
       .select("id,slug,title,description,icon,fields,is_published").eq("slug", data.slug).eq("is_published", true).maybeSingle();
     if (error) throw new Error("Layanan belum dapat dimuat.");
     return { service: service ? { ...service, fields: z.array(customField).parse(service.fields) } : null };
@@ -86,7 +87,7 @@ export const submitCustomServiceRequest = createServerFn({ method: "POST" }).mid
   .handler(async ({ data, context }) => {
     const { data: isStudent, error: roleError } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "student" });
     if (roleError || !isStudent) throw new Error("Pengajuan hanya tersedia untuk akun mahasiswa.");
-    const { data: service, error } = await context.supabase.from("service_catalog")
+    const { data: service, error } = await catalogClient(context.supabase).from("service_catalog")
       .select("id,slug,title,fields").eq("slug", data.slug).eq("is_published", true).maybeSingle();
     if (error || !service) throw new Error("Layanan tidak ditemukan atau belum dipublikasikan.");
     const fields = z.array(customField).parse(service.fields);
@@ -103,7 +104,7 @@ export const submitCustomServiceRequest = createServerFn({ method: "POST" }).mid
       }
       details[field.id] = value;
     }
-    const { data: created, error: insertError } = await context.supabase.from("service_catalog_submissions")
+    const { data: created, error: insertError } = await catalogClient(context.supabase).from("service_catalog_submissions")
       .insert({ service_id: service.id, service_slug: service.slug, service_title: service.title, student_id: context.userId, answers: details, fields_snapshot: fields })
       .select("id,code").single();
     if (insertError || !created) throw new Error("Pengajuan belum dapat dikirim.");
@@ -113,7 +114,7 @@ export const submitCustomServiceRequest = createServerFn({ method: "POST" }).mid
 export const listCustomServiceSubmissions = createServerFn({ method: "GET" }).middleware([requireAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { data, error } = await context.supabase.from("service_catalog_submissions")
+    const { data, error } = await catalogClient(context.supabase).from("service_catalog_submissions")
       .select("id,code,service_title,service_slug,student_id,answers,fields_snapshot,status,admin_note,created_at")
       .order("created_at", { ascending: false }).limit(500);
     if (error) throw new Error("Daftar pengajuan formulir kustom belum dapat dimuat. Periksa migrasi database 0032.");
