@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { UserRound as UserRoundIcon, DatabaseBackup, Handshake } from "lucide-react";
 import { AuditLog } from "@/components/audit-log";
 import { BackupManager } from "@/components/backup-manager";
+import { VisitorAnalytics } from "@/components/visitor-analytics";
 import { PartnersManager } from "@/components/partners-manager";
 import { LetterheadManager } from "@/components/letterhead-manager";
 import {
   History,
+  Activity,
   CalendarDays,
   ClipboardList,
   FileText,
@@ -36,6 +38,7 @@ import { CmsWorkspace, type SectionKey } from "@/components/cms-workspace";
 import { ProfileEditor } from "@/components/profile-editor";
 import { LecturerWorkspace } from "@/components/lecturer-workspace";
 import { getDashboardState, getPortalOverviewStats } from "@/lib/dashboard.functions";
+import { getVisitorAnalytics } from "@/lib/traffic.functions";
 import { PortalOverview } from "@/components/portal-overview";
 import { NotificationBell } from "@/components/notification-bell";
 import { AnnouncementsManager } from "@/components/announcements-manager";
@@ -58,7 +61,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     const canManageAnnouncements = isContentAdmin || state.role === "tendik";
     const canManageCorrespondence = isContentAdmin || state.role === "tendik";
     // Fetch in parallel so the dashboard loads faster and one slow request cannot hold up the rest.
-    const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters] = await Promise.all([
+    const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics] = await Promise.all([
       isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
       roleCanManageAccounts(state.role) ? listPortalAccounts().catch(() => null) : Promise.resolve(null),
       isContentAdmin || state.role === "lecturer" ? getLecturerWorkspace() : Promise.resolve(null),
@@ -66,8 +69,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       isContentAdmin ? getPortalOverviewStats() : Promise.resolve(null),
       canManageAnnouncements ? listAnnouncements().catch(() => null) : Promise.resolve(null),
       canManageCorrespondence ? listLetters().catch(() => null) : Promise.resolve(null),
+      state.role === "super_admin" ? getVisitorAnalytics().catch(() => null) : Promise.resolve(null),
     ]);
-    return { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters };
+    return { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics };
   },
   errorComponent: DashboardError,
   head: ({ loaderData }) => {
@@ -98,7 +102,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function DashboardPage() {
-  const { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters } = Route.useLoaderData();
+  const { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics } = Route.useLoaderData();
   const dashboardRouter = useRouter();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -136,7 +140,7 @@ function DashboardPage() {
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead" | "backup" | "partners";
+  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead" | "backup" | "partners" | "traffic";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon; group: string }> = isContentAdmin
     ? [
         { key: "overview", label: "Beranda", icon: LayoutTemplate, group: "Utama" },
@@ -156,6 +160,7 @@ function DashboardPage() {
         { key: "identity", label: "Identitas Portal", icon: Info, group: "Konten Portal" },
         { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
         ...(isSuperAdmin && accounts ? [{ key: "accounts" as const, label: "Akun & Peran", icon: Users, group: "Akun" }] : []),
+        ...(isSuperAdmin ? [{ key: "traffic" as const, label: "Statistik Pengunjung", icon: Activity, group: "Akun" }] : []),
         ...(isSuperAdmin ? [{ key: "audit" as const, label: "Log Aktivitas", icon: History, group: "Akun" }] : []),
         ...(isSuperAdmin ? [{ key: "backup" as const, label: "Cadangan & Pemulihan", icon: DatabaseBackup, group: "Akun" }] : []),
       ]
@@ -366,6 +371,8 @@ function DashboardPage() {
             <PartnersManager />
           ) : active === "backup" && isSuperAdmin ? (
             <BackupManager />
+          ) : active === "traffic" && isSuperAdmin ? (
+            visitorAnalytics ? <VisitorAnalytics data={visitorAnalytics} /> : <section className="space-y-2"><h2 className="font-bold">Statistik Pengunjung</h2><p role="status">Data analitik belum dapat dimuat. Periksa tabel page_views dan migrasi database 0018.</p><Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>Muat ulang data</Button></section>
           ) : active === "audit" && isSuperAdmin ? (
             <AuditLog />
           ) : active === "accounts" && isSuperAdmin && accounts ? (
