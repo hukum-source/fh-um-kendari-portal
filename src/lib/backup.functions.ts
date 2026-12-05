@@ -11,7 +11,7 @@ async function assertSuperAdmin(supabase: { rpc: (fn: "has_role", args: { _user_
 /** Exports every portal table as JSON. Storage files and login accounts are not included. */
 export const exportBackup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<BackupFile> => {
+  .handler(async ({ context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const tables: Record<string, unknown[]> = {};
@@ -25,7 +25,9 @@ export const exportBackup = createServerFn({ method: "POST" })
       }
       tables[name] = rows;
     }
-    return { app: "portal-fh-umk", version: 1, created_at: new Date().toISOString(), tables: JSON.parse(JSON.stringify(tables)) };
+    const file: BackupFile = { app: "portal-fh-umk", version: 1, created_at: new Date().toISOString(), tables: tables as BackupFile["tables"] };
+    const total = Object.values(tables).reduce((n, rows) => n + rows.length, 0);
+    return { json: JSON.stringify(file), created_at: file.created_at, total };
   });
 
 const backupSchema = z.object({
@@ -59,6 +61,5 @@ export const restoreBackup = createServerFn({ method: "POST" })
       }
       report.push({ table: name, restored, failed });
     }
-    await supabaseAdmin.from("audit_logs").insert({ actor_id: context.userId, action: "update", module: "backup", summary: "Memulihkan data dari cadangan" } as never);
     return { report };
   });

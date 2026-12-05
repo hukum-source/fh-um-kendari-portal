@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { UserRound as UserRoundIcon } from "lucide-react";
+import { UserRound as UserRoundIcon, DatabaseBackup } from "lucide-react";
 import { AuditLog } from "@/components/audit-log";
+import { BackupManager } from "@/components/backup-manager";
 import { LetterheadManager } from "@/components/letterhead-manager";
 import {
   History,
@@ -134,7 +135,7 @@ function DashboardPage() {
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead";
+  type DashSection = SectionKey | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead" | "backup";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon; group: string }> = isContentAdmin
     ? [
         { key: "overview", label: "Beranda", icon: LayoutTemplate, group: "Utama" },
@@ -154,6 +155,7 @@ function DashboardPage() {
         { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
         ...(isSuperAdmin && accounts ? [{ key: "accounts" as const, label: "Akun & Peran", icon: Users, group: "Akun" }] : []),
         ...(isSuperAdmin ? [{ key: "audit" as const, label: "Log Aktivitas", icon: History, group: "Akun" }] : []),
+        ...(isSuperAdmin ? [{ key: "backup" as const, label: "Cadangan & Pemulihan", icon: DatabaseBackup, group: "Akun" }] : []),
       ]
     : state.role === "tendik"
       ? [
@@ -358,6 +360,8 @@ function DashboardPage() {
             isContentAdmin ? <AdminServices initialRequests={services.requests} /> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
           ) : active === "letterhead" && isContentAdmin ? (
             <LetterheadManager />
+          ) : active === "backup" && isSuperAdmin ? (
+            <BackupManager />
           ) : active === "audit" && isSuperAdmin ? (
             <AuditLog />
           ) : active === "accounts" && isSuperAdmin && accounts ? (

@@ -1,11 +1,14 @@
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { useState, type FormEvent } from "react";
-import { Check, LoaderCircle, UserRound, Camera } from "lucide-react";
+import { Check, LoaderCircle, UserRound, Camera, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { updateMyProfile } from "@/lib/dashboard.functions";
+import { deleteMyAccount } from "@/lib/accounts.functions";
+import { confirmAction, promptInput } from "@/components/confirm-dialog";
+import { useServerFn } from "@tanstack/react-start";
 import { AccountSecurity } from "@/components/account-security";
 import { supabase } from "@/integrations/supabase/client";
 import type { getDashboardState } from "@/lib/dashboard.functions";
@@ -26,6 +29,30 @@ export function ProfileEditor({ profile, userId, studyPrograms }: {
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const saveProfile = useSavingServerFn(updateMyProfile);
+  const removeAccount = useServerFn(deleteMyAccount);
+  const [deleting, setDeleting] = useState(false);
+
+  async function removePhoto() {
+    if (!(await confirmAction("Hapus foto profil?", { confirmLabel: "Hapus foto" }))) return;
+    setSaving(true); setMessage(null);
+    try {
+      await saveProfile({ data: { display_name: displayName.trim(), username: username.trim() || null, bio, study_program_id: studyProgramId || null, photo_url: null } });
+      setPhotoUrl(""); setPhotoFile(null); setMessage("Foto profil dihapus.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Foto belum dapat dihapus."); }
+    finally { setSaving(false); }
+  }
+
+  async function removeMyAccount() {
+    const typed = await promptInput("Hapus akun dan profil Anda?", { description: "Tindakan ini permanen: Anda tidak dapat masuk lagi dengan akun ini. Ketik HAPUS untuk melanjutkan.", placeholder: "HAPUS" });
+    if (typed === null) return;
+    if (typed.trim() !== "HAPUS") { setMessage("Penghapusan dibatalkan karena konfirmasi tidak sesuai."); return; }
+    setDeleting(true); setMessage(null);
+    try {
+      await removeAccount({ data: { confirm: "HAPUS" } });
+      await supabase.auth.signOut();
+      window.location.assign("/");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Akun belum dapat dihapus."); setDeleting(false); }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -87,6 +114,7 @@ export function ProfileEditor({ profile, userId, studyPrograms }: {
             <Input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)} />
             <p className="text-xs text-muted-foreground">Format JPG, PNG, atau WebP. Maksimal 3 MB.</p>
             {photoFile && <p className="text-xs text-primary">{photoFile.name}</p>}
+            {photoUrl && <Button type="button" size="sm" variant="ghost" className="w-fit text-destructive" disabled={saving} onClick={() => void removePhoto()}><Trash2 /> Hapus foto</Button>}
           </div>
         </div>
         <div className="grid gap-2">
@@ -132,6 +160,11 @@ export function ProfileEditor({ profile, userId, studyPrograms }: {
         </div>
       </form>
       <AccountSecurity />
+      <div className="mt-8 max-w-2xl rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+        <h3 className="font-semibold text-destructive">Hapus profil & akun</h3>
+        <p className="mt-1 text-sm text-muted-foreground">Menghapus akun, foto, dan data profil Anda secara permanen.</p>
+        <Button type="button" variant="destructive" className="mt-3" disabled={deleting} onClick={() => void removeMyAccount()}>{deleting ? <LoaderCircle className="animate-spin" /> : <Trash2 />} Hapus akun saya</Button>
+      </div>
     </section>
   );
 }

@@ -43,3 +43,6 @@ use the editor.
 - Exported/printed documents use `letterheadHtml` + `pageMarginCss` (src/lib/letterhead.ts); kop lives in `portal_settings` key `letterhead`. Why: one kop and 4-4-3-3 cm margins everywhere.
 - Service exports are per service (no "all" export) and columns come from `serviceConfig[...].fields`. Why: owner wants tables/exports to mirror each form.
 - Letter templates are .docx files in private `letter-templates`; `{{key}}` placeholders become form fields (src/lib/letter-template.ts), filled client-side with docxtemplater. Why: form adapts to whatever data a template needs.
+- Translation: `translatePublicBatch` tries Google gtx, then falls back to the AI Gateway (openai/gpt-6-astra, JSON schema); the page translator covers public and dashboard text. Why: gtx is often blocked, and the owner wants the whole site translated.
+- Backup/restore: Super Admin only, via `exportBackup`/`restoreBackup` (src/lib/backup.functions.ts). Tables come from `BACKUP_TABLES` (src/lib/backup.ts) in parent-first order, and restore upserts by primary key. Storage files and auth accounts are excluded. Why: a full data restore without touching login accounts.
+- Sign-in is email/username/NIM/NIDN with a password only; Google and Lovable providers are disabled. Why: owner request.
