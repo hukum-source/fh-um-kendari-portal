@@ -26,6 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthSession } from "@/lib/auth-session";
 import { socialProviderLabels, type PublicNavigationItem, type SocialProvider } from "@/lib/portal.functions";
@@ -190,20 +191,9 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
   }, []);
 
   useEffect(() => {
-    function dismissOutside(event: Event) {
-      if (!(event.target instanceof Element)) return;
-      const control = event.target.closest('nav, [aria-controls="mobile-primary-navigation"]');
-      if (!control || !headerRef.current?.contains(control)) closeNavigation();
-    }
     const desktop = window.matchMedia("(min-width: 64rem)");
     desktop.addEventListener("change", closeNavigation);
-    document.addEventListener("pointerdown", dismissOutside);
-    document.addEventListener("focusin", dismissOutside);
-    return () => {
-      desktop.removeEventListener("change", closeNavigation);
-      document.removeEventListener("pointerdown", dismissOutside);
-      document.removeEventListener("focusin", dismissOutside);
-    };
+    return () => desktop.removeEventListener("change", closeNavigation);
   }, [closeNavigation]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -273,10 +263,19 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             <div className="hidden lg:block"><AccountActions /></div>
           </div>
           <div className="flex shrink-0 items-center lg:hidden">
-            <Button size="icon" variant="outline" className="h-9 w-9 sm:h-10 sm:w-10" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <Button size="icon" variant="outline" className="h-9 w-9 sm:h-10 sm:w-10" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
+              <SheetContent id="mobile-primary-navigation" side="left" className="w-[min(88vw,22rem)] overflow-y-auto px-4 pb-6 pt-6" aria-describedby={undefined}>
+                <SheetHeader className="mb-5 border-b pb-4 pr-10 text-left">
+                  <SheetTitle className="text-base">{shortName}</SheetTitle>
+                </SheetHeader>
+                <nav aria-label="Navigasi utama" onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) closeNavigation(); }}>
+                  <div className="flex flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-3 border-t pt-4"><AccountActions stacked /></div></div>
+                </nav>
+              </SheetContent>
+            </Sheet>
           </div>
         </div>
-        {mobileOpen && <nav id="mobile-primary-navigation" aria-label="Navigasi utama" className="max-h-[min(75vh,calc(100dvh-9rem))] overflow-y-auto overscroll-contain border-t bg-background px-4 py-3 lg:hidden"><div className="mx-auto flex max-w-portal flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-2 border-t pt-3"><AccountActions stacked /></div></div></nav>}
         <div aria-hidden="true" className="header-accent" />
       </header>
 
