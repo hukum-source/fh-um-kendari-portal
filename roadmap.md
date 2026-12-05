@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Isian pilihan per item dan unggah dokumen privat maksimal 20 MB; pengajuan, hasil pilihan, unduh dokumen tepat 20 MB, penolakan lebih dari batas, dan pembersihan data contoh diuji
 - [x] Halaman detail tendik dari direktori publik
 - [x] Manajemen tendik pada dashboard Admin dan Super Admin
 - [x] Uji akses, penyimpanan, dan detail publik dengan akun uji

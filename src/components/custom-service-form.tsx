@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
+import { supabase } from "@/integrations/supabase/client";
+import { documentAccept, documentBucket, validateDocument, validateChoice } from "@/lib/custom-service-answers";
 import { useAuthSession } from "@/lib/auth-session";
 import { submitCustomServiceRequest } from "@/lib/service-catalog.functions";
 import { Button } from "@/components/ui/button";
@@ -12,23 +14,40 @@ type Service = { slug:string; title:string; description:string; fields:Field[] }
 
 export function CustomServiceForm({ service }: { service:Service }) {
   const { session, ready } = useAuthSession();
-  const submit = useServerFn(submitCustomServiceRequest);
+  const submit = useSavingServerFn(submitCustomServiceRequest);
   const [answers,setAnswers] = useState<Record<string,string|string[]>>({});
+  const [files,setFiles] = useState<Record<string,File>>({});
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [code,setCode] = useState("");
   function setValue(id:string,value:string|string[]) { setAnswers((old)=>({...old,[id]:value})); }
   async function send(e:React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setError("");
+    const uploaded: string[] = [];
     try {
-      const result = await submit({data:{slug:service.slug,answers}});
-      setCode(result.code);
-    } catch (err) { setError(err instanceof Error ? err.message : "Pengajuan gagal dikirim."); }
+      if (!session?.user) throw new Error("Masuk untuk mengirim pengajuan.");
+      const payload = {...answers};
+      for (const field of service.fields) {
+        if (["multiple_choice","checkboxes","dropdown"].includes(field.type)) validateChoice(field.type,field.options,payload[field.id]??"",field.required);
+        if (field.type !== "file") continue;
+        const file = files[field.id];
+        if (!file) { if(field.required) throw new Error(`${field.label} wajib diunggah.`);payload[field.id]="";continue; }
+        validateDocument(file);
+        const ext=file.name.split(".").pop()?.toLowerCase();
+        const path=`${session.user.id}/${crypto.randomUUID()}.${ext}`;
+        const {error:uploadError}=await supabase.storage.from(documentBucket).upload(path,file,{contentType:file.type||"application/octet-stream"});
+        if(uploadError) throw new Error("Dokumen belum dapat diunggah. Pastikan formatnya didukung dan maksimal 20 MB.");
+        uploaded.push(path);
+        payload[field.id]=JSON.stringify({path,name:file.name,size:file.size});
+      }
+      const result = await submit({data:{slug:service.slug,answers:payload}});
+      setCode(result.code);setFiles({});
+    } catch (err) { if(uploaded.length) await supabase.storage.from(documentBucket).remove(uploaded);setError(err instanceof Error ? err.message : "Pengajuan gagal dikirim."); }
     finally { setBusy(false); }
   }
   if (!ready) return <p className="mt-8 text-sm text-muted-foreground">Memeriksa sesi akun…</p>;
   if (!session?.user) return <div className="mt-8 space-y-3"><p>Masuk dengan akun mahasiswa untuk mengisi formulir layanan ini.</p><Button asChild><a href={"/auth?service="+encodeURIComponent(service.slug)}>Masuk untuk mengajukan</a></Button></div>;
-  if (code) return <div className="mt-8 rounded-xl border border-emerald-600/30 bg-emerald-50 p-5 text-emerald-900"><h2 className="font-semibold">Pengajuan berhasil dikirim</h2><p className="mt-1 text-sm">Nomor pengajuan: <strong>{code}</strong></p><p className="mt-2 text-sm">Pantau status melalui menu Layanan Mahasiswa di dashboard.</p><Button className="mt-4" variant="outline" onClick={()=>{setCode("");setAnswers({});}}>Kirim pengajuan lain</Button></div>;
+  if (code) return <div className="mt-8 rounded-xl border border-emerald-600/30 bg-emerald-50 p-5 text-emerald-900"><h2 className="font-semibold">Pengajuan berhasil dikirim</h2><p className="mt-1 text-sm">Nomor pengajuan: <strong>{code}</strong></p><p className="mt-2 text-sm">Pantau status melalui menu Layanan Mahasiswa di dashboard.</p><Button className="mt-4" variant="outline" onClick={()=>{setCode("");setAnswers({});setFiles({});}}>Kirim pengajuan lain</Button></div>;
   return <form onSubmit={send} className="mt-8 space-y-5 rounded-xl border bg-background p-4 sm:p-6">
     <div><h2 className="text-lg font-bold">Formulir Pengajuan</h2><p className="text-sm text-muted-foreground">Isi semua pertanyaan yang bertanda wajib.</p></div>
     {service.fields.map((f,i)=><div key={f.id} className="grid gap-2">
@@ -38,7 +57,7 @@ export function CustomServiceForm({ service }: { service:Service }) {
       f.type==="paragraph" ? <Textarea id={"custom-"+f.id} required={f.required} value={String(answers[f.id]??"")} onChange={e=>setValue(f.id,e.target.value)}/> :
       f.type==="date" ? <Input id={"custom-"+f.id} type="date" required={f.required} value={String(answers[f.id]??"")} onChange={e=>setValue(f.id,e.target.value)}/> :
       f.type==="number" ? <Input id={"custom-"+f.id} type="number" required={f.required} value={String(answers[f.id]??"")} onChange={e=>setValue(f.id,e.target.value)}/> :
-      f.type==="file" ? <Input id={"custom-"+f.id} type="text" placeholder="Tempel tautan berkas (Google Drive, OneDrive, dll.)" required={f.required} value={String(answers[f.id]??"")} onChange={e=>setValue(f.id,e.target.value)}/> :
+      f.type==="file" ? <div className="space-y-2"><Input id={"custom-"+f.id} type="file" accept={documentAccept} required={f.required} disabled={busy} onChange={e=>{const file=e.target.files?.[0];setError("");if(!file){setFiles(old=>{const copy={...old};delete copy[f.id];return copy;});return;}try{validateDocument(file);setFiles(old=>({...old,[f.id]:file}));}catch(err){e.target.value="";setFiles(old=>{const copy={...old};delete copy[f.id];return copy;});setError(err instanceof Error?err.message:"Dokumen tidak valid.");}}}/><p className="text-xs text-muted-foreground">PDF, Word, Excel, PowerPoint, TXT, RTF · Maksimal 20 MB per dokumen</p></div> :
       f.type==="checkboxes" ? <div className="grid gap-2">{f.options.map(o=><label key={o} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={(answers[f.id] as string[]??[]).includes(o)} onChange={e=>setValue(f.id,e.target.checked?[...(answers[f.id] as string[]??[]),o]:(answers[f.id] as string[]??[]).filter(x=>x!==o))}/>{o}</label>)}</div> :
       f.type==="multiple_choice" ? <div className="grid gap-2">{f.options.map(o=><label key={o} className="flex items-center gap-2 text-sm"><input type="radio" name={f.id} required={f.required} checked={answers[f.id]===o} onChange={()=>setValue(f.id,o)}/>{o}</label>)}</div> :
       <select id={"custom-"+f.id} required={f.required} className="h-10 rounded-md border bg-background px-3 text-sm" value={String(answers[f.id]??"")} onChange={e=>setValue(f.id,e.target.value)}><option value="">Pilih jawaban</option>{f.options.map(o=><option key={o} value={o}>{o}</option>)}</select>}

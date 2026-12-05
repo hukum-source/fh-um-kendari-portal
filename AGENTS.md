@@ -57,3 +57,5 @@ use the editor.
 
 - Built-in service form labels and availability are stored per service in public portal settings; deletion disables new submissions without removing historical requests or changing fixed service field keys and validation. Why: editable forms with safe history and stable reporting.
 - Admin submission edits update only answers/title, leaving ownership, status, attachments, and field snapshots unchanged; custom form edits validate against the saved snapshot. Why: corrections must not alter review decisions or old form structure.
+
+- Custom service choice answers are validated per field; checkbox arrays are JSON-encoded with legacy comma-separated reads, and documents use JSON metadata in existing answers plus private storage. Why: preserve item values including commas and enforce owned uploads with bounded file sizes without exposing permanent document URLs.

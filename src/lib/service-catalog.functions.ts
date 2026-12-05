@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
+import { documentBucket, readDocument, validateDocument, validateChoice } from "./custom-service-answers";
 import { catalogClient } from "./service-catalog-database";
 
 const fieldSchema = z.object({
@@ -93,14 +94,18 @@ export const submitCustomServiceRequest = createServerFn({ method: "POST" }).mid
     const fields = z.array(customField).parse(service.fields);
     const details: Record<string, string> = {};
     for (const field of fields) {
-      const raw = data.answers[field.id];
-      const value = Array.isArray(raw) ? raw.join(", ") : (raw ?? "").trim();
-      if (field.required && !value) throw new Error(field.label + " wajib diisi.");
-      if (field.type === "multiple_choice" || field.type === "dropdown") {
-        if (value && !field.options.includes(value)) throw new Error("Pilihan untuk " + field.label + " tidak valid.");
-      }
-      if (field.type === "checkboxes" && Array.isArray(raw) && raw.some((v) => !field.options.includes(v))) {
-        throw new Error("Pilihan untuk " + field.label + " tidak valid.");
+      const raw = data.answers[field.id] ?? "";
+      let value = Array.isArray(raw) ? raw.join(", ") : raw.trim();
+      if (["multiple_choice", "checkboxes", "dropdown"].includes(field.type)) value = validateChoice(field.type, field.options, raw, field.required);
+      else if (field.required && !value) throw new Error(field.label + " wajib diisi.");
+      if (field.type === "file" && value) {
+        const document = readDocument(value);
+        if (!document || !document.path.startsWith(`${context.userId}/`) || !/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.[a-z]+$/.test(document.path)) throw new Error("Dokumen tidak valid.");
+        validateDocument(document);
+        const { data: info, error: fileError } = await context.supabase.storage.from(documentBucket).info(document.path);
+        if (fileError || !info || typeof info.size !== "number") throw new Error("Dokumen belum berhasil diunggah.");
+        validateDocument({ name:document.name, size:info.size });
+        value = JSON.stringify({...document,size:info.size});
       }
       details[field.id] = value;
     }
@@ -135,10 +140,14 @@ export const editCustomServiceSubmission = createServerFn({ method: "POST" }).mi
     const fields = z.array(fieldSchema).parse(current.fields_snapshot);
     const answers: Record<string, string> = {};
     for (const field of fields) {
-      const value = (data.answers[field.id] ?? "").trim();
-      if (field.required && !value) throw new Error(`${field.label} wajib diisi.`);
-      if (["multiple_choice", "dropdown"].includes(field.type) && value && !field.options.includes(value)) throw new Error(`Pilihan ${field.label} tidak valid.`);
-      if (field.type === "checkboxes" && value && value.split(", ").some(option => !field.options.includes(option))) throw new Error(`Pilihan ${field.label} tidak valid.`);
+      let value = (data.answers[field.id] ?? "").trim();
+      if (field.type === "file") {
+        const original = (current.answers as Record<string, unknown>)[field.id];
+        answers[field.id] = typeof original === "string" ? original : "";
+        continue;
+      }
+      if (["multiple_choice", "checkboxes", "dropdown"].includes(field.type)) value = validateChoice(field.type, field.options, value, field.required);
+      else if (field.required && !value) throw new Error(`${field.label} wajib diisi.`);
       if (field.type === "number" && value && !Number.isFinite(Number(value))) throw new Error(`${field.label} harus berupa angka.`);
       answers[field.id] = value;
     }
@@ -149,7 +158,25 @@ export const editCustomServiceSubmission = createServerFn({ method: "POST" }).mi
 export const deleteCustomServiceSubmission = createServerFn({ method: "POST" }).middleware([requireAuth])
   .inputValidator(input => z.object({ id: z.string().uuid() }).parse(input)).handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const { data: row, error } = await catalogClient(context.supabase).from("service_catalog_submissions").delete().eq("id", data.id).select("id").maybeSingle();
+    const { data: row, error } = await catalogClient(context.supabase).from("service_catalog_submissions").delete().eq("id", data.id).select("id,student_id,answers,fields_snapshot").maybeSingle();
     if (error || !row) throw new Error("Pengajuan tidak ditemukan atau belum dapat dihapus.");
+    const fields = z.array(fieldSchema).parse(row.fields_snapshot);
+    const paths = fields.filter(field => field.type === "file").flatMap(field => {
+      const value = (row.answers as Record<string,unknown>)[field.id];
+      const document = typeof value === "string" ? readDocument(value) : null;
+      return document && document.path.startsWith(`${row.student_id}/`) && /^[a-f0-9-]{36}\/[a-f0-9-]{36}\.[a-z]+$/.test(document.path) ? [document.path] : [];
+    });
+    if (paths.length) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.storage.from(documentBucket).remove(paths);
+    }
     return { deleted: true };
+  });
+
+export const getCustomServiceDocument = createServerFn({ method: "POST" }).middleware([requireAuth])
+  .inputValidator(input => z.object({path:z.string().regex(/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.[a-z]+$/)}).parse(input)).handler(async ({data,context})=>{
+    if (!data.path.startsWith(`${context.userId}/`)) await assertAdmin(context.supabase,context.userId);
+    const {data: signed,error}=await context.supabase.storage.from(documentBucket).createSignedUrl(data.path,60,{download:true});
+    if(error||!signed) throw new Error("Dokumen belum dapat diunduh.");
+    return {url:signed.signedUrl};
   });
