@@ -191,20 +191,9 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
   }, []);
 
   useEffect(() => {
-    function dismissOutside(event: Event) {
-      if (!(event.target instanceof Element)) return;
-      const control = event.target.closest('nav, [aria-controls="mobile-primary-navigation"]');
-      if (!control || !headerRef.current?.contains(control)) closeNavigation();
-    }
     const desktop = window.matchMedia("(min-width: 64rem)");
     desktop.addEventListener("change", closeNavigation);
-    document.addEventListener("pointerdown", dismissOutside);
-    document.addEventListener("focusin", dismissOutside);
-    return () => {
-      desktop.removeEventListener("change", closeNavigation);
-      document.removeEventListener("pointerdown", dismissOutside);
-      document.removeEventListener("focusin", dismissOutside);
-    };
+    return () => desktop.removeEventListener("change", closeNavigation);
   }, [closeNavigation]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
