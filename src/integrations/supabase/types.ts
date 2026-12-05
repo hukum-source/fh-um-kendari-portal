@@ -500,6 +500,37 @@ export type Database = {
           },
         ]
       }
+      letter_templates: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          fields: NonNullable<Json>
+          file_path: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          fields?: NonNullable<Json>
+          file_path: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          fields?: NonNullable<Json>
+          file_path?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       letters: {
         Row: {
           body: string
@@ -520,6 +551,8 @@ export type Database = {
           signer_title: string
           status: string
           subject: string
+          template_data: NonNullable<Json>
+          template_id: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -543,6 +576,8 @@ export type Database = {
           signer_title?: string
           status?: string
           subject: string
+          template_data?: NonNullable<Json>
+          template_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -565,10 +600,20 @@ export type Database = {
           signer_title?: string
           status?: string
           subject?: string
+          template_data?: NonNullable<Json>
+          template_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "letters_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "letter_templates"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       login_attempts: {
         Row: {

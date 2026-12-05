@@ -40,7 +40,50 @@ const letterSchema = z.object({
   document_url: z.string().trim().max(1000).refine((value) => value === "" || /^https:\/\//i.test(value), "Tautan dokumen harus menggunakan HTTPS."),
   disposition_note: z.string().trim().max(5000),
   status: z.enum(["draft", "received", "processed", "dispositioned", "approved", "rejected", "completed", "issued", "revoked"]),
+  template_id: z.string().uuid().nullable().default(null),
+  template_data: z.record(z.string().max(60), z.string().max(5000)).default({}),
 });
+
+const templateSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(2, "Nama template minimal 2 karakter.").max(160),
+  file_path: z.string().regex(/^[0-9a-f-]{36}\.docx$/),
+  fields: z.array(z.object({ key: z.string().regex(/^[A-Za-z0-9_.-]{1,60}$/), label: z.string().trim().min(1).max(120) })).max(80),
+});
+
+export const listLetterTemplates = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertCorrespondenceStaff(context.supabase, context.userId);
+    const { data, error } = await context.supabase.from("letter_templates").select("id,name,file_path,fields,created_at").order("name");
+    if (error) throw new Error("Template surat belum dapat dimuat.");
+    return { templates: (data ?? []).map((t) => ({ ...t, fields: (Array.isArray(t.fields) ? t.fields : []) as Array<{ key: string; label: string }> })) };
+  });
+
+export const saveLetterTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => templateSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertCorrespondenceStaff(context.supabase, context.userId);
+    const row = { name: data.name, file_path: data.file_path, fields: data.fields, updated_at: new Date().toISOString() };
+    const result = data.id
+      ? await context.supabase.from("letter_templates").update(row).eq("id", data.id).select("id").single()
+      : await context.supabase.from("letter_templates").insert({ ...row, created_by: context.userId }).select("id").single();
+    if (result.error) throw new Error("Template belum dapat disimpan.");
+    return { id: result.data.id };
+  });
+
+export const deleteLetterTemplate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertCorrespondenceStaff(context.supabase, context.userId);
+    const { data: row } = await context.supabase.from("letter_templates").select("file_path").eq("id", data.id).maybeSingle();
+    const { error } = await context.supabase.from("letter_templates").delete().eq("id", data.id);
+    if (error) throw new Error("Template belum dapat dihapus.");
+    if (row?.file_path) await context.supabase.storage.from("letter-templates").remove([row.file_path]);
+    return { deleted: true };
+  });
 
 export const saveLetter = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

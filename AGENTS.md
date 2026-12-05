@@ -40,3 +40,6 @@ use the editor.
 - Link inputs are normalized server-side with `normalizeLink` (src/lib/link-normalize.ts) before HTTPS checks. Why: links pasted without https:// made whole saves fail.
 - Visitor stats: `recordPageView`/`getTrafficSummary` (src/lib/traffic.functions.ts) store only a daily SHA-256 hash of IP+UA in `page_views`; dashboard paths are not counted. Why: real-time stats without storing raw IPs.
 - Letter QR codes point to public `/verifikasi-surat/$code`, which reads via the `verify_letter` RPC (issued/revoked only). Why: verification without exposing drafts.
+- Exported/printed documents use `letterheadHtml` + `pageMarginCss` (src/lib/letterhead.ts); kop lives in `portal_settings` key `letterhead`. Why: one kop and 4-4-3-3 cm margins everywhere.
+- Service exports are per service (no "all" export) and columns come from `serviceConfig[...].fields`. Why: owner wants tables/exports to mirror each form.
+- Letter templates are .docx files in private `letter-templates`; `{{key}}` placeholders become form fields (src/lib/letter-template.ts), filled client-side with docxtemplater. Why: form adapts to whatever data a template needs.
