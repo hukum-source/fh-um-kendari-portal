@@ -406,7 +406,6 @@
 .dashboard-module > section > :first-child { margin-top: 0; }
 .dashboard-module :where(label) { line-height: 1.5; }
 .dashboard-module :where([role="tablist"]) { max-width: 100%; }
-.dashboard-sidebar [aria-current="page"] { border-left: 3px solid var(--primary); background: var(--accent); color: var(--primary); }
 [data-public-portal] main { overflow-wrap: anywhere; }
 [data-public-portal] main > h1 { max-width: 48rem; line-height: 1.2; }
 [data-public-portal] main > section { scroll-margin-top: 10rem; }
@@ -534,3 +533,4 @@
 @media (prefers-reduced-motion: reduce) {
   [data-public-portal] main > * { animation: none; }
 }
+

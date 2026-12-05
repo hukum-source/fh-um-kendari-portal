@@ -233,31 +233,35 @@ function DashboardPage() {
 
   function SidebarNav({ icons = false }: { icons?: boolean }) {
     return (
-      <nav aria-label="Menu dashboard" className="dashboard-sidebar flex flex-col gap-1">
+      <nav aria-label="Menu dashboard" className="flex flex-col gap-1">
         {items.map(({ key, label, icon: Icon, group }, index) => (
           <div key={key}>
             {index === 0 || items[index - 1]?.group !== group ? (
               icons
                 ? <div aria-hidden="true" className="mx-2 my-2 border-t" />
-                : <p className={`px-3 pb-1 pt-4 text-[11px] font-semibold uppercase text-muted-foreground ${index === 0 ? "pt-2" : ""}`}>{group}</p>
+                : <p className={`px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/75 ${index === 0 ? "pt-2" : ""}`}>{group}</p>
             ) : null}
-            <Button
-              variant="ghost"
+            <button
               type="button"
               title={icons ? label : undefined}
               aria-current={active === key ? "page" : undefined}
               onClick={() => openSection(key)}
-              className={`group relative h-auto min-h-10 w-full justify-start gap-3 rounded-md border-l-[3px] border-transparent px-3 py-2 text-left text-[13px] font-medium ${icons ? "justify-center px-1" : ""} ${active === key ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
+              className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-all duration-150 ${icons ? "justify-center px-1" : ""} ${
+                active === key
+                  ? "portal-gradient text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:bg-primary/5 hover:text-primary"
+              }`}
             >
+              {active === key ? <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-campus-gold" /> : null}
               <span
                 className={`flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
-                  active === key ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground group-hover:text-primary"
+                  active === key ? "bg-primary-foreground/15 text-campus-gold" : "bg-muted/80 text-primary group-hover:bg-campus-gold/20"
                 }`}
               >
                 <Icon aria-hidden="true" className="size-4" />
               </span>
               <span className={icons ? "sr-only" : "min-w-0 whitespace-normal leading-5"}>{label}</span>
-            </Button>
+            </button>
           </div>
         ))}
         <div className="my-3 border-t" />
@@ -269,16 +273,15 @@ function DashboardPage() {
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/80 text-primary"><Globe aria-hidden="true" className="size-4" /></span>
           <span className={icons ? "sr-only" : undefined}>Laman publik</span>
         </Link>
-        <Button
-          variant="ghost"
+        <button
           type="button"
           title={icons ? "Keluar" : undefined}
           onClick={() => void signOut()}
-          className={`flex h-auto w-full justify-start items-center gap-3 rounded-md px-3 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive ${icons ? "justify-center px-1" : ""}`}
+          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive ${icons ? "justify-center px-1" : ""}`}
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/80"><LogOut aria-hidden="true" className="size-4" /></span>
           <span className={icons ? "sr-only" : undefined}>Keluar</span>
-        </Button>
+        </button>
       </nav>
     );
   }
@@ -342,10 +345,19 @@ function DashboardPage() {
         </SheetContent>
       </Sheet>
 
-      <div className={`lg:grid motion-safe:transition-[grid-template-columns] motion-safe:duration-200 ${compact ? "lg:grid-cols-[4.5rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]"}`}>
+      <div className={`lg:grid motion-safe:transition-[grid-template-columns] motion-safe:duration-200 ${compact ? "lg:grid-cols-[4.5rem_minmax(0,1fr)]" : "lg:grid-cols-[16rem_minmax(0,1fr)]"}`}>
         <aside id="dashboard-sidebar" className="hidden min-w-0 border-r bg-card lg:block">
           <div className={`sticky top-[65px] max-h-[calc(100dvh-65px)] overflow-y-auto py-4 ${compact ? "px-1 [&_nav>a]:justify-center [&_nav>button]:justify-center [&_nav>button]:px-1" : "px-4"}`}>
-            {!compact && <div className="mb-2 flex items-center justify-between border-b px-3 pb-3"><span className="text-xs font-semibold text-muted-foreground">{roleLabel}</span><Button variant="ghost" size="icon" aria-label="Cari menu sidebar" title="Cari menu" onClick={() => { setMenuQuery(""); setSearchOpen(true); }}><Search /></Button></div>}
+            {!compact && <>
+              <div className="mb-4 flex items-center justify-between rounded-xl border bg-muted/50 px-3 py-3">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Masuk sebagai</p>
+                  <p className="mt-0.5 text-sm font-bold text-primary">{roleLabel}</p>
+                </div>
+                <Button variant="ghost" size="icon" aria-label="Cari menu sidebar" title="Cari menu" onClick={() => { setMenuQuery(""); setSearchOpen(true); }}><Search /></Button>
+              </div>
+              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Menu</p>
+            </>}
             <SidebarNav icons={compact} />
             {sidebarAccount(compact)}
           </div>
@@ -437,4 +449,5 @@ function DashboardError({ reset }: ErrorComponentProps) {
     </div>
   );
 }
+
 

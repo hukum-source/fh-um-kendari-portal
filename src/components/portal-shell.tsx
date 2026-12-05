@@ -204,15 +204,18 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
 
       <header className="portal-header-shadow sticky top-0 z-40 bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-portal items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          <Link to="/" className="flex min-w-0 items-center gap-3" aria-label={`${institutionName}, beranda`}>
+          <Link to="/" className="flex min-w-0 items-center gap-3 lg:max-w-[15rem] lg:shrink-0" aria-label={`${institutionName}, beranda`}>
             <img src={fhUmkendariLogo.url} alt="" className="size-12 shrink-0 object-contain" />
             <span className="min-w-0">
-              <span className="block text-sm font-extrabold uppercase leading-tight text-foreground">{shortName}</span>
+              <span className="block text-sm font-extrabold uppercase leading-tight tracking-tight text-foreground">{shortName}</span>
               <span className="block text-[11px] leading-snug text-muted-foreground">{institutionName}</span>
             </span>
           </Link>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <nav aria-label="Navigasi utama" className="hidden min-w-0 flex-wrap items-center justify-center gap-0.5 lg:flex">
+            {navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}
+          </nav>
+          <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
             <Button variant="outline" size="icon" aria-label="Cari halaman" title="Cari halaman" onClick={() => { setSearch(""); setSearchOpen(true); }}><Search aria-hidden="true" /></Button>
             <div className="hidden lg:block"><AccountActions /></div>
           </div>
@@ -220,7 +223,6 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             <Button size="icon" variant="outline" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
           </div>
         </div>
-        <nav aria-label="Navigasi utama" className="hidden border-t lg:block"><div className="mx-auto flex max-w-portal flex-wrap items-center gap-x-2 gap-y-1 px-8 py-2">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}</div></nav>
         {mobileOpen && <nav onClick={event => { if (event.target instanceof Element && event.target.closest("a")) setMobileOpen(false); }} id="mobile-primary-navigation" aria-label="Navigasi utama" className="max-h-[75vh] overflow-y-auto border-t bg-background px-4 py-3 lg:hidden"><div className="mx-auto flex max-w-portal flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-2 border-t pt-3"><AccountActions stacked /></div></div></nav>}
         <div aria-hidden="true" className="header-accent" />
       </header>
@@ -264,4 +266,5 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
     </div>
   );
 }
+
 
