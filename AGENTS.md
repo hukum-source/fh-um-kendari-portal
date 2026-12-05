@@ -56,7 +56,7 @@ use the editor.
 - Server functions use `requireAuth` (src/lib/auth-mfa-middleware.ts), which wraps requireSupabaseAuth and rejects aal1 sessions for accounts with 2FA. Why: the TOTP gate was client-only.
 - Pending service-catalog migration types live in a separate typed client adapter, not generated integration files; this keeps the app compilable without modifying the live schema.
 
-- Public tendik profiles are independent CMS records in `tendik_profiles`, managed by Admin/Super Admin with RLS; login accounts and roles remain separate so profile management cannot grant account access.
+- Tendik role assignments create missing published CMS profiles via restricted DB triggers; staff retain editing/publication control. Roles stay separate to prevent privilege escalation.
 - Tendik career records are validated structured JSON on each profile; they inherit publication and staff access rules and save atomically with the profile.
 - Public lecturer and tendik directories share PersonProfileCard and ProfilePortrait so portrait framing, navigation, and motion stay consistent across directory and detail views.
 - Word headers/body and footers are converted separately, sanitized into letterhead settings, and rendered together for preview/print/PDF; originals stay private. Why: preserve both document ends.
