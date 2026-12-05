@@ -31,6 +31,8 @@ use the editor.
 
 ## Portal architecture
 
+- Custom submission tables group by service slug and use current fields plus historical snapshots as columns. Why: form-specific answers and retired fields remain visible.
+
 - Broadcast notification delivery runs in an AFTER trigger; timestamps use a separate BEFORE trigger. Why: recipient notifications reference the saved announcement and must not precede its insert.
 
 - Keep public CMS routes and role-specific dashboard routes in TanStack Start, with Cloud tables enforcing ownership and roles through RLS; this keeps public pages crawlable and access checks server-enforced.
