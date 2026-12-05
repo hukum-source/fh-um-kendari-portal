@@ -189,12 +189,12 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
         {items.map((item) => {
           const Icon = quickAccessIcon(item.title);
           return (
-            <ContentLink key={item.id} item={item} className="quick-access-link group basis-[85%] flex-none snap-start sm:basis-[46%] lg:basis-[23.5%] xl:basis-[19%]">
-              <article className="quick-access-card relative flex h-full min-h-44 flex-col items-center overflow-hidden rounded-2xl border bg-card px-4 py-5 text-center shadow-sm transition-all group-hover:-translate-y-1 group-hover:border-primary/30 group-hover:shadow-xl">
-                <span className="portal-gradient flex size-11 items-center justify-center rounded-xl text-primary-foreground shadow-md"><Icon aria-hidden="true" className="size-4 text-campus-gold" /></span>
-                <h3 className="mt-3 text-sm font-bold text-foreground">{item.title}</h3>
-                <p className="mt-1 line-clamp-2 flex-1 text-xs leading-5 text-muted-foreground">{item.subtitle || item.body || "Portal layanan dan sistem informasi fakultas."}</p>
-                <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary">{item.link_url ? "Kunjungi" : "Tautan belum diatur"}<ArrowRight aria-hidden="true" className="size-3.5" /></span>
+            <ContentLink key={item.id} item={item} className="quick-access-link group basis-[42%] flex-none snap-start sm:basis-[30%] lg:basis-[18%] xl:basis-[15%]">
+              <article className="quick-access-card relative flex aspect-square min-h-0 flex-col items-center justify-center overflow-hidden rounded-2xl border bg-card px-3 py-3 text-center shadow-sm transition-all group-hover:-translate-y-1 group-hover:border-primary/30 group-hover:shadow-xl">
+                <span className="portal-gradient flex size-9 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md"><Icon aria-hidden="true" className="size-4 text-campus-gold" /></span>
+                <h3 className="mt-2 line-clamp-2 text-xs font-bold text-foreground">{item.title}</h3>
+                <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-muted-foreground">{item.subtitle || item.body || "Portal layanan dan sistem informasi fakultas."}</p>
+                <span className="mt-auto inline-flex items-center gap-1 pt-2 text-[11px] font-bold text-primary">{item.link_url ? "Kunjungi" : "Tautan belum diatur"}<ArrowRight aria-hidden="true" className="size-3" /></span>
               </article>
             </ContentLink>
           );
