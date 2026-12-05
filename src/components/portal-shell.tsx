@@ -240,7 +240,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
               <LanguageSwitch />
             </div>
             {socialLinks.map((social, socialIndex) => <a key={`${social.provider}-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-7 items-center justify-center rounded-full [&_svg]:size-4 text-primary-foreground/85 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground"><SocialMark provider={social.provider} /></a>)}
-            {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" className="ml-1 h-7 shrink-0 rounded-full bg-campus-gold px-4 text-xs font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
+            {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" className="ml-1 h-6 shrink-0 rounded-full bg-campus-gold px-3 text-[11px] font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
           </div>
         </div>
       </div>
