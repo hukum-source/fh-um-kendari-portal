@@ -88,6 +88,10 @@
   --status-rejected: oklch(0.56 0.2 25);
 }
 
+.portal-footer {
+  background-color: #202124;
+}
+
 .dashboard-shell {
   background-color: var(--muted);
 }
