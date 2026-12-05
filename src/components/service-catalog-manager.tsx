@@ -3,6 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Plus, Trash2, GripVertical, Save, LoaderCircle, Pencil, Eye, ExternalLink, ClipboardList } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ServiceDocumentLink } from "./service-document-link";
+import { StudentLetters } from "./student-letters";
+import type { getStudentLetterWorkspace } from "@/lib/student-letters.functions";
 import { readChoices } from "@/lib/custom-service-answers";
 import { ActionMenu } from "@/components/action-menu";
 import { serviceKeys, statusLabels, type ServiceKey } from "@/lib/service-config";
@@ -26,7 +28,8 @@ type Field={id:string;label:string;type:"short_text"|"paragraph"|"multiple_choic
 type Service={id?:string;slug:string;title:string;description:string;icon:"file-text"|"book-open"|"clipboard-list";fields:Field[];is_published:boolean};
 const empty=():Service=>({slug:"",title:"",description:"",icon:"file-text",is_published:false,fields:[{id:crypto.randomUUID(),label:"Pertanyaan tanpa judul",type:"short_text",required:false,options:[],helpText:""}]});
 const types:[Field["type"],string][]=[["short_text","Jawaban singkat"],["paragraph","Paragraf"],["multiple_choice","Pilihan ganda"],["checkboxes","Kotak centang"],["dropdown","Dropdown"],["date","Tanggal"],["number","Angka"],["file","Unggah dokumen (maks. 20 MB)"]];
-export function ServiceCatalogManager({ onOpenRequests }: { onOpenRequests?: () => void }){
+export function ServiceCatalogManager({ onOpenRequests, studentLetters }: { onOpenRequests?: () => void; studentLetters?: Awaited<ReturnType<typeof getStudentLetterWorkspace>> | null }){
+ const [showResultTemplates,setShowResultTemplates]=useState(false);
  const navigate=useNavigate();
  const [builtIn,setBuiltIn]=useState<ServiceKey|null>(null),[selectedSubmission,setSelectedSubmission]=useState<Submission|null>(null);
  const list=useServerFn(listServiceCatalog),getSubmissions=useServerFn(listCustomServiceSubmissions),save=useSavingServerFn(saveServiceCatalog),remove=useSavingServerFn(deleteServiceCatalog);
@@ -59,6 +62,7 @@ export function ServiceCatalogManager({ onOpenRequests }: { onOpenRequests?: () 
  {label:"Hapus",icon:Trash2,destructive:true,onSelect:()=>void erase(s)},
  ]}/></TableCell></TableRow>)}
  </TableBody></Table></div>
+ <section className="space-y-4 border-t pt-5"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">Template Hasil Layanan</h3><Button variant="outline" onClick={()=>setShowResultTemplates(!showResultTemplates)}><Pencil className="size-4"/>{showResultTemplates?"Tutup pengaturan":"Kelola template hasil"}</Button></div><p className="text-sm font-medium">Surat Keterangan Aktif Kuliah <span className="ml-2 text-muted-foreground">{studentLetters?.available?"Aktif":"Belum aktif"}</span></p>{showResultTemplates&&(studentLetters?<StudentLetters initialData={studentLetters}/>:<p role="alert" className="text-sm text-destructive">Pengaturan surat belum dapat dimuat. Muat ulang halaman.</p>)}</section>
  <section className="space-y-3 border-t pt-5"><div className="flex flex-wrap items-center justify-between gap-3"><h3 className="text-lg font-bold">Pengajuan Formulir Mahasiswa</h3>{onOpenRequests&&<Button variant="outline" onClick={onOpenRequests}><ClipboardList className="size-4"/>Pengajuan layanan bawaan</Button>}</div>
  <div className="overflow-hidden rounded-lg border bg-card"><Table className="min-w-[720px]"><TableHeader className="portal-gradient [&_th]:text-primary-foreground"><TableRow className="hover:bg-transparent"><TableHead>Kode</TableHead><TableHead>Mahasiswa / NIM</TableHead><TableHead>Layanan</TableHead><TableHead>Tanggal (WITA)</TableHead><TableHead>Status</TableHead><TableHead>Aksi</TableHead></TableRow></TableHeader><TableBody>{submissions.map(s=><TableRow key={s.id}><TableCell className="font-medium">{s.code}</TableCell><TableCell><p>{s.student_name}</p><p className="text-xs text-muted-foreground">{s.student_nim||'—'}</p></TableCell><TableCell>{s.service_title}</TableCell><TableCell>{new Date(s.created_at).toLocaleString('id-ID',{timeZone:'Asia/Makassar',dateStyle:'medium',timeStyle:'short'})}</TableCell><TableCell>{statusLabels[s.status as keyof typeof statusLabels]||s.status}</TableCell><TableCell><ActionMenu label={s.code} disabled={busy} items={[
  {label:"Rincian",icon:Eye,onSelect:()=>setSelectedSubmission(s)},

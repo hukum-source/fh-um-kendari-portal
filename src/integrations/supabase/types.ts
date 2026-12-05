@@ -1202,6 +1202,48 @@ export type Database = {
         }
         Relationships: []
       }
+      student_letters: {
+        Row: {
+          answers: NonNullable<Json>
+          created_at: string
+          file_path: string
+          id: string
+          letter_number: string
+          template_id: string | null
+          template_name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answers?: NonNullable<Json>
+          created_at?: string
+          file_path: string
+          id?: string
+          letter_number: string
+          template_id?: string | null
+          template_name: string
+          user_id: string
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          created_at?: string
+          file_path?: string
+          id?: string
+          letter_number?: string
+          template_id?: string | null
+          template_name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_letters_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "letter_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       study_programs: {
         Row: {
           created_at: string

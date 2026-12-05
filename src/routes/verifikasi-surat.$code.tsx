@@ -15,7 +15,7 @@ export const Route = createFileRoute("/verifikasi-surat/$code")({
     ]);
     return { portal, ...result };
   },
-  head: () => ({ meta: [{ title: "Verifikasi Surat | FH UM Kendari" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Verifikasi Surat | FH UM Kendari" }, { name: "description", content: "Verifikasi keaslian surat terdaftar Fakultas Hukum UM Kendari." }, { property: "og:title", content: "Verifikasi Surat | FH UM Kendari" }, { property: "og:description", content: "Verifikasi keaslian surat terdaftar Fakultas Hukum UM Kendari." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   errorComponent: () => <p className="p-10 text-center">Verifikasi belum dapat dilakukan. Muat ulang halaman.</p>,
   notFoundComponent: () => <p className="p-10 text-center">Halaman tidak ditemukan.</p>,
   component: VerifyPage,

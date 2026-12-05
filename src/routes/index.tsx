@@ -10,7 +10,8 @@ export const Route = createFileRoute("/")({
     return { portal, content };
   },
   head: ({ loaderData }) => {
-    const heroImage = loaderData?.content.home.hero.find((item) => item.media_url)?.media_url ?? null;
+    const heroUrl = loaderData?.content.home.hero.find((item) => item.media_url)?.media_url ?? null;
+    const heroImage = heroUrl?.startsWith("https://") ? heroUrl : null;
     return {
       meta: [
         { title: "Portal Fakultas Hukum UM Kendari" },

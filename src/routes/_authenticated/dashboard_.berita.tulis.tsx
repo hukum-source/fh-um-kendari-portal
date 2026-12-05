@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/dashboard_/berita/tulis")(
       : { title: deps.title ?? "", slug: deps.slug ? slugify(deps.slug) : "", summary: "", body: "", cover_image_url: null, status: "draft", published_at: null, author_name: "", category: "", tags: [], cover_caption: "" };
     return { initial, missing: Boolean(deps.id && !existing) };
   },
-  head: () => ({ meta: [{ title: "Editor berita | FH UM Kendari" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Editor berita | FH UM Kendari" }, { name: "description", content: "Pengelolaan berita resmi Fakultas Hukum UM Kendari." }, { property: "og:title", content: "Editor berita | FH UM Kendari" }, { property: "og:description", content: "Pengelolaan berita resmi Fakultas Hukum UM Kendari." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   errorComponent: () => (
     <div className="mx-auto max-w-xl px-4 py-16 text-center">
       <p className="text-sm text-muted-foreground">Editor belum dapat dibuka. Pastikan akun Anda memiliki akses pengelola konten.</p>

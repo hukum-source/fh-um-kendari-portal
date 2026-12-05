@@ -19,6 +19,7 @@ export const BACKUP_TABLES = [
   { name: "service_requests", key: "id" },
   { name: "service_request_events", key: "id" },
   { name: "letter_templates", key: "id" },
+  { name: "student_letters", key: "id" },
   { name: "letters", key: "id" },
   { name: "letter_events", key: "id" },
   { name: "opinion_posts", key: "id" },

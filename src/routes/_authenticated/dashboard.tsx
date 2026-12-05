@@ -10,6 +10,8 @@ import { listManagedTendik } from "@/lib/tendik.functions";
 import { ServiceCatalogManager } from "@/components/service-catalog-manager";
 import { PartnersManager } from "@/components/partners-manager";
 import { LetterheadManager } from "@/components/letterhead-manager";
+import { StudentLetters } from "@/components/student-letters";
+import { getStudentLetterWorkspace } from "@/lib/student-letters.functions";
 import {
   History,
   Activity,
@@ -64,7 +66,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     const canManageAnnouncements = isContentAdmin || state.role === "tendik";
     const canManageCorrespondence = isContentAdmin || state.role === "tendik";
     // Fetch in parallel so the dashboard loads faster and one slow request cannot hold up the rest.
-    const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics, tendikProfiles] = await Promise.all([
+    const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics, tendikProfiles, studentLetters] = await Promise.all([
       isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
       roleCanManageAccounts(state.role) ? listPortalAccounts().catch(() => null) : Promise.resolve(null),
       isContentAdmin || state.role === "lecturer" ? getLecturerWorkspace() : Promise.resolve(null),
@@ -74,8 +76,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       canManageCorrespondence ? listLetters().catch(() => null) : Promise.resolve(null),
       state.role === "super_admin" ? getVisitorAnalytics().catch(() => null) : Promise.resolve(null),
       isContentAdmin ? listManagedTendik().catch(() => null) : Promise.resolve(null),
+      isContentAdmin || state.role === "student" ? getStudentLetterWorkspace().catch(() => null) : Promise.resolve(null),
     ]);
-    return { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics, tendikProfiles };
+    return { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics, tendikProfiles, studentLetters };
   },
   errorComponent: DashboardError,
   head: ({ loaderData }) => {
@@ -106,7 +109,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function DashboardPage() {
-  const { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics, tendikProfiles } = Route.useLoaderData();
+  const { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics, tendikProfiles, studentLetters } = Route.useLoaderData();
   const dashboardRouter = useRouter();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -144,7 +147,7 @@ function DashboardPage() {
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "tendik" | "service-catalog" | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead" | "backup" | "partners" | "traffic";
+  type DashSection = SectionKey | "student-letters" | "tendik" | "service-catalog" | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead" | "backup" | "partners" | "traffic";
   const items: Array<{ key: DashSection; label: string; icon: LucideIcon; group: string }> = isContentAdmin
     ? [
         { key: "overview", label: "Beranda", icon: LayoutTemplate, group: "Utama" },
@@ -183,6 +186,7 @@ function DashboardPage() {
           { key: "overview", label: "Ringkasan", icon: Info, group: "Utama" },
           { key: "files", label: "Penyimpanan Berkas", icon: FileText, group: "Akademik" },
           ...(state.role === "student" ? [{ key: "services" as const, label: "Layanan Saya", icon: ClipboardList, group: "Akademik" }] : []),
+          ...(state.role === "student" ? [{ key: "student-letters" as const, label: "Surat Aktif Kuliah", icon: FileText, group: "Akademik" }] : []),
           ...(state.role === "lecturer" && lecturerWorkspace ? [{ key: "lecturers" as const, label: "Profil Akademik", icon: GraduationCap, group: "Akademik" }] : []),
           { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
         ]
@@ -357,6 +361,8 @@ function DashboardPage() {
             )
           ) : isContentAdmin && active === "overview" ? (
             overviewStats ? <PortalOverview stats={overviewStats} /> : <p role="status">Statistik portal belum dapat dimuat. Silakan muat ulang halaman.</p>
+          ) : active === "student-letters" && (isContentAdmin || state.role === "student") ? (
+            studentLetters ? <StudentLetters initialData={studentLetters} /> : <section className="space-y-3"><p role="alert">Layanan surat belum dapat dimuat.</p><Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>Muat ulang</Button></section>
           ) : active === "letters" && canManageCorrespondence ? (
             letters ? <LettersManager initialData={letters} /> : <p role="status">Data persuratan belum dapat dimuat. Periksa migration database 0022.</p>
           ) : active === "announcements" && canManageAnnouncements ? (
@@ -364,7 +370,7 @@ function DashboardPage() {
           ) : active === "files" ? (
             <FileManager userId={state.userId} />
           ) : active === "service-catalog" && isContentAdmin ? (
-            <ServiceCatalogManager onOpenRequests={() => setActive("services")} />
+            <ServiceCatalogManager studentLetters={studentLetters} onOpenRequests={() => setActive("services")} />
           ) : active === "services" && !services ? (
             <section className="space-y-4">
               <h2 className="font-bold">{activeLabel}</h2>
