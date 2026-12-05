@@ -117,7 +117,25 @@ function NavigationLink({ item }: { item: PublicNavigationItem }) {
 function NavigationBranch({ node }: { node: NavigationNode }) {
   if (node.children.length === 0 && node.item.target_type !== "submenu") return <NavigationLink item={node.item} />;
   return (
-    <details className="menu-dropdown" onMouseLeave={(event) => { if (window.matchMedia("(min-width: 1024px)").matches) event.currentTarget.open = false; }}>
+    <details
+      className="menu-dropdown"
+      onMouseLeave={(event) => {
+        if (window.matchMedia("(min-width: 64rem) and (hover: hover)").matches) event.currentTarget.open = false;
+      }}
+      onToggle={(event) => {
+        const menu = event.currentTarget;
+        if (!menu.open) return;
+        menu.parentElement?.querySelectorAll<HTMLDetailsElement>(":scope > details.menu-dropdown[open]").forEach((other) => {
+          if (other !== menu) other.open = false;
+        });
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !event.currentTarget.open) return;
+        event.stopPropagation();
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }}
+    >
       <summary className="nav-link flex cursor-pointer list-none items-center gap-1">
         {node.item.label}<ChevronDown aria-hidden="true" className="size-3.5" />
       </summary>
@@ -223,7 +241,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             <Button size="icon" variant="outline" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
           </div>
         </div>
-        {mobileOpen && <nav onClick={event => { if (event.target instanceof Element && event.target.closest("a")) setMobileOpen(false); }} id="mobile-primary-navigation" aria-label="Navigasi utama" className="max-h-[75vh] overflow-y-auto border-t bg-background px-4 py-3 lg:hidden"><div className="mx-auto flex max-w-portal flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-2 border-t pt-3"><AccountActions stacked /></div></div></nav>}
+        {mobileOpen && <nav onClick={event => { if (event.target instanceof Element && event.target.closest("a")) setMobileOpen(false); }} id="mobile-primary-navigation" aria-label="Navigasi utama" className="max-h-[min(75vh,calc(100dvh-9rem))] overflow-y-auto overscroll-contain border-t bg-background px-4 py-3 lg:hidden"><div className="mx-auto flex max-w-portal flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-2 border-t pt-3"><AccountActions stacked /></div></div></nav>}
         <div aria-hidden="true" className="header-accent" />
       </header>
 
