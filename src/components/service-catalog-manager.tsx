@@ -11,7 +11,7 @@ import { deleteServiceCatalog, listServiceCatalog, listCustomServiceSubmissions,
 type Field={id:string;label:string;type:"short_text"|"paragraph"|"multiple_choice"|"checkboxes"|"dropdown"|"date"|"number"|"file";required:boolean;options:string[];helpText:string};
 type Service={id?:string;slug:string;title:string;description:string;icon:"file-text"|"book-open"|"clipboard-list";fields:Field[];is_published:boolean};
 const empty=():Service=>({slug:"",title:"",description:"",icon:"file-text",is_published:false,fields:[{id:crypto.randomUUID(),label:"Pertanyaan tanpa judul",type:"short_text",required:false,options:[],helpText:""}]});
-const types:[Field["type"],string][]=[["short_text","Jawaban singkat"],["paragraph","Paragraf"],["multiple_choice","Pilihan ganda"],["checkboxes","Kotak centang"],["dropdown","Dropdown"],["date","Tanggal"],["number","Angka"],["file","Unggah berkas"]];
+const types:[Field["type"],string][]=[["short_text","Jawaban singkat"],["paragraph","Paragraf"],["multiple_choice","Pilihan ganda"],["checkboxes","Kotak centang"],["dropdown","Dropdown"],["date","Tanggal"],["number","Angka"],["file","Tautan berkas"]];
 export function ServiceCatalogManager(){
  const list=useServerFn(listServiceCatalog),getSubmissions=useServerFn(listCustomServiceSubmissions),save=useServerFn(saveServiceCatalog),remove=useServerFn(deleteServiceCatalog);
  const [items,setItems]=useState<Service[]>([]),[submissions,setSubmissions]=useState<any[]>([]),[form,setForm]=useState<Service|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
