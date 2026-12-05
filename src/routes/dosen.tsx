@@ -66,7 +66,7 @@ function LecturerDirectoryPage() {
           <div className="mt-8 flex items-center gap-3 border-l-2 border-primary/30 bg-muted/50 px-5 py-6 text-muted-foreground"><UsersRound aria-hidden="true" className="size-5 text-primary" /><p>Belum ada profil dosen yang dipublikasikan.</p></div>
         )}
         {!error && lecturers.length > 0 && filtered.length === 0 && <p className="mt-8 border-l-2 border-primary/30 bg-muted/50 px-5 py-6 text-muted-foreground">Tidak ada dosen yang sesuai dengan pencarian atau filter.</p>}
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
           {pager.pageItems.map((lecturer) => (
             <PersonProfileCard key={lecturer.id} kind="dosen" slug={lecturer.slug} name={lecturer.full_name} photo={lecturer.photo_url} subtitle={lecturer.academic_rank || ''} unit={lecturer.program ? `${lecturer.program.degree} ${lecturer.program.name}` : ''} description={lecturer.expertise || ''} />
           ))}
