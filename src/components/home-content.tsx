@@ -253,7 +253,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
       <section id="layanan" aria-labelledby="layanan-title" className="bg-muted/30">
         <div className="mx-auto max-w-portal px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
           <div id="layanan-title" className="contents"><SectionHeading title="Layanan Mahasiswa" subtitle="Ajukan permohonan layanan secara online" align="center" /></div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {visibleServices.map(({ slug, label, description, icon }) => { const Icon = serviceIcons[icon]; return (
               <Link key={slug} to="/layanan/$slug" params={{ slug }} className="group">
                 <article className="service-card flex h-full min-h-40 flex-col items-center bg-card px-4 py-5 text-center">
