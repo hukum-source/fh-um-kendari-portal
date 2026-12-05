@@ -21,6 +21,11 @@ export const getTrafficSummary = createServerFn({ method: "GET" }).handler(async
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.rpc("traffic_summary");
   const row = data?.[0];
-  if (error || !row) return { online: 0, today: 0, total: 0, todayViews: 0, available: false };
-  return { online: Number(row.online), today: Number(row.today), total: Number(row.total), todayViews: Number(row.today_views), available: true };
+  const since = new Date(Date.now() - 30 * 86400000).toISOString();
+  const { data: rows } = await supabaseAdmin.from("page_views").select("country,visitor_hash").gte("created_at", since).neq("country", "").limit(5000);
+  const sets = new Map<string, Set<string>>();
+  for (const r of rows ?? []) { const set = sets.get(r.country) ?? new Set<string>(); set.add(r.visitor_hash); sets.set(r.country, set); }
+  const countries = [...sets].map(([code, set]) => ({ code, visitors: set.size })).sort((a, b) => b.visitors - a.visitors).slice(0, 8);
+  if (error || !row) return { online: 0, today: 0, total: 0, todayViews: 0, countries, available: false };
+  return { countries, online: Number(row.online), today: Number(row.today), total: Number(row.total), todayViews: Number(row.today_views), available: true };
 });

@@ -4,6 +4,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { Activity } from "lucide-react";
 import { getTrafficSummary, recordPageView } from "@/lib/traffic.functions";
 
+const flag = (code: string) => /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "🌐";
+const countryName = (code: string) => { try { return new Intl.DisplayNames(["id"], { type: "region" }).of(code) ?? code; } catch { return code; } };
+
 type Summary = Awaited<ReturnType<typeof getTrafficSummary>>;
 
 export function TrafficWidget() {
@@ -25,12 +28,24 @@ export function TrafficWidget() {
   const items: Array<[string, number | undefined]> = [["Online", summary?.online], ["Hari ini", summary?.today], ["Kunjungan hari ini", summary?.todayViews], ["Total pengunjung", summary?.total]];
   return (
     <div className="mt-6 rounded-xl border border-white/15 bg-white/5 p-4">
-      <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-campus-gold"><Activity aria-hidden="true" className="size-4" /> Statistik pengunjung</p>
+      <p className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wide text-campus-gold"><Activity aria-hidden="true" className="size-4" /> Statistik pengunjung
+        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-red-600/90 px-2 py-0.5 text-[10px] font-bold text-white normal-case">
+          <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-white opacity-75 motion-reduce:animate-none" /><span className="relative inline-flex size-2 rounded-full bg-white" /></span>
+          LIVE · {summary ? fmt(summary.online) : "…"} online
+        </span></p>
       <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {items.map(([label, value]) => (
           <div key={label} className="min-w-0"><dt className="truncate text-[11px] opacity-75">{label}</dt><dd className="text-lg font-bold">{value === undefined ? "…" : fmt(value)}</dd></div>
         ))}
       </dl>
+      <div className="mt-4 border-t border-white/10 pt-3">
+        <p className="text-[11px] opacity-75">Negara pengunjung (30 hari terakhir)</p>
+        {summary && summary.countries.length === 0 ? <p className="mt-1 text-xs opacity-60">Belum ada data negara.</p> : (
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {summary?.countries.map((c) => <li key={c.code} title={countryName(c.code)} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs"><span aria-hidden="true" className="text-base leading-none">{flag(c.code)}</span><span>{countryName(c.code)}</span><b>{fmt(c.visitors)}</b></li>)}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
