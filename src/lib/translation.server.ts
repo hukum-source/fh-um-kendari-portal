@@ -66,6 +66,18 @@ async function aiTranslate(lines: string[]): Promise<string[]> {
   return items.map((v, i) => (typeof v === "string" && v.trim() ? v.trim() : lines[i] ?? ""));
 }
 
+// AI fallback: on a bad answer, split the batch; single lines try Google alone.
+async function aiSafe(lines: string[]): Promise<string[]> {
+  try {
+    return await aiTranslate(lines);
+  } catch (error) {
+    if (lines.length === 1) return [await request(lines[0]!)];
+    const mid = Math.ceil(lines.length / 2);
+    const [a, b] = await Promise.all([aiSafe(lines.slice(0, mid)), aiSafe(lines.slice(mid))]);
+    return [...a, ...b];
+  }
+}
+
 async function googleBatch(missing: string[]) {
   const combined = await request(missing.map((s) => s.replace(/[\r\n]+/g, " ")).join("\n"));
   const parts = combined.split(/\r?\n/);
@@ -81,7 +93,7 @@ export async function translatePublicBatch(lines: string[]) {
     try {
       values = await googleBatch(missing);
     } catch {
-      values = await aiTranslate(missing);
+      values = await aiSafe(missing);
     }
     for (const [i, s] of missing.entries()) {
       const value = values[i] ?? s;

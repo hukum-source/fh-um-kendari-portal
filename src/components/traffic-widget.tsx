@@ -5,7 +5,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { Activity } from "lucide-react";
 import { getTrafficSummary, recordPageView } from "@/lib/traffic.functions";
 
-const flag = (code: string) => /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "🌐";
 const countryName = (code: string) => { try { return new Intl.DisplayNames(["id"], { type: "region" }).of(code) ?? code; } catch { return code; } };
 
 type Summary = Awaited<ReturnType<typeof getTrafficSummary>>;
@@ -43,7 +42,7 @@ export function TrafficWidget() {
         <p className="text-[11px] opacity-75">Negara pengunjung (30 hari terakhir)</p>
         {summary && summary.countries.length === 0 ? <p className="mt-1 text-xs opacity-60">Belum ada data negara.</p> : (
           <ul className="mt-2 flex flex-wrap gap-2">
-            {summary?.countries.map((c) => <li key={c.code} title={countryName(c.code)} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs"><span aria-hidden="true" className="text-base leading-none">{flag(c.code)}</span><span>{countryName(c.code)}</span><b>{fmt(c.visitors)}</b></li>)}
+            {summary?.countries.map((c) => <li key={c.code} title={countryName(c.code)} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs">{/^[A-Z]{2}$/.test(c.code) ? <img src={`https://flagcdn.com/w40/${c.code.toLowerCase()}.png`} alt="" width={20} height={15} loading="lazy" className="h-[15px] w-5 rounded-[2px] object-cover" /> : <span aria-hidden="true">🌐</span>}<span>{countryName(c.code)}</span><b>{fmt(c.visitors)}</b></li>)}
           </ul>
         )}
       </div>

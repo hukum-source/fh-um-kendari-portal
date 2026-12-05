@@ -202,7 +202,8 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
 
         <aside className="grid content-start gap-5">
           <section className="rounded-xl border bg-card p-4 shadow-sm">
-            <h2 className="text-sm font-bold text-foreground">Foto {noun}</h2>
+            <h2 className="text-sm font-bold text-foreground">{isNews ? `Foto ${noun}` : "Gambar latar judul laman"}</h2>
+            {!isNews && <p className="mt-1 text-xs text-muted-foreground">Tampil di belakang judul laman. Kosongkan untuk memakai gambar bawaan.</p>}
             {draft.cover_image_url ? (
               <div className="mt-3">
                 <img src={draft.cover_image_url} alt="" className="aspect-video w-full rounded-lg object-cover" />

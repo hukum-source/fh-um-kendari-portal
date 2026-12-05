@@ -19,17 +19,38 @@ export function createBatchTranslator(
         length += item.text.length + 1;
       }
       running++;
-      void send(batch.map((x) => x.text))
-        .then((values) => {
-          if (values.length !== batch.length || values.some((v) => !v?.trim()))
-            throw Error("Incomplete translation");
-          batch.forEach((item, i) => item.resolve(values[i] ?? item.text));
-        })
+      void sendWithRetry(batch.map((x) => x.text))
+        .then((values) => batch.forEach((item, i) => item.resolve(values[i] ?? item.text)))
         .catch(() => batch.forEach((item) => item.reject()))
         .finally(() => {
           running--;
           void flush();
         });
+    }
+  }
+  async function attempt(lines: string[]) {
+    const values = await send(lines);
+    if (values.length !== lines.length || values.some((v) => !v?.trim()))
+      throw Error("Incomplete translation");
+    return values;
+  }
+  // Retry a failed batch once, then split it so one bad line cannot block the rest.
+  async function sendWithRetry(lines: string[], tries = 2): Promise<string[]> {
+    try {
+      return await attempt(lines);
+    } catch (error) {
+      if (closed) throw error;
+      await new Promise((r) => setTimeout(r, 800));
+      if (lines.length > 1) {
+        const mid = Math.ceil(lines.length / 2);
+        const parts = await Promise.all([
+          sendWithRetry(lines.slice(0, mid), 1),
+          sendWithRetry(lines.slice(mid), 1),
+        ]);
+        return parts.flat();
+      }
+      if (tries > 1) return sendWithRetry(lines, tries - 1);
+      throw error;
     }
   }
   return {
