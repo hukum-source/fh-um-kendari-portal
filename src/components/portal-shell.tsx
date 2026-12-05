@@ -4,6 +4,8 @@ import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  Search,
+  ArrowUpRight,
   ChevronDown,
   Facebook,
   Instagram,
@@ -22,6 +24,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthSession } from "@/lib/auth-session";
 import { socialProviderLabels, type PublicNavigationItem, type SocialProvider } from "@/lib/portal.functions";
@@ -81,6 +85,12 @@ function buildNavigationTree(items: PublicNavigationItem[]) {
   return roots;
 }
 
+function navigationEntries(nodes: NavigationNode[], parent = ""): Array<{ item: PublicNavigationItem; category: string }> {
+  return nodes.flatMap(node => node.children.length > 0
+    ? navigationEntries(node.children, parent ? `${parent} / ${node.item.label}` : node.item.label)
+    : node.item.target_type !== "submenu" ? [{ item: node.item, category: parent }] : []);
+}
+
 function isHttpsUrl(value: string | null): value is string {
   if (!value) return false;
   try {
@@ -91,11 +101,14 @@ function isHttpsUrl(value: string | null): value is string {
 }
 
 function NavigationLink({ item }: { item: PublicNavigationItem }) {
-  if (item.target_type === "internal" && item.target_url === "/") return <Link to="/" className="nav-link">{item.label}</Link>;
-  if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/berita") return <Link to="/berita" className="nav-link">{item.label}</Link>;
-  if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/agenda") return <Link to="/agenda" className="nav-link">{item.label}</Link>;
-  if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/dosen") return <Link to="/dosen" className="nav-link">{item.label}</Link>;
-  if (item.target_type === "page" && item.page_slug) return <Link to="/laman/$slug" params={{ slug: item.page_slug }} className="nav-link">{item.label}</Link>;
+  if (item.target_type === "internal" && item.target_url === "/") return <Link to="/" className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
+  if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/berita") return <Link to="/berita" className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
+  if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/agenda") return <Link to="/agenda" className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
+  if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/dosen") return <Link to="/dosen" className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
+  if (["internal", "module"].includes(item.target_type) && item.target_url === "/tendik") return <Link to="/tendik" className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
+  if (["internal", "module"].includes(item.target_type) && item.target_url === "/mitra") return <Link to="/mitra" className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
+  if (["internal", "module", "service"].includes(item.target_type) && item.target_url?.startsWith("/layanan/")) return <Link to="/layanan/$slug" params={{ slug: item.target_url.slice(9).replace(/\/$/, "") }} className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
+  if (item.target_type === "page" && item.page_slug) return <Link to="/laman/$slug" params={{ slug: item.page_slug }} className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
   if (item.target_type === "external" && isHttpsUrl(item.target_url)) return <a className="nav-link" href={item.target_url} target="_blank" rel="noreferrer">{item.label}</a>;
   if (["internal", "module", "service"].includes(item.target_type) && item.target_url?.startsWith("/") && !item.target_url.startsWith("//")) return <a className="nav-link" href={item.target_url}>{item.label}</a>;
   return <span className="nav-link cursor-not-allowed opacity-60" title="Laman belum tersedia">{item.label}</span>;
@@ -104,7 +117,7 @@ function NavigationLink({ item }: { item: PublicNavigationItem }) {
 function NavigationBranch({ node }: { node: NavigationNode }) {
   if (node.children.length === 0 && node.item.target_type !== "submenu") return <NavigationLink item={node.item} />;
   return (
-    <details className="menu-dropdown" onMouseLeave={(event) => { event.currentTarget.open = false; }}>
+    <details className="menu-dropdown" onMouseLeave={(event) => { if (window.matchMedia("(min-width: 1024px)").matches) event.currentTarget.open = false; }}>
       <summary className="nav-link flex cursor-pointer list-none items-center gap-1">
         {node.item.label}<ChevronDown aria-hidden="true" className="size-3.5" />
       </summary>
@@ -149,11 +162,14 @@ function AccountActions({ stacked = false }: { stacked?: boolean }) {
 
 export function PortalShell({ portal, children }: { portal: PortalData; children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const identity = portal.identity;
   const institutionName = identity?.name ?? "Fakultas Hukum Universitas Muhammadiyah Kendari";
   const shortName = identity?.short_name ?? "FH UM Kendari";
   const socialLinks = (identity?.social_links ?? []).filter((link) => link.is_visible && isHttpsUrl(link.url)).sort((first, second) => first.sort_order - second.sort_order);
   const navigationTree = buildNavigationTree(portal.navigation);
+  const menuEntries = navigationEntries(navigationTree).filter(entry => `${entry.item.label} ${entry.category}`.toLocaleLowerCase("id-ID").includes(search.trim().toLocaleLowerCase("id-ID")));
   const phoneVisible = Boolean(identity?.contact_phone) && identity?.contact_phone_visible !== false;
   const emailVisible = Boolean(identity?.contact_email) && identity?.contact_email_visible !== false;
   const ctaVisible = Boolean(identity?.cta_label && identity?.cta_url) && identity?.cta_visible !== false;
@@ -168,6 +184,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
 
   return (
     <div data-public-portal="" className="min-h-screen bg-background text-foreground">
+      <a href="#portal-content" className="portal-skip-link">Ke isi halaman</a>
       <div className="portal-gradient text-primary-foreground">
         <div className="flex flex-col gap-1 py-1 pl-6 pr-4 text-[11px] md:flex-row md:items-center md:justify-between lg:pl-[max(2rem,calc((100%_-_var(--container-portal,1200px))/2_+_2rem))]">
           <div className="hidden flex-wrap items-center gap-x-5 gap-y-1 sm:flex">
@@ -190,22 +207,36 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
           <Link to="/" className="flex min-w-0 items-center gap-3" aria-label={`${institutionName}, beranda`}>
             <img src={fhUmkendariLogo.url} alt="" className="size-12 shrink-0 object-contain" />
             <span className="min-w-0">
-              <span className="block text-sm font-extrabold uppercase leading-tight tracking-tight text-foreground">{shortName}</span>
+              <span className="block text-sm font-extrabold uppercase leading-tight text-foreground">{shortName}</span>
               <span className="block text-[11px] leading-snug text-muted-foreground">{institutionName}</span>
             </span>
           </Link>
-          <nav aria-label="Navigasi utama" className="hidden items-center gap-0.5 lg:flex">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}</nav>
-          <div className="hidden shrink-0 lg:block"><AccountActions /></div>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <Button variant="outline" size="icon" aria-label="Cari halaman" title="Cari halaman" onClick={() => { setSearch(""); setSearchOpen(true); }}><Search aria-hidden="true" /></Button>
+            <div className="hidden lg:block"><AccountActions /></div>
+          </div>
           <div className="flex shrink-0 items-center lg:hidden">
             <Button size="icon" variant="outline" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
           </div>
         </div>
-        {mobileOpen && <nav id="mobile-primary-navigation" aria-label="Navigasi utama" className="max-h-[75vh] overflow-y-auto border-t bg-background px-4 py-3 lg:hidden"><div className="mx-auto flex max-w-portal flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-2 border-t pt-3"><AccountActions stacked /></div></div></nav>}
+        <nav aria-label="Navigasi utama" className="hidden border-t lg:block"><div className="mx-auto flex max-w-portal flex-wrap items-center gap-x-2 gap-y-1 px-8 py-2">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}</div></nav>
+        {mobileOpen && <nav onClick={event => { if (event.target instanceof Element && event.target.closest("a")) setMobileOpen(false); }} id="mobile-primary-navigation" aria-label="Navigasi utama" className="max-h-[75vh] overflow-y-auto border-t bg-background px-4 py-3 lg:hidden"><div className="mx-auto flex max-w-portal flex-col gap-1">{navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}<div className="mt-2 border-t pt-3"><AccountActions stacked /></div></div></nav>}
         <div aria-hidden="true" className="header-accent" />
       </header>
 
+      <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Cari halaman</DialogTitle><DialogDescription>{shortName}</DialogDescription></DialogHeader>
+          <div className="relative"><Search aria-hidden="true" className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input autoFocus aria-label="Cari halaman portal" placeholder="Nama halaman atau layanan" className="h-10 pl-9" value={search} onChange={event => setSearch(event.target.value)} /></div>
+          <nav aria-label="Hasil pencarian halaman" className="max-h-[50dvh] overflow-y-auto space-y-1" onClick={event => { if (event.target instanceof Element && event.target.closest("a")) { setSearchOpen(false); setMobileOpen(false); } }}>
+            {menuEntries.map(({ item, category }) => <div key={item.id} className="border-b pb-2 last:border-0 [&_.nav-link]:min-h-10 [&_.nav-link]:font-medium"><div className="flex items-center justify-between gap-2"><div className="min-w-0 flex-1"><NavigationLink item={item} />{category && <p className="px-3 text-xs text-muted-foreground">{category}</p>}</div><ArrowUpRight aria-hidden="true" className="mr-2 size-4 shrink-0 text-muted-foreground" /></div></div>)}
+            {menuEntries.length === 0 && <p role="status" className="py-6 text-center text-sm text-muted-foreground">Halaman tidak ditemukan.</p>}
+          </nav>
+        </DialogContent>
+      </Dialog>
       {portal.error && <div role="status" className="border-b bg-soft-red px-4 py-2 text-center text-sm text-accent-foreground">{portal.error}</div>}
-      {children}
+      <div id="portal-content" tabIndex={-1}>{children}</div>
 
       <footer className="campus-dark-section border-t-2 border-campus-gold bg-campus-dark text-campus-dark-foreground">
         <div className="mx-auto grid max-w-portal gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 sm:py-16 lg:px-8">

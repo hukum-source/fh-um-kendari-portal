@@ -5,11 +5,11 @@ import type { getPortalOverviewStats } from "@/lib/dashboard.functions";
 type PortalOverviewStats = Awaited<ReturnType<typeof getPortalOverviewStats>>;
 
 const statusColors: Record<ServiceStatus, string> = {
-  submitted: "bg-slate-400",
-  in_review: "bg-amber-500",
-  revision: "bg-orange-500",
-  approved: "bg-emerald-600",
-  rejected: "bg-rose-600",
+  submitted: "bg-status-pending",
+  in_review: "bg-status-review",
+  revision: "bg-status-revision",
+  approved: "bg-status-success",
+  rejected: "bg-status-rejected",
 };
 
 const serviceOrder: ServiceKey[] = ["judul_skripsi", "cek_plagiasi", "validasi_jurnal"];
@@ -21,14 +21,14 @@ function MetricCard({ label, value, icon: Icon, description }: {
   description: string;
 }) {
   return (
-    <article className="rounded-2xl border bg-card p-5 shadow-sm">
+    <article className="rounded-lg border bg-card p-5 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-muted-foreground">{label}</p>
-          <p className="mt-2 text-3xl font-bold tracking-tight text-foreground">{value.toLocaleString("id-ID")}</p>
+          <p className="mt-2 text-3xl font-bold  text-foreground">{value.toLocaleString("id-ID")}</p>
           <p className="mt-1 text-xs text-muted-foreground">{description}</p>
         </div>
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <Icon aria-hidden="true" className="size-6" />
         </span>
       </div>
@@ -54,7 +54,7 @@ export function PortalOverview({ stats }: { stats: PortalOverviewStats }) {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <article className="rounded-2xl border bg-card p-5 shadow-sm">
+        <article className="rounded-lg border bg-card p-5 shadow-sm">
           <div className="mb-5">
             <h3 className="font-bold text-foreground">Pengajuan berdasarkan layanan</h3>
             <p className="mt-1 text-xs text-muted-foreground">Jumlah pengajuan untuk setiap jenis layanan.</p>
@@ -77,7 +77,7 @@ export function PortalOverview({ stats }: { stats: PortalOverviewStats }) {
           </div>
         </article>
 
-        <article className="rounded-2xl border bg-card p-5 shadow-sm">
+        <article className="rounded-lg border bg-card p-5 shadow-sm">
           <div className="mb-5">
             <h3 className="font-bold text-foreground">Status pengajuan layanan</h3>
             <p className="mt-1 text-xs text-muted-foreground">Rekap seluruh pengajuan menurut status terakhir.</p>

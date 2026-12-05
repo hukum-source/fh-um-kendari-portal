@@ -55,7 +55,7 @@ function SectionHeading({ title, subtitle, align = "left", dark = false, action 
     <div className={`mb-8 flex gap-5 ${align === "center" ? "flex-col items-center text-center" : "flex-col sm:flex-row sm:items-end sm:justify-between"}`}>
       <div className={align === "center" ? "flex flex-col items-center" : ""}>
         <div className="mb-4 flex gap-1"><span className="h-1 w-10 rounded-full bg-campus-red" /><span className="h-1 w-3 rounded-full bg-campus-gold" /></div>
-        <h2 className={`text-2xl font-extrabold tracking-tight sm:text-3xl ${dark ? "text-campus-dark-foreground" : "text-foreground"}`}>{title}</h2>
+        <h2 className={`text-2xl font-extrabold  sm:text-3xl ${dark ? "text-campus-dark-foreground" : "text-foreground"}`}>{title}</h2>
         {subtitle && <p className={`mt-2 text-sm ${dark ? "text-campus-dark-foreground/60" : "text-muted-foreground"}`}>{subtitle}</p>}
       </div>
       {action}
@@ -102,20 +102,20 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
   }
 
   return (
-    <section aria-roledescription="carousel" aria-label="Sorotan fakultas" className="relative min-h-[38rem] overflow-hidden bg-campus-dark text-campus-dark-foreground sm:min-h-[43rem]">
+    <section aria-roledescription="carousel" aria-label="Sorotan fakultas" className="relative min-h-[30rem] overflow-hidden bg-campus-dark text-campus-dark-foreground sm:min-h-[32rem]">
       {current.media_url && <img key={current.id} src={current.media_url} alt="" className="hero-image absolute inset-0 size-full object-cover" />}
       <div className="absolute inset-0 bg-gradient-to-r from-campus-dark via-campus-dark/80 to-campus-dark/20" />
       <div className="absolute inset-0 bg-gradient-to-t from-campus-dark/60 via-transparent to-transparent" />
-      <div className="relative mx-auto flex min-h-[38rem] max-w-portal flex-col justify-center px-4 pb-48 pt-16 sm:min-h-[43rem] sm:px-6 sm:pb-48 lg:px-8">
+      <div className="relative mx-auto flex min-h-[30rem] max-w-portal flex-col justify-center px-4 pb-32 pt-12 sm:min-h-[32rem] sm:px-6 sm:pb-32 lg:px-8">
         <div className="max-w-3xl portal-reveal" key={`content-${current.id}`}>
           <div className="mb-6 h-1 w-16 bg-campus-gold" />
           {current.subtitle && <p className="text-xs font-bold uppercase tracking-[0.18em] text-campus-gold">{current.subtitle}</p>}
-          <h1 className={`mt-4 break-words font-extrabold leading-tight tracking-tight ${current.title.length > 75 ? "text-2xl sm:text-3xl lg:text-4xl" : "text-4xl sm:text-5xl lg:text-6xl"}`}>{current.title}</h1>
+          <h1 className={`mt-4 break-words font-extrabold leading-tight  ${current.title.length > 75 ? "text-2xl sm:text-3xl lg:text-4xl" : "text-4xl sm:text-5xl lg:text-6xl"}`}>{current.title}</h1>
           {current.body && <p className="mt-6 line-clamp-5 max-w-2xl whitespace-pre-wrap text-sm leading-7 text-campus-dark-foreground/70 sm:text-base">{current.body}</p>}
           {current.link_url && <Button asChild className="mt-7 rounded-lg bg-campus-gold text-campus-dark hover:bg-campus-gold/85"><ContentLink item={current}>{current.link_label || "Selengkapnya"}<ArrowRight aria-hidden="true" /></ContentLink></Button>}
         </div>
         {items.length > 1 && (
-          <div className="absolute bottom-32 left-4 right-4 flex items-center justify-between sm:left-6 sm:right-6 lg:left-8 lg:right-8">
+          <div className="absolute bottom-24 left-4 right-4 flex items-center justify-between sm:left-6 sm:right-6 lg:left-8 lg:right-8">
             <div className="mr-4 flex min-w-0 gap-2 overflow-x-auto py-2" aria-label="Pilih slide">
               {items.map((item, index) => <button key={item.id} type="button" aria-label={`Tampilkan slide ${index + 1}`} aria-current={index === active} onClick={() => setActive(index)} className={`h-1.5 shrink-0 rounded-full transition-all ${index === active ? "w-10 bg-campus-red" : "w-5 bg-campus-dark-foreground/35"}`} />)}
             </div>
@@ -139,7 +139,7 @@ function Statistics({ items }: { items: HomeItem[] }) {
           const Icon = statisticIcons[index % statisticIcons.length] ?? GraduationCap;
           return (
             <article key={item.id} className="statistic-card bg-card px-3 py-4 text-center sm:px-5 sm:py-5">
-              <span className="relative mx-auto flex size-11 items-center justify-center rounded-xl portal-gradient text-white shadow-md shadow-primary/25 ring-2 ring-campus-gold/30 sm:size-12"><Icon aria-hidden="true" className="size-5 sm:size-5" strokeWidth={2.2} /><span aria-hidden="true" className="absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-card bg-campus-gold" /></span>
+              <span className="relative mx-auto flex size-11 items-center justify-center rounded-xl portal-gradient text-primary-foreground shadow-md shadow-primary/25 ring-2 ring-campus-gold/30 sm:size-12"><Icon aria-hidden="true" className="size-5 sm:size-5" strokeWidth={2.2} /><span aria-hidden="true" className="absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-card bg-campus-gold" /></span>
               <p className="mt-2 text-xl font-extrabold text-foreground sm:text-2xl"><CountUp value={item.value} /></p>
               <h2 className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground sm:text-[11px]">{item.title}</h2>
               {item.subtitle && <p className="mt-1 text-[10px] leading-4 text-muted-foreground sm:text-[11px]">{item.subtitle}</p>}
@@ -224,7 +224,7 @@ function PopupBanner({ banner }: { banner: Banner }) {
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-campus-dark/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={banner.title}>
       <div className="relative max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-card p-2 shadow-2xl">
         <Button type="button" size="icon" variant="secondary" className="absolute right-3 top-3 z-10" aria-label="Tutup banner" onClick={close}><X aria-hidden="true" /></Button>
-        <ContentLink item={banner}><img src={banner.image_url} alt={banner.title} className="max-h-[80vh] w-full rounded-xl object-contain" /></ContentLink>
+        <ContentLink item={banner}><img src={banner.image_url} alt={banner.title} onError={() => setDismissed(true)} className="max-h-[80vh] w-full rounded-lg object-contain" /></ContentLink>
       </div>
     </div>
   );
@@ -285,7 +285,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 </div>
                 <div className="relative mt-7 max-w-sm">
                   <span className="mx-auto mb-3 block h-1 w-12 rounded-full bg-campus-gold" />
-                  {dean.lecturer_slug ? <Link to="/dosen/$slug" params={{ slug: dean.lecturer_slug }} className="text-xl font-extrabold tracking-tight text-foreground hover:text-primary hover:underline">{dean.title}</Link> : <h3 className="text-xl font-extrabold tracking-tight text-foreground">{dean.title}</h3>}
+                  {dean.lecturer_slug ? <Link to="/dosen/$slug" params={{ slug: dean.lecturer_slug }} className="text-xl font-extrabold  text-foreground hover:text-primary hover:underline">{dean.title}</Link> : <h3 className="text-xl font-extrabold  text-foreground">{dean.title}</h3>}
                   {dean.subtitle && <p className="mt-2 text-sm font-medium leading-6 text-muted-foreground">{dean.subtitle}</p>}
                   <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Fakultas Hukum · UM Kendari</p>
                 </div>

@@ -115,9 +115,9 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
   const isPublished = draft.status === "published";
 
   return (
-    <div className="min-h-screen bg-muted/40">
+    <div data-dashboard-portal="" className="dashboard-module min-h-screen bg-muted/40">
       <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
-        <div className="mx-auto flex max-w-portal flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
+        <div className="editor-page-toolbar mx-auto flex max-w-portal flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
           <Button asChild variant="ghost" size="sm">
             <Link to="/dashboard"><ArrowLeft aria-hidden="true" /> Dashboard</Link>
           </Button>
@@ -128,14 +128,14 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
             </p>
           </div>
           <div role="tablist" aria-label="Mode editor" className="ml-auto flex rounded-full bg-muted p-1 text-sm">
-            <button type="button" role="tab" aria-selected={mode === "write"} onClick={() => setMode("write")}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium ${mode === "write" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground"}`}>
+            <Button type="button" role="tab" aria-selected={mode === "write"} onClick={() => setMode("write")}
+              variant="ghost" className={`h-auto flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium ${mode === "write" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground"}`}>
               <FilePenLine aria-hidden="true" className="size-4" /> Tulis
-            </button>
-            <button type="button" role="tab" aria-selected={mode === "preview"} onClick={() => setMode("preview")}
-              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium ${mode === "preview" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground"}`}>
+            </Button>
+            <Button type="button" role="tab" aria-selected={mode === "preview"} onClick={() => setMode("preview")}
+              variant="ghost" className={`h-auto flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium ${mode === "preview" ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground"}`}>
               <MonitorSmartphone aria-hidden="true" className="size-4" /> Pratinjau
-            </button>
+            </Button>
           </div>
           <div className="flex flex-wrap gap-2">
             {isPublished && draft.slug && (
@@ -176,7 +176,7 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
         </div>
       )}
 
-      <main className={`mx-auto max-w-portal gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem] ${mode === "preview" ? "hidden" : "grid"}`}>
+      <main className={`mx-auto max-w-portal gap-6 px-4 py-6 sm:px-6 xl:grid-cols-[minmax(0,1fr)_20rem] ${mode === "preview" ? "hidden" : "grid"}`}>
         <div className="grid min-w-0 content-start gap-5">
           {message && (
             <p role={message.tone === "error" ? "alert" : "status"} className={`rounded-lg px-4 py-3 text-sm ${message.tone === "error" ? "bg-destructive/10 text-destructive" : "bg-campus-gold/20 text-foreground"}`}>
@@ -200,8 +200,8 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
           </div>
         </div>
 
-        <aside className="grid content-start gap-5">
-          <section className="rounded-xl border bg-card p-4 shadow-sm">
+        <aside className="grid min-w-0 content-start gap-5 xl:border-l xl:pl-6">
+          <section className="border-t pt-4">
             <h2 className="text-sm font-bold text-foreground">{isNews ? `Foto ${noun}` : "Gambar latar judul laman"}</h2>
             {!isNews && <p className="mt-1 text-xs text-muted-foreground">Tampil di belakang judul laman. Kosongkan untuk memakai gambar bawaan.</p>}
             {draft.cover_image_url ? (
@@ -217,15 +217,15 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
                 </div>
               </div>
             ) : (
-              <button
+              <Button
                 type="button"
                 disabled={uploading}
                 onClick={() => fileRef.current?.click()}
-                className="mt-3 flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed text-sm text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+                variant="outline" className="mt-3 h-auto flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed text-sm text-muted-foreground transition-colors hover:border-primary hover:text-primary"
               >
                 {uploading ? <LoaderCircle aria-hidden="true" className="size-6 animate-spin" /> : <ImagePlus aria-hidden="true" className="size-6 text-campus-gold" />}
                 {uploading ? "Mengunggah…" : "Unggah foto (JPG, PNG, WebP, maks 5 MB)"}
-              </button>
+              </Button>
             )}
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={(event) => {
               const file = event.target.files?.[0];
@@ -234,18 +234,18 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
             }} />
           </section>
 
-          <section className="rounded-xl border bg-card p-4 shadow-sm">
+          <section className="border-t pt-4">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="content-slug" className="text-sm font-bold">Alamat {noun}</Label>
               <div role="group" aria-label="Cara mengisi alamat" className="flex rounded-full bg-muted p-0.5 text-xs">
-                <button type="button" aria-pressed={autoSlug} onClick={() => { setAutoSlug(true); update("slug", slugify(draft.title)); }}
-                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 ${autoSlug ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                <Button type="button" aria-pressed={autoSlug} onClick={() => { setAutoSlug(true); update("slug", slugify(draft.title)); }}
+                  variant="ghost" className={`h-auto text-xs flex items-center gap-1 rounded-md px-2.5 py-1 ${autoSlug ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
                   <Wand2 aria-hidden="true" className="size-3" /> Otomatis
-                </button>
-                <button type="button" aria-pressed={!autoSlug} onClick={() => setAutoSlug(false)}
-                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 ${!autoSlug ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                </Button>
+                <Button type="button" aria-pressed={!autoSlug} onClick={() => setAutoSlug(false)}
+                  variant="ghost" className={`h-auto text-xs flex items-center gap-1 rounded-md px-2.5 py-1 ${!autoSlug ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
                   <PencilLine aria-hidden="true" className="size-3" /> Manual
-                </button>
+                </Button>
               </div>
             </div>
             <Input
@@ -261,13 +261,13 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
           </section>
 
           {isNews && (
-            <section className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm">
+            <section className="grid gap-3 border-t pt-4">
               <h2 className="text-sm font-bold text-foreground">Waktu terbit</h2>
               <div role="radiogroup" aria-label="Waktu terbit" className="grid grid-cols-2 gap-2 text-sm">
-                <button type="button" role="radio" aria-checked={!customTime} onClick={() => setCustomTime(false)}
-                  className={`rounded-lg border px-3 py-2 font-medium ${!customTime ? "border-primary bg-primary/5 text-primary" : "text-muted-foreground"}`}>Saat diterbitkan</button>
-                <button type="button" role="radio" aria-checked={customTime} onClick={() => { setCustomTime(true); if (!publishInput) setPublishInput(toWitaInputValue(new Date().toISOString())); }}
-                  className={`rounded-lg border px-3 py-2 font-medium ${customTime ? "border-primary bg-primary/5 text-primary" : "text-muted-foreground"}`}>Atur waktu</button>
+                <Button type="button" role="radio" aria-checked={!customTime} onClick={() => setCustomTime(false)}
+                  variant="outline" className={`h-auto whitespace-normal rounded-md border px-3 py-2 font-medium ${!customTime ? "border-primary bg-primary/5 text-primary" : "text-muted-foreground"}`}>Saat diterbitkan</Button>
+                <Button type="button" role="radio" aria-checked={customTime} onClick={() => { setCustomTime(true); if (!publishInput) setPublishInput(toWitaInputValue(new Date().toISOString())); }}
+                  variant="outline" className={`h-auto whitespace-normal rounded-md border px-3 py-2 font-medium ${customTime ? "border-primary bg-primary/5 text-primary" : "text-muted-foreground"}`}>Atur waktu</Button>
               </div>
               {customTime && (
                 <div className="grid gap-1.5">
@@ -286,7 +286,7 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
           )}
 
           {isNews && (
-            <section className="grid gap-3 rounded-xl border bg-card p-4 shadow-sm">
+            <section className="grid gap-3 border-t pt-4">
               <h2 className="text-sm font-bold text-foreground">Informasi berita</h2>
               <div className="grid gap-1.5">
                 <Label htmlFor="news-author" className="text-xs">Penulis</Label>
@@ -306,9 +306,9 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
                     {draft.tags.map((tag) => (
                       <span key={tag} className="flex items-center gap-1 rounded-full bg-campus-gold/20 py-0.5 pl-2.5 pr-1 text-xs font-semibold">
                         #{tag}
-                        <button type="button" aria-label={`Hapus tag ${tag}`} className="rounded-full p-0.5 hover:bg-campus-gold/40" onClick={() => update("tags", draft.tags.filter((t) => t !== tag))}>
+                        <Button type="button" variant="ghost" size="icon" aria-label={`Hapus tag ${tag}`} className="size-5 rounded-full p-0.5 hover:bg-campus-gold/40" onClick={() => update("tags", draft.tags.filter((t) => t !== tag))}>
                           <X aria-hidden="true" className="size-3" />
-                        </button>
+                        </Button>
                       </span>
                     ))}
                   </div>
@@ -326,7 +326,7 @@ export function ContentEditorPage({ kind, initial }: { kind: "news" | "page"; in
             </section>
           )}
 
-          <section className="rounded-xl border bg-card p-4 shadow-sm">
+          <section className="border-t pt-4">
             <Label htmlFor="content-summary" className="text-sm font-bold">Ringkasan</Label>
             <Textarea id="content-summary" className="mt-3" rows={5} maxLength={800} value={draft.summary} placeholder="Ringkasan singkat yang tampil di daftar dan pratinjau tautan." onChange={(event) => update("summary", event.target.value)} />
             <p className="mt-1 text-right text-xs text-muted-foreground">{draft.summary.length}/800</p>

@@ -32,7 +32,7 @@ export function AdminServiceTabs({ requests, letters }: {
     return () => { live = false; };
   }, [list, submissions]);
   return <section className="min-w-0 space-y-4">
-    <h2 className="text-lg font-bold">Layanan Mahasiswa</h2>
+    <h2 className="sr-only">Jenis layanan mahasiswa</h2>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <Tabs value={active} onValueChange={setActive} className="min-w-0">
       <div className="max-w-full overflow-x-auto border-b pb-2">

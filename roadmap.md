@@ -1,4 +1,7 @@
 # Roadmap
+- [ ] Rapikan navigasi publik dan dashboard semua peran, tambahkan pencarian menu dan akses langsung ke modul
+- [ ] Seragamkan tata letak modul, tabel, tab, formulir, dialog, dan halaman editor tanpa mengubah data/alur layanan
+- [ ] Periksa halaman publik dan dashboard berisi data pada komputer/ponsel serta metadata halaman
 - [x] Satukan layanan bawaan, surat aktif kuliah, dan setiap formulir tambahan dalam satu deretan tab Layanan Mahasiswa
 - [x] Periksa pergantian tab dengan pengajuan contoh yang tersimpan dan tampilan ponsel; data contoh dibersihkan
 - [x] Batasi kolom Pendaftaran Judul, Cek Plagiasi dan Validasi Jurnal sesuai permintaan tanpa kolom data tambahan

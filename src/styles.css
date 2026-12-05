@@ -36,6 +36,12 @@
   --color-campus-gold: var(--campus-gold);
   --color-campus-dark: var(--campus-dark);
   --color-campus-dark-foreground: var(--campus-dark-foreground);
+  --color-overlay: var(--overlay);
+  --color-status-pending: var(--status-pending);
+  --color-status-review: var(--status-review);
+  --color-status-revision: var(--status-revision);
+  --color-status-success: var(--status-success);
+  --color-status-rejected: var(--status-rejected);
   --font-sans: var(--font-interface);
   /* Batas lebar konten portal pada layar besar. */
   --container-portal: 1200px;
@@ -74,12 +80,16 @@
   --shadow-header: 0 1px 0 oklch(0.19 0.015 25 / 8%);
   --shadow-card: 0 8px 24px oklch(0.19 0.015 25 / 7%);
   --shadow-card-hover: 0 18px 40px oklch(0.39 0.17 29 / 15%);
+  --overlay: oklch(0.19 0.015 25 / 65%);
+  --status-pending: oklch(0.61 0.02 260);
+  --status-review: oklch(0.7 0.14 85);
+  --status-revision: oklch(0.66 0.16 55);
+  --status-success: oklch(0.53 0.13 155);
+  --status-rejected: oklch(0.56 0.2 25);
 }
 
 .dashboard-shell {
   background-color: var(--muted);
-  background-image: radial-gradient(color-mix(in oklab, var(--primary) 8%, transparent) 1px, transparent 1px);
-  background-size: 22px 22px;
 }
 
 .dashboard-welcome {
@@ -93,24 +103,12 @@
 }
 
 .dashboard-welcome::after {
-  position: absolute;
-  z-index: -1;
-  right: -3rem;
-  top: -5rem;
-  width: 13rem;
-  height: 13rem;
-  border-radius: 999px;
-  background: var(--brand-gradient);
-  content: "";
-  opacity: 0.12;
+  display: none;
 }
 
 .dashboard-panel {
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: var(--card);
-  box-shadow: var(--shadow-card);
-  padding: clamp(1rem, 2.5vw, 1.75rem);
+  min-width: 0;
+  padding-block: 1.5rem;
 }
 
 .portal-card {
@@ -199,7 +197,7 @@
   position: relative;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 1rem;
+  border-radius: var(--radius-lg);
   box-shadow: 0 14px 40px oklch(0.19 0.015 25 / 10%);
 }
 
@@ -216,7 +214,7 @@
 .service-card,
 .news-list-card {
   border: 1px solid var(--border);
-  border-radius: 0.9rem;
+  border-radius: var(--radius-lg);
   box-shadow: 0 5px 18px oklch(0.19 0.015 25 / 5%);
   transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
@@ -383,6 +381,45 @@
   font-size: 0.875rem;
   text-decoration: none;
   transition: background-color 140ms ease, color 140ms ease;
+}
+.nav-link[aria-current="page"] { background: var(--accent); color: var(--primary); font-weight: 600; }
+.portal-tabs-list { overflow-x: auto; scrollbar-width: thin; height: auto; gap: 0.25rem; }
+.portal-tabs-list > [role="tab"] { flex-shrink: 0; min-height: 2.25rem; white-space: normal; text-align: left; line-height: 1.4; }
+.portal-table-scroll { background: var(--card); scrollbar-width: thin; }
+.portal-table-scroll table { min-width: 36rem; }
+.portal-table-scroll th { white-space: nowrap; }
+.portal-table-scroll td { max-width: 24rem; }
+.portal-dialog > :first-child { padding-right: 1.5rem; }
+.portal-dialog :where(input, textarea, select) { max-width: 100%; }
+.portal-dialog :where(h2, h3, label) { overflow-wrap: anywhere; }
+.portal-dialog :where([data-slot="dialog-footer"]) { flex-wrap: wrap; gap: 0.5rem; }
+.dashboard-module table { background: var(--card); }
+.dashboard-module table :where(th, td) { line-height: 1.5; vertical-align: top; }
+.dashboard-module table tbody tr:nth-child(even) { background-color: color-mix(in oklab, var(--muted) 35%, var(--card)); }
+.dashboard-module table tbody tr:hover { background-color: var(--accent); }
+.dashboard-module form { max-width: 64rem; }
+.dashboard-module :where(h2, h3) { overflow-wrap: anywhere; line-height: 1.4; }
+.dashboard-module :where(form, section, [role="tabpanel"]) { min-width: 0; }
+.dashboard-module :where(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select) { max-width: 100%; }
+.dashboard-module :where(.rounded-xl, .rounded-2xl, .rounded-3xl) { border-radius: var(--radius-lg); }
+.dashboard-module :where(.border.bg-card, form.border) { box-shadow: none; }
+.dashboard-module > section > :first-child { margin-top: 0; }
+.dashboard-module :where(label) { line-height: 1.5; }
+.dashboard-module :where([role="tablist"]) { max-width: 100%; }
+.dashboard-sidebar [aria-current="page"] { border-left: 3px solid var(--primary); background: var(--accent); color: var(--primary); }
+[data-public-portal] main { overflow-wrap: anywhere; }
+[data-public-portal] main > h1 { max-width: 48rem; line-height: 1.2; }
+[data-public-portal] main > section { scroll-margin-top: 10rem; }
+[data-public-portal] :where(h1, h2, h3), [data-dashboard-portal] :where(h1, h2, h3) { letter-spacing: 0; }
+.portal-skip-link { position: fixed; top: 0.5rem; left: 0.5rem; z-index: 60; transform: translateY(-160%); padding: 0.75rem 1rem; border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); }
+.portal-skip-link:focus { transform: translateY(0); }
+@media (max-width: 639px) {
+  .dashboard-module :where(.flex.items-center.justify-between) { flex-wrap: wrap; gap: 0.75rem; }
+  .dashboard-module :where(.grid.grid-cols-2) { grid-template-columns: minmax(0, 1fr); }
+  .portal-dialog { width: calc(100% - 1rem); padding: 1rem; }
+  .portal-tabs-list > [role="tab"] { max-width: 15rem; }
+  .editor-page-toolbar > div:last-child { width: 100%; justify-content: flex-end; }
+  .dashboard-module :where(input[type="search"]) { border-radius: var(--radius); }
 }
 
 @media (min-width: 64rem) {

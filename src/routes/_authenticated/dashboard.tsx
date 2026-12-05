@@ -13,6 +13,9 @@ import { LetterheadManager } from "@/components/letterhead-manager";
 import { StudentLetters } from "@/components/student-letters";
 import { getStudentLetterWorkspace } from "@/lib/student-letters.functions";
 import {
+  Search,
+  ArrowUpRight,
+  ChevronRight,
   History,
   Activity,
   CalendarDays,
@@ -37,6 +40,8 @@ import {
 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { AccountsManager } from "@/components/accounts-manager";
 import { FileManager } from "@/components/file-manager";
 import { CmsWorkspace, type SectionKey } from "@/components/cms-workspace";
@@ -195,6 +200,8 @@ function DashboardPage() {
   const [active, setActive] = useState<DashSection>(items[0]?.key ?? "overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const [compact, setCompact] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [menuQuery, setMenuQuery] = useState("");
   useEffect(() => {
     try { setCompact(localStorage.getItem("fh-sidebar") === "compact"); } catch { /* optional */ }
   }, []);
@@ -202,7 +209,16 @@ function DashboardPage() {
     setCompact(!compact);
     try { localStorage.setItem("fh-sidebar", compact ? "expanded" : "compact"); } catch { /* optional */ }
   }
-  const activeLabel = items.find((item) => item.key === active)?.label ?? "Dashboard";
+  const activeItem = items.find((item) => item.key === active);
+  const activeLabel = activeItem?.label ?? "Dashboard";
+  const filteredMenu = items.filter(item => `${item.label} ${item.group}`.toLocaleLowerCase("id-ID").includes(menuQuery.trim().toLocaleLowerCase("id-ID")));
+  const quickItems = items.filter(item => item.key !== "overview" && item.key !== "profile").slice(0, 4);
+  function openSection(key: DashSection) {
+    setActive(key);
+    setMenuOpen(false);
+    setSearchOpen(false);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
   const todayLabel = new Intl.DateTimeFormat("id-ID", {
     weekday: "long",
     day: "numeric",
@@ -217,38 +233,31 @@ function DashboardPage() {
 
   function SidebarNav({ icons = false }: { icons?: boolean }) {
     return (
-      <nav aria-label="Menu dashboard" className="flex flex-col gap-1">
+      <nav aria-label="Menu dashboard" className="dashboard-sidebar flex flex-col gap-1">
         {items.map(({ key, label, icon: Icon, group }, index) => (
           <div key={key}>
             {index === 0 || items[index - 1]?.group !== group ? (
               icons
                 ? <div aria-hidden="true" className="mx-2 my-2 border-t" />
-                : <p className={`px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/75 ${index === 0 ? "pt-2" : ""}`}>{group}</p>
+                : <p className={`px-3 pb-1 pt-4 text-[11px] font-semibold uppercase text-muted-foreground ${index === 0 ? "pt-2" : ""}`}>{group}</p>
             ) : null}
-            <button
+            <Button
+              variant="ghost"
               type="button"
               title={icons ? label : undefined}
               aria-current={active === key ? "page" : undefined}
-              onClick={() => {
-                setActive(key);
-                setMenuOpen(false);
-              }}
-              className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-all duration-150 ${icons ? "justify-center px-1" : ""} ${
-                active === key
-                  ? "portal-gradient text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-primary/5 hover:text-primary"
-              }`}
+              onClick={() => openSection(key)}
+              className={`group relative h-auto min-h-10 w-full justify-start gap-3 rounded-md border-l-[3px] border-transparent px-3 py-2 text-left text-[13px] font-medium ${icons ? "justify-center px-1" : ""} ${active === key ? "bg-accent text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
             >
-              {active === key ? <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-campus-gold" /> : null}
               <span
                 className={`flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
-                  active === key ? "bg-primary-foreground/15 text-campus-gold" : "bg-muted/80 text-primary group-hover:bg-campus-gold/20"
+                  active === key ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground group-hover:text-primary"
                 }`}
               >
                 <Icon aria-hidden="true" className="size-4" />
               </span>
-              <span className={icons ? "sr-only" : "min-w-0 truncate"}>{label}</span>
-            </button>
+              <span className={icons ? "sr-only" : "min-w-0 whitespace-normal leading-5"}>{label}</span>
+            </Button>
           </div>
         ))}
         <div className="my-3 border-t" />
@@ -260,21 +269,23 @@ function DashboardPage() {
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/80 text-primary"><Globe aria-hidden="true" className="size-4" /></span>
           <span className={icons ? "sr-only" : undefined}>Laman publik</span>
         </Link>
-        <button
+        <Button
+          variant="ghost"
           type="button"
           title={icons ? "Keluar" : undefined}
           onClick={() => void signOut()}
-          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive ${icons ? "justify-center px-1" : ""}`}
+          className={`flex h-auto w-full justify-start items-center gap-3 rounded-md px-3 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive ${icons ? "justify-center px-1" : ""}`}
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/80"><LogOut aria-hidden="true" className="size-4" /></span>
           <span className={icons ? "sr-only" : undefined}>Keluar</span>
-        </button>
+        </Button>
       </nav>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div data-dashboard-portal="" className="min-h-screen bg-background">
+      <a href="#dashboard-content" className="portal-skip-link">Ke isi halaman</a>
       <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
         <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
           <Button
@@ -300,7 +311,10 @@ function DashboardPage() {
               <span className="block truncate text-xs text-muted-foreground">{state.email}</span>
             </span>
           </Link>
-          {state.role && <div className="ml-auto"><NotificationBell userId={state.userId} /></div>}
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <Button variant="outline" size="icon" aria-label="Cari menu dashboard" title="Cari menu dashboard" onClick={() => { setMenuQuery(""); setSearchOpen(true); }}><Search aria-hidden="true" /></Button>
+            {state.role && <NotificationBell userId={state.userId} />}
+          </div>
           <span className="hidden shrink-0 rounded-full bg-campus-gold/20 px-3 py-1 text-xs font-bold text-primary sm:inline-block">
             {roleLabel}
           </span>
@@ -308,6 +322,16 @@ function DashboardPage() {
         <div aria-hidden="true" className="portal-gradient h-px" />
       </header>
 
+      <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Cari menu dashboard</DialogTitle><DialogDescription>Ruang kerja {roleLabel}</DialogDescription></DialogHeader>
+          <div className="relative"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" aria-hidden="true" /><Input autoFocus aria-label="Cari menu" placeholder="Nama menu atau kategori" className="h-10 pl-9" value={menuQuery} onChange={event => setMenuQuery(event.target.value)} /></div>
+          <nav aria-label="Hasil pencarian menu" className="max-h-[50dvh] overflow-y-auto space-y-1">
+            {filteredMenu.map(({ key, label, group, icon: Icon }) => <Button key={key} variant="ghost" className="h-auto w-full justify-start gap-3 py-3 text-left" onClick={() => openSection(key)}><Icon className="size-4 text-primary" /><span className="min-w-0 flex-1 whitespace-normal"><span className="block">{label}</span><span className="block text-xs font-normal text-muted-foreground">{group}</span></span><ChevronRight className="size-4 text-muted-foreground" /></Button>)}
+            {filteredMenu.length === 0 && <p role="status" className="py-6 text-center text-sm text-muted-foreground">Menu tidak ditemukan.</p>}
+          </nav>
+        </DialogContent>
+      </Dialog>
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left" className="w-72 overflow-y-auto p-4">
           <SheetHeader className="mb-4 text-left">
@@ -318,42 +342,24 @@ function DashboardPage() {
         </SheetContent>
       </Sheet>
 
-      <div className={`lg:grid motion-safe:transition-[grid-template-columns] motion-safe:duration-200 ${compact ? "lg:grid-cols-[4.5rem_minmax(0,1fr)]" : "lg:grid-cols-[16rem_minmax(0,1fr)]"}`}>
+      <div className={`lg:grid motion-safe:transition-[grid-template-columns] motion-safe:duration-200 ${compact ? "lg:grid-cols-[4.5rem_minmax(0,1fr)]" : "lg:grid-cols-[17rem_minmax(0,1fr)]"}`}>
         <aside id="dashboard-sidebar" className="hidden min-w-0 border-r bg-card lg:block">
           <div className={`sticky top-[65px] max-h-[calc(100dvh-65px)] overflow-y-auto py-4 ${compact ? "px-1 [&_nav>a]:justify-center [&_nav>button]:justify-center [&_nav>button]:px-1" : "px-4"}`}>
-            {!compact && <>
-            <div className="mb-4 rounded-xl border bg-muted/50 px-3 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Masuk sebagai</p>
-              <p className="mt-0.5 text-sm font-bold text-primary">{roleLabel}</p>
-            </div>
-            <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Menu</p>
-            </>}
+            {!compact && <div className="mb-2 flex items-center justify-between border-b px-3 pb-3"><span className="text-xs font-semibold text-muted-foreground">{roleLabel}</span><Button variant="ghost" size="icon" aria-label="Cari menu sidebar" title="Cari menu" onClick={() => { setMenuQuery(""); setSearchOpen(true); }}><Search /></Button></div>}
             <SidebarNav icons={compact} />
             {sidebarAccount(compact)}
           </div>
         </aside>
 
-        <main className="dashboard-shell min-w-0 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main id="dashboard-content" tabIndex={-1} className="dashboard-shell min-w-0 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-portal">
-          <div className="portal-gradient portal-reveal relative mb-6 overflow-hidden rounded-2xl p-6 text-primary-foreground shadow-lg sm:p-8">
-            <div aria-hidden="true" className="absolute -right-10 -top-16 size-56 rounded-full bg-primary-foreground/10" />
-            <div aria-hidden="true" className="absolute -bottom-20 right-24 size-40 rounded-full bg-campus-gold/20" />
-            <div className="relative">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-campus-gold px-3 py-1 text-xs font-bold text-campus-dark">{roleLabel}</span>
-                <span className="text-xs text-primary-foreground/80">{todayLabel}</span>
-              </div>
-              <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
-                  {state.profile?.display_name ? `Selamat datang, ${state.profile.display_name}` : "Selamat datang"}
-                </h1>
-              <div aria-hidden="true" className="mt-3 h-1 w-16 rounded-full bg-campus-gold" />
-              <p className="mt-3 text-sm text-primary-foreground/85">
-                Anda sedang membuka <strong className="font-semibold text-primary-foreground">{activeLabel}</strong> · Fakultas Hukum Universitas Muhammadiyah Kendari
-              </p>
-            </div>
-          </div>
-
-          <div className="dashboard-panel portal-reveal" key={active}>
+            <header className="border-b pb-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span className="flex items-center gap-2">Dashboard <ChevronRight className="size-3" aria-hidden="true" /> {activeItem?.group}</span><span>{todayLabel}</span></div>
+              <h1 className="mt-3 text-2xl font-bold text-foreground">{activeLabel}</h1>
+              {active === "overview" && <p className="mt-2 text-sm text-muted-foreground">Selamat datang{state.profile?.display_name ? `, ${state.profile.display_name}` : ""}.</p>}
+            </header>
+            {active === "overview" && quickItems.length > 0 && <nav aria-label="Akses cepat dashboard" className="grid gap-3 pt-5 sm:grid-cols-2 xl:grid-cols-4">{quickItems.map(({ key, label, icon: Icon }) => <Button key={key} variant="outline" className="h-auto min-h-16 justify-start gap-3 whitespace-normal bg-card px-4 py-3 text-left" onClick={() => openSection(key)}><Icon className="size-5 shrink-0 text-primary" /><span className="flex-1">{label}</span><ArrowUpRight className="size-4 shrink-0 text-muted-foreground" /></Button>)}</nav>}
+          <div className="dashboard-panel dashboard-module portal-reveal" key={active}>
           {isContentAdmin && cmsSection ? (
             workspace ? (
               <CmsWorkspace initialData={workspace} section={cmsSection} onSectionChange={setActive} />
@@ -398,18 +404,11 @@ function DashboardPage() {
             <LecturerWorkspace initialData={lecturerWorkspace} />
           ) : active === "profile" ? (
             <ProfileEditor profile={state.profile} userId={state.userId} studyPrograms={state.studyPrograms} />
-          ) : state.role === "lecturer" ? (
-            <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
-              Profil akademik dan data publikasi dikelola di ruang dosen. Informasi pribadi tetap dibatasi pada akun Anda. Buka menu Profil Saya untuk memperbarui data.
-            </div>
-          ) : state.role === "tendik" ? (
-            <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
-              Profil publik tenaga kependidikan dikelola oleh Admin. Informasi akun Anda dapat diperbarui melalui menu Profil Akun.
-            </div>
-          ) : state.role === "student" ? (
-            <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-4 text-sm text-muted-foreground">
-              Pengajuan layanan mahasiswa akan tampil di sini setelah modul layanan tersedia. Buka menu Profil Saya untuk memperbarui data.
-            </div>
+          ) : state.role ? (
+            <section className="space-y-4">
+              <h2 className="text-lg font-semibold">Akun Saya</h2>
+              <div className="flex flex-wrap items-center gap-4 border-y py-4"><span className="flex size-12 items-center justify-center rounded-md bg-card text-primary"><UserRound /></span><div className="min-w-0 flex-1"><p className="font-semibold">{state.profile?.display_name || "Akun"}</p><p className="break-all text-sm text-muted-foreground">{state.email}</p></div><Button variant="outline" onClick={() => openSection("profile")}><UserRound className="size-4" />Profil Akun</Button></div>
+            </section>
           ) : (
             <div role="alert" className="border-l-2 border-destructive bg-muted px-5 py-5 text-sm text-muted-foreground">
               Akun belum memiliki peran portal. Hubungi pengelola untuk pemeriksaan akses.
@@ -430,10 +429,10 @@ function DashboardError({ reset }: ErrorComponentProps) {
       <div className="max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm">
         <h1 className="text-lg font-bold text-foreground">Dashboard belum dapat dimuat</h1>
         <p className="mt-2 text-sm text-muted-foreground">Koneksi ke server sempat terputus. Silakan coba lagi.</p>
-        <button type="button" onClick={() => { void router.invalidate(); reset(); }}
+        <Button type="button" onClick={() => { void router.invalidate(); reset(); }}
           className="portal-gradient mt-5 inline-flex rounded-full px-5 py-2 text-sm font-semibold text-primary-foreground">
           Coba lagi
-        </button>
+        </Button>
       </div>
     </div>
   );
