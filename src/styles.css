@@ -89,7 +89,7 @@
 }
 
 .portal-footer {
-  background-color: #172B4D;
+  background-color: oklch(0.18 0.018 270);
   background-image: none;
 }
 
