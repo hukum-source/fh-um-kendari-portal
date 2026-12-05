@@ -6,16 +6,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { confirmAction } from "@/components/confirm-dialog";
-import { deleteServiceCatalog, listServiceCatalog, saveServiceCatalog } from "@/lib/service-catalog.functions";
+import { deleteServiceCatalog, listServiceCatalog, listCustomServiceSubmissions, saveServiceCatalog } from "@/lib/service-catalog.functions";
 
 type Field={id:string;label:string;type:"short_text"|"paragraph"|"multiple_choice"|"checkboxes"|"dropdown"|"date"|"number"|"file";required:boolean;options:string[];helpText:string};
 type Service={id?:string;slug:string;title:string;description:string;icon:"file-text"|"book-open"|"clipboard-list";fields:Field[];is_published:boolean};
 const empty=():Service=>({slug:"",title:"",description:"",icon:"file-text",is_published:false,fields:[{id:crypto.randomUUID(),label:"Pertanyaan tanpa judul",type:"short_text",required:false,options:[],helpText:""}]});
 const types:[Field["type"],string][]=[["short_text","Jawaban singkat"],["paragraph","Paragraf"],["multiple_choice","Pilihan ganda"],["checkboxes","Kotak centang"],["dropdown","Dropdown"],["date","Tanggal"],["number","Angka"],["file","Unggah berkas"]];
 export function ServiceCatalogManager(){
- const list=useServerFn(listServiceCatalog),save=useServerFn(saveServiceCatalog),remove=useServerFn(deleteServiceCatalog);
- const [items,setItems]=useState<Service[]>([]),[form,setForm]=useState<Service|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- async function refresh(){const r=await list();setItems(r.services as Service[]);}
+ const list=useServerFn(listServiceCatalog),getSubmissions=useServerFn(listCustomServiceSubmissions),save=useServerFn(saveServiceCatalog),remove=useServerFn(deleteServiceCatalog);
+ const [items,setItems]=useState<Service[]>([]),[submissions,setSubmissions]=useState<any[]>([]),[form,setForm]=useState<Service|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ async function refresh(){const [r,s]=await Promise.all([list(),getSubmissions()]);setItems(r.services as Service[]);setSubmissions(s.submissions as any[]);}
  useEffect(()=>{void refresh().catch(e=>setError(e instanceof Error?e.message:"Data layanan gagal dimuat."));},[]);
  function patch(p:Partial<Service>){setForm(v=>v?{...v,...p}:v);}
  function patchField(id:string,p:Partial<Field>){setForm(v=>v?{...v,fields:v.fields.map(f=>f.id===id?{...f,...p}:f)}:v);}
@@ -24,6 +24,9 @@ export function ServiceCatalogManager(){
  return <section className="space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">Manajemen Form Layanan</h2><p className="text-sm text-muted-foreground">Buat dan atur formulir layanan seperti Google Forms.</p></div><Button onClick={()=>{setError("");setForm(empty());}}><Plus className="mr-2 size-4"/>Tambah layanan</Button></div>
  {notice&&<p role="status" className="text-sm text-emerald-700">{notice}</p>}{error&&!form&&<p role="alert" className="text-sm text-destructive">{error}</p>}
  {!items.length?<div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Belum ada layanan kustom. Tambahkan layanan pertama.</div>:<div className="grid gap-3">{items.map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"><div><h3 className="font-semibold">{s.title}</h3><p className="text-sm text-muted-foreground">/layanan/{s.slug} · {s.fields.length} pertanyaan · {s.is_published?"Dipublikasikan":"Draft"}</p></div><div className="flex gap-2"><Button variant="outline" size="sm" onClick={()=>setForm({...s})}><Pencil className="mr-1 size-4"/>Edit</Button><Button variant="destructive" size="sm" onClick={()=>void erase(s)}><Trash2 className="mr-1 size-4"/>Hapus</Button></div></article>)}</div>}
+ <section className="space-y-3 border-t pt-5"><div><h3 className="text-lg font-bold">Pengajuan Formulir Kustom</h3><p className="text-sm text-muted-foreground">Pengajuan mahasiswa dari layanan yang dibuat melalui pembuat formulir.</p></div>
+ {submissions.length===0?<p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">Belum ada pengajuan formulir kustom.</p>:<div className="grid gap-3">{submissions.map((s:any)=><article key={s.id} className="space-y-2 rounded-xl border bg-card p-4"><div className="flex flex-wrap justify-between gap-2"><div><h4 className="font-semibold">{s.service_title}</h4><p className="text-xs text-muted-foreground">{s.student_name} · {s.student_nim||"NIM tidak tersedia"} · {s.code}</p></div><span className="text-xs font-medium">{s.status==="submitted"?"Diajukan":s.status}</span></div><dl className="grid gap-2 sm:grid-cols-2">{(s.fields_snapshot as Field[]).map((field)=> <div key={field.id} className="min-w-0"><dt className="text-xs text-muted-foreground">{field.label}</dt><dd className="whitespace-pre-wrap break-words text-sm">{String(s.answers[field.id]??"—")}</dd></div>)}</dl></article>)}</div>}
+ </section>
  {form&&<div className="space-y-5 rounded-2xl border bg-card p-4 sm:p-6"><div className="flex items-center justify-between"><h3 className="text-lg font-bold">{form.id?"Edit layanan":"Layanan baru"}</h3><Button variant="ghost" onClick={()=>setForm(null)}>Tutup</Button></div>
  <div className="grid gap-3 sm:grid-cols-2"><div className="grid gap-1.5"><Label>Nama layanan</Label><Input value={form.title} onChange={e=>patch({title:e.target.value})}/></div><div className="grid gap-1.5"><Label>Slug / alamat URL</Label><Input value={form.slug} onChange={e=>patch({slug:e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,"-")})} placeholder="contoh: surat-keterangan"/></div></div>
  <div className="grid gap-1.5"><Label>Deskripsi</Label><Textarea value={form.description} onChange={e=>patch({description:e.target.value})}/></div>
