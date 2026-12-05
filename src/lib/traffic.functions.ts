@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-const TRAFFIC_BASELINE = { total: 10000, indonesia: 9200 };
+import { startingTotal, visitorTotal } from "./visitor-total.server";
+const INDONESIA_BASELINE = 9200;
 
 export const recordPageView = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ path: z.string().min(1).max(300).startsWith("/") }).parse(input))
@@ -27,13 +28,12 @@ export const getTrafficSummary = createServerFn({ method: "GET" }).handler(async
   const sets = new Map<string, Set<string>>();
   for (const r of rows ?? []) { const set = sets.get(r.country) ?? new Set<string>(); set.add(r.visitor_hash); sets.set(r.country, set); }
   const countries = [...sets].map(([code, set]) => ({ code, visitors: set.size })).sort((a, b) => b.visitors - a.visitors).slice(0, 8);
-  if (error || !row) return { online: 0, today: 0, total: 0, todayViews: 0, countries, available: false };
-  // Owner-set starting figure: 10,000 earlier visitors, mostly from Indonesia.
-  const base = TRAFFIC_BASELINE;
+  if (error || !row) return { online: 0, today: 0, total: 0, startingTotal, todayViews: 0, countries, available: false };
+  const total = await visitorTotal(supabaseAdmin, Number(row.total));
   const id = countries.find((c) => c.code === "ID");
-  if (id) id.visitors += base.indonesia; else countries.push({ code: "ID", visitors: base.indonesia });
+  if (id) id.visitors += INDONESIA_BASELINE; else countries.push({ code: "ID", visitors: INDONESIA_BASELINE });
   countries.sort((a, b) => b.visitors - a.visitors);
-  return { countries: countries.slice(0, 8), online: Number(row.online), today: Number(row.today), total: Number(row.total) + base.total, todayViews: Number(row.today_views), available: true };
+  return { countries: countries.slice(0, 8), online: Number(row.online), today: Number(row.today), total, startingTotal, todayViews: Number(row.today_views), available: true };
 });
 
 
@@ -66,7 +66,7 @@ export const getVisitorAnalytics = createServerFn({ method: "GET" })
     const daily = new Map<string, { views: number; visitors: Set<string> }>();
     const pages = new Map<string, number>();
     const countries = new Map<string, Set<string>>();
-    const allVisitors = new Set<string>();
+
     for (let i = 0; i < 30; i++) {
       const day = new Date(sinceDate);
       day.setUTCDate(day.getUTCDate() + i);
@@ -79,7 +79,7 @@ export const getVisitorAnalytics = createServerFn({ method: "GET" })
         day.views += 1;
         day.visitors.add(row.visitor_hash);
       }
-      allVisitors.add(row.visitor_hash);
+
       pages.set(row.path, (pages.get(row.path) ?? 0) + 1);
       if (row.country) {
         const visitors = countries.get(row.country) ?? new Set<string>();
@@ -91,10 +91,13 @@ export const getVisitorAnalytics = createServerFn({ method: "GET" })
     const todayKey = new Date().toISOString().slice(0, 10);
     const today = daily.get(todayKey);
     const rpc = summaryRows?.[0];
+    if (!rpc) throw Error("Total pengunjung belum dapat dibaca.");
+    const measuredVisitors = Number(rpc.total);
     return {
       available: true,
       totalViews: totalViews ?? 0,
-      totalVisitors: Number(rpc?.total ?? allVisitors.size),
+      totalVisitors: await visitorTotal(supabaseAdmin, measuredVisitors),
+      measuredVisitors, startingTotal,
       todayViews: today?.views ?? 0,
       todayVisitors: today?.visitors.size ?? 0,
       online: Number(rpc?.online ?? 0),

@@ -15,17 +15,17 @@ export function TrafficWidget() {
   const load = useServerFn(getTrafficSummary);
   const [summary, setSummary] = useState<Summary | null>(null);
 
-  useEffect(() => { void record({ data: { path: pathname } }).then(() => load()).then(setSummary).catch(() => undefined); }, [pathname, record, load]);
+
   useEffect(() => {
     let alive = true;
     const tick = () => void load().then((s) => { if (alive) setSummary(s); }).catch(() => undefined);
-    tick();
+    void record({ data: { path: pathname } }).then(tick, tick);
     const id = window.setInterval(tick, 30000);
     return () => { alive = false; window.clearInterval(id); };
-  }, [load]);
+  }, [pathname, record, load]);
 
   const fmt = (n: number) => n.toLocaleString("id-ID");
-  const items: Array<[string, number | undefined]> = [["Online", summary?.online], ["Hari ini", summary?.today], ["Kunjungan hari ini", summary?.todayViews], ["Total pengunjung", summary?.total]];
+  const items: Array<[string, number | undefined]> = [["Online", summary?.online], ["Hari ini", summary?.today], ["Kunjungan hari ini", summary?.todayViews], ["Total pengunjung", summary?.available ? summary.total : undefined]];
   return (
     <div className="mt-6 rounded-xl border border-white/15 bg-white/5 p-4">
       <p className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wide text-campus-gold"><Activity aria-hidden="true" className="size-4" /> Statistik pengunjung
@@ -38,6 +38,7 @@ export function TrafficWidget() {
           <div key={label} className="min-w-0"><dt className="truncate text-[11px] opacity-75">{label}</dt><dd className="text-lg font-bold">{value === undefined ? "…" : <CountUp value={fmt(value)} />}</dd></div>
         ))}
       </dl>
+      {summary?.available && <p className="mt-2 text-[11px] opacity-75">Total mencakup angka awal {fmt(summary.startingTotal)} dan pengunjung yang tercatat setelah penyesuaian.</p>}
       <div className="mt-4 border-t border-white/10 pt-3">
         <p className="text-[11px] opacity-75">Negara pengunjung (30 hari terakhir)</p>
         {summary && summary.countries.length === 0 ? <p className="mt-1 text-xs opacity-60">Belum ada data negara.</p> : (
