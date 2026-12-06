@@ -1,7 +1,8 @@
 # Roadmap
 - [x] Pulihkan gambar dan tautan media publik dari alamat pratinjau lama serta klien verifikasi surat; diuji tanpa akun pada ponsel/komputer, berkas tidak terbit dan template tetap ditolak; belum ada dokumen SK publik untuk uji unduhan nyata
 - [x] Tinjau 22 pilihan keamanan: 14 diperbaiki dan status diperbarui, 23 tes lulus; unduhan privat diuji melalui akun Mahasiswa dan aturan persuratan yang sudah ada ditegakkan pada penulisan langsung; satu pilihan lama tidak lagi aktif, temuan di luar pilihan tidak disentuh
-- [ ] Tujuh temuan terpilih menunggu persetujuan pemilik untuk larangan persetujuan pengajuan/profil sendiri, pembatasan pemulihan catatan terlindungi, dan pembatasan cadangan terjemahan berbayar bagi pengunjung tanpa akun
+- [x] Periksa 13 temuan pilihan terbaru: dua sudah tidak berlaku, dibuktikan melalui kode/trigger aktif dan 10 tes akses; tandai keduanya selesai tanpa menyentuh temuan di luar pilihan
+- [ ] Sebelas temuan pilihan terbaru menunggu persetujuan pemilik: larangan persetujuan/penerbitan hasil pengajuan dan profil sendiri, pembatasan pemulihan catatan terlindungi, reset sandi hanya lewat email pemilik, serta cadangan terjemahan berbayar hanya setelah masuk
 - [x] Gabungkan tab Surat Aktif Kuliah yang ganda tanpa menghapus riwayat; formulir draf contoh diuji di tab tunggal lalu dihapus
 - [x] Rapikan navigasi publik dan dashboard semua peran, tambahkan pencarian menu dan akses langsung ke modul
 - [x] Seragamkan tata letak modul, tabel, tab, formulir, dialog, dan halaman editor tanpa mengubah data/alur layanan
