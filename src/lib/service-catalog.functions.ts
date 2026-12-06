@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import {
@@ -66,7 +68,7 @@ const serviceSchema = z.object({
   is_published: z.boolean().default(false),
 });
 
-async function assertAdmin(supabase: any, userId: string) {
+async function assertAdmin(supabase: Pick<SupabaseClient<Database>, "rpc">, userId: string) {
   const [admin, superAdmin] = await Promise.all([
     supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     supabase.rpc("has_role", { _user_id: userId, _role: "super_admin" }),
@@ -160,7 +162,7 @@ export const getPublishedServiceBySlug = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ slug: z.string().min(1).max(80) }).parse(input))
   .handler(async ({ data }) => {
     const client = (await getSupabaseAdmin()) ?? createPublicPortalClient();
-    if (!client) throw new Error("Layanan belum dapat dimuat.");
+    if (!client) return { service: null };
     const { data: service, error } = await catalogClient(client)
       .from("service_catalog")
       .select("id,slug,title,description,icon,fields,is_published")
@@ -210,6 +212,14 @@ export const submitCustomServiceRequest = createServerFn({ method: "POST" })
       if (["multiple_choice", "checkboxes", "dropdown"].includes(field.type))
         value = validateChoice(field.type, field.options, raw, field.required);
       else if (field.required && !value) throw new Error(field.label + " wajib diisi.");
+      if (field.type === "number" && value && !Number.isFinite(Number(value)))
+        throw new Error(`${field.label} harus berupa angka.`);
+      if (
+        field.type === "date" &&
+        value &&
+        (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)))
+      )
+        throw new Error(`${field.label} harus berupa tanggal yang valid.`);
       if (field.type === "file" && value) {
         const document = readDocument(value);
         if (
@@ -332,6 +342,12 @@ export const editCustomServiceSubmission = createServerFn({ method: "POST" })
       else if (field.required && !value) throw new Error(`${field.label} wajib diisi.`);
       if (field.type === "number" && value && !Number.isFinite(Number(value)))
         throw new Error(`${field.label} harus berupa angka.`);
+      if (
+        field.type === "date" &&
+        value &&
+        (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)))
+      )
+        throw new Error(`${field.label} harus berupa tanggal yang valid.`);
       answers[field.id] = value;
     }
     const { data: row, error } = await client
@@ -341,6 +357,54 @@ export const editCustomServiceSubmission = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error || !row) throw new Error("Pengajuan belum dapat disimpan.");
+    return { saved: true };
+  });
+
+const customReviewTransitions: Record<string, Array<"in_review" | "approved" | "rejected">> = {
+  submitted: ["in_review", "approved", "rejected"],
+  in_review: ["approved", "rejected"],
+  approved: [],
+  rejected: [],
+};
+
+export const reviewCustomServiceSubmission = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        status: z.enum(["in_review", "approved", "rejected"]),
+        note: z.string().trim().max(3000).default(""),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const client = catalogClient(context.supabase);
+    const { data: current, error: readError } = await client
+      .from("service_catalog_submissions")
+      .select("id,student_id,status")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (readError || !current) throw new Error("Pengajuan tidak ditemukan.");
+    if (current.student_id === context.userId)
+      throw new Error("Pengajuan milik sendiri harus ditinjau oleh petugas lain.");
+    const allowed = customReviewTransitions[String(current.status)] ?? [];
+    if (!allowed.includes(data.status))
+      throw new Error("Perubahan status pengajuan tidak sesuai alur.");
+    if (data.status === "rejected" && !data.note.trim())
+      throw new Error("Catatan penolakan wajib diisi.");
+    const { data: updated, error } = await client
+      .from("service_catalog_submissions")
+      .update({
+        status: data.status,
+        admin_note: data.note,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.id)
+      .select("id")
+      .maybeSingle();
+    if (error || !updated) throw new Error("Status pengajuan belum dapat diperbarui.");
     return { saved: true };
   });
 export const deleteCustomServiceSubmission = createServerFn({ method: "POST" })

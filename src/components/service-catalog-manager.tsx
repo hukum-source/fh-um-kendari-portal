@@ -13,6 +13,7 @@ import {
   CircleCheck,
   CirclePause,
   FileUp,
+  History,
 } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ServiceDocumentLink } from "./service-document-link";
@@ -25,7 +26,7 @@ import { CustomServiceSubmissionTables } from "./custom-service-submission-table
 import type { getStudentLetterWorkspace } from "@/lib/student-letters.functions";
 import { readChoices } from "@/lib/custom-service-answers";
 import { ActionMenu } from "@/components/action-menu";
-import { serviceKeys, type ServiceKey } from "@/lib/service-config";
+import { serviceKeys, statusLabels, type ServiceKey } from "@/lib/service-config";
 import {
   Table,
   TableHeader,
@@ -62,6 +63,7 @@ import {
   deleteServiceCatalog,
   listServiceCatalog,
   listCustomServiceSubmissions,
+  reviewCustomServiceSubmission,
   saveServiceCatalog,
 } from "@/lib/service-catalog.functions";
 
@@ -141,13 +143,20 @@ export function ServiceCatalogManager({
     remove = useSavingServerFn(deleteServiceCatalog);
   const readBuiltins = useServerFn(getBuiltinServices),
     saveBuiltin = useSavingServerFn(saveBuiltinService),
+    reviewSubmission = useSavingServerFn(reviewCustomServiceSubmission),
     editSubmission = useSavingServerFn(editCustomServiceSubmission),
     deleteSubmission = useSavingServerFn(deleteCustomServiceSubmission);
   const [builtinSettings, setBuiltinSettings] = useState(serviceKeys.map(defaultBuiltinSettings)),
     [builtinEdit, setBuiltinEdit] = useState<BuiltinSettings | null>(null),
     [submissionEdit, setSubmissionEdit] = useState<EditableSubmission | null>(null),
+    [submissionReview, setSubmissionReview] = useState<{
+      item: Submission;
+      status: "in_review" | "approved" | "rejected";
+      note: string;
+    } | null>(null),
     [editFields, setEditFields] = useState<Field[]>([]),
-    [builtinReady, setBuiltinReady] = useState(false);
+    [builtinReady, setBuiltinReady] = useState(false),
+    [loaded, setLoaded] = useState(false);
   const serviceConfig = Object.fromEntries(
     builtinSettings.map((item) => [item.service, configuredService(item)]),
   ) as Record<ServiceKey, ReturnType<typeof configuredService>>;
@@ -170,11 +179,13 @@ export function ServiceCatalogManager({
     if (requests?.status === "fulfilled") setSubmissions(requests.value.submissions);
     if (results.some((r) => r.status === "rejected"))
       setError("Layanan tambahan belum dapat dimuat. Layanan bawaan tetap tersedia.");
+    setLoaded(true);
   }
   useEffect(() => {
-    void refresh().catch((e) =>
-      setError(e instanceof Error ? e.message : "Data layanan gagal dimuat."),
-    );
+    void refresh().catch((e) => {
+      setError(e instanceof Error ? e.message : "Data layanan gagal dimuat.");
+      setLoaded(true);
+    });
   }, []);
   function patch(p: Partial<Service>) {
     setForm((v) => (v ? { ...v, ...p } : v));
@@ -298,6 +309,29 @@ export function ServiceCatalogManager({
       setNotice("Pengajuan berhasil disimpan.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Pengajuan gagal disimpan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function persistReview() {
+    if (!submissionReview) return;
+    setBusy(true);
+    setError("");
+    try {
+      await reviewSubmission({
+        data: {
+          id: submissionReview.item.id,
+          status: submissionReview.status,
+          note: submissionReview.note,
+        },
+      });
+      setSubmissionReview(null);
+      await refresh();
+      setNotice(
+        `Status ${submissionReview.item.code} menjadi ${statusLabels[submissionReview.status]}.`,
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Status pengajuan gagal disimpan.");
     } finally {
       setBusy(false);
     }
@@ -516,54 +550,77 @@ export function ServiceCatalogManager({
       )}
       {submissionsOnly && (
         <section className="space-y-3">
-          <CustomServiceSubmissionTables
-            services={selectedSlug ? items.filter((s) => s.slug === selectedSlug) : items}
-            submissions={
-              selectedSlug
-                ? submissions.filter((s) => s.service_slug === selectedSlug)
-                : submissions
-            }
-            actions={(s) => (
-              <ActionMenu
-                label={s.code}
-                disabled={busy}
-                items={[
-                  { label: "Rincian", icon: Eye, onSelect: () => setSelectedSubmission(s) },
-                  {
-                    label: "Unggah hasil layanan",
-                    icon: FileUp,
-                    hidden: !canUploadServiceResult(s.status, s.result_file_path ?? null),
-                    onSelect: () =>
-                      setUploadTarget({ id: s.id, kind: "custom", label: s.service_title }),
-                  },
-                  {
-                    label: "Edit",
-                    icon: Pencil,
-                    onSelect: () => {
-                      setError("");
-                      setEditFields(s.fields_snapshot as unknown as Field[]);
-                      setSubmissionEdit({
-                        id: s.id,
-                        code: s.code,
-                        title: s.service_title,
-                        details: Object.fromEntries(
-                          Object.entries(s.answers as Record<string, unknown>).map(
-                            ([key, value]) => [key, String(value ?? "")],
-                          ),
-                        ),
-                      });
+          {!loaded ? (
+            <div
+              className="flex items-center gap-2 py-8 text-sm text-muted-foreground"
+              role="status"
+            >
+              <LoaderCircle className="size-4 animate-spin text-primary" aria-hidden="true" />
+              Memuat pengajuan layanan tambahan…
+            </div>
+          ) : (
+            <CustomServiceSubmissionTables
+              services={selectedSlug ? items.filter((s) => s.slug === selectedSlug) : items}
+              submissions={
+                selectedSlug
+                  ? submissions.filter((s) => s.service_slug === selectedSlug)
+                  : submissions
+              }
+              actions={(s) => (
+                <ActionMenu
+                  label={s.code}
+                  disabled={busy}
+                  items={[
+                    { label: "Rincian", icon: Eye, onSelect: () => setSelectedSubmission(s) },
+                    {
+                      label: "Tinjau",
+                      icon: History,
+                      hidden: ["approved", "rejected"].includes(s.status),
+                      onSelect: () => {
+                        setError("");
+                        setSubmissionReview({
+                          item: s,
+                          status: s.status === "submitted" ? "in_review" : "approved",
+                          note: s.admin_note ?? "",
+                        });
+                      },
                     },
-                  },
-                  {
-                    label: "Hapus",
-                    icon: Trash2,
-                    destructive: true,
-                    onSelect: () => void eraseSubmission(s),
-                  },
-                ]}
-              />
-            )}
-          />
+                    {
+                      label: "Unggah hasil layanan",
+                      icon: FileUp,
+                      hidden: !canUploadServiceResult(s.status, s.result_file_path ?? null),
+                      onSelect: () =>
+                        setUploadTarget({ id: s.id, kind: "custom", label: s.service_title }),
+                    },
+                    {
+                      label: "Edit",
+                      icon: Pencil,
+                      onSelect: () => {
+                        setError("");
+                        setEditFields(s.fields_snapshot as unknown as Field[]);
+                        setSubmissionEdit({
+                          id: s.id,
+                          code: s.code,
+                          title: s.service_title,
+                          details: Object.fromEntries(
+                            Object.entries(s.answers as Record<string, unknown>).map(
+                              ([key, value]) => [key, String(value ?? "")],
+                            ),
+                          ),
+                        });
+                      },
+                    },
+                    {
+                      label: "Hapus",
+                      icon: Trash2,
+                      destructive: true,
+                      onSelect: () => void eraseSubmission(s),
+                    },
+                  ]}
+                />
+              )}
+            />
+          )}
         </section>
       )}
       <Dialog
@@ -626,6 +683,18 @@ export function ServiceCatalogManager({
           </DialogHeader>
           {selectedSubmission && (
             <>
+              <div className="rounded-lg bg-muted/40 p-3 text-sm">
+                <p>
+                  <strong>Status:</strong>{" "}
+                  {statusLabels[selectedSubmission.status as keyof typeof statusLabels] ||
+                    selectedSubmission.status}
+                </p>
+                {selectedSubmission.admin_note && (
+                  <p className="mt-1 text-muted-foreground">
+                    <strong>Catatan petugas:</strong> {selectedSubmission.admin_note}
+                  </p>
+                )}
+              </div>
               <dl className="space-y-4">
                 {(selectedSubmission.fields_snapshot as unknown as Field[]).map((field) => (
                   <div key={field.id}>
@@ -656,6 +725,87 @@ export function ServiceCatalogManager({
                 <ServiceResultDownload id={selectedSubmission.id} kind="custom" />
               )}
             </>
+          )}
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={submissionReview !== null}
+        onOpenChange={(open) => {
+          if (!open && !busy) setSubmissionReview(null);
+        }}
+      >
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
+          {submissionReview && (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void persistReview();
+              }}
+              className="space-y-4"
+            >
+              <DialogHeader>
+                <DialogTitle>Tinjau Pengajuan {submissionReview.item.code}</DialogTitle>
+                <DialogDescription>
+                  {submissionReview.item.service_title} · {submissionReview.item.student_name}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-1.5">
+                <Label htmlFor="custom-rv-status">Ubah status</Label>
+                <select
+                  id="custom-rv-status"
+                  value={submissionReview.status}
+                  onChange={(event) =>
+                    setSubmissionReview({
+                      ...submissionReview,
+                      status: event.target.value as "in_review" | "approved" | "rejected",
+                    })
+                  }
+                  className="h-9 rounded-md border bg-background px-2 text-sm"
+                >
+                  {(submissionReview.item.status === "submitted"
+                    ? (["in_review", "approved", "rejected"] as const)
+                    : (["approved", "rejected"] as const)
+                  ).map((statusOption) => (
+                    <option key={statusOption} value={statusOption}>
+                      {statusLabels[statusOption]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="custom-rv-note">
+                  Catatan untuk mahasiswa{submissionReview.status === "rejected" ? " *" : ""}
+                </Label>
+                <Textarea
+                  id="custom-rv-note"
+                  rows={3}
+                  maxLength={3000}
+                  value={submissionReview.note}
+                  onChange={(event) =>
+                    setSubmissionReview({ ...submissionReview, note: event.target.value })
+                  }
+                />
+              </div>
+              {error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setSubmissionReview(null)}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" disabled={busy}>
+                  {busy && <LoaderCircle className="mr-2 size-4 animate-spin" />}
+                  Simpan status
+                </Button>
+              </div>
+            </form>
           )}
         </DialogContent>
       </Dialog>

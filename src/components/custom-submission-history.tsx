@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { listMyCustomSubmissions } from "@/lib/service-results.functions";
+import { formatWitaDateTime } from "@/lib/portal-dates";
 import { statusLabels, type ServiceStatus } from "@/lib/service-config";
 import { ServiceResultDownload } from "./service-result-download";
 export function CustomSubmissionHistory() {
@@ -29,6 +30,7 @@ export function CustomSubmissionHistory() {
               <tr>
                 <th className="p-3 text-left">Kode</th>
                 <th className="p-3 text-left">Layanan</th>
+                <th className="p-3 text-left">Diajukan</th>
                 <th className="p-3 text-left">Status</th>
                 <th className="p-3 text-left">Hasil</th>
               </tr>
@@ -36,8 +38,11 @@ export function CustomSubmissionHistory() {
             <tbody>
               {items.map((r) => (
                 <tr key={r.id} className="border-t">
-                  <td className="p-3">{r.code}</td>
+                  <td className="p-3 font-mono text-xs">{r.code}</td>
                   <td className="p-3">{r.service_title}</td>
+                  <td className="p-3 text-xs text-muted-foreground">
+                    {formatWitaDateTime(r.created_at)}
+                  </td>
                   <td className="p-3">
                     {statusLabels[r.status as ServiceStatus] ?? r.status}
                     {r.admin_note && (

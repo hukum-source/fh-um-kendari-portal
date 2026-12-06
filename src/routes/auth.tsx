@@ -13,11 +13,10 @@ import { supabase } from "@/integrations/supabase/client";
 type AuthMode = "signin" | "signup" | "forgot" | "confirm";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>): { service?: string } =>
-    typeof search["service"] === "string" &&
-    ["judul-skripsi", "cek-plagiasi", "validasi-jurnal"].includes(search["service"])
-      ? { service: search["service"] }
-      : {},
+  validateSearch: (search: Record<string, unknown>): { service?: string } => {
+    const raw = typeof search["service"] === "string" ? search["service"].trim().toLowerCase() : "";
+    return raw && raw.length <= 80 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(raw) ? { service: raw } : {};
+  },
   loader: () => getPublicPortal(),
   head: () => ({
     meta: [

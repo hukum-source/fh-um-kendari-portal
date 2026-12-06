@@ -227,7 +227,7 @@ export function CustomServiceForm({ service }: { service: Service }) {
                 <label key={o} className="flex items-center gap-2 text-sm">
                   <input
                     type="radio"
-                    name={f.id}
+                    name={`custom-${f.id}`}
                     required={f.required}
                     checked={answers[f.id] === o}
                     onChange={() => setValue(f.id, o)}

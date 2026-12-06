@@ -193,10 +193,10 @@ function useKop() {
   return kop;
 }
 
-function printRequest(row: ServiceRequestRow, kop: string) {
+function printRequest(row: ServiceRequestRow, kop: string): boolean {
   const config = serviceConfig[row.service];
   const w = window.open("", "_blank", "noopener=no");
-  if (!w) return;
+  if (!w) return false;
   const esc = (s: string) =>
     s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const rows = [
@@ -215,6 +215,7 @@ function printRequest(row: ServiceRequestRow, kop: string) {
     `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>@page{size:A4;${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;color:#222}${letterheadCss}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}</style></head><body>${kop || letterheadHtml(null)}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table><script>window.onload=()=>window.print()</script></body></html>`,
   );
   w.document.close();
+  return true;
 }
 
 /* ---------------- Mahasiswa ---------------- */
@@ -323,6 +324,7 @@ export function StudentServices({
     try {
       let filePath = form.file_path;
       if (file) {
+        if (!file.size) throw new Error("Berkas kosong tidak dapat diunggah.");
         if (file.size > 10 * 1024 * 1024) throw new Error("Ukuran berkas maksimal 10 MB.");
         const ext = file.name.split(".").pop()?.toLowerCase() ?? "pdf";
         if (!["pdf", "doc", "docx"].includes(ext))
@@ -597,7 +599,12 @@ export function StudentServices({
                         {
                           label: "Cetak bukti (PDF)",
                           icon: Download,
-                          onSelect: () => printRequest(r, kop),
+                          onSelect: () => {
+                            if (!printRequest(r, kop))
+                              setMessage(
+                                "Jendela cetak diblokir peramban. Izinkan pop-up lalu coba lagi.",
+                              );
+                          },
                         },
                       ]}
                     />
@@ -1102,7 +1109,7 @@ export function AdminServices({
                                   setError(null);
                                   setReview({
                                     row: r,
-                                    status: r.status,
+                                    status: reviewTransitions[r.status][0] ?? r.status,
                                     note: r.admin_note,
                                     result: r.result_value,
                                   });
@@ -1139,7 +1146,12 @@ export function AdminServices({
                               {
                                 label: "Cetak bukti (PDF)",
                                 icon: Download,
-                                onSelect: () => printRequest(r, kop),
+                                onSelect: () => {
+                                  if (!printRequest(r, kop))
+                                    setMessage(
+                                      "Jendela cetak diblokir peramban. Izinkan pop-up lalu coba lagi.",
+                                    );
+                                },
                               },
                               {
                                 label: showArchived ? "Pulihkan" : "Arsipkan",

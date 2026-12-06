@@ -280,7 +280,10 @@ import {
   saveResultTemplateSettings,
   uploadServiceResult,
 } from "./service-results.functions";
-import { submitCustomServiceRequest } from "./service-catalog.functions";
+import {
+  reviewCustomServiceSubmission,
+  submitCustomServiceRequest,
+} from "./service-catalog.functions";
 import {
   getStudentLetterDownload,
   issueStudentLetter,
@@ -615,6 +618,108 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
     expect(download.filename).toBe(`hasil-layanan-${created.id}.docx`);
     const binary = Uint8Array.from(atob(download.base64), (c) => c.charCodeAt(0));
     expect(extractFields(binary.buffer as ArrayBuffer)).toEqual([]);
+  });
+
+  it("layanan formulir tambahan: validasi angka/tanggal dan peninjauan status Admin (diproses/ditolak/disetujui) serta blokir tinjau sendiri", async () => {
+    state.tables.service_catalog.push({
+      id: customServiceId,
+      slug: "legal-clinic",
+      title: "Klinik Hukum",
+      fields: [
+        {
+          id: "semester",
+          label: "Semester",
+          type: "number",
+          required: true,
+          options: [],
+          helpText: "",
+        },
+        {
+          id: "tanggal_konsultasi",
+          label: "Tanggal konsultasi",
+          type: "date",
+          required: true,
+          options: [],
+          helpText: "",
+        },
+      ],
+      is_published: true,
+    });
+
+    await expect(
+      callFn(
+        submitCustomServiceRequest,
+        {
+          slug: "legal-clinic",
+          answers: { semester: "bukan-angka", tanggal_konsultasi: "2026-12-10" },
+        },
+        studentId,
+      ),
+    ).rejects.toThrow("harus berupa angka");
+
+    await expect(
+      callFn(
+        submitCustomServiceRequest,
+        {
+          slug: "legal-clinic",
+          answers: { semester: "6", tanggal_konsultasi: "10-12-2026" },
+        },
+        studentId,
+      ),
+    ).rejects.toThrow("tanggal yang valid");
+
+    const created = await callFn<
+      { slug: string; answers: Record<string, string> },
+      { id: string; code: string; status: string }
+    >(
+      submitCustomServiceRequest,
+      {
+        slug: "legal-clinic",
+        answers: { semester: "6", tanggal_konsultasi: "2026-12-10" },
+      },
+      studentId,
+    );
+
+    // Mahasiswa/admin tidak boleh meninjau pengajuan miliknya sendiri
+    state.roles.set(studentId, new Set(["student", "admin"]));
+    await expect(
+      callFn(
+        reviewCustomServiceSubmission,
+        { id: created.id, status: "in_review", note: "" },
+        studentId,
+      ),
+    ).rejects.toThrow("ditinjau oleh petugas lain");
+
+    // Admin meninjau menjadi diproses
+    await callFn(
+      reviewCustomServiceSubmission,
+      { id: created.id, status: "in_review", note: "Sedang dijadwalkan." },
+      adminId,
+    );
+
+    // Penolakan wajib disertai catatan
+    await expect(
+      callFn(
+        reviewCustomServiceSubmission,
+        { id: created.id, status: "rejected", note: "" },
+        adminId,
+      ),
+    ).rejects.toThrow("Catatan penolakan wajib diisi");
+
+    // Disetujui tanpa file hasil tetap mengubah status secara final
+    await callFn(
+      reviewCustomServiceSubmission,
+      { id: created.id, status: "approved", note: "Jadwal dikonfirmasi." },
+      adminId,
+    );
+
+    await expect(
+      callFn(
+        reviewCustomServiceSubmission,
+        { id: created.id, status: "rejected", note: "Batal" },
+        adminId,
+      ),
+    ).rejects.toThrow("tidak sesuai alur");
   });
 
   it("surat keterangan aktif kuliah: pengajuan manual -> tinjau & unggah hasil Word Admin -> unduh mahasiswa, serta mode otomatis", async () => {

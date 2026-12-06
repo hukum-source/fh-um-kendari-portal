@@ -16,6 +16,14 @@ const mocks = vi.hoisted(() => ({
   uploadServiceResult: vi.fn(),
   listMyCustomSubmissions: vi.fn(),
   submitCustomServiceRequest: vi.fn(),
+  listServiceCatalog: vi.fn(),
+  listCustomServiceSubmissions: vi.fn(),
+  reviewCustomServiceSubmission: vi.fn(),
+  saveServiceCatalog: vi.fn(),
+  deleteServiceCatalog: vi.fn(),
+  editCustomServiceSubmission: vi.fn(),
+  deleteCustomServiceSubmission: vi.fn(),
+  saveBuiltinService: vi.fn(),
   getStudentLetterWorkspace: vi.fn(),
   issueStudentLetter: vi.fn(),
   getStudentLetterDownload: vi.fn(),
@@ -31,6 +39,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ invalidate: mocks.routerInvalidate }),
+  useNavigate: () => vi.fn(),
   Link: ({ children, to }: { children: unknown; to: string }) => <a href={to}>{children}</a>,
 }));
 
@@ -44,6 +53,7 @@ vi.mock("@tanstack/react-start", async (importOriginal) => {
 
 vi.mock("@/lib/builtin-services.functions", () => ({
   getBuiltinServices: mocks.getBuiltinServices,
+  saveBuiltinService: mocks.saveBuiltinService,
 }));
 
 vi.mock("@/lib/services.functions", () => ({
@@ -59,10 +69,18 @@ vi.mock("@/lib/service-results.functions", () => ({
   getServiceResultDownload: mocks.getServiceResultDownload,
   uploadServiceResult: mocks.uploadServiceResult,
   listMyCustomSubmissions: mocks.listMyCustomSubmissions,
+  listResultTemplateSettings: vi.fn().mockResolvedValue({ settings: {} }),
 }));
 
 vi.mock("@/lib/service-catalog.functions", () => ({
   submitCustomServiceRequest: mocks.submitCustomServiceRequest,
+  listServiceCatalog: mocks.listServiceCatalog,
+  listCustomServiceSubmissions: mocks.listCustomServiceSubmissions,
+  reviewCustomServiceSubmission: mocks.reviewCustomServiceSubmission,
+  saveServiceCatalog: mocks.saveServiceCatalog,
+  deleteServiceCatalog: mocks.deleteServiceCatalog,
+  editCustomServiceSubmission: mocks.editCustomServiceSubmission,
+  deleteCustomServiceSubmission: mocks.deleteCustomServiceSubmission,
 }));
 
 vi.mock("@/lib/student-letters.functions", () => ({
@@ -130,6 +148,7 @@ vi.mock("@/components/action-menu", () => ({
 import { AdminServices, StudentServices } from "./service-requests";
 import { CustomServiceForm } from "./custom-service-form";
 import { StudentLetters } from "./student-letters";
+import { ServiceCatalogManager } from "./service-catalog-manager";
 
 const studentId = "11111111-1111-4111-8111-111111111111";
 
@@ -387,5 +406,94 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
     expect(await screen.findByText(/Surat siap diunduh/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Unduh surat Word/i }));
     await waitFor(() => expect(mocks.deliverFile).toHaveBeenCalledTimes(1));
+  });
+
+  it("aksi Lihat detail / hasil pada AdminServices langsung mengarah ke status transisi valid dan pengajuan layanan tambahan dapat ditinjau", async () => {
+    const req = sampleRequest();
+    mocks.reviewServiceRequest.mockResolvedValue({ saved: true });
+    const { unmount } = render(
+      <AdminServices initialRequests={[req]} selectedService="validasi_jurnal" />,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Lihat detail / hasil" }));
+    fireEvent.click(screen.getByRole("button", { name: /Simpan status/i }));
+
+    await waitFor(() =>
+      expect(mocks.reviewServiceRequest).toHaveBeenCalledWith({
+        data: expect.objectContaining({ id: req.id, status: "in_review" }),
+      }),
+    );
+    unmount();
+
+    const subId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    mocks.listServiceCatalog.mockResolvedValue({
+      services: [
+        {
+          id: "ffffffff-ffff-4fff-8fff-ffffffffffff",
+          slug: "izin-penelitian",
+          title: "Izin Penelitian",
+          description: "",
+          icon: "file-text",
+          is_published: true,
+          fields: [
+            {
+              id: "lokasi",
+              label: "Lokasi",
+              type: "short_text",
+              required: true,
+              options: [],
+              helpText: "",
+            },
+          ],
+        },
+      ],
+    });
+    mocks.listCustomServiceSubmissions.mockResolvedValue({
+      submissions: [
+        {
+          id: subId,
+          code: "KST-99",
+          service_title: "Izin Penelitian",
+          service_slug: "izin-penelitian",
+          student_id: studentId,
+          student_name: "Andi Pratama",
+          student_nim: "22101001",
+          answers: { lokasi: "PN Kendari" },
+          fields_snapshot: [
+            {
+              id: "lokasi",
+              label: "Lokasi",
+              type: "short_text",
+              required: true,
+              options: [],
+              helpText: "",
+            },
+          ],
+          status: "submitted",
+          admin_note: "",
+          result_file_path: null,
+          created_at: "2026-12-06T00:00:00Z",
+        },
+      ],
+    });
+    mocks.reviewCustomServiceSubmission.mockResolvedValue({ saved: true });
+
+    render(<ServiceCatalogManager submissionsOnly />);
+    fireEvent.click(await screen.findByRole("button", { name: "Tinjau" }));
+    fireEvent.change(screen.getByLabelText(/Ubah status/i), { target: { value: "rejected" } });
+    fireEvent.change(screen.getByLabelText(/Catatan untuk mahasiswa/i), {
+      target: { value: "Lengkapi surat pengantar prodi." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Simpan status/i }));
+
+    await waitFor(() =>
+      expect(mocks.reviewCustomServiceSubmission).toHaveBeenCalledWith({
+        data: {
+          id: subId,
+          status: "rejected",
+          note: "Lengkapi surat pengantar prodi.",
+        },
+      }),
+    );
   });
 });

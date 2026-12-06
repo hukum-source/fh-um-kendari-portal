@@ -4,7 +4,11 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { requireAuth } from "./auth-mfa-middleware";
 import { createPublicPortalClient } from "./portal-data.server";
 import { serviceKeys, type ServiceKey } from "./service-config";
-import { builtinSettingsSchema, resolveBuiltinSettings } from "./builtin-service-settings";
+import {
+  builtinSettingsSchema,
+  defaultBuiltinSettings,
+  resolveBuiltinSettings,
+} from "./builtin-service-settings";
 
 export async function readBuiltinSettings(client: SupabaseClient<Database>, service: ServiceKey) {
   const { data, error } = await client
@@ -18,7 +22,7 @@ export async function readBuiltinSettings(client: SupabaseClient<Database>, serv
 }
 export const getBuiltinServices = createServerFn({ method: "GET" }).handler(async () => {
   const client = createPublicPortalClient();
-  if (!client) throw new Error("Pengaturan formulir belum dapat dimuat.");
+  if (!client) return { services: serviceKeys.map(defaultBuiltinSettings) };
   const { data, error } = await client
     .from("portal_settings")
     .select("key,value")
