@@ -3,6 +3,12 @@ import { z } from "zod";
 import type { Tables } from "@/integrations/supabase/types";
 import type { PublicBroadcast } from "./announcements";
 import { createPublicPortalClient } from "./portal-data.server";
+import {
+  DEFAULT_PUBLIC_NAVIGATION,
+  ensurePublicInventoryNavigation,
+  getPageSlugAliases,
+  hasInventoryNavigationItem,
+} from "./portal-navigation";
 import { getSupabaseAdmin } from "./supabase-admin.server";
 
 export const socialProviders = [
@@ -68,6 +74,13 @@ export type PublicPage = Pick<
   "title" | "slug" | "summary" | "cover_image_url" | "body" | "published_at"
 >;
 
+export type PortalSettings = {
+  identity: PortalIdentity | null;
+  navigation: PublicNavigationItem[];
+  broadcasts?: PublicBroadcast[];
+  error: string | null;
+};
+
 async function fetchPublicBroadcasts(
   fallbackClient: ReturnType<typeof createPublicPortalClient>,
 ): Promise<PublicBroadcast[]> {
@@ -84,12 +97,6 @@ async function fetchPublicBroadcasts(
   if (error || !data) return [];
   return data;
 }
-
-import {
-  DEFAULT_PUBLIC_NAVIGATION,
-  ensurePublicInventoryNavigation,
-  getPageSlugAliases,
-} from "./portal-navigation";
 
 export const getPublicPortal = createServerFn({ method: "GET" }).handler(async () => {
   const client = createPublicPortalClient();
@@ -123,33 +130,37 @@ export const getPublicPortal = createServerFn({ method: "GET" }).handler(async (
   let shouldForceFallback = rawNavigation.length === 0;
 
   if (rawNavigation.length > 0 && !hasInventoryNavigationItem(rawNavigation)) {
-    const adminClient = await getSupabaseAdmin();
-    if (adminClient) {
-      const { data: allNav } = await adminClient
-        .from("navigation_items")
-        .select("*")
-        .order("sort_order")
-        .order("label")
-        .limit(500);
-      if (allNav) {
-        const { ensureInventoryNavigationInDatabase } = await import("./navigation-seed.server");
-        const ensured = await ensureInventoryNavigationInDatabase(adminClient, allNav);
-        rawNavigation = ensured.navigation
-          .filter((item) => item.is_active && item.is_visible)
-          .map(({ id, parent_id, label, target_type, target_url, page_slug, sort_order }) => ({
-            id,
-            parent_id,
-            label,
-            target_type,
-            target_url,
-            page_slug,
-            sort_order,
-          }));
-        shouldForceFallback = false;
+    try {
+      const adminClient = await getSupabaseAdmin();
+      if (adminClient) {
+        const { data: allNav } = await adminClient
+          .from("navigation_items")
+          .select("*")
+          .order("sort_order")
+          .order("label")
+          .limit(500);
+        if (allNav) {
+          const { ensureInventoryNavigationInDatabase } = await import("./navigation-seed.server");
+          const ensured = await ensureInventoryNavigationInDatabase(adminClient, allNav);
+          rawNavigation = ensured.navigation
+            .filter((item) => item.is_active && item.is_visible)
+            .map(({ id, parent_id, label, target_type, target_url, page_slug, sort_order }) => ({
+              id,
+              parent_id,
+              label,
+              target_type,
+              target_url,
+              page_slug,
+              sort_order,
+            }));
+          shouldForceFallback = false;
+        } else {
+          shouldForceFallback = true;
+        }
       } else {
         shouldForceFallback = true;
       }
-    } else {
+    } catch {
       shouldForceFallback = true;
     }
   }

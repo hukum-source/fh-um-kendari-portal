@@ -22,13 +22,17 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AgendaSlugRouteImport } from './routes/agenda_.$slug'
 import { Route as BeritaSlugRouteImport } from './routes/berita_.$slug'
 import { Route as DosenSlugRouteImport } from './routes/dosen_.$slug'
+import { Route as InventarisIndexRouteImport } from './routes/inventaris.index'
+import { Route as InventarisTokenRouteImport } from './routes/inventaris.$token'
 import { Route as LamanSlugRouteImport } from './routes/laman.$slug'
 import { Route as LayananSlugRouteImport } from './routes/layanan.$slug'
 import { Route as MediaSplatRouteImport } from './routes/media.$'
 import { Route as TendikSlugRouteImport } from './routes/tendik_.$slug'
+import { Route as VerifikasiBimbinganCodeRouteImport } from './routes/verifikasi-bimbingan.$code'
 import { Route as VerifikasiSuratCodeRouteImport } from './routes/verifikasi-surat.$code'
 import { Route as AuthenticatedDashboardBeritaTulisRouteImport } from './routes/_authenticated/dashboard_.berita.tulis'
 import { Route as AuthenticatedDashboardLamanTulisRouteImport } from './routes/_authenticated/dashboard_.laman.tulis'
+import { Route as ApiPublicInventoryPhotoIdRouteImport } from './routes/api/public/inventory-photo.$id'
 import { Route as ApiPublicLecturerPhotoIdRouteImport } from './routes/api/public/lecturer-photo.$id'
 import { Route as ApiPublicMediaSplatRouteImport } from './routes/api/public/media.$'
 import { Route as ApiPublicTendikPhotoIdRouteImport } from './routes/api/public/tendik-photo.$id'
@@ -97,6 +101,16 @@ const DosenSlugRoute = DosenSlugRouteImport.update({
   path: '/dosen/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InventarisIndexRoute = InventarisIndexRouteImport.update({
+  id: '/inventaris/',
+  path: '/inventaris/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InventarisTokenRoute = InventarisTokenRouteImport.update({
+  id: '/inventaris/$token',
+  path: '/inventaris/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LamanSlugRoute = LamanSlugRouteImport.update({
   id: '/laman/$slug',
   path: '/laman/$slug',
@@ -117,6 +131,11 @@ const TendikSlugRoute = TendikSlugRouteImport.update({
   path: '/tendik/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VerifikasiBimbinganCodeRoute = VerifikasiBimbinganCodeRouteImport.update({
+  id: '/verifikasi-bimbingan/$code',
+  path: '/verifikasi-bimbingan/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VerifikasiSuratCodeRoute = VerifikasiSuratCodeRouteImport.update({
   id: '/verifikasi-surat/$code',
   path: '/verifikasi-surat/$code',
@@ -133,6 +152,12 @@ const AuthenticatedDashboardLamanTulisRoute =
     id: '/dashboard_/laman/tulis',
     path: '/dashboard/laman/tulis',
     getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const ApiPublicInventoryPhotoIdRoute =
+  ApiPublicInventoryPhotoIdRouteImport.update({
+    id: '/api/public/inventory-photo/$id',
+    path: '/api/public/inventory-photo/$id',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicLecturerPhotoIdRoute =
   ApiPublicLecturerPhotoIdRouteImport.update({
@@ -164,13 +189,17 @@ export interface FileRoutesByFullPath {
   '/agenda/$slug': typeof AgendaSlugRoute
   '/berita/$slug': typeof BeritaSlugRoute
   '/dosen/$slug': typeof DosenSlugRoute
+  '/inventaris/$token': typeof InventarisTokenRoute
   '/laman/$slug': typeof LamanSlugRoute
   '/layanan/$slug': typeof LayananSlugRoute
   '/media/$': typeof MediaSplatRoute
   '/tendik/$slug': typeof TendikSlugRoute
+  '/verifikasi-bimbingan/$code': typeof VerifikasiBimbinganCodeRoute
   '/verifikasi-surat/$code': typeof VerifikasiSuratCodeRoute
+  '/inventaris/': typeof InventarisIndexRoute
   '/dashboard/berita/tulis': typeof AuthenticatedDashboardBeritaTulisRoute
   '/dashboard/laman/tulis': typeof AuthenticatedDashboardLamanTulisRoute
+  '/api/public/inventory-photo/$id': typeof ApiPublicInventoryPhotoIdRoute
   '/api/public/lecturer-photo/$id': typeof ApiPublicLecturerPhotoIdRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
   '/api/public/tendik-photo/$id': typeof ApiPublicTendikPhotoIdRoute
@@ -188,13 +217,17 @@ export interface FileRoutesByTo {
   '/agenda/$slug': typeof AgendaSlugRoute
   '/berita/$slug': typeof BeritaSlugRoute
   '/dosen/$slug': typeof DosenSlugRoute
+  '/inventaris/$token': typeof InventarisTokenRoute
   '/laman/$slug': typeof LamanSlugRoute
   '/layanan/$slug': typeof LayananSlugRoute
   '/media/$': typeof MediaSplatRoute
   '/tendik/$slug': typeof TendikSlugRoute
+  '/verifikasi-bimbingan/$code': typeof VerifikasiBimbinganCodeRoute
   '/verifikasi-surat/$code': typeof VerifikasiSuratCodeRoute
+  '/inventaris': typeof InventarisIndexRoute
   '/dashboard/berita/tulis': typeof AuthenticatedDashboardBeritaTulisRoute
   '/dashboard/laman/tulis': typeof AuthenticatedDashboardLamanTulisRoute
+  '/api/public/inventory-photo/$id': typeof ApiPublicInventoryPhotoIdRoute
   '/api/public/lecturer-photo/$id': typeof ApiPublicLecturerPhotoIdRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
   '/api/public/tendik-photo/$id': typeof ApiPublicTendikPhotoIdRoute
@@ -214,13 +247,17 @@ export interface FileRoutesById {
   '/agenda_/$slug': typeof AgendaSlugRoute
   '/berita_/$slug': typeof BeritaSlugRoute
   '/dosen_/$slug': typeof DosenSlugRoute
+  '/inventaris/$token': typeof InventarisTokenRoute
   '/laman/$slug': typeof LamanSlugRoute
   '/layanan/$slug': typeof LayananSlugRoute
   '/media/$': typeof MediaSplatRoute
   '/tendik_/$slug': typeof TendikSlugRoute
+  '/verifikasi-bimbingan/$code': typeof VerifikasiBimbinganCodeRoute
   '/verifikasi-surat/$code': typeof VerifikasiSuratCodeRoute
+  '/inventaris/': typeof InventarisIndexRoute
   '/_authenticated/dashboard_/berita/tulis': typeof AuthenticatedDashboardBeritaTulisRoute
   '/_authenticated/dashboard_/laman/tulis': typeof AuthenticatedDashboardLamanTulisRoute
+  '/api/public/inventory-photo/$id': typeof ApiPublicInventoryPhotoIdRoute
   '/api/public/lecturer-photo/$id': typeof ApiPublicLecturerPhotoIdRoute
   '/api/public/media/$': typeof ApiPublicMediaSplatRoute
   '/api/public/tendik-photo/$id': typeof ApiPublicTendikPhotoIdRoute
@@ -240,13 +277,17 @@ export interface FileRouteTypes {
     | '/agenda/$slug'
     | '/berita/$slug'
     | '/dosen/$slug'
+    | '/inventaris/$token'
     | '/laman/$slug'
     | '/layanan/$slug'
     | '/media/$'
     | '/tendik/$slug'
+    | '/verifikasi-bimbingan/$code'
     | '/verifikasi-surat/$code'
+    | '/inventaris/'
     | '/dashboard/berita/tulis'
     | '/dashboard/laman/tulis'
+    | '/api/public/inventory-photo/$id'
     | '/api/public/lecturer-photo/$id'
     | '/api/public/media/$'
     | '/api/public/tendik-photo/$id'
@@ -264,13 +305,17 @@ export interface FileRouteTypes {
     | '/agenda/$slug'
     | '/berita/$slug'
     | '/dosen/$slug'
+    | '/inventaris/$token'
     | '/laman/$slug'
     | '/layanan/$slug'
     | '/media/$'
     | '/tendik/$slug'
+    | '/verifikasi-bimbingan/$code'
     | '/verifikasi-surat/$code'
+    | '/inventaris'
     | '/dashboard/berita/tulis'
     | '/dashboard/laman/tulis'
+    | '/api/public/inventory-photo/$id'
     | '/api/public/lecturer-photo/$id'
     | '/api/public/media/$'
     | '/api/public/tendik-photo/$id'
@@ -289,13 +334,17 @@ export interface FileRouteTypes {
     | '/agenda_/$slug'
     | '/berita_/$slug'
     | '/dosen_/$slug'
+    | '/inventaris/$token'
     | '/laman/$slug'
     | '/layanan/$slug'
     | '/media/$'
     | '/tendik_/$slug'
+    | '/verifikasi-bimbingan/$code'
     | '/verifikasi-surat/$code'
+    | '/inventaris/'
     | '/_authenticated/dashboard_/berita/tulis'
     | '/_authenticated/dashboard_/laman/tulis'
+    | '/api/public/inventory-photo/$id'
     | '/api/public/lecturer-photo/$id'
     | '/api/public/media/$'
     | '/api/public/tendik-photo/$id'
@@ -314,11 +363,15 @@ export interface RootRouteChildren {
   AgendaSlugRoute: typeof AgendaSlugRoute
   BeritaSlugRoute: typeof BeritaSlugRoute
   DosenSlugRoute: typeof DosenSlugRoute
+  InventarisTokenRoute: typeof InventarisTokenRoute
   LamanSlugRoute: typeof LamanSlugRoute
   LayananSlugRoute: typeof LayananSlugRoute
   MediaSplatRoute: typeof MediaSplatRoute
   TendikSlugRoute: typeof TendikSlugRoute
+  VerifikasiBimbinganCodeRoute: typeof VerifikasiBimbinganCodeRoute
   VerifikasiSuratCodeRoute: typeof VerifikasiSuratCodeRoute
+  InventarisIndexRoute: typeof InventarisIndexRoute
+  ApiPublicInventoryPhotoIdRoute: typeof ApiPublicInventoryPhotoIdRoute
   ApiPublicLecturerPhotoIdRoute: typeof ApiPublicLecturerPhotoIdRoute
   ApiPublicMediaSplatRoute: typeof ApiPublicMediaSplatRoute
   ApiPublicTendikPhotoIdRoute: typeof ApiPublicTendikPhotoIdRoute
@@ -417,6 +470,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DosenSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/inventaris/': {
+      id: '/inventaris/'
+      path: '/inventaris'
+      fullPath: '/inventaris/'
+      preLoaderRoute: typeof InventarisIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/inventaris/$token': {
+      id: '/inventaris/$token'
+      path: '/inventaris/$token'
+      fullPath: '/inventaris/$token'
+      preLoaderRoute: typeof InventarisTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/laman/$slug': {
       id: '/laman/$slug'
       path: '/laman/$slug'
@@ -445,6 +512,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TendikSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/verifikasi-bimbingan/$code': {
+      id: '/verifikasi-bimbingan/$code'
+      path: '/verifikasi-bimbingan/$code'
+      fullPath: '/verifikasi-bimbingan/$code'
+      preLoaderRoute: typeof VerifikasiBimbinganCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/verifikasi-surat/$code': {
       id: '/verifikasi-surat/$code'
       path: '/verifikasi-surat/$code'
@@ -465,6 +539,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/laman/tulis'
       preLoaderRoute: typeof AuthenticatedDashboardLamanTulisRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/inventory-photo/$id': {
+      id: '/api/public/inventory-photo/$id'
+      path: '/api/public/inventory-photo/$id'
+      fullPath: '/api/public/inventory-photo/$id'
+      preLoaderRoute: typeof ApiPublicInventoryPhotoIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/lecturer-photo/$id': {
       id: '/api/public/lecturer-photo/$id'
@@ -519,11 +600,15 @@ const rootRouteChildren: RootRouteChildren = {
   AgendaSlugRoute: AgendaSlugRoute,
   BeritaSlugRoute: BeritaSlugRoute,
   DosenSlugRoute: DosenSlugRoute,
+  InventarisTokenRoute: InventarisTokenRoute,
   LamanSlugRoute: LamanSlugRoute,
   LayananSlugRoute: LayananSlugRoute,
   MediaSplatRoute: MediaSplatRoute,
   TendikSlugRoute: TendikSlugRoute,
+  VerifikasiBimbinganCodeRoute: VerifikasiBimbinganCodeRoute,
   VerifikasiSuratCodeRoute: VerifikasiSuratCodeRoute,
+  InventarisIndexRoute: InventarisIndexRoute,
+  ApiPublicInventoryPhotoIdRoute: ApiPublicInventoryPhotoIdRoute,
   ApiPublicLecturerPhotoIdRoute: ApiPublicLecturerPhotoIdRoute,
   ApiPublicMediaSplatRoute: ApiPublicMediaSplatRoute,
   ApiPublicTendikPhotoIdRoute: ApiPublicTendikPhotoIdRoute,
