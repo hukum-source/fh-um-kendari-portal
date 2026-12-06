@@ -4,7 +4,7 @@ import { Search, UsersRound } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublicLecturers } from "@/lib/lecturer-public.functions";
-import { sortLecturersAlphabetically } from "@/lib/lecturer";
+import { sortLecturersDirectory } from "@/lib/lecturer";
 import { PersonProfileCard } from "@/components/person-profile-card";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { PublicPageShell } from "@/components/public-page-shell";
@@ -50,7 +50,7 @@ function LecturerDirectoryPage() {
     ),
   );
   const query = search.trim().toLowerCase();
-  const filtered = sortLecturersAlphabetically(
+  const filtered = sortLecturersDirectory(
     lecturers.filter((item) => {
       const matchesQuery =
         !query ||

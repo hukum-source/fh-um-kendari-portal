@@ -155,6 +155,19 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
                 lecturer_slug: null,
                 sort_order: 0,
               },
+              {
+                id: "slide-2",
+                section: "hero",
+                title: "Seminar Nasional Hukum",
+                subtitle: "Agenda",
+                body: "Kegiatan akademik tingkat nasional.",
+                value: null,
+                media_url: "https://example.com/hero-2.jpg",
+                link_url: "/agenda/seminar",
+                link_label: "Selengkapnya",
+                lecturer_slug: null,
+                sort_order: 1,
+              },
             ],
             statistics: [
               {
@@ -292,6 +305,13 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
     expect(container.querySelector(".hero-image")?.getAttribute("src")).toBe(
       "https://example.com/hero.jpg",
     );
+    const heroSlides = hero.querySelectorAll(".hero-slide");
+    expect(heroSlides.length).toBe(2);
+    expect(heroSlides[0]?.getAttribute("data-hero-slide")).toBe("active");
+    expect(heroSlides[1]?.getAttribute("data-hero-slide")).toBe("inactive");
+    fireEvent.click(within(hero).getByRole("button", { name: "Slide berikutnya" }));
+    expect(heroSlides[0]?.getAttribute("data-hero-slide")).toBe("inactive");
+    expect(heroSlides[1]?.getAttribute("data-hero-slide")).toBe("active");
 
     const servicesSection = container.querySelector("#layanan");
     const servicesGrid = servicesSection?.querySelector(

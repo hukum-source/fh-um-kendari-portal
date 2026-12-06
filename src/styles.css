@@ -313,8 +313,15 @@
   animation-play-state: paused;
 }
 
+.hero-slide {
+  transition:
+    opacity 950ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1200ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
 .hero-image {
-  animation: hero-image-enter 700ms ease both;
+  animation: hero-image-enter 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes partner-scroll {
@@ -344,13 +351,13 @@
 }
 
 .portal-reveal {
-  animation: portal-enter 420ms ease both;
+  animation: portal-enter 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes portal-enter {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -386,7 +393,8 @@
   .portal-card,
   .portal-card > img,
   .service-card,
-  .news-list-card {
+  .news-list-card,
+  .hero-slide {
     transition: none;
   }
   .partner-track-animated,

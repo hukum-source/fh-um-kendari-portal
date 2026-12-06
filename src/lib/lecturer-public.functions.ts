@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createPublicPortalClient } from "./portal-data.server";
-import { sortLecturersAlphabetically } from "./lecturer";
+import { sortLecturersDirectory } from "./lecturer";
 import { publicLecturerPhoto } from "./lecturer-photo-path";
 
 const slugSchema = z
@@ -35,7 +35,7 @@ export const listPublicLecturers = createServerFn({ method: "GET" }).handler(asy
       .limit(500),
     publicPrograms(client),
   ]);
-  const lecturers = sortLecturersAlphabetically(
+  const lecturers = sortLecturersDirectory(
     (profilesResult.data ?? []).map((profile) => ({
       ...profile,
       photo_url: publicLecturerPhoto(profile),

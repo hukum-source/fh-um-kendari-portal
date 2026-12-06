@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   canSetReviewStatus,
   entryDetails,
+  hasDoctorTitle,
   isLecturerCategory,
   lecturerAlphabeticalKey,
   lecturerCategories,
   sortLecturersAlphabetically,
+  sortLecturersDirectory,
 } from "@/lib/lecturer";
 
 describe("direktori akademik dosen", () => {
@@ -63,6 +65,33 @@ describe("direktori akademik dosen", () => {
       "Dr. Budi Santoso, S.H., M.H.",
       "Prof. Dr. Citra Dewi, S.H., M.H.",
       "Drajat Wijaya, S.H.",
+      "zulkifli, S.H., M.H.",
+    ]);
+  });
+
+  it("mengurutkan direktori dosen berdasarkan gelar Dr. terlebih dahulu lalu sesuai abjad", () => {
+    expect(hasDoctorTitle("Dr. Budi Santoso, S.H., M.H.")).toBe(true);
+    expect(hasDoctorTitle("Prof. Dr. Citra Dewi, S.H., M.H.")).toBe(true);
+    expect(hasDoctorTitle("Drs. Eko Prasetyo, M.H.")).toBe(false);
+    expect(hasDoctorTitle("Drajat Wijaya, S.H.")).toBe(false);
+
+    const sorted = sortLecturersDirectory([
+      { full_name: "zulkifli, S.H., M.H." },
+      { full_name: "Prof. Dr. Citra Dewi, S.H., M.H." },
+      { full_name: "Drajat Wijaya, S.H." },
+      { full_name: "Drs. Eko Prasetyo, M.H." },
+      { full_name: "Dr. Budi Santoso, S.H., M.H." },
+      { full_name: "H. Ahmad Fauzi, S.H., M.H." },
+      { full_name: "andi pratama, S.H." },
+    ]);
+
+    expect(sorted.map((item) => item.full_name)).toEqual([
+      "Dr. Budi Santoso, S.H., M.H.",
+      "Prof. Dr. Citra Dewi, S.H., M.H.",
+      "H. Ahmad Fauzi, S.H., M.H.",
+      "andi pratama, S.H.",
+      "Drajat Wijaya, S.H.",
+      "Drs. Eko Prasetyo, M.H.",
       "zulkifli, S.H., M.H.",
     ]);
   });

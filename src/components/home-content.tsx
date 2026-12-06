@@ -181,12 +181,14 @@ function ContentLink({
 
 function HeroSlider({ items }: { items: HomeItem[] }) {
   const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
   const current = items[active] ?? items[0];
   useEffect(() => {
-    if (items.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => setActive((index) => (index + 1) % items.length), 7000);
-    return () => window.clearInterval(timer);
-  }, [items.length]);
+    if (items.length < 2 || paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    const timer = window.setTimeout(() => setActive((index) => (index + 1) % items.length), 7000);
+    return () => window.clearTimeout(timer);
+  }, [items.length, active, paused]);
 
   if (!current) {
     return (
@@ -210,6 +212,10 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
     <section
       aria-roledescription="carousel"
       aria-label="Sorotan fakultas"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
       className="relative overflow-hidden bg-campus-dark text-campus-dark-foreground"
     >
       {current.media_url && (
@@ -217,17 +223,33 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
           data-hero-media="true"
           className="relative h-[32svh] min-h-[12rem] max-h-[17rem] w-full overflow-hidden bg-campus-dark sm:h-[52svh] sm:min-h-[20rem] sm:max-h-[30rem] lg:h-[86svh] lg:min-h-[38rem] lg:max-h-[58rem]"
         >
-          <img
-            key={current.id}
-            src={current.media_url}
-            alt=""
-            className="hero-image size-full object-cover object-center"
-          />
+          {items.map((item, index) =>
+            item.media_url ? (
+              <div
+                key={item.id}
+                data-hero-slide={index === active ? "active" : "inactive"}
+                aria-hidden={index !== active}
+                className={`hero-slide absolute inset-0 ${
+                  index === active
+                    ? "z-10 scale-100 opacity-100"
+                    : "pointer-events-none z-0 scale-[1.03] opacity-0"
+                }`}
+              >
+                <img
+                  src={item.media_url}
+                  alt=""
+                  loading={index === 0 ? "eager" : "lazy"}
+                  decoding="async"
+                  className="hero-image size-full object-cover object-center"
+                />
+              </div>
+            ) : null,
+          )}
         </div>
       )}
       <div
         data-hero-caption="true"
-        className={`relative z-10 ${
+        className={`relative z-20 ${
           current.media_url
             ? "-mt-16 bg-gradient-to-t from-campus-dark from-50% via-campus-dark/80 via-80% to-transparent pt-10 sm:-mt-28 sm:pt-16 lg:-mt-48 lg:pt-24"
             : "border-t border-campus-dark-foreground/15 bg-campus-dark"

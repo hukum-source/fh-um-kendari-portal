@@ -152,10 +152,23 @@ export function compareLecturerNames(a: string, b: string): number {
   return a.trim().localeCompare(b.trim(), "id-ID", { sensitivity: "base" });
 }
 
+export function hasDoctorTitle(fullName: string): boolean {
+  return /\bdr\./i.test(fullName);
+}
+
 export function sortLecturersAlphabetically<T extends { full_name: string }>(
   items: readonly T[],
 ): T[] {
   return [...items].sort((first, second) =>
     compareLecturerNames(first.full_name, second.full_name),
   );
+}
+
+export function sortLecturersDirectory<T extends { full_name: string }>(items: readonly T[]): T[] {
+  return [...items].sort((first, second) => {
+    const firstDoctor = hasDoctorTitle(first.full_name);
+    const secondDoctor = hasDoctorTitle(second.full_name);
+    if (firstDoctor !== secondDoctor) return firstDoctor ? -1 : 1;
+    return compareLecturerNames(first.full_name, second.full_name);
+  });
 }
