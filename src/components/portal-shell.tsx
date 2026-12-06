@@ -321,7 +321,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
       <footer className="portal-footer campus-dark-section border-t-2 border-campus-gold text-campus-dark-foreground">
         <div className="mx-auto grid max-w-portal gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 sm:py-16 lg:px-8">
           <div>
-            <Link to="/" aria-label={`${institutionName}, beranda`} className="block w-full max-w-sm bg-background p-3">
+            <Link to="/" aria-label={`${institutionName}, beranda`} className="block w-full max-w-sm">
               <PortalLogo />
             </Link>
             {socialLinks.length > 0 && <div className="mt-6 flex flex-wrap items-center gap-2">{socialLinks.map((social, socialIndex) => <a key={`${social.provider}-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-10 items-center justify-center rounded-full bg-campus-dark-foreground/5 text-campus-dark-foreground/70 transition-colors hover:bg-campus-red hover:text-campus-dark-foreground"><SocialMark provider={social.provider} /></a>)}</div>}

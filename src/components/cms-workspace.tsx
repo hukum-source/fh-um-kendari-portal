@@ -523,8 +523,8 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
         <div className="mt-6 grid max-w-3xl gap-5">
           <fieldset className="grid gap-3 border-b pb-5">
             <legend className="mb-3 font-semibold">Logo portal</legend>
-            <ImageUploadField id="identity-logo" label="Gambar logo" folder="home" value={identityDraft.logo_url} onChange={(url) => setIdentityDraft((current) => ({ ...current, logo_url: url ? new URL(url, window.location.origin).pathname : "" }))} />
-            {!identityDraft.logo_url && <div className="w-full max-w-80 rounded-md border bg-background p-3"><PortalLogo src={null} /></div>}
+            <ImageUploadField id="identity-logo" label="Gambar logo" folder="home" originalPreview value={identityDraft.logo_url} onChange={(url) => setIdentityDraft((current) => ({ ...current, logo_url: url ? new URL(url, window.location.origin).pathname : "" }))} />
+            {!identityDraft.logo_url && <div className="w-full max-w-80"><PortalLogo src={null} /></div>}
           </fieldset>
           <div className="grid gap-2">
             <Label htmlFor="identity-name">Nama fakultas</Label>

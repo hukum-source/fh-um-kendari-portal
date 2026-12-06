@@ -5,8 +5,8 @@ import { Label } from "@/components/ui/label";
 import { uploadContentImage } from "@/lib/content-media";
 
 /** Image picker that uploads to content-media and reports the served URL. Replaces raw image-URL inputs. */
-export function ImageUploadField({ id, label, value, folder, onChange, required = false }: {
-  id: string; label: string; value: string; folder: "banners" | "home" | "news" | "pages"; onChange: (url: string) => void; required?: boolean;
+export function ImageUploadField({ id, label, value, folder, onChange, required = false, originalPreview = false }: {
+  id: string; label: string; value: string; folder: "banners" | "home" | "news" | "pages"; onChange: (url: string) => void; required?: boolean; originalPreview?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -26,7 +26,7 @@ export function ImageUploadField({ id, label, value, folder, onChange, required 
       <input ref={input} id={id} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} />
       {value ? (
         <div className="space-y-2">
-          <img src={value} alt="" className="aspect-video w-full max-w-md rounded-xl border bg-muted/40 object-contain" />
+          <img src={value} alt="" className={originalPreview ? "h-auto max-h-32 w-full max-w-md object-contain object-left" : "aspect-video w-full max-w-md rounded-xl border bg-muted/40 object-contain"} />
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline" className="rounded-full" disabled={busy} onClick={() => input.current?.click()}>
               {busy ? <LoaderCircle className="animate-spin" /> : <RefreshCw className="text-campus-gold" />} Ganti gambar
