@@ -19,6 +19,7 @@ import { PartnersManager } from "@/components/partners-manager";
 import { LetterheadManager } from "@/components/letterhead-manager";
 import { StudentLetters } from "@/components/student-letters";
 import { getStudentLetterWorkspace } from "@/lib/student-letters.functions";
+import { listPublishedCustomServices } from "@/lib/service-catalog.functions";
 import {
   Search,
   ArrowUpRight,
@@ -93,6 +94,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       studentLetters,
       activeBroadcastResult,
       studentProfilesResult,
+      publishedCustomServicesResult,
     ] = await Promise.all([
       isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
       roleCanManageAccounts(state.role)
@@ -116,6 +118,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
         : Promise.resolve(null),
       listMyActiveBroadcasts().catch(() => ({ broadcasts: [] })),
       isContentAdmin ? listStudentProfiles().catch(() => null) : Promise.resolve(null),
+      state.role === "student"
+        ? listPublishedCustomServices().catch(() => ({ services: [] }))
+        : Promise.resolve({ services: [] }),
     ]);
     return {
       state,
@@ -131,6 +136,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       studentLetters,
       activeBroadcasts: activeBroadcastResult.broadcasts,
       studentProfiles: studentProfilesResult?.students ?? null,
+      publishedCustomServices: publishedCustomServicesResult.services,
     };
   },
   errorComponent: DashboardError,
@@ -176,6 +182,7 @@ function DashboardPage() {
     studentLetters,
     activeBroadcasts,
     studentProfiles,
+    publishedCustomServices,
   } = Route.useLoaderData();
   const dashboardRouter = useRouter();
   const queryClient = useQueryClient();
@@ -225,11 +232,13 @@ function DashboardPage() {
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
+  const canOpenEbimbingan =
+    state.canAccessEbimbingan || (state.role === "student" && state.ebimbinganEnabled !== false);
   type DashSection = DashboardSection;
   const menuGroups = dashboardMenu(state.role, {
     accounts: Boolean(accounts),
     lecturer: Boolean(lecturerWorkspace),
-    ebimbingan: state.canAccessEbimbingan,
+    ebimbingan: canOpenEbimbingan,
   });
   const items = menuGroups.flatMap((item) => item.sections);
   const { menu, projectId, stage } = Route.useSearch();
@@ -631,7 +640,10 @@ function DashboardPage() {
                 )
               ) : active === "student-letters" && (isContentAdmin || state.role === "student") ? (
                 studentLetters ? (
-                  <StudentLetters initialData={studentLetters} />
+                  <StudentLetters
+                    initialData={studentLetters}
+                    customServices={publishedCustomServices}
+                  />
                 ) : (
                   <section className="space-y-3">
                     <p role="alert">Layanan surat belum dapat dimuat.</p>
@@ -681,6 +693,7 @@ function DashboardPage() {
                     userId={state.userId}
                     initialRequests={services.requests}
                     profile={state.profile}
+                    initialCustomServices={publishedCustomServices}
                   />
                 )
               ) : active === "letterhead" && isContentAdmin ? (
@@ -732,7 +745,7 @@ function DashboardPage() {
                 )
               ) : active === "lecturers" && lecturerWorkspace ? (
                 <LecturerWorkspace initialData={lecturerWorkspace} />
-              ) : active === "ebimbingan" && state.canAccessEbimbingan ? (
+              ) : active === "ebimbingan" && canOpenEbimbingan ? (
                 <EbimbinganWorkspace
                   userId={state.userId}
                   initialProjectId={projectId}

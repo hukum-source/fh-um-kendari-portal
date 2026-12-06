@@ -9,6 +9,11 @@ import { ServiceResultUploadDialog, type ResultUploadTarget } from "./service-re
 import { canUploadServiceResult } from "@/lib/service-result-upload";
 import { serviceTableColumns, serviceTableValue } from "@/lib/service-table-columns";
 import { CustomSubmissionHistory } from "./custom-submission-history";
+import { CustomServiceForm } from "./custom-service-form";
+import {
+  listPublishedCustomServices,
+  type PublishedCustomService,
+} from "@/lib/service-catalog.functions";
 import { ServiceReportControls } from "@/components/service-report-controls";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -131,8 +136,14 @@ function Timeline({ row }: { row: ServiceRequestRow }) {
   );
 }
 
-function Details({ row }: { row: ServiceRequestRow }) {
-  const config = serviceConfig[row.service];
+function Details({
+  row,
+  configOverride,
+}: {
+  row: ServiceRequestRow;
+  configOverride?: (typeof serviceConfig)[ServiceKey];
+}) {
+  const config = configOverride ?? serviceConfig[row.service];
   return (
     <dl className="grid gap-2 text-sm">
       {config.fields.map((f) =>
@@ -193,8 +204,12 @@ function useKop() {
   return kop;
 }
 
-function printRequest(row: ServiceRequestRow, kop: string): boolean {
-  const config = serviceConfig[row.service];
+function printRequest(
+  row: ServiceRequestRow,
+  kop: string,
+  configOverride?: (typeof serviceConfig)[ServiceKey],
+): boolean {
+  const config = configOverride ?? serviceConfig[row.service];
   const w = window.open("", "_blank", "noopener=no");
   if (!w) return false;
   const esc = (s: string) =>
@@ -225,11 +240,13 @@ export function StudentServices({
   initialRequests,
   publicService,
   profile,
+  initialCustomServices,
 }: {
   userId: string;
   initialRequests: ServiceRequestRow[];
   publicService?: ServiceKey;
   profile?: { display_name: string | null; nim: string | null } | null;
+  initialCustomServices?: PublishedCustomService[];
 }) {
   const {
     config: serviceConfig,
@@ -237,6 +254,29 @@ export function StudentServices({
     ready: servicesReady,
     error: servicesError,
   } = useBuiltinServices();
+  const readCustomServices = useServerFn(listPublishedCustomServices);
+  const [customServices, setCustomServices] = useState<PublishedCustomService[]>(
+    initialCustomServices ?? [],
+  );
+  const [activeCustomForm, setActiveCustomForm] = useState<PublishedCustomService | null>(null);
+  const [customHistoryVersion, setCustomHistoryVersion] = useState(0);
+  useEffect(() => {
+    if (initialCustomServices) setCustomServices(initialCustomServices);
+  }, [initialCustomServices]);
+  useEffect(() => {
+    if (publicService) return;
+    let active = true;
+    void readCustomServices?.()
+      .then((res) => {
+        if (active && res?.services) setCustomServices(res.services);
+      })
+      .catch(() => {
+        /* Custom services may be unavailable in partial setups. */
+      });
+    return () => {
+      active = false;
+    };
+  }, [publicService, readCustomServices]);
   const kop = useKop();
   const identity = (service: ServiceKey, details: Record<string, string> = {}) =>
     ["cek_plagiasi", "judul_skripsi"].includes(service)
@@ -496,6 +536,25 @@ export function StudentServices({
                 </button>
               );
             })}
+          {!publicService &&
+            customServices.map((service) => (
+              <button
+                key={service.id}
+                type="button"
+                onClick={() => setActiveCustomForm(service)}
+                className="group flex items-start gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md"
+              >
+                <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl">
+                  <FileText className="size-5 text-campus-gold" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-semibold text-foreground">{service.title}</span>
+                  <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary">
+                    <Plus className="size-3" /> Ajukan
+                  </span>
+                </span>
+              </button>
+            ))}
         </div>
       </div>
       {message && (
@@ -600,7 +659,7 @@ export function StudentServices({
                           label: "Cetak bukti (PDF)",
                           icon: Download,
                           onSelect: () => {
-                            if (!printRequest(r, kop))
+                            if (!printRequest(r, kop, serviceConfig[r.service]))
                               setMessage(
                                 "Jendela cetak diblokir peramban. Izinkan pop-up lalu coba lagi.",
                               );
@@ -616,7 +675,7 @@ export function StudentServices({
         </Table>
       </div>
       <PaginationBar {...pager} onPage={pager.setPage} label="pengajuan" />
-      {!publicService && <CustomSubmissionHistory />}
+      {!publicService && <CustomSubmissionHistory refreshToken={customHistoryVersion} />}
 
       {(() => {
         const fields = form && config && (
@@ -779,12 +838,46 @@ export function StudentServices({
           </Dialog>
         );
       })()}
-      <DetailDialog row={detail} onClose={() => setDetail(null)} />
+      <DetailDialog row={detail} configMap={serviceConfig} onClose={() => setDetail(null)} />
+      <Dialog
+        open={activeCustomForm !== null}
+        onOpenChange={(open) => {
+          if (!open) setActiveCustomForm(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          {activeCustomForm && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{activeCustomForm.title}</DialogTitle>
+                <DialogDescription>
+                  {activeCustomForm.description ||
+                    "Isi formulir pengajuan layanan sesuai data yang diminta."}
+                </DialogDescription>
+              </DialogHeader>
+              <CustomServiceForm
+                key={activeCustomForm.id}
+                service={activeCustomForm}
+                embedded
+                onSubmitted={() => setCustomHistoryVersion((v) => v + 1)}
+              />
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
 
-function DetailDialog({ row, onClose }: { row: ServiceRequestRow | null; onClose: () => void }) {
+function DetailDialog({
+  row,
+  configMap,
+  onClose,
+}: {
+  row: ServiceRequestRow | null;
+  configMap: Record<ServiceKey, (typeof serviceConfig)[ServiceKey]>;
+  onClose: () => void;
+}) {
   return (
     <Dialog
       open={row !== null}
@@ -798,11 +891,11 @@ function DetailDialog({ row, onClose }: { row: ServiceRequestRow | null; onClose
             <DialogHeader>
               <DialogTitle>{row.title}</DialogTitle>
               <DialogDescription>
-                {serviceConfig[row.service].label} · {row.code}
+                {configMap[row.service].label} · {row.code}
               </DialogDescription>
             </DialogHeader>
             <StatusBadge status={row.status} />
-            <Details row={row} />
+            <Details row={row} configOverride={configMap[row.service]} />
             <div>
               <h3 className="mb-2 text-sm font-semibold">Riwayat</h3>
               <Timeline row={row} />
@@ -1147,7 +1240,7 @@ export function AdminServices({
                                 label: "Cetak bukti (PDF)",
                                 icon: Download,
                                 onSelect: () => {
-                                  if (!printRequest(r, kop))
+                                  if (!printRequest(r, kop, serviceConfig[r.service]))
                                     setMessage(
                                       "Jendela cetak diblokir peramban. Izinkan pop-up lalu coba lagi.",
                                     );
@@ -1279,7 +1372,7 @@ export function AdminServices({
               <div className="grid gap-5 md:grid-cols-2">
                 <div className="space-y-4">
                   <StatusBadge status={review.row.status} />
-                  <Details row={review.row} />
+                  <Details row={review.row} configOverride={serviceConfig[review.row.service]} />
                 </div>
                 <div>
                   <h3 className="mb-2 text-sm font-semibold">Riwayat</h3>

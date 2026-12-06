@@ -503,6 +503,17 @@ export function ServiceCatalogManager({
                             },
                           },
                           {
+                            label: "Buka formulir",
+                            icon: ExternalLink,
+                            hidden: !s.is_published,
+                            onSelect: () => {
+                              void navigate({
+                                to: "/layanan/$slug",
+                                params: { slug: s.slug },
+                              });
+                            },
+                          },
+                          {
                             label: "Hapus",
                             icon: Trash2,
                             destructive: true,
@@ -644,6 +655,12 @@ export function ServiceCatalogManager({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
+                  {!["cek_plagiasi", "judul_skripsi"].includes(builtIn) && (
+                    <TableRow>
+                      <TableCell>{serviceConfig[builtIn].titleLabel}</TableCell>
+                      <TableCell>Wajib</TableCell>
+                    </TableRow>
+                  )}
                   {serviceConfig[builtIn].fields.map((field) => (
                     <TableRow key={field.key}>
                       <TableCell>{field.label}</TableCell>

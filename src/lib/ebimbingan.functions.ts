@@ -71,9 +71,8 @@ async function readUserContext(db: SupabaseClient<Database>, userId: string) {
 
   const roles = (rolesRes.data ?? []).map((r) => r.role) as PortalRole[];
   const isSuperAdmin = roles.includes("super_admin");
-  const moduleEnabled = Boolean(
-    (actRes.data?.value as { enabled?: boolean } | null | undefined)?.enabled,
-  );
+  const rawActivation = (actRes.data?.value as { enabled?: boolean } | null | undefined)?.enabled;
+  const moduleEnabled = rawActivation !== false;
 
   if (permRes.error && isSchemaMissingError(permRes.error)) {
     return { schemaReady: false as const, isSuperAdmin, moduleEnabled };

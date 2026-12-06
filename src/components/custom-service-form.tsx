@@ -33,7 +33,17 @@ type Field = {
 };
 type Service = { slug: string; title: string; description: string; fields: Field[] };
 
-export function CustomServiceForm({ service }: { service: Service }) {
+export function CustomServiceForm({
+  service,
+  onSubmitted,
+  showDescription = false,
+  embedded = false,
+}: {
+  service: Service;
+  onSubmitted?: () => void;
+  showDescription?: boolean;
+  embedded?: boolean;
+}) {
   const { session, ready } = useAuthSession();
   const submit = useSavingServerFn(submitCustomServiceRequest);
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
@@ -80,6 +90,7 @@ export function CustomServiceForm({ service }: { service: Service }) {
       setCode(result.code);
       setResultId(result.automatic ? result.id : null);
       setFiles({});
+      onSubmitted?.();
     } catch (err) {
       if (uploaded.length) await supabase.storage.from(documentBucket).remove(uploaded);
       setError(err instanceof Error ? err.message : "Pengajuan gagal dikirim.");
@@ -99,7 +110,7 @@ export function CustomServiceForm({ service }: { service: Service }) {
     );
   if (code)
     return (
-      <div className="mt-8 space-y-3 rounded-lg border bg-muted/30 p-5">
+      <div className={`${embedded ? "" : "mt-8 "}space-y-3 rounded-lg border bg-muted/30 p-5`}>
         <h2 className="font-semibold">
           {resultId ? "Hasil layanan tersedia" : "Pengajuan berhasil dikirim ke Admin"}
         </h2>
@@ -122,10 +133,18 @@ export function CustomServiceForm({ service }: { service: Service }) {
       </div>
     );
   return (
-    <form onSubmit={send} className="mt-8 space-y-5 rounded-xl border bg-background p-4 sm:p-6">
+    <form
+      onSubmit={send}
+      className={`${embedded ? "" : "mt-8 "}space-y-5 rounded-xl border bg-background p-4 sm:p-6`}
+    >
       <div>
-        <h2 className="text-lg font-bold">Formulir Pengajuan</h2>
-        <p className="text-sm text-muted-foreground">Isi semua pertanyaan yang bertanda wajib.</p>
+        <h2 className="text-lg font-bold">{embedded ? service.title : "Formulir Pengajuan"}</h2>
+        {showDescription && service.description && (
+          <p className="mt-1 text-sm text-muted-foreground">{service.description}</p>
+        )}
+        <p className="mt-1 text-sm text-muted-foreground">
+          Isi semua pertanyaan yang bertanda wajib.
+        </p>
       </div>
       {service.fields.map((f, i) => (
         <div key={f.id} className="grid gap-2">

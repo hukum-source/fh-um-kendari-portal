@@ -4,7 +4,17 @@ import { listMyCustomSubmissions } from "@/lib/service-results.functions";
 import { formatWitaDateTime } from "@/lib/portal-dates";
 import { statusLabels, type ServiceStatus } from "@/lib/service-config";
 import { ServiceResultDownload } from "./service-result-download";
-export function CustomSubmissionHistory() {
+export function CustomSubmissionHistory({
+  refreshToken = 0,
+  filterSlugs,
+  title = "Pengajuan layanan tambahan",
+  emptyText = "Belum ada pengajuan layanan tambahan.",
+}: {
+  refreshToken?: number;
+  filterSlugs?: string[];
+  title?: string;
+  emptyText?: string;
+} = {}) {
   const load = useServerFn(listMyCustomSubmissions);
   const [items, setItems] = useState<
       Awaited<ReturnType<typeof listMyCustomSubmissions>>["submissions"]
@@ -14,16 +24,19 @@ export function CustomSubmissionHistory() {
     void load()
       .then((r) => setItems(r.submissions))
       .catch(() => setError("Pengajuan layanan tambahan belum dapat dimuat."));
-  }, [load]);
+  }, [load, refreshToken]);
+  const visibleItems = filterSlugs
+    ? items.filter((item) => item.service_slug && filterSlugs.includes(item.service_slug))
+    : items;
   return (
     <section className="space-y-3 border-t pt-5">
-      <h3 className="font-semibold">Pengajuan layanan tambahan</h3>
+      <h3 className="font-semibold">{title}</h3>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-      {items.length ? (
+      {visibleItems.length ? (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">
             <thead className="bg-muted">
@@ -36,7 +49,7 @@ export function CustomSubmissionHistory() {
               </tr>
             </thead>
             <tbody>
-              {items.map((r) => (
+              {visibleItems.map((r) => (
                 <tr key={r.id} className="border-t">
                   <td className="p-3 font-mono text-xs">{r.code}</td>
                   <td className="p-3">{r.service_title}</td>
@@ -62,7 +75,7 @@ export function CustomSubmissionHistory() {
           </table>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">Belum ada pengajuan layanan tambahan.</p>
+        <p className="text-sm text-muted-foreground">{emptyText}</p>
       )}
     </section>
   );

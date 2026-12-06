@@ -101,5 +101,19 @@ describe("ProfileEditor untuk mahasiswa", () => {
     expect(
       screen.getByText(/Perubahan profil tersimpan langsung tanpa perlu peninjauan/i),
     ).toBeTruthy();
+
+    const programSelect = screen.getByLabelText("Program studi") as HTMLSelectElement;
+    const optionTexts = Array.from(programSelect.options).map((option) => option.text);
+    expect(optionTexts).toEqual(
+      expect.arrayContaining([
+        "Ilmu Hukum (S1)",
+        "Magister Hukum (S2)",
+        "Magister Kenotariatan (S2)",
+      ]),
+    );
+    fireEvent.change(programSelect, {
+      target: { value: "00000000-0000-4000-8000-000000000103" },
+    });
+    expect(programSelect.value).toBe("00000000-0000-4000-8000-000000000103");
   });
 });

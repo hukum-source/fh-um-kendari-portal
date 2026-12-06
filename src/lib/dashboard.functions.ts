@@ -17,6 +17,7 @@ import {
   studentIdentitySchema,
   updateMyProfileSchema,
 } from "./student-profile-rules";
+import { ensureStudyProgramsList, resolveStudyProgramIdForSave } from "./study-programs.server";
 import { getSupabaseAdmin } from "./supabase-admin.server";
 
 export type { PortalRole } from "./access-rules";
@@ -72,9 +73,9 @@ export const getDashboardState = createServerFn({ method: "GET" })
       ? false
       : (deanPermResult.data ?? []).some((p) => isPermissionCurrentlyValid(p));
     const hasSupervisorAssignment = schemaMissing ? false : (supAssignResult.data ?? []).length > 0;
-    const moduleEnabled = Boolean(
-      (activationResult.data?.value as { enabled?: boolean } | null | undefined)?.enabled,
-    );
+    const rawActivation = (activationResult.data?.value as { enabled?: boolean } | null | undefined)
+      ?.enabled;
+    const moduleEnabled = rawActivation !== false;
     const canAccessEbimbingan = canAccessEbimbinganModule({
       roles,
       isDean,
@@ -88,8 +89,9 @@ export const getDashboardState = createServerFn({ method: "GET" })
       email: typeof email === "string" ? email : "",
       role,
       canAccessEbimbingan,
+      ebimbinganEnabled: moduleEnabled,
       profile: profileResult.data,
-      studyPrograms: studyPrograms ?? [],
+      studyPrograms: await ensureStudyProgramsList(studyPrograms ?? []),
     };
   });
 
@@ -109,8 +111,16 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     ]);
     if (rolesResult.error || currentProfile.error)
       throw new Error("Data profil belum dapat diverifikasi.");
+    const resolvedStudyProgramId = await resolveStudyProgramIdForSave(
+      context.supabase,
+      data.study_program_id,
+    );
     const roles = (rolesResult.data ?? []).map((row) => row.role) as PortalRole[];
-    const updatePayload = buildSelfProfileUpdate(roles, data, currentProfile.data.display_name);
+    const updatePayload = buildSelfProfileUpdate(
+      roles,
+      { ...data, study_program_id: resolvedStudyProgramId },
+      currentProfile.data.display_name,
+    );
     const { error } = await context.supabase
       .from("profiles")
       .update({

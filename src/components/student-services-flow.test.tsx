@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   uploadServiceResult: vi.fn(),
   listMyCustomSubmissions: vi.fn(),
   submitCustomServiceRequest: vi.fn(),
+  listPublishedCustomServices: vi.fn(),
   listServiceCatalog: vi.fn(),
   listCustomServiceSubmissions: vi.fn(),
   reviewCustomServiceSubmission: vi.fn(),
@@ -74,6 +75,7 @@ vi.mock("@/lib/service-results.functions", () => ({
 
 vi.mock("@/lib/service-catalog.functions", () => ({
   submitCustomServiceRequest: mocks.submitCustomServiceRequest,
+  listPublishedCustomServices: mocks.listPublishedCustomServices,
   listServiceCatalog: mocks.listServiceCatalog,
   listCustomServiceSubmissions: mocks.listCustomServiceSubmissions,
   reviewCustomServiceSubmission: mocks.reviewCustomServiceSubmission,
@@ -194,6 +196,7 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
       services: serviceKeys.map(defaultBuiltinSettings),
     });
     mocks.listMyCustomSubmissions.mockResolvedValue({ submissions: [] });
+    mocks.listPublishedCustomServices.mockResolvedValue({ services: [] });
     mocks.getPrintableLetterhead.mockResolvedValue({ letterhead: null });
     mocks.listLetterTemplates.mockResolvedValue({ templates: [] });
     mocks.storageUpload.mockResolvedValue({ error: null });
@@ -495,5 +498,68 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
         },
       }),
     );
+  });
+
+  it("layanan yang dibuat admin tampil identik di dashboard mahasiswa dan menu surat aktif kuliah", async () => {
+    const activeLetterCustom = {
+      id: "12121212-1212-4121-8121-121212121212",
+      slug: "pengajuan-aktif-kuliah",
+      title: "Pengajuan Aktif Kuliah",
+      description: "Formulir aktif kuliah versi Admin terbaru",
+      icon: "file-text" as const,
+      is_published: true,
+      fields: [
+        {
+          id: "keperluan_khusus",
+          label: "Keperluan Khusus",
+          type: "short_text" as const,
+          required: true,
+          options: [],
+          helpText: "Contoh: Beasiswa daerah",
+        },
+        {
+          id: "jenis_surat",
+          label: "Jenis Pengajuan",
+          type: "dropdown" as const,
+          required: true,
+          options: ["Aktif Kuliah Reguler", "Tunjangan Orang Tua"],
+          helpText: "",
+        },
+      ],
+    };
+    mocks.listPublishedCustomServices.mockResolvedValue({
+      services: [activeLetterCustom],
+    });
+
+    const { unmount } = render(
+      <StudentServices
+        userId={studentId}
+        initialRequests={[]}
+        profile={{ display_name: "Andi Pratama", nim: "22101001" }}
+      />,
+    );
+
+    const card = await screen.findByRole("button", { name: /Pengajuan Aktif Kuliah/i });
+    fireEvent.click(card);
+
+    expect(await screen.findByLabelText(/Keperluan Khusus/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Jenis Pengajuan/i)).toBeTruthy();
+    expect(screen.getByText("Tunjangan Orang Tua")).toBeTruthy();
+    unmount();
+
+    const workspace = {
+      staff: false,
+      settings: null,
+      available: false,
+      fields: [{ key: "semester", label: "Semester" }],
+      templateName: "",
+      letters: [],
+      identity: { name: "Andi Pratama", nim: "22101001", program: "Ilmu Hukum" },
+    };
+
+    render(<StudentLetters initialData={workspace} />);
+    expect(await screen.findByLabelText(/Keperluan Khusus/i)).toBeTruthy();
+    expect(screen.getByLabelText(/Jenis Pengajuan/i)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Semester$/i)).toBeNull();
   });
 });

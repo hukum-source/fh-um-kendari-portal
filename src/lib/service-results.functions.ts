@@ -237,7 +237,7 @@ export const listMyCustomSubmissions = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const rows = await catalogClient(context.supabase)
       .from("service_catalog_submissions")
-      .select("id,code,service_title,status,admin_note,result_file_path,created_at")
+      .select("id,code,service_slug,service_title,status,admin_note,result_file_path,created_at")
       .eq("student_id", context.userId)
       .order("created_at", { ascending: false })
       .limit(100);

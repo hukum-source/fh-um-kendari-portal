@@ -17,14 +17,23 @@ import {
 import { emptyActiveLetterSettings } from "@/lib/student-letter-schema";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { deliverFile } from "@/lib/file-download";
+import { CustomServiceForm } from "./custom-service-form";
+import { CustomSubmissionHistory } from "./custom-submission-history";
+import {
+  listPublishedCustomServices,
+  type PublishedCustomService,
+} from "@/lib/service-catalog.functions";
+import { groupCustomServiceTabs } from "@/lib/service-tab-groups";
 
 type Workspace = Awaited<ReturnType<typeof getStudentLetterWorkspace>>;
 export function StudentLetters({
   initialData,
   view = "all",
+  customServices: initialCustomServices,
 }: {
   initialData: Workspace;
   view?: "all" | "settings" | "submissions";
+  customServices?: PublishedCustomService[];
 }) {
   const [workspace, setWorkspace] = useState(initialData);
   const [settings, setSettings] = useState(initialData.settings ?? emptyActiveLetterSettings);
@@ -34,18 +43,45 @@ export function StudentLetters({
     [message, setMessage] = useState("");
   const [requestId, setRequestId] = useState<string | null>(null);
   const [ready, setReady] = useState<{ id: string; blob: Blob; filename: string } | null>(null);
+  const [customServices, setCustomServices] = useState<PublishedCustomService[]>(
+    initialCustomServices ?? [],
+  );
+  const [selectedCustomSlug, setSelectedCustomSlug] = useState("");
+  const [customHistoryVersion, setCustomHistoryVersion] = useState(0);
   const loadTemplates = useServerFn(listLetterTemplates);
+  const loadCustomServices = useServerFn(listPublishedCustomServices);
   const reload = useServerFn(getStudentLetterWorkspace);
   const issue = useSavingServerFn(issueStudentLetter);
   const saveSettings = useSavingServerFn(saveStudentLetterSettings);
   const getFile = useServerFn(getStudentLetterDownload);
   const review = useSavingServerFn(reviewStudentLetter);
   useEffect(() => {
-    if (workspace.staff)
+    if (initialCustomServices) setCustomServices(initialCustomServices);
+  }, [initialCustomServices]);
+  useEffect(() => {
+    if (workspace.staff) {
       void loadTemplates()
         .then((r) => setTemplates(r.templates))
         .catch(() => setMessage("Template belum dapat dimuat."));
-  }, [loadTemplates, workspace.staff]);
+    } else if (view === "all" && !initialCustomServices) {
+      void loadCustomServices?.()
+        .then((r) => {
+          if (r?.services) setCustomServices(r.services);
+        })
+        .catch(() => {
+          /* Fallback to native student letter form when catalog is unavailable. */
+        });
+    }
+  }, [initialCustomServices, loadCustomServices, loadTemplates, view, workspace.staff]);
+
+  const activeCustomLetters = !workspace.staff
+    ? groupCustomServiceTabs(customServices).activeLetters
+    : [];
+  const activeCustomLetter =
+    activeCustomLetters.find((item) => item.slug === selectedCustomSlug) ??
+    activeCustomLetters[0] ??
+    null;
+
   async function prepare(id: string) {
     const file = await getFile({ data: { id } });
     const binary = atob(file.base64);
@@ -149,6 +185,111 @@ export function StudentLetters({
   const hasIdentity = Boolean(
     workspace.identity.name && workspace.identity.nim && workspace.identity.program,
   );
+  if (view === "all" && activeCustomLetter) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <FileCheck2 />
+          </span>
+          <div>
+            <h2 className="text-xl font-bold">{activeCustomLetter.title}</h2>
+            {activeCustomLetter.description && (
+              <p className="text-sm text-muted-foreground">{activeCustomLetter.description}</p>
+            )}
+          </div>
+        </div>
+        {activeCustomLetters.length > 1 && (
+          <div className="flex flex-wrap gap-2">
+            {activeCustomLetters.map((item) => (
+              <Button
+                key={item.id}
+                type="button"
+                variant={item.slug === activeCustomLetter.slug ? "default" : "outline"}
+                size="sm"
+                onClick={() => setSelectedCustomSlug(item.slug)}
+              >
+                {item.title}
+              </Button>
+            ))}
+          </div>
+        )}
+        <CustomServiceForm
+          key={activeCustomLetter.id}
+          service={activeCustomLetter}
+          embedded
+          onSubmitted={() => setCustomHistoryVersion((v) => v + 1)}
+        />
+        <CustomSubmissionHistory
+          refreshToken={customHistoryVersion}
+          filterSlugs={activeCustomLetters.map((item) => item.slug)}
+          title="Riwayat pengajuan aktif kuliah"
+          emptyText="Belum ada pengajuan aktif kuliah."
+        />
+        {workspace.letters.length > 0 && (
+          <section className="space-y-3 border-t pt-5">
+            <h3 className="font-semibold">Riwayat surat sebelumnya</h3>
+            <div className="overflow-x-auto rounded-lg border">
+              <table className="w-full text-sm">
+                <thead className="bg-muted">
+                  <tr>
+                    <th className="p-3 text-left">Nomor surat / pengajuan</th>
+                    <th className="p-3 text-left">Tanggal</th>
+                    <th className="p-3 text-left">Status</th>
+                    <th className="p-3 text-right">Dokumen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {workspace.letters.map((letter) => (
+                    <tr key={letter.id} className="border-t">
+                      <td className="max-w-64 break-all p-3">{letter.letter_number}</td>
+                      <td className="whitespace-nowrap p-3">
+                        {new Intl.DateTimeFormat("id-ID", {
+                          dateStyle: "medium",
+                          timeZone: "Asia/Makassar",
+                        }).format(new Date(letter.created_at))}
+                      </td>
+                      <td className="p-3">
+                        {statusLabels[letter.status as ServiceStatus] ?? letter.status}
+                        {letter.admin_note && (
+                          <p className="text-xs text-muted-foreground">{letter.admin_note}</p>
+                        )}
+                      </td>
+                      <td className="p-3 text-right">
+                        {letter.status === "approved" && letter.file_path ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => void prepareHistory(letter.id)}
+                          >
+                            <Download />
+                            Siapkan unduhan
+                          </Button>
+                        ) : (
+                          "Belum tersedia"
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {ready && (
+              <div className="flex flex-wrap items-center gap-3 border-l-4 border-campus-gold bg-muted/40 p-4">
+                <FileCheck2 className="text-primary" />
+                <span className="font-medium">Surat siap diunduh</span>
+                <Button onClick={() => void deliverFile(ready.blob, ready.filename)}>
+                  <Download />
+                  Unduh surat Word
+                </Button>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">

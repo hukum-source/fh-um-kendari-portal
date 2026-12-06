@@ -10,6 +10,18 @@ describe("susunan dashboard sesuai peran", () => {
       "services",
       "student-letters",
     ]);
+
+    const menuWithEbimbingan = dashboardMenu("student", { ...available, ebimbingan: true });
+    expect(menuWithEbimbingan.map((item) => item.key)).toEqual([
+      "overview",
+      "services",
+      "files",
+      "ebimbingan",
+      "profile",
+    ]);
+    expect(menuWithEbimbingan.find((item) => item.key === "ebimbingan")?.label).toBe(
+      "Bimbingan Saya",
+    );
   });
   it("menempatkan profil akademik dosen sebelum berkas dan profil akun", () => {
     expect(dashboardMenu("lecturer", available).map((item) => item.key)).toEqual([

@@ -13,6 +13,7 @@ import { AccountSecurity } from "@/components/account-security";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { supabase } from "@/integrations/supabase/client";
 import type { getDashboardState } from "@/lib/dashboard.functions";
+import { mergeDefaultStudyPrograms } from "@/lib/study-programs";
 
 type DashboardState = Awaited<ReturnType<typeof getDashboardState>>;
 
@@ -28,6 +29,7 @@ export function ProfileEditor({
   studyPrograms: DashboardState["studyPrograms"];
 }) {
   const isStudent = role === "student";
+  const programOptions = mergeDefaultStudyPrograms(studyPrograms);
   const [displayName, setDisplayName] = useState(profile?.display_name ?? "");
   const [username, setUsername] = useState(profile?.username ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
@@ -235,7 +237,7 @@ export function ProfileEditor({
             className="h-10 rounded-md border border-input bg-background px-3 text-sm"
           >
             <option value="">Pilih program studi</option>
-            {studyPrograms.map((program) => (
+            {programOptions.map((program) => (
               <option key={program.id} value={program.id}>
                 {program.name} ({program.degree})
               </option>

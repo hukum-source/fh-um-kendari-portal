@@ -12,8 +12,9 @@ describe("Tab Surat Aktif Kuliah", () => {
     expect(
       groupCustomServiceTabs([
         { slug: "surat-mahasiswa", title: "  Surat Keterangan Aktif Kuliah  " },
+        { slug: "pengajuan-aktif-kuliah", title: "Pengajuan Aktif Kuliah" },
       ]).activeLetters,
-    ).toHaveLength(1);
+    ).toHaveLength(2);
   });
   it("tidak menggabungkan layanan lain atau surat tidak aktif", () => {
     const services = [

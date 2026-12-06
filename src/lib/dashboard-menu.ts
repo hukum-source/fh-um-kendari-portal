@@ -154,9 +154,15 @@ export function dashboardMenu(
     add("Akademik", "Berkas Saya", FileText, [["files", "Berkas Saya", FileText]]);
   }
   if (!roleCanManageContent(role) && available.ebimbingan) {
-    add("Akademik & E-Bimbingan", "E-Bimbingan Tugas Akhir", BookOpenCheck, [
-      ["ebimbingan", "E-Bimbingan Tugas Akhir", BookOpenCheck],
-    ]);
+    if (role === "student") {
+      add("Akademik", "Bimbingan Saya", BookOpenCheck, [
+        ["ebimbingan", "Bimbingan Saya", BookOpenCheck],
+      ]);
+    } else {
+      add("Akademik & E-Bimbingan", "E-Bimbingan Tugas Akhir", BookOpenCheck, [
+        ["ebimbingan", "E-Bimbingan Tugas Akhir", BookOpenCheck],
+      ]);
+    }
   }
   if (role) add("Akun Saya", "Profil Akun", UserRound, [["profile", "Profil Akun", UserRound]]);
   return groups;

@@ -158,6 +158,37 @@ export const deleteServiceCatalog = createServerFn({ method: "POST" })
   });
 
 const customField = fieldSchema;
+export type PublishedCustomService = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  icon: "file-text" | "book-open" | "clipboard-list";
+  fields: z.infer<typeof fieldSchema>[];
+  is_published: boolean;
+};
+
+export const listPublishedCustomServices = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ services: PublishedCustomService[] }> => {
+    const client = (await getSupabaseAdmin()) ?? createPublicPortalClient();
+    if (!client) return { services: [] };
+    const { data, error } = await catalogClient(client)
+      .from("service_catalog")
+      .select("id,slug,title,description,icon,fields,is_published")
+      .eq("is_published", true)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error("Daftar layanan belum dapat dimuat.");
+    return {
+      services: (data ?? []).map((row) => ({
+        ...row,
+        icon: row.icon === "book-open" || row.icon === "clipboard-list" ? row.icon : "file-text",
+        fields: z.array(customField).parse(row.fields),
+      })),
+    };
+  },
+);
+
 export const getPublishedServiceBySlug = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ slug: z.string().min(1).max(80) }).parse(input))
   .handler(async ({ data }) => {
