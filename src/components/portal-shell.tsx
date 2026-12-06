@@ -332,9 +332,7 @@ export function PortalShell({
   children: ReactNode;
   wideContainer?: boolean;
 }) {
-  const containerClass = wideContainer
-    ? "max-w-public-page px-3 sm:px-5 lg:px-5"
-    : "max-w-portal px-4 sm:px-6 lg:px-8";
+  const shellContainerClass = "max-w-public-page px-3 sm:px-5 lg:px-5";
   const [mobileOpen, setMobileOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
 
@@ -382,13 +380,17 @@ export function PortalShell({
   }
 
   return (
-    <div data-public-portal="" className="min-h-screen bg-background text-foreground">
+    <div
+      data-public-portal=""
+      data-wide-container={wideContainer ? "" : undefined}
+      className="min-h-screen bg-background text-foreground"
+    >
       <a href="#portal-content" className="portal-skip-link">
         Ke isi halaman
       </a>
       <div className="portal-gradient text-primary-foreground">
         <div
-          className={`mx-auto flex flex-col gap-1 py-1.5 text-[11px] md:flex-row md:items-center md:justify-between ${containerClass}`}
+          className={`mx-auto flex flex-col gap-1 py-1.5 text-[11px] md:flex-row md:items-center md:justify-between ${shellContainerClass}`}
         >
           <div className="hidden flex-wrap items-center gap-x-5 gap-y-1 sm:flex">
             <a
@@ -465,7 +467,7 @@ export function PortalShell({
         }}
       >
         <div
-          className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 py-3 sm:gap-3 lg:flex lg:items-center lg:justify-between lg:gap-4 ${containerClass}`}
+          className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 py-3 sm:gap-3 lg:flex lg:items-center lg:justify-between lg:gap-4 ${shellContainerClass}`}
         >
           <Link
             to="/"
@@ -663,7 +665,7 @@ export function PortalShell({
       </div>
 
       <footer className="portal-footer campus-dark-section border-t-2 border-campus-gold text-campus-dark-foreground">
-        <div className={`mx-auto grid gap-10 py-14 md:grid-cols-2 sm:py-16 ${containerClass}`}>
+        <div className={`mx-auto grid gap-10 py-14 md:grid-cols-2 sm:py-16 ${shellContainerClass}`}>
           <div>
             <Link
               to="/"
@@ -735,11 +737,13 @@ export function PortalShell({
             )}
           </div>
         </div>
-        <div className={`mx-auto pb-6 ${containerClass}`}>
+        <div className={`mx-auto pb-6 ${shellContainerClass}`}>
           <TrafficWidget />
         </div>
         <div className="border-t border-campus-dark-foreground/10">
-          <div className={`mx-auto py-5 text-xs text-campus-dark-foreground/45 ${containerClass}`}>
+          <div
+            className={`mx-auto py-5 text-xs text-campus-dark-foreground/45 ${shellContainerClass}`}
+          >
             © {new Date().getFullYear()} Fakultas Hukum UM Kendari. Hak cipta dilindungi.
           </div>
         </div>
