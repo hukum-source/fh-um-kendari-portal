@@ -40,6 +40,7 @@ export function TrafficWidget() {
   const fmt = (n: number | null | undefined) =>
     typeof n === "number" && Number.isFinite(n) ? n.toLocaleString("id-ID") : "0";
   const countries = Array.isArray(summary?.countries) ? summary.countries : [];
+  const visibleCountries = countries.slice(0, 6);
   const items: Array<[string, number | undefined]> = [
     ["Online", typeof summary?.online === "number" ? summary.online : undefined],
     ["Hari ini", typeof summary?.today === "number" ? summary.today : undefined],
@@ -76,14 +77,19 @@ export function TrafficWidget() {
       </dl>
       <div className="mt-4 border-t border-white/10 pt-3">
         <p className="text-[11px] opacity-75">
-          Semua negara pengunjung (30 hari terakhir
-          {countries.length ? ` · ${countries.length} negara` : ""})
+          Negara pengunjung teratas (30 hari terakhir
+          {countries.length > 6
+            ? ` · ${visibleCountries.length} dari ${countries.length} negara`
+            : countries.length
+              ? ` · ${countries.length} negara`
+              : ""}
+          )
         </p>
-        {summary && countries.length === 0 ? (
+        {summary && visibleCountries.length === 0 ? (
           <p className="mt-1 text-xs opacity-60">Belum ada data negara.</p>
         ) : (
-          <ul className="mt-2 flex max-h-56 flex-wrap gap-2 overflow-y-auto pr-1">
-            {countries.map((c) => {
+          <ul className="mt-2 flex flex-wrap gap-2 pr-1">
+            {visibleCountries.map((c) => {
               const code = typeof c?.code === "string" ? c.code : "";
               const fullName = getCountryFullName(code);
               const shortName = getCountryShortName(code);

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bell, CheckCheck, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Bell, CheckCheck, Trash2, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -7,6 +7,12 @@ import {
   getMyNotifications,
   markNotificationRead,
 } from "@/lib/announcements.functions";
+import {
+  isNotificationSoundEnabled,
+  playNotificationSound,
+  setNotificationSoundEnabled,
+  unlockNotificationAudio,
+} from "@/lib/notification-sound";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 
 type NotificationItem = {
@@ -24,33 +30,58 @@ export function NotificationBell({ userId }: { userId: string }) {
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
+  const [soundEnabled, setSoundEnabled] = useState(() => isNotificationSoundEnabled());
+  const knownIdsRef = useRef<Set<string> | null>(null);
 
-  const refresh = useCallback(async () => {
+  useEffect(() => {
+    knownIdsRef.current = null;
+  }, [userId]);
+
+  useEffect(() => {
+    const unlock = () => {
+      unlockNotificationAudio();
+    };
+    window.addEventListener("pointerdown", unlock, { passive: true, once: true });
+    window.addEventListener("keydown", unlock, { passive: true, once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  const refresh = useCallback(async (playChimeOnNew = false) => {
     try {
       const result = await getMyNotifications();
       const next = result.notifications as NotificationItem[];
+      const prevKnown = knownIdsRef.current;
+      const hasNewUnread =
+        prevKnown !== null && next.some((item) => !item.read_at && !prevKnown.has(item.id));
+      knownIdsRef.current = new Set(next.map((item) => item.id));
       setItems(next);
       setSelectedIds((prev) =>
         prev.filter((id) => next.some((item) => item.id === id && Boolean(item.read_at))),
       );
       setError("");
+      if (playChimeOnNew && hasNewUnread) {
+        void playNotificationSound();
+      }
     } catch {
       setError("Notifikasi belum dapat dimuat.");
     }
   }, []);
 
   useEffect(() => {
-    void refresh();
+    void refresh(false);
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === "visible") {
-        void refresh();
+        void refresh(true);
       }
     };
     window.addEventListener("focus", handleVisibilityOrFocus);
     document.addEventListener("visibilitychange", handleVisibilityOrFocus);
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        void refresh();
+        void refresh(true);
       }
     }, 30_000);
     const channel = supabase
@@ -63,8 +94,12 @@ export function NotificationBell({ userId }: { userId: string }) {
           table: "notifications",
           filter: `recipient_id=eq.${userId}`,
         },
-        () => {
-          void refresh();
+        (payload: { eventType?: string }) => {
+          const isInsert = payload?.eventType === "INSERT";
+          if (isInsert) {
+            void playNotificationSound();
+          }
+          void refresh(!isInsert);
         },
       )
       .subscribe();
@@ -75,6 +110,16 @@ export function NotificationBell({ userId }: { userId: string }) {
       void supabase.removeChannel(channel);
     };
   }, [refresh, userId]);
+
+  function toggleSound() {
+    unlockNotificationAudio();
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    setNotificationSoundEnabled(next);
+    if (next) {
+      void playNotificationSound({ force: true });
+    }
+  }
 
   const unread = items.filter((item) => !item.read_at).length;
   const readIds = useMemo(
@@ -152,9 +197,10 @@ export function NotificationBell({ userId }: { userId: string }) {
         aria-label={`Notifikasi, ${unread} belum dibaca`}
         aria-expanded={open}
         onClick={() => {
+          unlockNotificationAudio();
           const nextOpen = !open;
           setOpen(nextOpen);
-          if (nextOpen) void refresh();
+          if (nextOpen) void refresh(true);
         }}
       >
         <Bell aria-hidden="true" className="size-4" />
@@ -169,20 +215,43 @@ export function NotificationBell({ userId }: { userId: string }) {
           aria-label="Daftar notifikasi"
           className="absolute right-0 top-12 z-50 w-[min(25rem,calc(100vw-2rem))] overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xl"
         >
-          <div className="flex items-center justify-between border-b px-4 py-3">
+          <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
             <div>
               <h2 className="text-sm font-bold">Notifikasi</h2>
               <p className="text-xs text-muted-foreground">{unread} belum dibaca</p>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={unread === 0 || deleting}
-              onClick={() => void markAllRead()}
-            >
-              <CheckCheck className="mr-1 size-4" /> Baca semua
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-8"
+                aria-label={
+                  soundEnabled ? "Nonaktifkan suara notifikasi" : "Aktifkan suara notifikasi"
+                }
+                title={
+                  soundEnabled
+                    ? "Suara notifikasi aktif (klik untuk bisukan)"
+                    : "Suara notifikasi dibisukan (klik untuk aktifkan & tes bunyi)"
+                }
+                onClick={toggleSound}
+              >
+                {soundEnabled ? (
+                  <Volume2 aria-hidden="true" className="size-4 text-primary" />
+                ) : (
+                  <VolumeX aria-hidden="true" className="size-4 text-muted-foreground" />
+                )}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={unread === 0 || deleting}
+                onClick={() => void markAllRead()}
+              >
+                <CheckCheck className="mr-1 size-4" /> Baca semua
+              </Button>
+            </div>
           </div>
           {readIds.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2 text-xs">

@@ -140,7 +140,7 @@ describe("polling statistik pengunjung real time setiap 10 detik", () => {
     unmount();
   });
 
-  it("menampilkan seluruh negara pengunjung pada widget publik dan dashboard tanpa memotong daftar", async () => {
+  it("membatasi negara pengunjung publik maksimal 6 negara sedangkan dashboard admin menampilkan semua negara", async () => {
     const manyCountries = [
       "ID",
       "SE",
@@ -181,15 +181,17 @@ describe("polling statistik pengunjung real time setiap 10 detik", () => {
     const {
       container,
       getByText: getWidgetText,
+      queryByText: queryWidgetText,
       unmount: unmountWidget,
     } = render(<TrafficWidget />);
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(container.querySelectorAll("ul li")).toHaveLength(manyCountries.length);
+    expect(container.querySelectorAll("ul li")).toHaveLength(6);
     expect(getWidgetText("INDO").closest("li")?.getAttribute("title")).toBe("Indonesia");
     expect(getWidgetText("SWED").closest("li")?.getAttribute("title")).toBe("Swedia");
+    expect(queryWidgetText("AUST")).toBeNull();
     unmountWidget();
 
     const {

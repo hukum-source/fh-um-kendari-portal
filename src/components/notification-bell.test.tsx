@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getMock, readMock, deleteMock } = vi.hoisted(() => ({
+const { getMock, readMock, deleteMock, playSoundMock, realtimeState } = vi.hoisted(() => ({
   getMock: vi.fn(),
   readMock: vi.fn(),
   deleteMock: vi.fn(),
+  playSoundMock: vi.fn(),
+  realtimeState: { callback: null as null | ((payload: { eventType?: string }) => void) },
 }));
 
 vi.mock("@/lib/announcements.functions", () => ({
@@ -13,12 +15,25 @@ vi.mock("@/lib/announcements.functions", () => ({
   deleteReadNotifications: deleteMock,
 }));
 
+vi.mock("@/lib/notification-sound", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/notification-sound")>(
+    "@/lib/notification-sound",
+  );
+  return {
+    ...actual,
+    playNotificationSound: playSoundMock,
+  };
+});
+
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     channel: () => ({
-      on: () => ({
-        subscribe: () => ({}),
-      }),
+      on: (_type: unknown, _filter: unknown, cb: (payload: { eventType?: string }) => void) => {
+        realtimeState.callback = cb;
+        return {
+          subscribe: () => ({}),
+        };
+      },
     }),
     removeChannel: vi.fn(),
   },
@@ -62,6 +77,9 @@ describe("NotificationBell penghapusan notifikasi terbaca", () => {
     });
     readMock.mockReset().mockResolvedValue({ saved: true });
     deleteMock.mockReset().mockResolvedValue({ deletedIds: [idReadA, idReadB] });
+    playSoundMock.mockReset().mockResolvedValue(true);
+    realtimeState.callback = null;
+    localStorage.clear();
   });
 
   it("hanya mengizinkan hapus untuk notifikasi terbaca serta mendukung hapus massal", async () => {
@@ -85,5 +103,39 @@ describe("NotificationBell penghapusan notifikasi terbaca", () => {
     expect(screen.queryByText("Terbaca A")).toBeNull();
     expect(screen.queryByText("Terbaca B")).toBeNull();
     expect(screen.getByText("Belum Dibaca")).toBeTruthy();
+  });
+
+  it("membunyikan notifikasi saat ada notifikasi masuk baru dan mendukung tombol suara", async () => {
+    render(<NotificationBell userId="44444444-4444-4444-8444-444444444444" />);
+
+    const bell = await screen.findByRole("button", { name: /Notifikasi, 1 belum dibaca/i });
+    expect(playSoundMock).not.toHaveBeenCalled();
+
+    // Simulasikan notifikasi baru masuk via realtime
+    getMock.mockResolvedValueOnce({
+      notifications: [
+        {
+          id: "55555555-5555-4555-8555-555555555555",
+          title: "Pengajuan Baru",
+          body: "Ada pengajuan layanan baru.",
+          href: "/dashboard?menu=services",
+          read_at: null,
+          created_at: "2026-12-06T02:00:00.000Z",
+        },
+      ],
+    });
+    realtimeState.callback?.({ eventType: "INSERT" });
+    await waitFor(() => expect(playSoundMock).toHaveBeenCalledTimes(1));
+
+    // Uji tombol mute & unmute suara di panel notifikasi
+    fireEvent.click(bell);
+    const muteBtn = await screen.findByRole("button", { name: "Nonaktifkan suara notifikasi" });
+    fireEvent.click(muteBtn);
+    expect(localStorage.getItem("fh-notif-sound")).toBe("off");
+
+    const unmuteBtn = await screen.findByRole("button", { name: "Aktifkan suara notifikasi" });
+    fireEvent.click(unmuteBtn);
+    expect(localStorage.getItem("fh-notif-sound")).toBe("on");
+    expect(playSoundMock).toHaveBeenLastCalledWith({ force: true });
   });
 });
