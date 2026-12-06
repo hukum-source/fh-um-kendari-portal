@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/auth-mfa-middleware";
 import type { PortalRole } from "./access-rules";
 import {
   canAccessEbimbinganModule,
+  canArchiveGuidanceProject,
   canCancelDeanDecision,
   canFinalizeCompletionCertificate,
   canRequestCompletionCertificate,
@@ -21,6 +22,7 @@ import {
   resolveStageAccess,
   validateAnnotationMutation,
   validateCertificateChecklist,
+  validateCertificateTransition,
   validateDocumentStageOwnership,
   validateGuidanceUpload,
   validateSupervisorPair,
@@ -159,6 +161,29 @@ async function notifyUsers(
         _notification_type: notificationType,
       } as never,
     )
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+}
+
+async function recordGuidanceAttachment(
+  db: SupabaseClient<Database>,
+  input: {
+    parent_type: "message" | "decision" | "document";
+    parent_id: string;
+    file_path: string;
+    file_name: string;
+    file_size: number;
+    mime_type: string;
+    uploaded_by: string;
+  },
+) {
+  const admin = await getSupabaseAdmin();
+  const writer = guidanceClient(admin ?? db);
+  await writer
+    .from("guidance_attachments")
+    .insert(input)
     .then(
       () => undefined,
       () => undefined,
@@ -582,22 +607,33 @@ export const getEbimbinganOverview = createServerFn({ method: "GET" })
       }))
       .sort((a, b) => a.display_name.localeCompare(b.display_name, "id-ID"));
 
+    const now = new Date();
     const enrichedProjects = projects.map((project) => {
       const projStages = stages.filter((s) => s.project_id === project.id);
       const projAssignments = assignments.filter((a) => a.project_id === project.id);
-      const p1 = projAssignments.find((a) => a.stage_number === 1 && a.is_active);
-      const p2 = projAssignments.find((a) => a.stage_number === 2 && a.is_active);
+      const p1 = projAssignments.find(
+        (a) => a.stage_number === 1 && isAssignmentActiveAt(a as SupervisorAssignmentRow, now),
+      );
+      const p2 = projAssignments.find(
+        (a) => a.stage_number === 2 && isAssignmentActiveAt(a as SupervisorAssignmentRow, now),
+      );
       const myRoles: string[] = [];
       if (project.student_id === context.userId) myRoles.push("student");
       if (
         projAssignments.some(
-          (a) => a.stage_number === 1 && a.lecturer_id === context.userId && a.is_active,
+          (a) =>
+            a.stage_number === 1 &&
+            a.lecturer_id === context.userId &&
+            isAssignmentActiveAt(a as SupervisorAssignmentRow, now),
         )
       )
         myRoles.push("pembimbing_1");
       if (
         projAssignments.some(
-          (a) => a.stage_number === 2 && a.lecturer_id === context.userId && a.is_active,
+          (a) =>
+            a.stage_number === 2 &&
+            a.lecturer_id === context.userId &&
+            isAssignmentActiveAt(a as SupervisorAssignmentRow, now),
         )
       )
         myRoles.push("pembimbing_2");
@@ -627,7 +663,6 @@ export const getEbimbinganOverview = createServerFn({ method: "GET" })
       };
     });
 
-    const now = new Date();
     const lecturerWorkloads = lecturers.map((lec) => {
       const activeForLec = assignments.filter(
         (a) =>
@@ -1242,6 +1277,7 @@ export const issueDeanDecision = createServerFn({ method: "POST" })
     if (Number.isNaN(effectiveDate.getTime())) throw new Error("Tanggal efektif tidak valid.");
 
     let decisionFilePath: string | null = null;
+    let decisionFileMeta: { file_name: string; mime_type: string; file_size: number } | null = null;
     if (data.decision_file) {
       const bytes = Buffer.from(data.decision_file.file_base64, "base64");
       const fileErr = validateGuidanceUpload({
@@ -1255,6 +1291,11 @@ export const issueDeanDecision = createServerFn({ method: "POST" })
         throw new Error("Lampiran SK Dekan harus berupa berkas PDF yang valid.");
       }
       decisionFilePath = `${data.project_id}/decisions/${crypto.randomUUID()}.pdf`;
+      decisionFileMeta = {
+        file_name: data.decision_file.file_name,
+        mime_type: data.decision_file.mime_type,
+        file_size: bytes.byteLength,
+      };
       const admin = await getSupabaseAdmin();
       const storageClient = admin ?? context.supabase;
       const up = await storageClient.storage
@@ -1283,6 +1324,18 @@ export const issueDeanDecision = createServerFn({ method: "POST" })
 
     if (error || !decision) throw new Error("Keputusan Dekan belum dapat disimpan.");
 
+    if (decisionFilePath && decisionFileMeta) {
+      await recordGuidanceAttachment(context.supabase, {
+        parent_type: "decision",
+        parent_id: decision.id,
+        file_path: decisionFilePath,
+        file_name: decisionFileMeta.file_name,
+        file_size: decisionFileMeta.file_size,
+        mime_type: decisionFileMeta.mime_type,
+        uploaded_by: context.userId,
+      });
+    }
+
     const isImmediate = effectiveDate.getTime() <= Date.now();
     if (isImmediate) {
       await activateDecisionAssignments(gdb, decision, context.userId);
@@ -1302,9 +1355,30 @@ export const issueDeanDecision = createServerFn({ method: "POST" })
       },
     );
 
+    const outgoingSupervisors: string[] = [];
+    if (
+      (data.decision_kind === "replace_p1" || data.decision_kind === "replace_both") &&
+      currentP1 &&
+      currentP1 !== data.pembimbing_1_id
+    ) {
+      outgoingSupervisors.push(currentP1);
+    }
+    if (
+      (data.decision_kind === "replace_p2" || data.decision_kind === "replace_both") &&
+      currentP2 &&
+      currentP2 !== data.pembimbing_2_id
+    ) {
+      outgoingSupervisors.push(currentP2);
+    }
+
     await notifyUsers(
       context.supabase,
-      [project.student_id, data.pembimbing_1_id ?? "", data.pembimbing_2_id ?? ""],
+      [
+        project.student_id,
+        data.pembimbing_1_id ?? "",
+        data.pembimbing_2_id ?? "",
+        ...outgoingSupervisors,
+      ],
       "Keputusan Penetapan/Pergantian Pembimbing",
       `Keputusan ${decision.decision_number} untuk "${project.title}" telah dicatat oleh Dekan.`,
     );
@@ -1590,6 +1664,16 @@ export const uploadGuidanceDocument = createServerFn({ method: "POST" })
       .single();
 
     if (verErr || !version) throw new Error("Versi dokumen belum dapat disimpan.");
+
+    await recordGuidanceAttachment(context.supabase, {
+      parent_type: "document",
+      parent_id: version.id,
+      file_path: storagePath,
+      file_name: data.file_name,
+      file_size: bytes.byteLength,
+      mime_type: data.mime_type,
+      uploaded_by: context.userId,
+    });
 
     await writeAudit(
       context.supabase,
@@ -2392,6 +2476,7 @@ export const sendGuidanceMessage = createServerFn({ method: "POST" })
 
     let attachmentPath: string | null = null;
     let attachmentName: string | null = null;
+    let attachmentMeta: { file_size: number; mime_type: string } | null = null;
     if (data.attachment) {
       const bytes = Buffer.from(data.attachment.file_base64, "base64");
       const err = validateGuidanceUpload({
@@ -2403,6 +2488,7 @@ export const sendGuidanceMessage = createServerFn({ method: "POST" })
       const ext = data.attachment.file_name.toLowerCase().endsWith(".pdf") ? "pdf" : "docx";
       attachmentPath = `${data.project_id}/chat-${data.stage_number}/${crypto.randomUUID()}.${ext}`;
       attachmentName = data.attachment.file_name;
+      attachmentMeta = { file_size: bytes.byteLength, mime_type: data.attachment.mime_type };
       const admin = await getSupabaseAdmin();
       const storageClient = admin ?? context.supabase;
       const up = await storageClient.storage
@@ -2427,6 +2513,18 @@ export const sendGuidanceMessage = createServerFn({ method: "POST" })
       .single();
 
     if (error || !message) throw new Error("Pesan belum dapat dikirim.");
+
+    if (attachmentPath && attachmentName && attachmentMeta) {
+      await recordGuidanceAttachment(context.supabase, {
+        parent_type: "message",
+        parent_id: message.id,
+        file_path: attachmentPath,
+        file_name: attachmentName,
+        file_size: attachmentMeta.file_size,
+        mime_type: attachmentMeta.mime_type,
+        uploaded_by: context.userId,
+      });
+    }
 
     const recipient = isStudent ? activeAssign?.lecturer_id : project.student_id;
     if (recipient) {
@@ -2650,6 +2748,8 @@ export const prepareCompletionCertificate = createServerFn({ method: "POST" })
     ]);
     const report = reportRes.data;
     if (!report) throw new Error("Pengajuan surat tidak ditemukan.");
+    const transitionErr = validateCertificateTransition(report.status, "prepare");
+    if (transitionErr) throw new Error(transitionErr);
 
     const checklistResult = validateCertificateChecklist({
       requireAdminCheck: settingsRes.data?.require_admin_check ?? true,
@@ -2791,15 +2891,31 @@ export const confirmCertificateSignature = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const gdb = guidanceClient(context.supabase);
-    const { data: sig } = await gdb
-      .from("guidance_report_signatures")
-      .select("*")
-      .eq("report_id", data.report_id)
-      .eq("party_role", data.party_role)
-      .maybeSingle();
+    const [reportRes, sigRes] = await Promise.all([
+      gdb
+        .from("guidance_reports")
+        .select("id,status,document_number")
+        .eq("id", data.report_id)
+        .maybeSingle(),
+      gdb
+        .from("guidance_report_signatures")
+        .select("*")
+        .eq("report_id", data.report_id)
+        .eq("party_role", data.party_role)
+        .maybeSingle(),
+    ]);
+    const report = reportRes.data;
+    if (!report) throw new Error("Surat keterangan tidak ditemukan.");
+    const transitionErr = validateCertificateTransition(report.status, "confirm_signature");
+    if (transitionErr) throw new Error(transitionErr);
+
+    const sig = sigRes.data;
     if (!sig) throw new Error("Data tanda tangan pihak terkait tidak ditemukan.");
     if (sig.signer_user_id !== context.userId) {
       throw new Error("Anda hanya dapat mengonfirmasi tanda tangan untuk kewenangan Anda sendiri.");
+    }
+    if (sig.confirmed) {
+      throw new Error("Anda sudah mengonfirmasi tanda tangan untuk surat ini.");
     }
 
     const { error } = await gdb
@@ -2823,6 +2939,30 @@ export const confirmCertificateSignature = createServerFn({ method: "POST" })
         party_role: data.party_role,
       },
     );
+
+    const { data: allSigs } = await gdb
+      .from("guidance_report_signatures")
+      .select("party_role,confirmed")
+      .eq("report_id", data.report_id);
+    const allConfirmed =
+      allSigs?.some((s) => s.party_role === "pembimbing_1" && s.confirmed) &&
+      allSigs?.some((s) => s.party_role === "pembimbing_2" && s.confirmed) &&
+      allSigs?.some((s) => s.party_role === "dekan" && s.confirmed);
+    if (allConfirmed) {
+      const admin = await getSupabaseAdmin();
+      const reader = admin ?? context.supabase;
+      const { data: superAdminRoles } = await reader
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "super_admin");
+      await notifyUsers(
+        context.supabase,
+        (superAdminRoles ?? []).map((r) => r.user_id),
+        "Seluruh Tanda Tangan Surat Keterangan Lengkap",
+        `Pembimbing 1, Pembimbing 2, dan Dekan telah mengonfirmasi tanda tangan untuk surat ${report.document_number}. Siap untuk unggah pindai & pengesahan final.`,
+      );
+    }
+
     return { confirmed: true };
   });
 
@@ -2846,11 +2986,13 @@ export const uploadScannedCertificate = createServerFn({ method: "POST" })
     const gdb = guidanceClient(context.supabase);
     const { data: report } = await gdb
       .from("guidance_reports")
-      .select("id,project_id")
+      .select("id,project_id,status,document_number")
       .eq("id", data.report_id)
       .eq("report_type", "completion_certificate")
       .maybeSingle();
     if (!report) throw new Error("Surat tidak ditemukan.");
+    const transitionErr = validateCertificateTransition(report.status, "upload_scan");
+    if (transitionErr) throw new Error(transitionErr);
 
     const bytes = Buffer.from(data.file_base64, "base64");
     const err = validateGuidanceUpload({
@@ -2881,6 +3023,15 @@ export const uploadScannedCertificate = createServerFn({ method: "POST" })
       })
       .eq("id", report.id);
     if (error) throw new Error("Path hasil pindai belum dapat disimpan.");
+
+    await writeAudit(
+      context.supabase,
+      context.userId,
+      "ebimbingan_certificate_scanned",
+      "guidance_reports",
+      report.id,
+      { project_id: report.project_id, document_number: report.document_number },
+    );
     return { path };
   });
 
@@ -2903,6 +3054,8 @@ export const finalizeCompletionCertificate = createServerFn({ method: "POST" })
     ]);
     const report = reportRes.data as GuidanceReportRow | null;
     if (!report) throw new Error("Surat tidak ditemukan.");
+    const transitionErr = validateCertificateTransition(report.status, "finalize");
+    if (transitionErr) throw new Error(transitionErr);
 
     const check = canFinalizeCompletionCertificate({
       signatures: sigsRes.data ?? [],
@@ -2947,15 +3100,76 @@ export const finalizeCompletionCertificate = createServerFn({ method: "POST" })
       .select("student_id")
       .eq("id", report.project_id)
       .maybeSingle();
-    if (project?.student_id) {
-      await notifyUsers(
-        context.supabase,
-        [project.student_id],
-        "Surat Keterangan Bimbingan Resmi Tersedia",
-        `Surat ${report.document_number} telah sah dan siap diunduh.`,
-      );
-    }
+    const signerIds = (sigsRes.data ?? []).map((s) => s.signer_user_id);
+    await notifyUsers(
+      context.supabase,
+      [project?.student_id ?? "", ...signerIds],
+      "Surat Keterangan Bimbingan Resmi Tersedia",
+      `Surat ${report.document_number} telah sah, terarsip, dan siap diunduh.`,
+    );
     return { finalized: true };
+  });
+
+export const archiveGuidanceProject = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        project_id: z.string().uuid(),
+        archive: z.boolean().default(true),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = await readUserContext(context.supabase, context.userId);
+    if (!ctx.schemaReady || !ctx.isSuperAdmin) {
+      throw new Error("Hanya Super Admin yang dapat mengarsipkan proyek bimbingan.");
+    }
+    const gdb = guidanceClient(context.supabase);
+    const { data: project } = await gdb
+      .from("guidance_projects")
+      .select("id,status,title")
+      .eq("id", data.project_id)
+      .maybeSingle();
+    if (!project) throw new Error("Proyek bimbingan tidak ditemukan.");
+
+    let nextStatus = "archived";
+    if (data.archive) {
+      if (!canArchiveGuidanceProject(project.status)) {
+        throw new Error(
+          "Hanya proyek yang telah selesai bimbingan atau bersurat keterangan sah yang dapat diarsipkan.",
+        );
+      }
+    } else {
+      if (project.status !== "archived") {
+        throw new Error("Proyek tidak sedang berada di arsip.");
+      }
+      const { data: validCert } = await gdb
+        .from("guidance_reports")
+        .select("id")
+        .eq("project_id", project.id)
+        .eq("report_type", "completion_certificate")
+        .eq("status", "valid")
+        .maybeSingle();
+      nextStatus = validCert ? "certified" : "completed";
+    }
+
+    const nowIso = new Date().toISOString();
+    const { error } = await gdb
+      .from("guidance_projects")
+      .update({ status: nextStatus, updated_at: nowIso })
+      .eq("id", project.id);
+    if (error) throw new Error("Status arsip proyek belum dapat diperbarui.");
+
+    await writeAudit(
+      context.supabase,
+      context.userId,
+      data.archive ? "ebimbingan_project_archived" : "ebimbingan_project_unarchived",
+      "guidance_projects",
+      project.id,
+      { title: project.title, next_status: nextStatus },
+    );
+    return { status: nextStatus };
   });
 
 export const updateGuidanceProjectTitle = createServerFn({ method: "POST" })

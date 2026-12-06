@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  Archive,
+  ArchiveRestore,
   Award,
   Ban,
   Bell,
   BookOpenCheck,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   Copy,
   Download,
@@ -44,6 +48,7 @@ import {
   printHtmlDocument,
 } from "@/lib/ebimbingan-reports";
 import {
+  canArchiveGuidanceProject,
   canCancelDeanDecision,
   canFinalizeCompletionCertificate,
   canRequestCompletionCertificate,
@@ -57,6 +62,7 @@ import {
   type GuidanceTemplatesConfig,
 } from "@/lib/ebimbingan-rules";
 import {
+  archiveGuidanceProject,
   cancelDeanDecision,
   confirmCertificateSignature,
   createGuidanceProject,
@@ -98,6 +104,7 @@ const projectStatusLabel: Record<string, string> = {
   stage_2: "Bimbingan Tahap 2",
   completed: "Selesai Bimbingan",
   certified: "Surat Keterangan Sah",
+  archived: "Diarsipkan",
 };
 
 const certStatusLabel: Record<string, string> = {
@@ -149,6 +156,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
   const fnCreateProject = useServerFn(createGuidanceProject);
   const fnUpdateProject = useServerFn(updateGuidanceProjectTitle);
   const fnWithdrawProject = useServerFn(withdrawGuidanceProject);
+  const fnArchiveProject = useServerFn(archiveGuidanceProject);
   const fnIssueDecision = useServerFn(issueDeanDecision);
   const fnExecuteDecision = useServerFn(executeDeanDecision);
   const fnSyncDueDecisions = useServerFn(syncDueDeanDecisions);
@@ -180,6 +188,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
 
   const [roleTab, setRoleTab] = useState<RoleTab>("student");
   const [searchQuery, setSearchQuery] = useState("");
+  const [projectPage, setProjectPage] = useState(1);
   const [adminStatusFilter, setAdminStatusFilter] = useState("all");
   const [lecturerFilter, setLecturerFilter] = useState<"all" | "p1" | "p2" | "completed">("all");
   const [decisionFilter, setDecisionFilter] = useState<"all" | "replacements">("all");
@@ -252,6 +261,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
   const [sessDate, setSessDate] = useState(() => toLocalDateTimeInput());
   const [sessTopic, setSessTopic] = useState("");
   const [sessNotes, setSessNotes] = useState("");
+  const [sessVersionId, setSessVersionId] = useState<string>("");
   const [valSummary, setValSummary] = useState("");
 
   // Certificate admin controls & checklist
@@ -339,8 +349,13 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
           res.documents.some((d) => d.id === v.document_id && d.stage_number === preferStage),
         );
         const latestVer = stageVer ?? res.versions[0];
-        if (latestVer) setSelectedVersionId(latestVer.id);
-        else setSelectedVersionId(null);
+        if (latestVer) {
+          setSelectedVersionId(latestVer.id);
+          setSessVersionId(latestVer.id);
+        } else {
+          setSelectedVersionId(null);
+          setSessVersionId("");
+        }
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : "Detail proyek belum dapat dimuat.");
       } finally {
@@ -399,6 +414,18 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
         .includes(q);
     });
   }, [lecturerFilter, overview, roleTab, searchQuery, userId]);
+
+  useEffect(() => {
+    setProjectPage(1);
+  }, [lecturerFilter, roleTab, searchQuery]);
+
+  const projectsPerPage = 10;
+  const totalProjectPages = Math.max(1, Math.ceil(filteredProjects.length / projectsPerPage));
+  const safeProjectPage = Math.min(projectPage, totalProjectPages);
+  const paginatedProjects = useMemo(() => {
+    const start = (safeProjectPage - 1) * projectsPerPage;
+    return filteredProjects.slice(start, start + projectsPerPage);
+  }, [filteredProjects, safeProjectPage]);
 
   const docTypes = useMemo(
     () => parseDocTypes(overview?.settings?.document_types),
@@ -479,6 +506,36 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
       await loadAll();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Pengajuan proyek gagal ditarik.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleArchiveProject(projectId: string, title: string, archive: boolean) {
+    const ok = await confirmAction(
+      archive ? "Arsipkan Proyek Bimbingan?" : "Pulihkan Proyek dari Arsip?",
+      {
+        description: archive
+          ? `Proyek "${title}" akan dipindahkan ke arsip fakultas.`
+          : `Proyek "${title}" akan dipulihkan dari arsip ke daftar aktif.`,
+        confirmLabel: archive ? "Arsipkan Proyek" : "Pulihkan Proyek",
+        destructive: false,
+      },
+    );
+    if (!ok) return;
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnArchiveProject({ data: { project_id: projectId, archive } });
+      setStatusMsg(
+        archive
+          ? "Proyek bimbingan berhasil diarsipkan."
+          : "Proyek berhasil dipulihkan dari arsip.",
+      );
+      await refreshBoth(selectedProjectId === projectId ? projectId : null);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Status arsip proyek gagal diperbarui.");
     } finally {
       setBusy(false);
     }
@@ -760,7 +817,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
           session_date: new Date(sessDate).toISOString(),
           topic: sessTopic,
           notes: sessNotes,
-          document_version_id: selectedVersionId,
+          document_version_id: sessVersionId || selectedVersionId || null,
         },
       });
       setSessTopic("");
@@ -879,6 +936,22 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
       templates: overview?.templates,
     });
     printHtmlDocument(html);
+  }
+
+  async function handleDownloadCertificateDraft(report: GuidanceReportRow) {
+    if (!detail) return;
+    const sigs = detail.signatures.filter((s) => s.report_id === report.id);
+    const html = await buildCompletionCertificateHtml({
+      report,
+      signatures: sigs,
+      letterhead,
+      origin: window.location.origin,
+      templates: overview?.templates,
+    });
+    await downloadHtmlDocument(
+      html,
+      `Draf-Surat-Keterangan-${report.document_number.replace(/[^a-zA-Z0-9_-]/g, "_")}.html`,
+    );
   }
 
   function handlePrintControlCard() {
@@ -1247,6 +1320,35 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
               <Printer className="size-3.5" />
               Kartu Kontrol
             </Button>
+            {overview.capabilities.isSuperAdmin &&
+              (canArchiveGuidanceProject(detail.project.status) ||
+                detail.project.status === "archived") && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() =>
+                    void handleArchiveProject(
+                      detail.project.id,
+                      detail.project.title,
+                      detail.project.status !== "archived",
+                    )
+                  }
+                >
+                  {detail.project.status === "archived" ? (
+                    <>
+                      <ArchiveRestore className="size-3.5" />
+                      Pulihkan dari Arsip
+                    </>
+                  ) : (
+                    <>
+                      <Archive className="size-3.5" />
+                      Arsipkan Proyek
+                    </>
+                  )}
+                </Button>
+              )}
             {isOwnerStudent && detail.project.status === "awaiting_assignment" && (
               <>
                 <Button
@@ -1412,6 +1514,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
               detail.documents.some((d) => d.id === v.document_id && d.stage_number === next),
             );
             setSelectedVersionId(firstVer?.id ?? null);
+            setSessVersionId(firstVer?.id ?? "");
           }}
           className="space-y-4"
         >
@@ -1655,6 +1758,27 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                             required
                           />
                         </div>
+                        {stageVersions.length > 0 && (
+                          <select
+                            aria-label="Versi dokumen yang diperiksa"
+                            value={sessVersionId}
+                            onChange={(e) => setSessVersionId(e.target.value)}
+                            className="h-8 w-full rounded-md border bg-background px-2 text-xs"
+                          >
+                            <option value="">
+                              -- Kaitkan versi dokumen diperiksa (opsional) --
+                            </option>
+                            {stageVersions.map((ver) => {
+                              const parentDoc = stageDocs.find((d) => d.id === ver.document_id);
+                              return (
+                                <option key={ver.id} value={ver.id}>
+                                  {parentDoc?.title ?? "Dokumen"} (v{ver.version_number}) —{" "}
+                                  {ver.file_name}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        )}
                         <Textarea
                           rows={2}
                           placeholder="Catatan hasil konsultasi / target revisi…"
@@ -1675,39 +1799,76 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                           Belum ada sesi konsultasi tercatat pada Tahap {activeStageTab}.
                         </p>
                       ) : (
-                        stageSessions.map((s) => (
-                          <div key={s.id} className="rounded-lg border p-2.5 text-xs">
-                            <div className="flex items-start justify-between gap-2 font-semibold">
-                              <span>{s.topic}</span>
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-muted-foreground">
-                                  {fmtDateTime(s.session_date)}
-                                </span>
-                                {s.recorded_by === userId &&
-                                  isActiveStageSupervisor &&
-                                  currentStageRow?.status !== "validated" && (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="ghost"
-                                      aria-label={`Hapus sesi ${s.topic}`}
-                                      className="h-6 w-6 p-0 text-destructive"
-                                      disabled={busy}
-                                      onClick={() => void handleDeleteSession(s.id, s.topic)}
-                                    >
-                                      <Trash2 className="size-3.5" />
-                                    </Button>
-                                  )}
+                        stageSessions.map((s) => {
+                          const linkedVer = s.document_version_id
+                            ? detail.versions.find((v) => v.id === s.document_version_id)
+                            : null;
+                          const linkedDoc = linkedVer
+                            ? detail.documents.find((d) => d.id === linkedVer.document_id)
+                            : null;
+                          return (
+                            <div key={s.id} className="rounded-lg border p-2.5 text-xs">
+                              <div className="flex items-start justify-between gap-2 font-semibold">
+                                <span>{s.topic}</span>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-muted-foreground">
+                                    {fmtDateTime(s.session_date)}
+                                  </span>
+                                  {s.recorded_by === userId &&
+                                    isActiveStageSupervisor &&
+                                    currentStageRow?.status !== "validated" && (
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="ghost"
+                                        aria-label={`Hapus sesi ${s.topic}`}
+                                        className="h-6 w-6 p-0 text-destructive"
+                                        disabled={busy}
+                                        onClick={() => void handleDeleteSession(s.id, s.topic)}
+                                      >
+                                        <Trash2 className="size-3.5" />
+                                      </Button>
+                                    )}
+                                </div>
                               </div>
+                              {s.notes && <p className="mt-1 text-muted-foreground">{s.notes}</p>}
+                              {linkedVer && (
+                                <p className="mt-1 text-[11px] font-medium text-primary">
+                                  Versi diperiksa: {linkedDoc?.title ?? "Dokumen"} (v
+                                  {linkedVer.version_number})
+                                </p>
+                              )}
+                              <p className="mt-1 text-[10px] text-muted-foreground">
+                                Dicatat oleh {s.recorder_name}
+                              </p>
                             </div>
-                            {s.notes && <p className="mt-1 text-muted-foreground">{s.notes}</p>}
-                            <p className="mt-1 text-[10px] text-muted-foreground">
-                              Dicatat oleh {s.recorder_name}
-                            </p>
-                          </div>
-                        ))
+                          );
+                        })
                       )}
                     </div>
+
+                    {/* Validated stage proof card */}
+                    {currentStageRow?.status === "validated" &&
+                      (() => {
+                        const valRec = detail.validations.find(
+                          (v) =>
+                            v.stage_number === activeStageTab && v.cycle === currentStageRow.cycle,
+                        );
+                        if (!valRec) return null;
+                        return (
+                          <div className="space-y-1 rounded-lg border border-emerald-300 bg-emerald-50/70 p-3 text-xs dark:bg-emerald-950/20">
+                            <p className="flex items-center gap-1.5 font-bold text-emerald-900 dark:text-emerald-300">
+                              <CheckCircle2 className="size-4" />
+                              Tahap {activeStageTab} Telah Tervalidasi
+                            </p>
+                            <p className="text-foreground">{valRec.summary}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              Divalidasi oleh {valRec.lecturer_name} pada{" "}
+                              {fmtDateTime(valRec.validated_at)}
+                            </p>
+                          </div>
+                        );
+                      })()}
 
                     {/* Atomic Stage Validation (Active Stage Supervisor only) */}
                     {isActiveStageSupervisor && currentStageRow?.status !== "validated" && (
@@ -1908,6 +2069,15 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                     <Printer className="size-3.5" />
                     Cetak Draf / Lembar TTD
                   </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void handleDownloadCertificateDraft(completionCert)}
+                  >
+                    <Download className="size-3.5" />
+                    Unduh Draf
+                  </Button>
                   {completionCert.signed_file_path &&
                     (completionCert.status === "valid" ||
                       overview.capabilities.isSuperAdmin ||
@@ -2082,10 +2252,20 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                     <span className="font-bold">
                       {d.decision_number} — {decisionKindLabel[d.decision_kind] ?? d.decision_kind}
                     </span>
-                    <Badge variant={d.approval_status === "executed" ? "default" : "secondary"}>
+                    <Badge
+                      variant={
+                        d.approval_status === "executed"
+                          ? "default"
+                          : d.approval_status === "cancelled"
+                            ? "destructive"
+                            : "secondary"
+                      }
+                    >
                       {d.approval_status === "executed"
                         ? "Berlaku / Aktif"
-                        : "Terjadwal / Disetujui Dekan"}
+                        : d.approval_status === "cancelled"
+                          ? "Dibatalkan"
+                          : "Terjadwal / Disetujui Dekan"}
                     </Badge>
                   </div>
                   <p className="mt-1">
@@ -3252,6 +3432,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                       { key: "stage_2", label: "Tahap 2" },
                       { key: "completed", label: "Selesai" },
                       { key: "certified", label: "Tersertifikasi" },
+                      { key: "archived", label: "Diarsipkan" },
                     ].map((st) => (
                       <Button
                         key={st.key}
@@ -3321,14 +3502,43 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                                 </Badge>
                               </td>
                               <td className="p-2 text-right">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => void loadDetail(p.id)}
-                                >
-                                  Buka
-                                </Button>
+                                <div className="inline-flex items-center gap-1">
+                                  {(canArchiveGuidanceProject(p.status) ||
+                                    p.status === "archived") && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="ghost"
+                                      disabled={busy}
+                                      title={
+                                        p.status === "archived"
+                                          ? "Pulihkan dari arsip"
+                                          : "Arsipkan proyek"
+                                      }
+                                      onClick={() =>
+                                        void handleArchiveProject(
+                                          p.id,
+                                          p.title,
+                                          p.status !== "archived",
+                                        )
+                                      }
+                                    >
+                                      {p.status === "archived" ? (
+                                        <ArchiveRestore className="size-3.5" />
+                                      ) : (
+                                        <Archive className="size-3.5" />
+                                      )}
+                                    </Button>
+                                  )}
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => void loadDetail(p.id)}
+                                  >
+                                    Buka
+                                  </Button>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -4180,12 +4390,17 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
         </div>
       )}
 
-      {/* PROJECT LIST (Shared, filtered per active role tab) */}
+      {/* PROJECT LIST (Shared, filtered & paginated per active role tab) */}
       <section className="space-y-3 rounded-2xl border bg-card p-5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold">
             Daftar Proyek Bimbingan ({filteredProjects.length})
           </h3>
+          {totalProjectPages > 1 && (
+            <span className="text-xs text-muted-foreground">
+              Halaman {safeProjectPage} dari {totalProjectPages}
+            </span>
+          )}
         </div>
         {filteredProjects.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
@@ -4193,7 +4408,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
           </p>
         ) : (
           <div className="space-y-2.5">
-            {filteredProjects.map((p) => {
+            {paginatedProjects.map((p) => {
               const stats = overview.documentStats.find((ds) => ds.project_id === p.id);
               return (
                 <div
@@ -4233,6 +4448,33 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                 </div>
               );
             })}
+            {totalProjectPages > 1 && (
+              <div className="flex items-center justify-between border-t pt-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={safeProjectPage <= 1}
+                  onClick={() => setProjectPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="size-3.5" />
+                  Sebelumnya
+                </Button>
+                <span className="text-xs text-muted-foreground">
+                  Halaman {safeProjectPage} / {totalProjectPages}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={safeProjectPage >= totalProjectPages}
+                  onClick={() => setProjectPage((p) => Math.min(totalProjectPages, p + 1))}
+                >
+                  Berikutnya
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </section>

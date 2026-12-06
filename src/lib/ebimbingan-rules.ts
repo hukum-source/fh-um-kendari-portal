@@ -461,3 +461,26 @@ export function validateDocumentStageOwnership(
   }
   return null;
 }
+
+export function validateCertificateTransition(
+  status: string,
+  action: "prepare" | "confirm_signature" | "upload_scan" | "finalize",
+): string | null {
+  if (status === "revoked") {
+    return "Surat keterangan yang sudah dibatalkan tidak dapat diproses lagi.";
+  }
+  if (status === "valid") {
+    return "Surat keterangan sudah berstatus sah dan terarsip.";
+  }
+  if (action === "prepare" && status !== "draft") {
+    return "Penyiapan penandatangan hanya dapat dilakukan pada surat berstatus draf.";
+  }
+  if (action === "confirm_signature" && status === "draft") {
+    return "Surat keterangan belum disiapkan oleh Super Admin untuk penandatanganan.";
+  }
+  return null;
+}
+
+export function canArchiveGuidanceProject(status: string): boolean {
+  return status === "certified" || status === "completed";
+}

@@ -206,6 +206,18 @@ export type GuidanceReportSignatureRow = {
   note: string;
 };
 
+export type GuidanceAttachmentRow = {
+  id: string;
+  parent_type: "message" | "decision" | "document";
+  parent_id: string;
+  file_path: string;
+  file_name: string;
+  file_size: number;
+  mime_type: string;
+  uploaded_by: string;
+  created_at: string;
+};
+
 type TableDef<Row, Required extends keyof Row> = {
   Row: Row;
   Insert: Partial<Row> & Pick<Row, Required>;
@@ -264,6 +276,16 @@ export type GuidanceDatabase = Omit<Database, "public"> & {
       guidance_report_signatures: TableDef<
         GuidanceReportSignatureRow,
         "report_id" | "party_role" | "signer_user_id"
+      >;
+      guidance_attachments: TableDef<
+        GuidanceAttachmentRow,
+        | "parent_type"
+        | "parent_id"
+        | "file_path"
+        | "file_name"
+        | "file_size"
+        | "mime_type"
+        | "uploaded_by"
       >;
     };
     Functions: Database["public"]["Functions"] & {

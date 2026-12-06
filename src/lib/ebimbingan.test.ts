@@ -10,6 +10,7 @@ import {
 } from "./ebimbingan-reports";
 import {
   canAccessEbimbinganModule,
+  canArchiveGuidanceProject,
   canCancelDeanDecision,
   canFinalizeCompletionCertificate,
   canRequestCompletionCertificate,
@@ -27,6 +28,7 @@ import {
   sanitizeVerificationView,
   validateAnnotationMutation,
   validateCertificateChecklist,
+  validateCertificateTransition,
   validateDocumentStageOwnership,
   validateGuidanceUpload,
   validateSupervisorPair,
@@ -685,5 +687,29 @@ describe("kartu kontrol, ekspor excel, warna sorotan, keputusan jatuh tempo & ke
     expect(groups[0]?.rows[0]?.[2]).toBe("0022101001");
     expect(groups[1]?.rows[0]?.[5]).toBe("4");
     expect(groups[2]?.rows[0]?.[1]).toBe("LAP-B1/FH-UMK/202612/001");
+  });
+
+  it("menjaga transisi status Surat Keterangan Bimbingan dan kelayakan arsip proyek", () => {
+    expect(validateCertificateTransition("draft", "prepare")).toBeNull();
+    expect(validateCertificateTransition("draft", "confirm_signature")).toBeTruthy();
+    expect(validateCertificateTransition("pending_signatures", "prepare")).toBeTruthy();
+    expect(validateCertificateTransition("pending_signatures", "confirm_signature")).toBeNull();
+    expect(validateCertificateTransition("pending_signatures", "upload_scan")).toBeNull();
+    expect(validateCertificateTransition("scanned", "finalize")).toBeNull();
+    expect(validateCertificateTransition("valid", "prepare")).toBeTruthy();
+    expect(validateCertificateTransition("valid", "confirm_signature")).toBeTruthy();
+    expect(validateCertificateTransition("valid", "upload_scan")).toBeTruthy();
+    expect(validateCertificateTransition("valid", "finalize")).toBeTruthy();
+    expect(validateCertificateTransition("revoked", "prepare")).toBeTruthy();
+    expect(validateCertificateTransition("revoked", "confirm_signature")).toBeTruthy();
+    expect(validateCertificateTransition("revoked", "upload_scan")).toBeTruthy();
+    expect(validateCertificateTransition("revoked", "finalize")).toBeTruthy();
+
+    expect(canArchiveGuidanceProject("completed")).toBe(true);
+    expect(canArchiveGuidanceProject("certified")).toBe(true);
+    expect(canArchiveGuidanceProject("awaiting_assignment")).toBe(false);
+    expect(canArchiveGuidanceProject("stage_1")).toBe(false);
+    expect(canArchiveGuidanceProject("stage_2")).toBe(false);
+    expect(canArchiveGuidanceProject("archived")).toBe(false);
   });
 });

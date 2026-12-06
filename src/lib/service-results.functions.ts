@@ -108,7 +108,7 @@ export const saveResultTemplateSettings = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     });
     if (result.error) throw new Error("Template hasil belum dapat disimpan.");
-    return { saved: true };
+    return { saved: true, result_file_path: path };
   });
 export const getServiceResultDownload = createServerFn({ method: "POST" })
   .middleware([requireAuth])

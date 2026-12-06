@@ -23,7 +23,7 @@ export function ServiceResultUploadDialog({
 }: {
   target: ResultUploadTarget | null;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (resultFilePath?: string) => void;
 }) {
   const upload = useSavingServerFn(uploadServiceResult);
   const [file, setFile] = useState<File | null>(null);
@@ -44,8 +44,8 @@ export function ServiceResultUploadDialog({
       data.set("id", target.id);
       data.set("kind", target.kind);
       data.set("file", file);
-      await upload({ data });
-      onSaved();
+      const result = await upload({ data });
+      onSaved(result?.result_file_path);
       close();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Hasil belum dapat disimpan.");

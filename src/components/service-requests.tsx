@@ -261,7 +261,7 @@ export function StudentServices({
             value.toLocaleLowerCase("id-ID").includes(query),
           )),
     );
-  }, [requests, statusFilter, searchQuery]);
+  }, [requests, statusFilter, searchQuery, serviceConfig]);
   const statusCounts = useMemo(
     () => ({
       all: requests.length,
@@ -361,14 +361,19 @@ export function StudentServices({
                     title,
                     details: form.details,
                     file_path: filePath,
-                    status: "submitted",
+                    status: result.status,
+                    admin_note: result.automatic
+                      ? "Hasil diterbitkan otomatis dari template layanan."
+                      : r.admin_note,
                     updated_at: now,
                     events: [
                       ...r.events,
                       {
                         id: now,
-                        status: "submitted",
-                        note: "Revisi dikirim mahasiswa.",
+                        status: result.status,
+                        note: result.automatic
+                          ? "Hasil diterbitkan otomatis dari template layanan."
+                          : "Revisi dikirim mahasiswa.",
                         created_at: now,
                       },
                     ],
@@ -1195,7 +1200,36 @@ export function AdminServices({
       <ServiceResultUploadDialog
         target={uploadTarget}
         onClose={() => setUploadTarget(null)}
-        onSaved={() => setMessage("Hasil layanan sudah tersedia bagi mahasiswa.")}
+        onSaved={(resultPath) => {
+          const uploadedId = uploadTarget?.id;
+          const now = new Date().toISOString();
+          if (uploadedId) {
+            setRequests((current) =>
+              current.map((row) =>
+                row.id === uploadedId
+                  ? {
+                      ...row,
+                      status: "approved",
+                      result_file_path: resultPath ?? "uploaded.pdf",
+                      admin_note: "Hasil layanan diunggah oleh petugas.",
+                      reviewed_at: now,
+                      updated_at: now,
+                      events: [
+                        ...row.events,
+                        {
+                          id: now,
+                          status: "approved",
+                          note: "Hasil layanan diunggah oleh petugas.",
+                          created_at: now,
+                        },
+                      ],
+                    }
+                  : row,
+              ),
+            );
+          }
+          setMessage("Hasil layanan sudah tersedia bagi mahasiswa.");
+        }}
       />
       <SubmissionEditDialog
         value={editing}
