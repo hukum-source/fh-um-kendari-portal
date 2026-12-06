@@ -62,7 +62,7 @@ describe("pembuatan akun manual", () => {
       createAccountSchema.parse({ ...data, roles: ["student"], username: "admin.uji" }),
     ).toMatchObject({ nim: "2026001", nidn: null, username: null });
   });
-  it.each(["admin", "super_admin"] as const)(
+  it.each(["admin", "super_admin", "tendik"] as const)(
     "peran %s memakai username dan menyimpannya ke profil",
     async (role) => {
       expect(accountIdentityFields([role])).toEqual({ nim: false, nidn: false, username: true });

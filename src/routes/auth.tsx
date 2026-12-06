@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Eye, EyeOff, LoaderCircle, MailCheck, UserRoundPlus } from "lucide-react";
@@ -8,14 +8,19 @@ import { Label } from "@/components/ui/label";
 import { PortalLogo } from "@/components/portal-logo";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { signInWithIdentifier } from "@/lib/auth.functions";
+import { useAuthSession } from "@/lib/auth-session";
 import { supabase } from "@/integrations/supabase/client";
 
 type AuthMode = "signin" | "signup" | "forgot" | "confirm";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>): { service?: string } => {
+  validateSearch: (search: Record<string, unknown>): { service?: string; mfa?: string } => {
     const raw = typeof search["service"] === "string" ? search["service"].trim().toLowerCase() : "";
-    return raw && raw.length <= 80 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(raw) ? { service: raw } : {};
+    const mfa = search["mfa"] === "1" ? "1" : undefined;
+    return {
+      ...(raw && raw.length <= 80 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(raw) ? { service: raw } : {}),
+      ...(mfa ? { mfa } : {}),
+    };
   },
   loader: () => getPublicPortal(),
   head: () => ({
@@ -52,11 +57,31 @@ function AuthPage() {
   const [working, setWorking] = useState(false);
   const signIn = useServerFn(signInWithIdentifier);
   const navigate = useNavigate();
-  const { service } = Route.useSearch();
-  const afterLogin = () =>
-    service
-      ? navigate({ to: "/layanan/$slug", params: { slug: service }, replace: true })
-      : navigate({ to: "/dashboard", replace: true });
+  const { service, mfa } = Route.useSearch();
+  const { session } = useAuthSession();
+  const [awaitingMfaRedirect, setAwaitingMfaRedirect] = useState(mfa === "1");
+  const afterLogin = useCallback(
+    () =>
+      service
+        ? navigate({ to: "/layanan/$slug", params: { slug: service }, replace: true })
+        : navigate({ to: "/dashboard", replace: true }),
+    [navigate, service],
+  );
+
+  useEffect(() => {
+    if (!awaitingMfaRedirect || !session) return;
+    let active = true;
+    void supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data, error }) => {
+      if (!active || error) return;
+      if (data.currentLevel === "aal2" || data.nextLevel !== "aal2") {
+        setAwaitingMfaRedirect(false);
+        void afterLogin();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [afterLogin, awaitingMfaRedirect, session]);
 
   function changeMode(nextMode: AuthMode) {
     setMode(nextMode);
@@ -72,17 +97,24 @@ function AuthPage() {
     try {
       const result = await signIn({ data: { identifier, password } });
       if (!result.session || result.error) {
-        setErrorMessage("Identitas atau kata sandi tidak valid.");
+        setErrorMessage(result.error ?? "Identitas atau kata sandi tidak valid.");
         return;
       }
       const { error } = await supabase.auth.setSession(result.session);
       if (error) {
-        setErrorMessage("Identitas atau kata sandi tidak valid.");
+        setErrorMessage(
+          "Sesi masuk gagal disimpan di browser. Pastikan penyimpanan browser aktif, lalu coba lagi.",
+        );
+        return;
+      }
+      const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aalData?.currentLevel === "aal1" && aalData.nextLevel === "aal2") {
+        setAwaitingMfaRedirect(true);
         return;
       }
       await afterLogin();
     } catch {
-      setErrorMessage("Identitas atau kata sandi tidak valid.");
+      setErrorMessage("Terjadi gangguan saat memproses permintaan masuk. Silakan coba lagi.");
     } finally {
       setWorking(false);
     }
@@ -94,13 +126,13 @@ function AuthPage() {
     setErrorMessage(null);
     setMessage(null);
     const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
+      email: email.trim().toLowerCase(),
       password,
       options: {
         emailRedirectTo: window.location.origin,
         data: {
           display_name: displayName.trim(),
-          nim: nim.trim(),
+          nim: nim.trim().toUpperCase(),
         },
       },
     });

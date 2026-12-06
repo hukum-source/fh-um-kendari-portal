@@ -65,6 +65,7 @@ export async function provisionAccount(admin: SupabaseClient<Database>, data: Cr
       id: user.id,
       email: data.email,
       displayName: data.displayName,
+      username: data.username,
       nim: data.nim,
       nidn: data.nidn,
       emailConfirmed: true,

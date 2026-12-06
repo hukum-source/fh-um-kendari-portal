@@ -34,7 +34,10 @@ export const listPortalAccounts = createServerFn({ method: "GET" })
     if (ids.length === 0) return { accounts: [], limited: false, currentUserId: context.userId };
 
     const [profilesResult, rolesResult] = await Promise.all([
-      supabaseAdmin.from("profiles").select("user_id,display_name,nim,nidn").range(0, 9999),
+      supabaseAdmin
+        .from("profiles")
+        .select("user_id,display_name,username,nim,nidn")
+        .range(0, 9999),
       supabaseAdmin.from("user_roles").select("user_id,role").range(0, 19999),
     ]);
     if (profilesResult.error || rolesResult.error)
@@ -58,6 +61,7 @@ export const listPortalAccounts = createServerFn({ method: "GET" })
           email: user.email ?? "",
           emailConfirmed: Boolean(user.email_confirmed_at),
           displayName: profile?.display_name ?? "",
+          username: profile?.username ?? null,
           nim: profile?.nim ?? null,
           nidn: profile?.nidn ?? null,
           roles: rolesByUser.get(user.id) ?? [],
@@ -141,8 +145,20 @@ const optionalId = z
   .string()
   .trim()
   .max(30)
-  .transform((v) => (v === "" ? null : v))
+  .transform((v) => (v === "" ? null : v.toUpperCase()))
   .nullable();
+
+const optionalUsername = z
+  .string()
+  .trim()
+  .max(40)
+  .regex(
+    /^[a-zA-Z0-9._-]*$/,
+    "Username hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung.",
+  )
+  .transform((v) => (v === "" ? null : v.toLowerCase()))
+  .nullable()
+  .optional();
 
 export const updatePortalAccount = createServerFn({ method: "POST" })
   .middleware([requireAuth])
@@ -152,6 +168,7 @@ export const updatePortalAccount = createServerFn({ method: "POST" })
         userId: z.string().uuid(),
         displayName: z.string().trim().max(150),
         email: z.string().trim().email("Format email tidak valid.").max(255),
+        username: optionalUsername,
         nim: optionalId,
         nidn: optionalId,
       })
@@ -174,10 +191,17 @@ export const updatePortalAccount = createServerFn({ method: "POST" })
     }
     const { error } = await supabaseAdmin
       .from("profiles")
-      .update({ display_name: data.displayName, nim: data.nim, nidn: data.nidn })
+      .update({
+        display_name: data.displayName,
+        ...(data.username !== undefined ? { username: data.username } : {}),
+        nim: data.nim,
+        nidn: data.nidn,
+      })
       .eq("user_id", data.userId);
     if (error)
-      throw new Error("Profil belum dapat disimpan. Pastikan NIM/NIDN belum dipakai akun lain.");
+      throw new Error(
+        "Profil belum dapat disimpan. Pastikan username, NIM, atau NIDN belum dipakai akun lain.",
+      );
     return { saved: true };
   });
 

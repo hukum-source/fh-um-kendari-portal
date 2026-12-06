@@ -88,7 +88,14 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
     type: "edit" | "password" | "delete" | "roles";
     account: Account;
   } | null>(null);
-  const [form, setForm] = useState({ displayName: "", email: "", nim: "", nidn: "", password: "" });
+  const [form, setForm] = useState({
+    displayName: "",
+    email: "",
+    username: "",
+    nim: "",
+    nidn: "",
+    password: "",
+  });
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
@@ -96,6 +103,7 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
     setForm({
       displayName: account.displayName,
       email: account.email,
+      username: account.username ?? "",
       nim: account.nim ?? "",
       nidn: account.nidn ?? "",
       password: "",
@@ -124,6 +132,7 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
           userId: account.id,
           displayName: form.displayName,
           email: form.email,
+          username: form.username,
           nim: form.nim,
           nidn: form.nidn,
         },
@@ -136,8 +145,9 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
                 ...a,
                 displayName: form.displayName.trim(),
                 email: form.email.trim(),
-                nim: form.nim.trim() || null,
-                nidn: form.nidn.trim() || null,
+                username: form.username.trim().toLowerCase() || null,
+                nim: form.nim.trim().toUpperCase() || null,
+                nidn: form.nidn.trim().toUpperCase() || null,
               },
         ),
       );
@@ -172,7 +182,7 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
       (a) =>
         inTab(a, tab) &&
         (!q ||
-          [a.displayName, a.email, a.nim ?? "", a.nidn ?? ""].some((v) =>
+          [a.displayName, a.email, a.username ?? "", a.nim ?? "", a.nidn ?? ""].some((v) =>
             v.toLowerCase().includes(q),
           )),
     );
@@ -277,7 +287,7 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
               setQuery(e.target.value);
               pager.setPage(1);
             }}
-            placeholder="Cari nama, email, NIM, NIDN"
+            placeholder="Cari nama, email, username, NIM, NIDN"
             aria-label="Cari akun"
             className="rounded-full pl-9"
           />
@@ -319,11 +329,16 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
                     {(pager.page - 1) * pager.pageSize + index + 1}
                   </TableCell>
                   <TableCell className="font-semibold text-foreground">
-                    {account.displayName || "Nama belum diisi"}
+                    <span>{account.displayName || "Nama belum diisi"}</span>
                     {account.id === initialData.currentUserId && (
                       <span className="ml-2 rounded-full bg-campus-gold/20 px-2 py-0.5 text-xs font-medium">
                         Anda
                       </span>
+                    )}
+                    {account.username && (
+                      <p className="mt-0.5 text-xs font-normal text-muted-foreground">
+                        @{account.username}
+                      </p>
                     )}
                   </TableCell>
                   <TableCell className="break-all text-sm">{account.email || "—"}</TableCell>
@@ -463,7 +478,9 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
             >
               <DialogHeader>
                 <DialogTitle>Edit akun</DialogTitle>
-                <DialogDescription>Ubah nama, email, NIM, atau NIDN akun ini.</DialogDescription>
+                <DialogDescription>
+                  Ubah nama, email, username, NIM, atau NIDN akun ini.
+                </DialogDescription>
               </DialogHeader>
               <div className="space-y-1.5">
                 <Label htmlFor="acc-name">Nama</Label>
@@ -482,6 +499,17 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
                   required
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="acc-username">Username</Label>
+                <Input
+                  id="acc-username"
+                  value={form.username}
+                  maxLength={40}
+                  pattern="[A-Za-z0-9._-]*"
+                  placeholder="Opsional (huruf, angka, titik, _, -)"
+                  onChange={(e) => setForm({ ...form, username: e.target.value })}
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">

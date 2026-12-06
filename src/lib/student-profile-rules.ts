@@ -88,7 +88,7 @@ export const studentIdentitySchema = z.object({
     .string()
     .trim()
     .max(30)
-    .transform((value) => (value === "" ? null : value))
+    .transform((value) => (value === "" ? null : value.toUpperCase()))
     .nullable(),
   nimVerified: z.boolean().optional(),
   semester: studentSemesterSchema.optional(),

@@ -19,6 +19,7 @@ const account = {
   email: "uji@example.invalid",
   emailConfirmed: true,
   displayName: "[CONTOH] Uji Peran",
+  username: null,
   nim: null,
   nidn: null,
   roles: ["super_admin"] as Array<"super_admin">,

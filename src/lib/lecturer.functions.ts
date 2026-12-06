@@ -179,6 +179,7 @@ export const saveLecturerProfile = createServerFn({ method: "POST" })
     }
     const now = new Date().toISOString();
     const shouldPublish = data.action !== "draft";
+    const normalizedNidn = data.nidn ? data.nidn.trim().toUpperCase() : null;
     const values = {
       user_id: userId,
       study_program_id: data.study_program_id,
@@ -186,7 +187,7 @@ export const saveLecturerProfile = createServerFn({ method: "POST" })
       full_name: data.full_name,
       academic_rank: data.academic_rank,
       expertise: data.expertise,
-      nidn: data.nidn || null,
+      nidn: normalizedNidn,
       biography: data.biography,
       photo_url: data.photo_url || null,
       scopus_url: data.scopus_url || null,
@@ -201,7 +202,8 @@ export const saveLecturerProfile = createServerFn({ method: "POST" })
       published_at: shouldPublish ? now : null,
       updated_at: now,
     };
-    const writer = (await getSupabaseAdmin()) ?? context.supabase;
+    const adminClient = await getSupabaseAdmin();
+    const writer = adminClient ?? context.supabase;
     const result = data.id
       ? await writer.from("lecturer_profiles").update(values).eq("id", data.id).select("*").single()
       : await writer.from("lecturer_profiles").insert(values).select("*").single();
@@ -215,6 +217,17 @@ export const saveLecturerProfile = createServerFn({ method: "POST" })
         );
       }
       throw new Error("Profil belum dapat disimpan. Pastikan alamat profil belum digunakan.");
+    }
+    if (adminClient && normalizedNidn) {
+      await adminClient
+        .from("profiles")
+        .update({ nidn: normalizedNidn, updated_at: now })
+        .eq("user_id", userId)
+        .is("nidn", null)
+        .then(
+          () => undefined,
+          () => undefined,
+        );
     }
     return result.data;
   });

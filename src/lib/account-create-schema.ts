@@ -5,7 +5,7 @@ export function accountIdentityFields(roles: ReadonlyArray<(typeof accountRoles)
   return {
     nim: roles.includes("student"),
     nidn: roles.includes("lecturer"),
-    username: roles.includes("admin") || roles.includes("super_admin"),
+    username: roles.includes("admin") || roles.includes("super_admin") || roles.includes("tendik"),
   };
 }
 const identifier = z
