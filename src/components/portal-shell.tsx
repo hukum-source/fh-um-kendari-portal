@@ -30,7 +30,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthSession } from "@/lib/auth-session";
 import { socialProviderLabels, type PublicNavigationItem, type SocialProvider } from "@/lib/portal.functions";
-import fhUmkendariLogo from "@/assets/fh-umkendari-logo.png.asset.json";
+import { PortalLogo } from '@/components/portal-logo';
 
 const campusAddress = "Jl. K.H. Ahmad Dahlan No. 10, Kendari, Sulawesi Tenggara";
 const campusMapUrl = "https://maps.google.com/?q=Jl.KH.Ahmad%20Dahlan%20No.%2010%2C%20Kendari%20%2C%20Sulawesi%20Tenggara";
@@ -246,13 +246,9 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
           headerRef.current?.querySelector<HTMLButtonElement>('[aria-controls="mobile-primary-navigation"]')?.focus();
         }}
       >
-        <div className="mx-auto flex max-w-portal items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6 sm:py-3 lg:px-8">
-          <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-3 lg:max-w-[15rem] lg:shrink-0" aria-label={`${institutionName}, beranda`}>
-            <img src={fhUmkendariLogo.url} alt="" className="size-10 shrink-0 object-contain sm:size-12" />
-            <span className="min-w-0">
-              <span className="block text-xs font-extrabold uppercase leading-tight tracking-tight text-foreground sm:text-sm">{shortName}</span>
-              <span className="block text-[10px] leading-snug text-muted-foreground sm:text-[11px]">{institutionName}</span>
-            </span>
+        <div className="mx-auto grid max-w-portal grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-3 sm:gap-3 sm:px-6 lg:flex lg:px-8">
+          <Link to="/" className="block w-full min-w-0 max-w-60 sm:max-w-80 lg:w-72 lg:shrink-0" aria-label={`${institutionName}, beranda`}>
+            <PortalLogo />
           </Link>
 
           <nav aria-label="Navigasi utama" className="hidden min-w-0 flex-wrap items-center justify-center gap-0.5 lg:flex">
@@ -267,12 +263,9 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
               <Button size="icon" variant="outline" className="h-9 w-9 sm:h-10 sm:w-10" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
               <SheetContent id="mobile-primary-navigation" side="left" className="w-[min(88vw,22rem)] overflow-y-auto px-4 pb-6 pt-6" aria-describedby={undefined}>
                 <SheetHeader className="mb-5 border-b pb-4 pr-10 text-left">
-                  <Link to="/" onClick={closeNavigation} className="flex items-center gap-3 text-left">
-                    <img src={fhUmkendariLogo.url} alt="" className="size-14 shrink-0 object-contain" />
-                    <span className="min-w-0">
-                      <SheetTitle className="text-sm font-extrabold uppercase leading-tight">{shortName}</SheetTitle>
-                      <span className="mt-1 block text-xs leading-snug text-muted-foreground">{institutionName}</span>
-                    </span>
+                  <SheetTitle className="sr-only">Navigasi portal</SheetTitle>
+                  <Link to="/" onClick={closeNavigation} className="block w-full min-w-0 text-left">
+                    <PortalLogo />
                   </Link>
                 </SheetHeader>
                 <nav aria-label="Navigasi utama" onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) closeNavigation(); }}>
@@ -329,11 +322,9 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
       <footer className="portal-footer campus-dark-section border-t-2 border-campus-gold text-campus-dark-foreground">
         <div className="mx-auto grid max-w-portal gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 sm:py-16 lg:px-8">
           <div>
-            <div className="flex items-start gap-3">
-              <img src={fhUmkendariLogo.url} alt="" className="size-14 shrink-0 object-contain" />
-              <span className="min-w-0"><span className="block text-sm font-extrabold uppercase leading-tight">{shortName}</span><span className="mt-1 block text-xs leading-snug text-campus-dark-foreground/60">{institutionName}</span></span>
-            </div>
-            {identity?.description && <p className="mt-5 max-w-md text-sm leading-7 text-campus-dark-foreground/60">{identity.description}</p>}
+            <Link to="/" aria-label={`${institutionName}, beranda`} className="block w-full max-w-sm bg-background p-3">
+              <PortalLogo />
+            </Link>
             {socialLinks.length > 0 && <div className="mt-6 flex flex-wrap items-center gap-2">{socialLinks.map((social, socialIndex) => <a key={`${social.provider}-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-10 items-center justify-center rounded-full bg-campus-dark-foreground/5 text-campus-dark-foreground/70 transition-colors hover:bg-campus-red hover:text-campus-dark-foreground"><SocialMark provider={social.provider} /></a>)}</div>}
           </div>
           <div className="md:pl-10">

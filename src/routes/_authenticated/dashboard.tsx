@@ -64,7 +64,7 @@ import { StudentServices } from "@/components/service-requests";
 import { AdminServiceTabs } from "@/components/admin-service-tabs";
 import { roleCanManageAccounts, roleCanManageContent } from "@/lib/access-rules";
 import { supabase } from "@/integrations/supabase/client";
-import fhUmkendariLogo from "@/assets/fh-umkendari-logo.png.asset.json";
+import { PortalLogo } from '@/components/portal-logo';
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: parseDashboardSearch,
@@ -317,12 +317,8 @@ function DashboardPage() {
             title={compact ? "Perbesar sidebar" : "Perkecil sidebar"} onClick={toggleSidebar}>
             {compact ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
           </Button>
-          <Link to="/" className="flex min-w-0 items-center gap-3">
-            <img src={fhUmkendariLogo.url} alt="" className="size-10 shrink-0 object-contain" />
-            <span className="min-w-0">
-              <span className="block font-bold leading-tight text-foreground">Ruang Kerja Fakultas</span>
-              <span className="block truncate text-xs text-muted-foreground">{state.email}</span>
-            </span>
+          <Link to="/" className="block w-full min-w-0 max-w-52 sm:max-w-72" aria-label="Beranda Fakultas Hukum UM Kendari">
+            <PortalLogo />
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <Button variant="outline" size="icon" aria-label="Cari menu dashboard" title="Cari menu dashboard" onClick={() => { setMenuQuery(""); setSearchOpen(true); }}><Search aria-hidden="true" /></Button>
