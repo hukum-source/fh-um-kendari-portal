@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   extractGoogleScholarAuthorId,
+  fetchGoogleScholarAuthor,
   normalizePublicationTitle,
   parseScholarMetrics,
   reconcileScholarJournalEntries,
@@ -8,12 +9,21 @@ import {
 } from "./google-scholar.server";
 
 describe("google-scholar helper", () => {
-  it("mengekstrak author_id dari URL Google Scholar yang valid dan menolak host lain", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("mengekstrak author_id vtW-bxYAAAAJ dari URL Google Scholar dan menolak host lain", () => {
     expect(
-      extractGoogleScholarAuthorId("https://scholar.google.co.id/citations?user=AbCdEf1234&hl=id"),
+      extractGoogleScholarAuthorId("https://scholar.google.com/citations?user=vtW-bxYAAAAJ&hl=id"),
     ).toEqual({
-      normalizedUrl: "https://scholar.google.co.id/citations?user=AbCdEf1234&hl=id",
-      authorId: "AbCdEf1234",
+      normalizedUrl: "https://scholar.google.com/citations?user=vtW-bxYAAAAJ&hl=id",
+      authorId: "vtW-bxYAAAAJ",
+    });
+
+    expect(extractGoogleScholarAuthorId("vtW-bxYAAAAJ")).toEqual({
+      normalizedUrl: "https://scholar.google.com/citations?user=vtW-bxYAAAAJ&hl=id",
+      authorId: "vtW-bxYAAAAJ",
     });
 
     expect(extractGoogleScholarAuthorId("scholar.google.com/citations?user=XYZ_9876")).toEqual({
@@ -142,27 +152,25 @@ describe("google-scholar helper", () => {
     expect(normalizePublicationTitle("Hukum & Keadilan!")).toBe("hukum keadilan");
   });
 
-  it("membaca konfigurasi API key dan provider dari environment server", () => {
+  it("memprioritaskan SERPAPI_API_KEY dan mewajibkan ketersediaannya", () => {
     const prevGoogle = process.env["GOOGLE_SCHOLAR_API_KEY"];
     const prevSerp = process.env["SERPAPI_API_KEY"];
-    const prevSearch = process.env["SEARCHAPI_API_KEY"];
-    const prevProvider = process.env["GOOGLE_SCHOLAR_API_PROVIDER"];
 
     try {
       delete process.env["GOOGLE_SCHOLAR_API_KEY"];
       delete process.env["SERPAPI_API_KEY"];
-      delete process.env["SEARCHAPI_API_KEY"];
-      delete process.env["GOOGLE_SCHOLAR_API_PROVIDER"];
 
-      process.env["SEARCHAPI_API_KEY"] = "test-searchapi-key";
+      expect(() => resolveScholarServerConfig()).toThrow(/SERPAPI_API_KEY/);
+
+      process.env["GOOGLE_SCHOLAR_API_KEY"] = "fallback-key";
       expect(resolveScholarServerConfig()).toEqual({
-        apiKey: "test-searchapi-key",
-        provider: "searchapi",
+        apiKey: "fallback-key",
+        provider: "serpapi",
       });
 
-      process.env["GOOGLE_SCHOLAR_API_KEY"] = "test-google-key";
+      process.env["SERPAPI_API_KEY"] = "primary-serpapi-key";
       expect(resolveScholarServerConfig()).toEqual({
-        apiKey: "test-google-key",
+        apiKey: "primary-serpapi-key",
         provider: "serpapi",
       });
     } finally {
@@ -170,10 +178,89 @@ describe("google-scholar helper", () => {
       else process.env["GOOGLE_SCHOLAR_API_KEY"] = prevGoogle;
       if (prevSerp === undefined) delete process.env["SERPAPI_API_KEY"];
       else process.env["SERPAPI_API_KEY"] = prevSerp;
-      if (prevSearch === undefined) delete process.env["SEARCHAPI_API_KEY"];
-      else process.env["SEARCHAPI_API_KEY"] = prevSearch;
-      if (prevProvider === undefined) delete process.env["GOOGLE_SCHOLAR_API_PROVIDER"];
-      else process.env["GOOGLE_SCHOLAR_API_PROVIDER"] = prevProvider;
+    }
+  });
+
+  it("memanggil SerpApi google_scholar_author dengan hl=id, memvalidasi search_metadata.status/author, dan tidak membocorkan API key ke log", async () => {
+    const prevSerp = process.env["SERPAPI_API_KEY"];
+    process.env["SERPAPI_API_KEY"] = "secret-serpapi-token-xyz";
+
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            search_metadata: { status: "Success" },
+            author: { name: "Dosen FH UMK" },
+            cited_by: {
+              table: [
+                { citations: { all: 85, sejak_2021: 60 } },
+                { h_index: { all: 5, sejak_2021: 4 } },
+                { i10_index: { all: 2, sejak_2021: 1 } },
+              ],
+            },
+            articles: [
+              {
+                citation_id: "vtW-bxYAAAAJ:u5HHmVD_uO8C",
+                title: "Pengawasan Pertambangan Nikel di Sulawesi Tenggara",
+                year: "2024",
+                publication: "Jurnal Hukum Lingkungan Indonesia",
+                authors: "Dosen FH UMK",
+                cited_by: { value: 12 },
+                link: "https://scholar.google.com/citations?view_op=view_citation&citation_for_view=vtW-bxYAAAAJ:u5HHmVD_uO8C",
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            search_metadata: { status: "Error" },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      );
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const result = await fetchGoogleScholarAuthor("vtW-bxYAAAAJ");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const calledUrl = new URL(String(fetchMock.mock.calls[0]?.[0]));
+      expect(calledUrl.origin + calledUrl.pathname).toBe("https://serpapi.com/search.json");
+      expect(calledUrl.searchParams.get("engine")).toBe("google_scholar_author");
+      expect(calledUrl.searchParams.get("author_id")).toBe("vtW-bxYAAAAJ");
+      expect(calledUrl.searchParams.get("hl")).toBe("id");
+      expect(calledUrl.searchParams.get("api_key")).toBe("secret-serpapi-token-xyz");
+
+      expect(result).toEqual({
+        authorName: "Dosen FH UMK",
+        metrics: { citations: 85, h_index: 5, i10_index: 2 },
+        articles: [
+          expect.objectContaining({
+            citationId: "vtW-bxYAAAAJ:u5HHmVD_uO8C",
+            title: "Pengawasan Pertambangan Nikel di Sulawesi Tenggara",
+            year: 2024,
+            journalName: "Jurnal Hukum Lingkungan Indonesia",
+          }),
+        ],
+      });
+
+      const loggedText = JSON.stringify([infoSpy.mock.calls, errorSpy.mock.calls]);
+      expect(loggedText).not.toContain("secret-serpapi-token-xyz");
+
+      await expect(fetchGoogleScholarAuthor("vtW-bxYAAAAJ")).rejects.toThrow(
+        /Status pencarian SerpApi tidak berhasil/i,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      if (prevSerp === undefined) delete process.env["SERPAPI_API_KEY"];
+      else process.env["SERPAPI_API_KEY"] = prevSerp;
     }
   });
 });

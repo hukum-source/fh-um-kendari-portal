@@ -48,12 +48,34 @@ export type ReconciledSyncPlan = {
 
 const SCHOLAR_HOST_REGEX = /^scholar\.google\.[a-z.]+$/i;
 const AUTHOR_ID_REGEX = /^[A-Za-z0-9_-]{4,40}$/;
+const SERPAPI_ENDPOINT = "https://serpapi.com/search.json";
+
+function sanitizeLogText(value: string): string {
+  return value.replace(/(api_key=)[^&\s]+/gi, "$1[REDACTED]");
+}
 
 export function extractGoogleScholarAuthorId(rawUrl: string): {
   normalizedUrl: string;
   authorId: string;
 } {
-  const normalized = normalizeLink(rawUrl);
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    throw new Error("URL atau Scholar ID Google Scholar wajib diisi.");
+  }
+
+  if (
+    !trimmed.includes("://") &&
+    !trimmed.includes(".") &&
+    !trimmed.includes("/") &&
+    AUTHOR_ID_REGEX.test(trimmed)
+  ) {
+    return {
+      normalizedUrl: `https://scholar.google.com/citations?user=${encodeURIComponent(trimmed)}&hl=id`,
+      authorId: trimmed,
+    };
+  }
+
+  const normalized = normalizeLink(trimmed);
   if (!normalized) {
     throw new Error("URL Google Scholar wajib diisi.");
   }
@@ -62,12 +84,12 @@ export function extractGoogleScholarAuthorId(rawUrl: string): {
     parsed = new URL(normalized);
   } catch {
     throw new Error(
-      "URL Google Scholar tidak valid. Contoh: https://scholar.google.com/citations?user=XXXX",
+      "URL Google Scholar tidak valid. Contoh: https://scholar.google.com/citations?user=vtW-bxYAAAAJ&hl=id",
     );
   }
   if (parsed.protocol !== "https:" || !SCHOLAR_HOST_REGEX.test(parsed.hostname)) {
     throw new Error(
-      "Gunakan URL profil Google Scholar resmi (contoh: https://scholar.google.com/citations?user=XXXX).",
+      "Gunakan URL profil Google Scholar resmi (contoh: https://scholar.google.com/citations?user=vtW-bxYAAAAJ&hl=id).",
     );
   }
   const authorId = parsed.searchParams.get("user")?.trim() ?? "";
@@ -94,6 +116,19 @@ function parseMetricNumber(value: unknown): number | null {
   return null;
 }
 
+function readMetricAllValue(cell: unknown): number | null {
+  if (!cell || typeof cell !== "object" || Array.isArray(cell)) return null;
+  const obj = cell as Record<string, unknown>;
+  const direct = obj["all"] ?? obj["semua"] ?? obj["total"];
+  const directNum = parseMetricNumber(direct);
+  if (directNum !== null) return directNum;
+  for (const value of Object.values(obj)) {
+    const parsed = parseMetricNumber(value);
+    if (parsed !== null) return parsed;
+  }
+  return null;
+}
+
 export function parseScholarMetrics(table: unknown): {
   citations: number | null;
   h_index: number | null;
@@ -108,16 +143,19 @@ export function parseScholarMetrics(table: unknown): {
   for (const row of table) {
     if (!row || typeof row !== "object") continue;
     const record = row as Record<string, unknown>;
-    if (record["citations"] && typeof record["citations"] === "object") {
-      const val = parseMetricNumber((record["citations"] as Record<string, unknown>)["all"]);
+    const citationCell = record["citations"] ?? record["sitasi"] ?? record["dikutip_oleh"];
+    if (citationCell !== undefined) {
+      const val = readMetricAllValue(citationCell);
       if (val !== null) citations = val;
     }
-    if (record["h_index"] && typeof record["h_index"] === "object") {
-      const val = parseMetricNumber((record["h_index"] as Record<string, unknown>)["all"]);
+    const hIndexCell = record["h_index"] ?? record["h-index"] ?? record["indeks_h"];
+    if (hIndexCell !== undefined) {
+      const val = readMetricAllValue(hIndexCell);
       if (val !== null) hIndex = val;
     }
-    if (record["i10_index"] && typeof record["i10_index"] === "object") {
-      const val = parseMetricNumber((record["i10_index"] as Record<string, unknown>)["all"]);
+    const i10IndexCell = record["i10_index"] ?? record["i10-index"] ?? record["indeks_i10"];
+    if (i10IndexCell !== undefined) {
+      const val = readMetricAllValue(i10IndexCell);
       if (val !== null) i10Index = val;
     }
   }
@@ -232,44 +270,34 @@ function readServerEnvMap(): Record<string, string> {
 
 export function resolveScholarServerConfig(): {
   apiKey: string;
-  provider: "serpapi" | "searchapi";
+  provider: "serpapi";
 } {
   const fileEnv = readServerEnvMap();
   const readVar = (name: string) => process.env[name]?.trim() || fileEnv[name]?.trim() || "";
 
-  const googleKey = readVar("GOOGLE_SCHOLAR_API_KEY");
   const serpKey = readVar("SERPAPI_API_KEY") || readVar("SERP_API_KEY");
-  const searchApiKey = readVar("SEARCHAPI_API_KEY") || readVar("SEARCH_API_KEY");
-  const apiKey = googleKey || serpKey || searchApiKey;
+  const googleKey = readVar("GOOGLE_SCHOLAR_API_KEY");
+  const apiKey = serpKey || googleKey;
 
   if (!apiKey) {
+    console.error("[GoogleScholar] SERPAPI_API_KEY is not configured in server environment.");
     throw new Error(
-      "Layanan sinkronisasi Google Scholar belum dikonfigurasi (API key belum tersedia di server).",
+      "Layanan sinkronisasi Google Scholar belum dikonfigurasi (SERPAPI_API_KEY belum tersedia di server).",
     );
   }
 
-  const explicitProvider = readVar("GOOGLE_SCHOLAR_API_PROVIDER").toLowerCase();
-  const provider: "serpapi" | "searchapi" =
-    explicitProvider === "searchapi" ||
-    (!explicitProvider && !googleKey && !serpKey && Boolean(searchApiKey))
-      ? "searchapi"
-      : "serpapi";
-
-  return { apiKey, provider };
+  return { apiKey, provider: "serpapi" };
 }
 
 export async function fetchGoogleScholarAuthor(authorId: string): Promise<{
+  authorName: string | null;
   metrics: { citations: number | null; h_index: number | null; i10_index: number | null };
   articles: ScholarArticle[];
 }> {
-  const { apiKey, provider } = resolveScholarServerConfig();
-
-  const baseEndpoint =
-    provider === "searchapi"
-      ? "https://www.searchapi.io/api/v1/search"
-      : "https://serpapi.com/search.json";
+  const { apiKey } = resolveScholarServerConfig();
 
   const allArticles: ScholarArticle[] = [];
+  let authorName: string | null = null;
   let metrics: { citations: number | null; h_index: number | null; i10_index: number | null } = {
     citations: null,
     h_index: null,
@@ -278,14 +306,24 @@ export async function fetchGoogleScholarAuthor(authorId: string): Promise<{
 
   for (let page = 0; page < 3; page++) {
     const start = page * 100;
-    const url = new URL(baseEndpoint);
+    const url = new URL(SERPAPI_ENDPOINT);
     url.search = new URLSearchParams({
       engine: "google_scholar_author",
       author_id: authorId,
+      hl: "id",
       api_key: apiKey,
       start: String(start),
       num: "100",
     }).toString();
+
+    console.info("[GoogleScholar] Calling SerpApi google_scholar_author", {
+      endpoint: SERPAPI_ENDPOINT,
+      engine: "google_scholar_author",
+      authorId,
+      hl: "id",
+      page,
+      start,
+    });
 
     let response: Response;
     try {
@@ -293,54 +331,136 @@ export async function fetchGoogleScholarAuthor(authorId: string): Promise<{
         signal: AbortSignal.timeout(15_000),
         redirect: "error",
       });
-    } catch {
+    } catch (error) {
+      console.error("[GoogleScholar] Network failure calling SerpApi", {
+        authorId,
+        page,
+        reason: error instanceof Error ? sanitizeLogText(error.message) : "unknown",
+      });
       throw new Error(
-        "Koneksi ke layanan Google Scholar terputus atau melebihi batas waktu. Coba lagi nanti.",
+        "Koneksi ke layanan SerpApi Google Scholar terputus atau melebihi batas waktu. Coba lagi nanti.",
       );
     }
 
-    if (response.status === 401 || response.status === 403) {
-      throw new Error("Kunci API penyedia Google Scholar tidak valid atau ditolak.");
-    }
-    if (response.status === 429) {
-      throw new Error(
-        "Kuota permintaan penyedia Google Scholar sedang penuh. Silakan coba beberapa saat lagi.",
-      );
-    }
-    if (!response.ok) {
-      throw new Error(
-        "Gagal mengambil data dari penyedia Google Scholar. Pastikan URL profil benar.",
-      );
-    }
+    console.info("[GoogleScholar] SerpApi HTTP response received", {
+      authorId,
+      page,
+      httpStatus: response.status,
+      ok: response.ok,
+    });
 
     let payload: Record<string, unknown>;
     try {
       payload = (await response.json()) as Record<string, unknown>;
     } catch {
-      throw new Error("Respons penyedia Google Scholar tidak valid.");
+      console.error("[GoogleScholar] SerpApi returned non-JSON response", {
+        authorId,
+        page,
+        httpStatus: response.status,
+      });
+      throw new Error(`Respons SerpApi tidak valid (HTTP ${response.status}).`);
     }
 
     if (typeof payload["error"] === "string" && payload["error"].trim()) {
-      throw new Error("Profil Google Scholar tidak ditemukan atau tidak dapat diakses.");
+      const safeError = sanitizeLogText(payload["error"].trim());
+      console.error("[GoogleScholar] SerpApi returned API error", {
+        authorId,
+        page,
+        httpStatus: response.status,
+        error: safeError,
+      });
+      throw new Error(`SerpApi gagal membaca profil Google Scholar: ${safeError}`);
     }
 
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("Kunci API SerpApi (SERPAPI_API_KEY) tidak valid atau ditolak.");
+    }
+    if (response.status === 429) {
+      throw new Error("Kuota permintaan SerpApi sedang penuh. Silakan coba beberapa saat lagi.");
+    }
+    if (!response.ok) {
+      throw new Error(`Gagal mengambil data dari SerpApi (HTTP ${response.status}).`);
+    }
+
+    const searchMetadata =
+      payload["search_metadata"] &&
+      typeof payload["search_metadata"] === "object" &&
+      !Array.isArray(payload["search_metadata"])
+        ? (payload["search_metadata"] as Record<string, unknown>)
+        : undefined;
+    const searchStatus =
+      typeof searchMetadata?.["status"] === "string" ? searchMetadata["status"].trim() : "";
+
+    if (!searchStatus || searchStatus.toLowerCase() !== "success") {
+      console.error("[GoogleScholar] SerpApi search_metadata.status is not Success", {
+        authorId,
+        page,
+        searchStatus: searchStatus || "missing",
+      });
+      throw new Error(
+        `Status pencarian SerpApi tidak berhasil (${searchStatus || "status tidak tersedia"}).`,
+      );
+    }
+
+    const authorObj =
+      payload["author"] &&
+      typeof payload["author"] === "object" &&
+      !Array.isArray(payload["author"])
+        ? (payload["author"] as Record<string, unknown>)
+        : undefined;
     if (page === 0) {
-      const citedBy = payload["cited_by"] as Record<string, unknown> | undefined;
-      metrics = parseScholarMetrics(citedBy?.["table"]);
+      if (!authorObj) {
+        console.error("[GoogleScholar] SerpApi response missing author field", {
+          authorId,
+          searchStatus,
+        });
+        throw new Error("Profil penulis Google Scholar tidak ditemukan pada respons SerpApi.");
+      }
+      authorName =
+        typeof authorObj["name"] === "string" && authorObj["name"].trim()
+          ? authorObj["name"].trim()
+          : null;
+    }
+
+    if (payload["articles"] !== undefined && !Array.isArray(payload["articles"])) {
+      console.error("[GoogleScholar] SerpApi articles field is not an array", {
+        authorId,
+        page,
+      });
+      throw new Error("Format daftar artikel pada respons SerpApi tidak valid.");
+    }
+
+    const citedByObj =
+      payload["cited_by"] &&
+      typeof payload["cited_by"] === "object" &&
+      !Array.isArray(payload["cited_by"])
+        ? (payload["cited_by"] as Record<string, unknown>)
+        : undefined;
+
+    if (page === 0) {
+      metrics = parseScholarMetrics(citedByObj?.["table"]);
     }
 
     const pageArticles = parseScholarArticles(payload["articles"]);
     allArticles.push(...pageArticles);
 
-    const pagination =
-      (payload["serpapi_pagination"] as Record<string, unknown> | undefined) ??
-      (payload["pagination"] as Record<string, unknown> | undefined);
+    console.info("[GoogleScholar] SerpApi response parsed", {
+      authorId,
+      page,
+      searchStatus,
+      authorName,
+      articlesReceived: pageArticles.length,
+      hasCitedBy: Boolean(citedByObj),
+      ...(page === 0 ? { metrics } : {}),
+    });
+
+    const pagination = payload["serpapi_pagination"] as Record<string, unknown> | undefined;
     if (!pagination?.["next"] || pageArticles.length < 100) {
       break;
     }
   }
 
-  return { metrics, articles: allArticles };
+  return { authorName, metrics, articles: allArticles };
 }
 
 function readDetailsRecord(details: unknown): Record<string, string> {

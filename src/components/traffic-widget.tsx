@@ -29,7 +29,7 @@ export function TrafficWidget() {
       inFlight = true;
       void load()
         .then((s) => {
-          if (alive) setSummary(s);
+          if (alive && s && typeof s === "object") setSummary(s);
         })
         .catch(() => undefined)
         .finally(() => {
@@ -44,12 +44,20 @@ export function TrafficWidget() {
     };
   }, [pathname, record, load]);
 
-  const fmt = (n: number) => n.toLocaleString("id-ID");
+  const fmt = (n: number | null | undefined) =>
+    typeof n === "number" && Number.isFinite(n) ? n.toLocaleString("id-ID") : "0";
+  const countries = Array.isArray(summary?.countries) ? summary.countries : [];
   const items: Array<[string, number | undefined]> = [
-    ["Online", summary?.online],
-    ["Hari ini", summary?.today],
-    ["Kunjungan hari ini", summary?.todayViews],
-    ["Total pengunjung", summary?.available ? summary.total : undefined],
+    ["Online", typeof summary?.online === "number" ? summary.online : undefined],
+    ["Hari ini", typeof summary?.today === "number" ? summary.today : undefined],
+    [
+      "Kunjungan hari ini",
+      typeof summary?.todayViews === "number" ? summary.todayViews : undefined,
+    ],
+    [
+      "Total pengunjung",
+      summary?.available && typeof summary?.total === "number" ? summary.total : undefined,
+    ],
   ];
   return (
     <div className="mt-6 rounded-xl border border-white/15 bg-white/5 p-4">
@@ -60,7 +68,7 @@ export function TrafficWidget() {
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-white opacity-75 motion-reduce:animate-none" />
             <span className="relative inline-flex size-2 rounded-full bg-white" />
           </span>
-          LIVE · {summary ? fmt(summary.online) : "…"} online
+          LIVE · {typeof summary?.online === "number" ? fmt(summary.online) : "…"} online
         </span>
       </p>
       <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -76,34 +84,37 @@ export function TrafficWidget() {
       <div className="mt-4 border-t border-white/10 pt-3">
         <p className="text-[11px] opacity-75">
           Semua negara pengunjung (30 hari terakhir
-          {summary?.countries.length ? ` · ${summary.countries.length} negara` : ""})
+          {countries.length ? ` · ${countries.length} negara` : ""})
         </p>
-        {summary && summary.countries.length === 0 ? (
+        {summary && countries.length === 0 ? (
           <p className="mt-1 text-xs opacity-60">Belum ada data negara.</p>
         ) : (
           <ul className="mt-2 flex max-h-56 flex-wrap gap-2 overflow-y-auto pr-1">
-            {summary?.countries.map((c) => (
-              <li
-                key={c.code}
-                title={countryName(c.code)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs"
-              >
-                {/^[A-Z]{2}$/.test(c.code) ? (
-                  <img
-                    src={`https://flagcdn.com/w40/${c.code.toLowerCase()}.png`}
-                    alt=""
-                    width={20}
-                    height={15}
-                    loading="lazy"
-                    className="h-[15px] w-5 rounded-[2px] object-cover"
-                  />
-                ) : (
-                  <span aria-hidden="true">🌐</span>
-                )}
-                <span>{countryName(c.code)}</span>
-                <b>{fmt(c.visitors)}</b>
-              </li>
-            ))}
+            {countries.map((c) => {
+              const code = typeof c?.code === "string" ? c.code : "";
+              return (
+                <li
+                  key={code || String(c?.visitors ?? "")}
+                  title={countryName(code)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs"
+                >
+                  {/^[A-Z]{2}$/.test(code) ? (
+                    <img
+                      src={`https://flagcdn.com/w40/${code.toLowerCase()}.png`}
+                      alt=""
+                      width={20}
+                      height={15}
+                      loading="lazy"
+                      className="h-[15px] w-5 rounded-[2px] object-cover"
+                    />
+                  ) : (
+                    <span aria-hidden="true">🌐</span>
+                  )}
+                  <span>{countryName(code)}</span>
+                  <b>{fmt(c?.visitors)}</b>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

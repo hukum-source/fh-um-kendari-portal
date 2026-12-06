@@ -611,6 +611,12 @@ export const syncGoogleScholar = createServerFn({ method: "POST" })
     } = await import("./google-scholar.server");
 
     const { normalizedUrl, authorId } = extractGoogleScholarAuthorId(effectiveRawUrl);
+    console.info("[GoogleScholar] Starting sync", {
+      lecturerId: data.lecturer_id,
+      authorId,
+      hasExistingUrl: Boolean(existingUrl),
+    });
+
     const fetched = await fetchGoogleScholarAuthor(authorId);
     const now = new Date().toISOString();
 
@@ -625,6 +631,12 @@ export const syncGoogleScholar = createServerFn({ method: "POST" })
         .select("id")
         .single();
       if (urlUpdate.error) {
+        console.error("[GoogleScholar] Failed saving google_scholar_url to lecturer_profiles", {
+          lecturerId: data.lecturer_id,
+          authorId,
+          code: urlUpdate.error.code,
+          message: urlUpdate.error.message,
+        });
         if (
           urlUpdate.error.code === "42501" ||
           urlUpdate.error.message.toLowerCase().includes("row-level security")
@@ -633,7 +645,7 @@ export const syncGoogleScholar = createServerFn({ method: "POST" })
             "Kebijakan database belum mengizinkan penyimpanan URL langsung. Jalankan /sql/lecturer-direct-publish.sql di Supabase SQL Editor atau aktifkan SUPABASE_SERVICE_ROLE_KEY.",
           );
         }
-        throw new Error("URL Google Scholar belum dapat disimpan.");
+        throw new Error(`URL Google Scholar belum dapat disimpan: ${urlUpdate.error.message}`);
       }
     }
 
@@ -643,7 +655,15 @@ export const syncGoogleScholar = createServerFn({ method: "POST" })
       .eq("lecturer_id", data.lecturer_id)
       .eq("category", "journals");
     if (existingEntriesResult.error) {
-      throw new Error("Daftar publikasi jurnal belum dapat dimuat.");
+      console.error("[GoogleScholar] Failed loading existing journal entries", {
+        lecturerId: data.lecturer_id,
+        authorId,
+        code: existingEntriesResult.error.code,
+        message: existingEntriesResult.error.message,
+      });
+      throw new Error(
+        `Daftar publikasi jurnal belum dapat dimuat: ${existingEntriesResult.error.message}`,
+      );
     }
 
     const plan = reconcileScholarJournalEntries(
@@ -675,6 +695,13 @@ export const syncGoogleScholar = createServerFn({ method: "POST" })
         .insert(insertPayload)
         .select("*");
       if (insertResult.error) {
+        console.error("[GoogleScholar] Failed inserting journal entries to database", {
+          lecturerId: data.lecturer_id,
+          authorId,
+          attemptedCount: insertPayload.length,
+          code: insertResult.error.code,
+          message: insertResult.error.message,
+        });
         if (
           insertResult.error.code === "42501" ||
           insertResult.error.message.toLowerCase().includes("row-level security")
@@ -683,7 +710,9 @@ export const syncGoogleScholar = createServerFn({ method: "POST" })
             "Kebijakan database belum mengizinkan terbit langsung. Jalankan /sql/lecturer-direct-publish.sql di Supabase SQL Editor atau aktifkan SUPABASE_SERVICE_ROLE_KEY.",
           );
         }
-        throw new Error("Publikasi baru dari Google Scholar belum dapat disimpan.");
+        throw new Error(
+          `Publikasi baru dari Google Scholar belum dapat disimpan: ${insertResult.error.message}`,
+        );
       }
       insertedRows = insertResult.data ?? [];
     }
@@ -710,7 +739,15 @@ export const syncGoogleScholar = createServerFn({ method: "POST" })
       );
       for (const res of results) {
         if (res.error) {
-          throw new Error("Pembaruan publikasi Google Scholar belum dapat disimpan.");
+          console.error("[GoogleScholar] Failed updating journal entry in database", {
+            lecturerId: data.lecturer_id,
+            authorId,
+            code: res.error.code,
+            message: res.error.message,
+          });
+          throw new Error(
+            `Pembaruan publikasi Google Scholar belum dapat disimpan: ${res.error.message}`,
+          );
         }
         if (res.data) updatedRows.push(res.data);
       }
@@ -725,23 +762,39 @@ export const syncGoogleScholar = createServerFn({ method: "POST" })
 
     const settingsWriter = adminClient ?? (reviewer ? context.supabase : null);
     if (settingsWriter) {
-      await settingsWriter
-        .from("portal_settings")
-        .upsert({
-          key: `google_scholar_sync:${data.lecturer_id}`,
-          value: syncInfo,
-          is_public: false,
-          updated_by: context.userId,
-          updated_at: now,
-        })
-        .then(
-          () => undefined,
-          () => undefined,
-        );
+      const settingsRes = await settingsWriter.from("portal_settings").upsert({
+        key: `google_scholar_sync:${data.lecturer_id}`,
+        value: syncInfo,
+        is_public: false,
+        updated_by: context.userId,
+        updated_at: now,
+      });
+      if (settingsRes.error) {
+        console.warn("[GoogleScholar] Failed saving citation sync metadata to portal_settings", {
+          lecturerId: data.lecturer_id,
+          authorId,
+          code: settingsRes.error.code,
+          message: settingsRes.error.message,
+        });
+      }
     }
+
+    console.info("[GoogleScholar] Sync completed", {
+      lecturerId: data.lecturer_id,
+      authorId,
+      authorName: fetched.authorName,
+      articlesReceived: fetched.articles.length,
+      insertedCount: insertedRows.length,
+      updatedCount: updatedRows.length,
+      skippedManualCount: plan.skippedManualCount,
+      skippedDuplicateCount: plan.skippedDuplicateCount,
+    });
 
     return {
       google_scholar_url: existingUrl || normalizedUrl,
+      author_id: authorId,
+      author_name: fetched.authorName,
+      articlesReadCount: fetched.articles.length,
       syncInfo,
       inserted: insertedRows,
       updated: updatedRows,
