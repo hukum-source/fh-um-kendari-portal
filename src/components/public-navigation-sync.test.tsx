@@ -231,9 +231,12 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
     const hero = screen.getByRole("region", { name: "Sorotan fakultas" });
     const imageWrapper = hero.querySelector("[data-hero-media]");
     expect(imageWrapper).toBeTruthy();
-    expect(imageWrapper?.className).toContain("h-[28svh]");
-    expect(imageWrapper?.className).toContain("lg:h-[76svh]");
-    expect(imageWrapper?.className).toContain("lg:max-h-[52rem]");
+    expect(imageWrapper?.className).toContain("h-[32svh]");
+    expect(imageWrapper?.className).toContain("lg:h-[86svh]");
+    expect(imageWrapper?.className).toContain("lg:max-h-[58rem]");
+    const captionLayer = hero.querySelector("[data-hero-caption]");
+    expect(captionLayer?.className).toContain("-mt-10");
+    expect(captionLayer?.className).toContain("lg:-mt-36");
     expect(hero.querySelector(".hero-image")?.className).not.toContain("sm:absolute");
     const heroHeading = within(hero).getByRole("heading", { name: "Kuliah Umum Hukum Konstitusi" });
     expect(heroHeading).toBeVisible();

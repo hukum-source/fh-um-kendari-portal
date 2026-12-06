@@ -215,7 +215,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       {current.media_url && (
         <div
           data-hero-media="true"
-          className="relative h-[28svh] min-h-[10rem] max-h-[14rem] w-full overflow-hidden bg-campus-dark sm:h-[44svh] sm:min-h-[16rem] sm:max-h-[24rem] lg:h-[76svh] lg:min-h-[34rem] lg:max-h-[52rem]"
+          className="relative h-[32svh] min-h-[12rem] max-h-[17rem] w-full overflow-hidden bg-campus-dark sm:h-[52svh] sm:min-h-[20rem] sm:max-h-[30rem] lg:h-[86svh] lg:min-h-[38rem] lg:max-h-[58rem]"
         >
           <img
             key={current.id}
@@ -225,11 +225,14 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-campus-dark/80 via-campus-dark/25 to-transparent sm:h-20"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-campus-dark via-campus-dark/50 to-transparent sm:h-28 lg:h-44"
           />
         </div>
       )}
-      <div className="relative border-t border-campus-dark-foreground/10 bg-campus-dark">
+      <div
+        data-hero-caption="true"
+        className={`relative z-10 border-t border-campus-dark-foreground/15 bg-campus-dark/95 ${current.media_url ? "-mt-10 sm:-mt-20 lg:-mt-36" : ""}`}
+      >
         <div className="mx-auto flex max-w-portal flex-col justify-center px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
           <div className="max-w-4xl portal-reveal" key={`content-${current.id}`}>
             <div className="mb-2 h-1 w-12 bg-campus-gold sm:mb-2.5 sm:w-14" />
