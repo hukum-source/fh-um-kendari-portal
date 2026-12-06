@@ -30,6 +30,18 @@ describe("susunan dashboard sesuai peran", () => {
       "files",
       "profile",
     ]);
+
+    const menuWithEbimbingan = dashboardMenu("lecturer", { ...available, ebimbingan: true });
+    expect(menuWithEbimbingan.map((item) => item.key)).toEqual([
+      "overview",
+      "lecturers",
+      "files",
+      "ebimbingan",
+      "profile",
+    ]);
+    expect(menuWithEbimbingan.find((item) => item.key === "ebimbingan")?.label).toBe(
+      "E-Bimbingan Tugas Akhir",
+    );
   });
   it("mempertahankan hanya tugas administrasi yang tersedia untuk tendik", () => {
     expect(

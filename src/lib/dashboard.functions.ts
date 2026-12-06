@@ -157,6 +157,7 @@ export const getDashboardState = createServerFn({ method: "GET" })
       userId: context.userId,
       email: typeof email === "string" ? email : "",
       role,
+      hasLecturerRole: roles.includes("lecturer"),
       canAccessEbimbingan,
       ebimbinganEnabled: moduleEnabled,
       canAccessInventory,

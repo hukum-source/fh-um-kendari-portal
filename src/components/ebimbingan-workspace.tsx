@@ -1331,8 +1331,8 @@ export function EbimbinganWorkspace({
     if (!overview.capabilities.isSuperAdmin) {
       return (
         <div role="alert" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
-          Menu Bimbingan Saya (E-Bimbingan Tugas Akhir) belum aktif pada database portal. Hubungi
-          Super Admin untuk menyelesaikan aktivasi tabel E-Bimbingan.
+          Menu E-Bimbingan Tugas Akhir belum aktif pada database portal. Hubungi Super Admin untuk
+          menyelesaikan aktivasi tabel E-Bimbingan.
         </div>
       );
     }

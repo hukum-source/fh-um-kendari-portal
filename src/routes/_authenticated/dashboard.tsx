@@ -234,7 +234,9 @@ function DashboardPage() {
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
   const canOpenEbimbingan =
-    state.canAccessEbimbingan || (state.role === "student" && state.ebimbinganEnabled !== false);
+    state.canAccessEbimbingan ||
+    ((state.role === "student" || state.role === "lecturer" || state.hasLecturerRole) &&
+      state.ebimbinganEnabled !== false);
   type DashSection = DashboardSection;
   const menuGroups = dashboardMenu(state.role, {
     accounts: Boolean(accounts),
