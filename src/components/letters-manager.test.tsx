@@ -13,6 +13,8 @@ const {
   deleteStudentLetterMock,
   getStudentDownloadMock,
   getKopMock,
+  saveSchemesMock,
+  linkTemplatesMock,
   confirmActionMock,
 } = vi.hoisted(() => ({
   saveLetterMock: vi.fn(),
@@ -25,6 +27,8 @@ const {
   deleteStudentLetterMock: vi.fn(),
   getStudentDownloadMock: vi.fn(),
   getKopMock: vi.fn(),
+  saveSchemesMock: vi.fn(),
+  linkTemplatesMock: vi.fn(),
   confirmActionMock: vi.fn(),
 }));
 
@@ -40,6 +44,8 @@ vi.mock("@tanstack/react-start", () => ({
     if (fn === listRegisteredLetterNumbers) return listRegisteredNumbersMock;
     if (fn === getStudentLetterDownload) return getStudentDownloadMock;
     if (fn === getPrintableLetterhead) return getKopMock;
+    if (fn === saveOutgoingNumberingSchemes) return saveSchemesMock;
+    if (fn === linkNumberingSchemeTemplates) return linkTemplatesMock;
     if (typeof fn === "function") return fn;
     return vi.fn().mockResolvedValue({});
   },
@@ -55,6 +61,7 @@ vi.mock("@/lib/letters.functions", () => ({
   deleteLetterTemplate: Symbol("deleteLetterTemplate"),
   listOutgoingNumberingSchemes: Symbol("listOutgoingNumberingSchemes"),
   saveOutgoingNumberingSchemes: Symbol("saveOutgoingNumberingSchemes"),
+  linkNumberingSchemeTemplates: Symbol("linkNumberingSchemeTemplates"),
   listRegisteredLetterNumbers: Symbol("listRegisteredLetterNumbers"),
   updateRegisteredStudentLetter: (...args: unknown[]) => updateStudentLetterMock(...args),
   deleteRegisteredStudentLetter: (...args: unknown[]) => deleteStudentLetterMock(...args),
@@ -99,10 +106,12 @@ vi.mock("@/lib/outgoing-letter-document", async (importOriginal) => {
 
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
 import {
+  linkNumberingSchemeTemplates,
   listLetters,
   listLetterTemplates,
   listOutgoingNumberingSchemes,
   listRegisteredLetterNumbers,
+  saveOutgoingNumberingSchemes,
 } from "@/lib/letters.functions";
 import { getStudentLetterDownload } from "@/lib/student-letters.functions";
 import { LettersManager } from "./letters-manager";
@@ -119,6 +128,8 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
     deleteStudentLetterMock.mockReset().mockResolvedValue({ deleted: true });
     getStudentDownloadMock.mockReset();
     confirmActionMock.mockReset().mockResolvedValue(true);
+    saveSchemesMock.mockReset().mockImplementation(async ({ data }) => ({ schemes: data }));
+    linkTemplatesMock.mockReset().mockResolvedValue({ updated: true, metaMap: {} });
     listTemplatesMock.mockReset().mockResolvedValue({
       templates: [
         {
@@ -149,6 +160,19 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
             letter_type: "Surat Tugas",
             numbering_scheme_id: "surat-tugas",
             default_subject: "Penugasan Mengajar Semester",
+            default_signer_name: "Dr. Dekan Hukum",
+            default_signer_title: "Dekan Fakultas Hukum",
+          },
+        },
+        {
+          id: "22222222-2222-4222-8222-222222222222",
+          name: "Template Undangan Rapat",
+          file_path: "22222222-2222-4222-8222-222222222222.docx",
+          fields: [],
+          meta: {
+            letter_type: "Surat Undangan",
+            numbering_scheme_id: "surat-undangan",
+            default_subject: "Undangan Rapat Fakultas",
             default_signer_name: "Dr. Dekan Hukum",
             default_signer_title: "Dekan Fakultas Hukum",
           },
@@ -351,5 +375,85 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
         data: { id: "bbbb2222-2222-4222-8222-222222222222" },
       }),
     );
+  }, 15000);
+
+  it("otomatis mengatur arah surat keluar dan jenis penomoran saat memilih template surat keluar", async () => {
+    render(<LettersManager initialData={{ letters: [], events: [] }} />);
+    await waitFor(() => expect(listTemplatesMock).toHaveBeenCalledTimes(1));
+
+    const directionSelect = screen.getByLabelText(/Arah surat/i) as HTMLSelectElement;
+    expect(directionSelect.value).toBe("incoming");
+
+    const templateSelect = screen.getByLabelText(
+      /Template surat \(menampilkan kolom input/i,
+    ) as HTMLSelectElement;
+
+    // Directly select Template Surat Tugas Mengajar without manually changing direction first
+    fireEvent.change(templateSelect, {
+      target: { value: "11111111-1111-4111-8111-111111111111" },
+    });
+
+    expect(directionSelect.value).toBe("outgoing");
+    const schemeSelect = screen.getByLabelText(
+      /Jenis penomoran surat keluar/i,
+    ) as HTMLSelectElement;
+    expect(schemeSelect.value).toBe("surat-tugas");
+    expect(screen.getByText(/Mengikuti template: Penomoran Surat Tugas/i)).toBeTruthy();
+
+    const letterTypeInput = screen.getByLabelText(/^Jenis surat$/i) as HTMLInputElement;
+    expect(letterTypeInput.value).toBe("Surat Tugas");
+
+    // Switch to Template Undangan Rapat and verify numbering scheme + letter_type follow automatically
+    fireEvent.change(templateSelect, {
+      target: { value: "22222222-2222-4222-8222-222222222222" },
+    });
+    expect(schemeSelect.value).toBe("surat-undangan");
+    expect(screen.getByText(/Mengikuti template: Penomoran Surat Undangan/i)).toBeTruthy();
+    expect(letterTypeInput.value).toBe("Surat Undangan");
+  }, 15000);
+
+  it("dapat menghubungkan template langsung dari Manajemen Penomoran Surat Keluar", async () => {
+    render(<LettersManager initialData={{ letters: [], events: [] }} />);
+    await waitFor(() => expect(listTemplatesMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole("button", { name: /Kelola \(/i }));
+
+    const editSchemeBtn = await screen.findByRole("button", {
+      name: "Ubah Penomoran Surat Keterangan",
+    });
+    fireEvent.click(editSchemeBtn);
+
+    const templateCheckbox = screen.getByRole("checkbox", {
+      name: /Template Undangan Rapat/i,
+    }) as HTMLInputElement;
+    expect(templateCheckbox.checked).toBe(false);
+    fireEvent.click(templateCheckbox);
+    expect(templateCheckbox.checked).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Simpan penomoran" }));
+
+    await waitFor(() => expect(saveSchemesMock).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(linkTemplatesMock).toHaveBeenCalledWith({
+        data: {
+          scheme_id: "surat-keterangan",
+          template_ids: ["22222222-2222-4222-8222-222222222222"],
+        },
+      }),
+    );
+
+    // Selecting Template Undangan Rapat should now automatically follow Penomoran Surat Keterangan
+    const templateSelect = screen.getByLabelText(
+      /Template surat \(menampilkan kolom input/i,
+    ) as HTMLSelectElement;
+    fireEvent.change(templateSelect, {
+      target: { value: "22222222-2222-4222-8222-222222222222" },
+    });
+
+    const schemeSelect = screen.getByLabelText(
+      /Jenis penomoran surat keluar/i,
+    ) as HTMLSelectElement;
+    expect(schemeSelect.value).toBe("surat-keterangan");
+    expect(screen.getByText(/Mengikuti template: Penomoran Surat Keterangan/i)).toBeTruthy();
   }, 15000);
 });

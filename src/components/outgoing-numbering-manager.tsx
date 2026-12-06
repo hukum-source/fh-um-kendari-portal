@@ -7,7 +7,10 @@ import { LetterNumberRegistry } from "@/components/letter-number-registry";
 import type { LetterTemplate } from "@/components/letter-templates";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import type { Letterhead } from "@/lib/letterhead";
-import { saveOutgoingNumberingSchemes } from "@/lib/letters.functions";
+import {
+  linkNumberingSchemeTemplates,
+  saveOutgoingNumberingSchemes,
+} from "@/lib/letters.functions";
 import {
   previewNextOutgoingNumber,
   type OutgoingNumberingScheme,
@@ -48,6 +51,7 @@ export function OutgoingNumberingManager({
   schemes,
   onChange,
   templates = [],
+  onTemplatesChange,
   letterhead = null,
   registryRefresh = 0,
   onLettersChanged,
@@ -55,13 +59,16 @@ export function OutgoingNumberingManager({
   schemes: OutgoingNumberingScheme[];
   onChange: (next: OutgoingNumberingScheme[]) => void;
   templates?: LetterTemplate[] | undefined;
+  onTemplatesChange?: ((next: LetterTemplate[]) => void) | undefined;
   letterhead?: Letterhead | null | undefined;
   registryRefresh?: number | undefined;
   onLettersChanged?: (() => void) | undefined;
 }) {
   const saveFn = useSavingServerFn(saveOutgoingNumberingSchemes);
+  const linkTemplatesFn = useSavingServerFn(linkNumberingSchemeTemplates);
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState<OutgoingNumberingScheme | null>(null);
+  const [linkedTemplateIds, setLinkedTemplateIds] = useState<string[]>([]);
   const [isNew, setIsNew] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -86,6 +93,7 @@ export function OutgoingNumberingManager({
     setExpanded(true);
     setIsNew(true);
     setEditing(makeBlankScheme());
+    setLinkedTemplateIds([]);
     setMessage("");
   }
 
@@ -93,7 +101,16 @@ export function OutgoingNumberingManager({
     setExpanded(true);
     setIsNew(false);
     setEditing({ ...scheme });
+    setLinkedTemplateIds(
+      templates.filter((t) => t.meta?.numbering_scheme_id === scheme.id).map((t) => t.id),
+    );
     setMessage("");
+  }
+
+  function toggleLinkedTemplate(templateId: string) {
+    setLinkedTemplateIds((prev) =>
+      prev.includes(templateId) ? prev.filter((id) => id !== templateId) : [...prev, templateId],
+    );
   }
 
   async function submitEdit() {
@@ -122,6 +139,58 @@ export function OutgoingNumberingManager({
         : `Jenis penomoran "${cleaned.name}" diperbarui.`,
     );
     if (saved) {
+      const hasLinkedChanges = templates.some((t) => {
+        const shouldLink = linkedTemplateIds.includes(t.id);
+        const wasLinked = t.meta?.numbering_scheme_id === cleaned.id;
+        return shouldLink !== wasLinked;
+      });
+      if (hasLinkedChanges) {
+        try {
+          const linkRes = await linkTemplatesFn({
+            data: { scheme_id: cleaned.id, template_ids: linkedTemplateIds },
+          });
+          if (onTemplatesChange) {
+            const nextMetaMap = linkRes?.metaMap;
+            onTemplatesChange(
+              templates.map((t) => {
+                if (nextMetaMap?.[t.id]) {
+                  return { ...t, meta: nextMetaMap[t.id] };
+                }
+                const prevMeta = t.meta ?? {
+                  letter_type: "",
+                  numbering_scheme_id: null,
+                  default_subject: "",
+                  default_signer_name: "",
+                  default_signer_title: "",
+                };
+                if (linkedTemplateIds.includes(t.id)) {
+                  return {
+                    ...t,
+                    meta: {
+                      ...prevMeta,
+                      numbering_scheme_id: cleaned.id,
+                      letter_type: prevMeta.letter_type || cleaned.letter_type,
+                    },
+                  };
+                }
+                if (prevMeta.numbering_scheme_id === cleaned.id) {
+                  return {
+                    ...t,
+                    meta: { ...prevMeta, numbering_scheme_id: null },
+                  };
+                }
+                return t;
+              }),
+            );
+          }
+        } catch (err) {
+          setMessage(
+            err instanceof Error
+              ? err.message
+              : "Skema tersimpan, tetapi koneksi ke template belum dapat diperbarui.",
+          );
+        }
+      }
       setEditing(null);
       setIsNew(false);
     }
@@ -136,7 +205,16 @@ export function OutgoingNumberingManager({
       return;
     }
     const next = schemes.filter((s) => s.id !== scheme.id);
-    await persist(next, `Jenis penomoran "${scheme.name}" dihapus.`);
+    const removed = await persist(next, `Jenis penomoran "${scheme.name}" dihapus.`);
+    if (removed && onTemplatesChange) {
+      onTemplatesChange(
+        templates.map((t) =>
+          t.meta?.numbering_scheme_id === scheme.id
+            ? { ...t, meta: { ...t.meta, numbering_scheme_id: null } }
+            : t,
+        ),
+      );
+    }
     if (editing?.id === scheme.id) setEditing(null);
   }
 
@@ -315,6 +393,50 @@ export function OutgoingNumberingManager({
               </button>
             ))}
           </div>
+          <div className="space-y-2 rounded-lg border bg-background/80 p-3">
+            <p className="text-xs font-semibold">Template Surat Keluar Terhubung</p>
+            <p className="text-xs text-muted-foreground">
+              Pilih template .docx yang menggunakan jenis penomoran ini agar saat membuat surat
+              keluar, jenis nomor langsung mengikuti template.
+            </p>
+            {templates.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Belum ada template .docx. Unggah template di bagian Template Surat di bawah untuk
+                menghubungkannya.
+              </p>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {templates.map((tpl) => {
+                  const checked = linkedTemplateIds.includes(tpl.id);
+                  const otherScheme =
+                    tpl.meta?.numbering_scheme_id && tpl.meta.numbering_scheme_id !== editing.id
+                      ? schemes.find((s) => s.id === tpl.meta?.numbering_scheme_id)
+                      : null;
+                  return (
+                    <label
+                      key={tpl.id}
+                      className="flex cursor-pointer items-start gap-2 rounded-md border bg-background px-2.5 py-2 text-xs hover:bg-muted/40"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleLinkedTemplate(tpl.id)}
+                        className="mt-0.5 size-4 rounded border"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{tpl.name}</span>
+                        {otherScheme && !checked && (
+                          <span className="block text-[11px] text-muted-foreground">
+                            Saat ini terhubung ke: {otherScheme.name}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" disabled={busy} onClick={() => void submitEdit()}>
               {busy ? "Menyimpan…" : "Simpan penomoran"}
@@ -343,66 +465,88 @@ export function OutgoingNumberingManager({
                 <th className="px-3 py-2 font-medium">Jenis Penomoran</th>
                 <th className="px-3 py-2 font-medium">Pola</th>
                 <th className="px-3 py-2 font-medium">Nomor Berikutnya</th>
+                <th className="px-3 py-2 font-medium">Template Terhubung</th>
                 <th className="px-3 py-2 font-medium">Reset &amp; Status</th>
                 <th className="px-3 py-2 text-right font-medium">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y">
-              {schemes.map((scheme) => (
-                <tr key={scheme.id} className="hover:bg-muted/20">
-                  <td className="px-3 py-2.5">
-                    <p className="font-medium">{scheme.name}</p>
-                    <p className="text-xs text-muted-foreground">{scheme.letter_type}</p>
-                  </td>
-                  <td className="px-3 py-2.5 font-mono text-xs">{scheme.pattern}</td>
-                  <td className="px-3 py-2.5">
-                    <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
-                      {previewNextOutgoingNumber(scheme)}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2.5 text-xs text-muted-foreground">
-                    <div>{RESET_LABELS[scheme.reset_period]}</div>
-                    <div>{scheme.is_active ? "Aktif" : "Nonaktif"}</div>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        title="Reset nomor ke 1"
-                        aria-label={`Reset nomor ${scheme.name}`}
-                        disabled={busy}
-                        onClick={() => void resetCounter(scheme)}
-                      >
-                        <RotateCcw className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        title="Ubah skema penomoran"
-                        aria-label={`Ubah ${scheme.name}`}
-                        disabled={busy}
-                        onClick={() => startEdit(scheme)}
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        title="Hapus skema penomoran"
-                        aria-label={`Hapus ${scheme.name}`}
-                        disabled={busy}
-                        onClick={() => void removeScheme(scheme)}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+              {schemes.map((scheme) => {
+                const connectedTemplates = templates.filter(
+                  (t) => t.meta?.numbering_scheme_id === scheme.id,
+                );
+                return (
+                  <tr key={scheme.id} className="hover:bg-muted/20">
+                    <td className="px-3 py-2.5">
+                      <p className="font-medium">{scheme.name}</p>
+                      <p className="text-xs text-muted-foreground">{scheme.letter_type}</p>
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-xs">{scheme.pattern}</td>
+                    <td className="px-3 py-2.5">
+                      <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
+                        {previewNextOutgoingNumber(scheme)}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {connectedTemplates.length === 0 ? (
+                        <span className="text-xs text-muted-foreground">Belum terhubung</span>
+                      ) : (
+                        <div className="flex flex-wrap gap-1">
+                          {connectedTemplates.map((tpl) => (
+                            <span
+                              key={tpl.id}
+                              className="rounded-full bg-campus-gold/20 px-2 py-0.5 text-[11px] font-medium text-foreground"
+                            >
+                              {tpl.name}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-xs text-muted-foreground">
+                      <div>{RESET_LABELS[scheme.reset_period]}</div>
+                      <div>{scheme.is_active ? "Aktif" : "Nonaktif"}</div>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          title="Reset nomor ke 1"
+                          aria-label={`Reset nomor ${scheme.name}`}
+                          disabled={busy}
+                          onClick={() => void resetCounter(scheme)}
+                        >
+                          <RotateCcw className="size-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          title="Ubah skema penomoran"
+                          aria-label={`Ubah ${scheme.name}`}
+                          disabled={busy}
+                          onClick={() => startEdit(scheme)}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          title="Hapus skema penomoran"
+                          aria-label={`Hapus ${scheme.name}`}
+                          disabled={busy}
+                          onClick={() => void removeScheme(scheme)}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

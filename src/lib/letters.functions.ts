@@ -400,7 +400,7 @@ const letterSchema = z
     const isAutoRegen =
       val.direction === "outgoing" &&
       val.numbering_mode === "automatic" &&
-      Boolean(val.numbering_scheme_id);
+      Boolean(val.numbering_scheme_id || val.template_id);
     if (!isAutoOutgoing && !isAutoRegen && !val.letter_number.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -411,7 +411,8 @@ const letterSchema = z
     if (
       val.direction === "outgoing" &&
       val.numbering_mode === "automatic" &&
-      !val.numbering_scheme_id
+      !val.numbering_scheme_id &&
+      !val.template_id
     ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -461,7 +462,72 @@ export const saveOutgoingNumberingSchemes = createServerFn({ method: "POST" })
     const adminClient = await getSupabaseAdmin();
     const writer = adminClient ?? context.supabase;
     await writeNumberingSchemes(writer, data, context.userId);
+
+    // Clean up template links pointing to deleted schemes
+    const metaMap = await readTemplateMetaMap(writer);
+    let metaChanged = false;
+    for (const [tplId, meta] of Object.entries(metaMap)) {
+      if (meta.numbering_scheme_id && !seenIds.has(meta.numbering_scheme_id)) {
+        metaMap[tplId] = { ...meta, numbering_scheme_id: null };
+        metaChanged = true;
+      }
+    }
+    if (metaChanged) {
+      await writeTemplateMetaMap(writer, metaMap, context.userId);
+    }
+
     return { schemes: data };
+  });
+
+const linkSchemeTemplatesSchema = z.object({
+  scheme_id: z.string().trim().min(1).max(80),
+  template_ids: z.array(z.string().uuid()).max(200),
+});
+
+export const linkNumberingSchemeTemplates = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) => linkSchemeTemplatesSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const adminClient = await getSupabaseAdmin();
+    const writer = adminClient ?? context.supabase;
+    const [schemes, templatesRes, metaMap] = await Promise.all([
+      readNumberingSchemes(writer),
+      context.supabase.from("letter_templates").select("id"),
+      readTemplateMetaMap(writer),
+    ]);
+    const scheme = schemes.find((s) => s.id === data.scheme_id);
+    if (!scheme) {
+      throw new Error("Jenis penomoran surat keluar tidak ditemukan.");
+    }
+    if (templatesRes.error) {
+      throw new Error("Daftar template surat belum dapat diperiksa.");
+    }
+
+    const selectedIds = new Set(data.template_ids);
+    const allTemplateIds = new Set([
+      ...(templatesRes.data ?? []).map((t) => t.id),
+      ...Object.keys(metaMap),
+    ]);
+
+    for (const tplId of allTemplateIds) {
+      const prev = metaMap[tplId] ?? templateMetaSchema.parse({});
+      if (selectedIds.has(tplId)) {
+        metaMap[tplId] = {
+          ...prev,
+          numbering_scheme_id: scheme.id,
+          letter_type: prev.letter_type || scheme.letter_type,
+        };
+      } else if (prev.numbering_scheme_id === scheme.id) {
+        metaMap[tplId] = {
+          ...prev,
+          numbering_scheme_id: null,
+        };
+      }
+    }
+
+    await writeTemplateMetaMap(writer, metaMap, context.userId);
+    return { metaMap };
   });
 
 export const listLetterTemplates = createServerFn({ method: "GET" })
@@ -638,10 +704,26 @@ export const saveLetter = createServerFn({ method: "POST" })
     const settingsClient = adminClient ?? context.supabase;
     let updatedSchemes: OutgoingNumberingScheme[] | null = null;
 
-    if (fields.direction === "outgoing" && numbering_mode === "automatic" && numbering_scheme_id) {
+    let effectiveSchemeId = numbering_scheme_id;
+    if (
+      fields.direction === "outgoing" &&
+      numbering_mode === "automatic" &&
+      !effectiveSchemeId &&
+      fields.template_id
+    ) {
+      const metaMap = await readTemplateMetaMap(settingsClient);
+      effectiveSchemeId = metaMap[fields.template_id]?.numbering_scheme_id ?? null;
+    }
+
+    if (fields.direction === "outgoing" && numbering_mode === "automatic") {
+      if (!effectiveSchemeId) {
+        throw new Error(
+          "Pilih jenis penomoran surat keluar atau gunakan template yang sudah terhubung dengan jenis penomoran.",
+        );
+      }
       const allocated = await allocateUniqueOutgoingNumber(
         settingsClient,
-        numbering_scheme_id,
+        effectiveSchemeId,
         new Date(),
       );
       fields.letter_number = allocated.letterNumber;

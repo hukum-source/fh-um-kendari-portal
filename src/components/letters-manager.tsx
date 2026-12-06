@@ -394,27 +394,47 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
   function handleTemplateChange(templateId: string | null) {
     const tpl = templates.find((t) => t.id === templateId) ?? null;
     setForm((current) => {
+      const prevTpl = templates.find((t) => t.id === current.template_id) ?? null;
       if (!tpl) {
         return { ...current, template_id: null };
       }
-      const linkedSchemeId = tpl.meta?.numbering_scheme_id || current.numbering_scheme_id;
-      const linkedScheme = activeSchemes.find((s) => s.id === linkedSchemeId) ?? null;
+      const linkedScheme = tpl.meta?.numbering_scheme_id
+        ? (activeSchemes.find((s) => s.id === tpl.meta?.numbering_scheme_id) ?? null)
+        : null;
+      const shouldAutoOutgoing =
+        Boolean(linkedScheme) && (!editingId || current.direction === "outgoing");
+      const nextDirection = shouldAutoOutgoing ? "outgoing" : current.direction;
+      const nextStatus =
+        nextDirection === "outgoing" && !editingId && current.status === "received"
+          ? "issued"
+          : current.status;
+      const nextLetterType =
+        tpl.meta?.letter_type?.trim() || linkedScheme?.letter_type || current.letter_type;
+      const prevDefaultSubject = prevTpl?.meta?.default_subject ?? "";
+      const prevDefaultSigner = prevTpl?.meta?.default_signer_name ?? "";
+      const prevDefaultTitle = prevTpl?.meta?.default_signer_title ?? "";
+
       return {
         ...current,
         template_id: tpl.id,
-        letter_type: tpl.meta?.letter_type || linkedScheme?.letter_type || current.letter_type,
+        direction: nextDirection,
+        status: nextStatus,
+        letter_type: nextLetterType,
         numbering_mode:
-          current.direction === "outgoing" && tpl.meta?.numbering_scheme_id
-            ? "automatic"
-            : current.numbering_mode,
+          nextDirection === "outgoing" && linkedScheme ? "automatic" : current.numbering_mode,
         numbering_scheme_id: linkedScheme?.id ?? current.numbering_scheme_id,
-        subject: !current.subject.trim() ? (tpl.meta?.default_subject ?? "") : current.subject,
-        signer_name: !current.signer_name.trim()
-          ? (tpl.meta?.default_signer_name ?? "")
-          : current.signer_name,
-        signer_title: !current.signer_title.trim()
-          ? (tpl.meta?.default_signer_title ?? "")
-          : current.signer_title,
+        subject:
+          !current.subject.trim() || current.subject === prevDefaultSubject
+            ? (tpl.meta?.default_subject ?? "")
+            : current.subject,
+        signer_name:
+          !current.signer_name.trim() || current.signer_name === prevDefaultSigner
+            ? (tpl.meta?.default_signer_name ?? "")
+            : current.signer_name,
+        signer_title:
+          !current.signer_title.trim() || current.signer_title === prevDefaultTitle
+            ? (tpl.meta?.default_signer_title ?? "")
+            : current.signer_title,
       };
     });
   }
@@ -502,6 +522,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
         schemes={numberingSchemes}
         onChange={setNumberingSchemes}
         templates={templates}
+        onTemplatesChange={setTemplates}
         letterhead={letterhead}
         registryRefresh={registryVersion}
         onLettersChanged={handleRegistryChanged}
@@ -549,10 +570,45 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
             </label>
           </div>
 
+          <label className="grid gap-1.5 text-sm font-medium">
+            Template surat (menampilkan kolom input sesuai jenis template)
+            <select
+              value={form.template_id ?? ""}
+              onChange={(event) => handleTemplateChange(event.target.value || null)}
+              className="h-10 rounded-md border bg-background px-3 font-normal"
+            >
+              <option value="">Tanpa template</option>
+              {templates.map((t) => {
+                const linked = t.meta?.numbering_scheme_id
+                  ? numberingSchemes.find((s) => s.id === t.meta?.numbering_scheme_id)
+                  : undefined;
+                return (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                    {linked
+                      ? ` — Nomor: ${linked.name} (${linked.code})`
+                      : t.meta?.letter_type
+                        ? ` (${t.meta.letter_type})`
+                        : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+
           {form.direction === "outgoing" && (
             <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold">Penomoran Surat Keluar</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold">Penomoran Surat Keluar</span>
+                  {activeTemplate?.meta?.numbering_scheme_id &&
+                    selectedScheme &&
+                    activeTemplate.meta.numbering_scheme_id === selectedScheme.id && (
+                      <span className="rounded-full bg-campus-gold/25 px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+                        Mengikuti template: {selectedScheme.name}
+                      </span>
+                    )}
+                </div>
                 <div className="inline-flex rounded-lg border bg-background p-0.5 text-xs">
                   <button
                     type="button"
@@ -642,7 +698,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
 
           <div className="grid gap-3 sm:grid-cols-2">
             {form.direction !== "outgoing" && (
-              <label className="grid gap-1.5 text-sm font-medium">
+              <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
                 Nomor surat
                 <input
                   value={form.letter_number}
@@ -653,24 +709,6 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
                 />
               </label>
             )}
-            <label
-              className={`grid gap-1.5 text-sm font-medium ${form.direction === "outgoing" ? "sm:col-span-2" : ""}`}
-            >
-              Template surat (menampilkan kolom input sesuai jenis template)
-              <select
-                value={form.template_id ?? ""}
-                onChange={(event) => handleTemplateChange(event.target.value || null)}
-                className="h-10 rounded-md border bg-background px-3 font-normal"
-              >
-                <option value="">Tanpa template</option>
-                {templates.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                    {t.meta?.letter_type ? ` (${t.meta.letter_type})` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
             <label className="grid gap-1.5 text-sm font-medium">
               Jenis surat
               <input

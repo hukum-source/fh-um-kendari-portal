@@ -2,7 +2,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { downloadPrivateFile } from "@/lib/private-files.functions";
 import { payloadBlob } from "@/lib/file-payload";
 import { deliverFile } from "@/lib/file-download";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Download,
@@ -40,53 +40,151 @@ export function FileManager({ userId }: { userId: string }) {
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const current = join(userId, path);
+  const createdFoldersRef = useRef<Map<string, Set<string>>>(new Map());
 
-  const refresh = useCallback(async () => {
-    setBusy(true);
-    const { data, error } = await supabase.storage
-      .from(bucket)
-      .list(current, { limit: 1000, sortBy: { column: "name", order: "asc" } });
-    if (error) setNotice("Penyimpanan belum tersedia. Pastikan migrasi 0024 telah diterapkan.");
-    else {
-      const rows = (data ?? []).filter((item) => item.name !== marker) as Entry[];
-      setFolders(rows.filter((item) => !item.id));
-      setFiles(rows.filter((item) => Boolean(item.id)));
+  const recordCreatedFolders = useCallback((baseDir: string, segments: string[]) => {
+    let accumulated = baseDir;
+    for (const seg of segments) {
+      const existing = createdFoldersRef.current.get(accumulated) ?? new Set<string>();
+      existing.add(seg);
+      createdFoldersRef.current.set(accumulated, existing);
+      accumulated = join(accumulated, seg);
     }
-    setBusy(false);
-  }, [current]);
+  }, []);
+
+  const refresh = useCallback(
+    async (ensureFolderName?: string) => {
+      setBusy(true);
+      const { data, error } = await supabase.storage
+        .from(bucket)
+        .list(current, { limit: 1000, sortBy: { column: "name", order: "asc" } });
+      if (error) {
+        if (!ensureFolderName) {
+          setNotice("Penyimpanan belum tersedia. Pastikan migrasi 0024 telah diterapkan.");
+        }
+      } else {
+        const rows = (data ?? []).filter(
+          (item) => item.name !== marker && item.name !== ".emptyFolderPlaceholder",
+        ) as Entry[];
+        const nextFolders = rows.filter((item) => !item.id);
+        const recorded = createdFoldersRef.current.get(current);
+        if (recorded) {
+          for (const folderName of recorded) {
+            if (!nextFolders.some((f) => f.name.toLowerCase() === folderName.toLowerCase())) {
+              nextFolders.push({ name: folderName, id: null });
+            }
+          }
+        }
+        if (
+          ensureFolderName &&
+          !nextFolders.some((f) => f.name.toLowerCase() === ensureFolderName.toLowerCase())
+        ) {
+          nextFolders.push({ name: ensureFolderName, id: null });
+        }
+        nextFolders.sort((a, b) => a.name.localeCompare(b.name, "id-ID"));
+        setFolders(nextFolders);
+        setFiles(rows.filter((item) => Boolean(item.id)));
+      }
+      setBusy(false);
+    },
+    [current],
+  );
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
+  function openFolder(nextPath: string) {
+    setSearch("");
+    setNotice("");
+    setPath(nextPath);
+  }
+
+  async function uploadFolderPath(baseDir: string, segments: string[]) {
+    let accumulated = baseDir;
+    for (const seg of segments) {
+      accumulated = join(accumulated, seg);
+      const markerFile = new Blob(["folder"], { type: "text/plain" });
+      const { error } = await supabase.storage
+        .from(bucket)
+        .upload(join(accumulated, marker), markerFile, {
+          contentType: "text/plain",
+          upsert: true,
+        });
+      if (error) return error;
+    }
+    return null;
+  }
+
   async function createFolder() {
     const input = await promptInput("Buat folder baru", {
-      description: "Masukkan nama folder yang ingin dibuat pada lokasi saat ini.",
+      description:
+        "Masukkan nama folder pada lokasi saat ini. Gunakan tanda / jika ingin sekaligus membuat sub-folder (mis. Akademik/2026/SK).",
       placeholder: "Contoh: Dokumen Akademik",
     });
     if (input === null) return;
-    const name = safeName(input);
-    if (!name) {
+    const segments = input
+      .split(/[\\/]+/)
+      .map(safeName)
+      .filter(Boolean);
+    if (segments.length === 0) {
       setNotice("Nama folder tidak boleh kosong.");
       return;
     }
-    if (folders.some((folder) => folder.name.toLowerCase() === name.toLowerCase())) {
+    const topName = segments[0]!;
+    if (
+      segments.length === 1 &&
+      folders.some((folder) => folder.name.toLowerCase() === topName.toLowerCase())
+    ) {
       setNotice("Folder dengan nama tersebut sudah ada di lokasi ini.");
       return;
     }
     setBusy(true);
-    const { error } = await supabase.storage
-      .from(bucket)
-      .upload(join(current, name, marker), new Blob(["folder"]), {
-        contentType: "text/plain",
-        upsert: false,
-      });
-    setNotice(
-      error
-        ? "Folder belum dapat dibuat. Periksa nama folder atau izin penyimpanan."
-        : `Folder "${name}" berhasil dibuat.`,
-    );
-    await refresh();
+    const error = await uploadFolderPath(current, segments);
+    if (error) {
+      setNotice("Folder belum dapat dibuat. Periksa nama folder atau izin penyimpanan.");
+      setBusy(false);
+      return;
+    }
+    recordCreatedFolders(current, segments);
+    setSearch("");
+    setFolders((prev) => {
+      if (prev.some((folder) => folder.name.toLowerCase() === topName.toLowerCase())) return prev;
+      return [...prev, { name: topName, id: null }].sort((a, b) =>
+        a.name.localeCompare(b.name, "id-ID"),
+      );
+    });
+    setNotice(`Folder "${segments.join("/")}" berhasil dibuat.`);
+    await refresh(topName);
+  }
+
+  async function createSubfolder(parentEntry: Entry) {
+    const input = await promptInput(`Buat subfolder di "${parentEntry.name}"`, {
+      description: `Masukkan nama subfolder yang akan dibuat di dalam "${parentEntry.name}".`,
+      placeholder: "Contoh: Subfolder Baru",
+    });
+    if (input === null) return;
+    const segments = input
+      .split(/[\\/]+/)
+      .map(safeName)
+      .filter(Boolean);
+    if (segments.length === 0) {
+      setNotice("Nama subfolder tidak boleh kosong.");
+      return;
+    }
+    setBusy(true);
+    const parentStoragePath = join(current, parentEntry.name);
+    const error = await uploadFolderPath(parentStoragePath, segments);
+    if (error) {
+      setNotice("Subfolder belum dapat dibuat. Periksa nama folder atau izin penyimpanan.");
+      setBusy(false);
+      return;
+    }
+    recordCreatedFolders(parentStoragePath, segments);
+    setSearch("");
+    setNotice(`Subfolder "${segments.join("/")}" berhasil dibuat di dalam "${parentEntry.name}".`);
+    setBusy(false);
+    setPath(join(path, parentEntry.name));
   }
 
   async function moveTree(from: string, to: string) {
@@ -117,6 +215,17 @@ export function FileManager({ userId }: { userId: string }) {
     await supabase.storage.from(bucket).remove([join(prefix, marker)]);
   }
 
+  function removeRecordedFolder(parentDir: string, folderName: string) {
+    const existing = createdFoldersRef.current.get(parentDir);
+    if (existing) existing.delete(folderName);
+    const prefix = join(parentDir, folderName);
+    for (const key of Array.from(createdFoldersRef.current.keys())) {
+      if (key === prefix || key.startsWith(`${prefix}/`)) {
+        createdFoldersRef.current.delete(key);
+      }
+    }
+  }
+
   async function rename(entry: Entry, folder: boolean) {
     const input = await promptInput(`Ubah nama ${folder ? "folder" : "berkas"}`, {
       description: "Masukkan nama baru untuk item ini.",
@@ -129,13 +238,16 @@ export function FileManager({ userId }: { userId: string }) {
     try {
       const from = join(current, entry.name);
       const to = join(current, name);
-      if (folder) await moveTree(from, to);
-      else {
+      if (folder) {
+        await moveTree(from, to);
+        removeRecordedFolder(current, entry.name);
+        recordCreatedFolders(current, [name]);
+      } else {
         const { error } = await supabase.storage.from(bucket).move(from, to);
         if (error) throw error;
       }
       setNotice("Nama berhasil diubah.");
-      await refresh();
+      await refresh(folder ? name : undefined);
     } catch {
       setNotice("Nama belum dapat diubah.");
     }
@@ -158,8 +270,11 @@ export function FileManager({ userId }: { userId: string }) {
       return;
     }
     try {
-      if (folder) await moveTree(from, to);
-      else {
+      if (folder) {
+        await moveTree(from, to);
+        removeRecordedFolder(current, entry.name);
+        recordCreatedFolders(targetFolder, [entry.name]);
+      } else {
         const { error } = await supabase.storage.from(bucket).move(from, to);
         if (error) throw error;
       }
@@ -180,8 +295,10 @@ export function FileManager({ userId }: { userId: string }) {
       return;
     try {
       const target = join(current, entry.name);
-      if (folder) await removeTree(target);
-      else {
+      if (folder) {
+        await removeTree(target);
+        removeRecordedFolder(current, entry.name);
+      } else {
         const { error } = await supabase.storage.from(bucket).remove([target]);
         if (error) throw error;
       }
@@ -201,10 +318,18 @@ export function FileManager({ userId }: { userId: string }) {
         setBusy(false);
         return;
       }
+      const lower = file.name.toLowerCase();
+      const inferredType =
+        file.type ||
+        (lower.endsWith(".txt")
+          ? "text/plain"
+          : lower.endsWith(".csv")
+            ? "text/csv"
+            : "application/octet-stream");
       const { error } = await supabase.storage
         .from(bucket)
         .upload(join(current, safeName(file.name)), file, {
-          contentType: file.type || "application/octet-stream",
+          contentType: inferredType,
         });
       if (error) {
         setNotice(`Gagal mengunggah ${file.name}. Periksa nama berkas atau kapasitas penyimpanan.`);
@@ -260,7 +385,7 @@ export function FileManager({ userId }: { userId: string }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <button type="button" className="font-semibold text-primary" onClick={() => setPath("")}>
+        <button type="button" className="font-semibold text-primary" onClick={() => openFolder("")}>
           Penyimpanan saya
         </button>
         {crumbs.map((crumb, index) => (
@@ -269,7 +394,7 @@ export function FileManager({ userId }: { userId: string }) {
             <button
               type="button"
               className="text-primary"
-              onClick={() => setPath(crumbs.slice(0, index + 1).join("/"))}
+              onClick={() => openFolder(crumbs.slice(0, index + 1).join("/"))}
             >
               {crumb}
             </button>
@@ -298,14 +423,23 @@ export function FileManager({ userId }: { userId: string }) {
             <button
               type="button"
               className="min-w-0 flex-1 truncate text-left text-sm font-medium"
-              onClick={() => setPath(join(path, entry.name))}
+              onClick={() => openFolder(join(path, entry.name))}
             >
               {entry.name}
             </button>
             <ActionMenu
               label={entry.name}
               items={[
-                { label: "Buka", icon: Folder, onSelect: () => setPath(join(path, entry.name)) },
+                {
+                  label: "Buka",
+                  icon: Folder,
+                  onSelect: () => openFolder(join(path, entry.name)),
+                },
+                {
+                  label: "Buat subfolder",
+                  icon: FolderPlus,
+                  onSelect: () => void createSubfolder(entry),
+                },
                 { label: "Rename", icon: Pencil, onSelect: () => void rename(entry, true) },
                 { label: "Pindahkan", icon: ArrowLeft, onSelect: () => void move(entry, true) },
                 {

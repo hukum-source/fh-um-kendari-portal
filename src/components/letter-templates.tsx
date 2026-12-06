@@ -11,11 +11,12 @@ import {
   saveLetterTemplate,
   updateLetterTemplateConfig,
 } from "@/lib/letters.functions";
-import type {
-  ConfiguredTemplateField,
-  OutgoingNumberingScheme,
-  TemplateFieldType,
-  TemplateMeta,
+import {
+  previewNextOutgoingNumber,
+  type ConfiguredTemplateField,
+  type OutgoingNumberingScheme,
+  type TemplateFieldType,
+  type TemplateMeta,
 } from "@/lib/outgoing-letter-config";
 
 export type LetterTemplate = {
@@ -354,18 +355,26 @@ export function LetterTemplates({
               />
             </label>
             <label className="grid gap-1 text-xs font-medium">
-              Skema penomoran keluar default
+              Jenis penomoran surat keluar (otomatis)
               <select
                 value={draft.meta.numbering_scheme_id ?? ""}
                 onChange={(e) => {
                   const selectedId = e.target.value || null;
+                  const prevScheme = numberingSchemes.find(
+                    (s) => s.id === draft.meta.numbering_scheme_id,
+                  );
                   const scheme = numberingSchemes.find((s) => s.id === selectedId);
+                  const shouldSyncType =
+                    !draft.meta.letter_type ||
+                    (prevScheme && draft.meta.letter_type === prevScheme.letter_type);
                   setDraft({
                     ...draft,
                     meta: {
                       ...draft.meta,
                       numbering_scheme_id: selectedId,
-                      letter_type: draft.meta.letter_type || scheme?.letter_type || "",
+                      letter_type: shouldSyncType
+                        ? (scheme?.letter_type ?? "")
+                        : draft.meta.letter_type,
                     },
                   });
                 }}
@@ -376,7 +385,7 @@ export function LetterTemplates({
                   .filter((s) => s.is_active)
                   .map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.name} ({s.code})
+                      {s.name} ({s.code}) — {previewNextOutgoingNumber(s)}
                     </option>
                   ))}
               </select>
@@ -543,6 +552,9 @@ export function LetterTemplates({
         <ul className="mt-3 divide-y rounded-xl border">
           {templates.map((t) => {
             const activeFields = t.fields.filter((f) => f.enabled !== false);
+            const linkedScheme = t.meta?.numbering_scheme_id
+              ? numberingSchemes.find((s) => s.id === t.meta?.numbering_scheme_id)
+              : undefined;
             return (
               <li key={t.id} className="flex items-center justify-between gap-3 p-3">
                 <div className="min-w-0">
@@ -551,6 +563,15 @@ export function LetterTemplates({
                     {t.meta?.letter_type && (
                       <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                         {t.meta.letter_type}
+                      </span>
+                    )}
+                    {linkedScheme ? (
+                      <span className="rounded-full bg-campus-gold/20 px-2 py-0.5 text-[11px] font-medium text-foreground">
+                        Nomor: {linkedScheme.name} ({linkedScheme.code})
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                        Belum terhubung penomoran
                       </span>
                     )}
                   </div>
