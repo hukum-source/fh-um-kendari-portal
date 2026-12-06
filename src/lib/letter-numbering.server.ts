@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import {
+  applySchemeStartNumber,
   DEFAULT_OUTGOING_NUMBERING_SCHEMES,
   effectiveNextNumber,
   formatOutgoingNumber,
@@ -116,6 +117,7 @@ export async function assertUniqueLetterNumber(
   letterNumber: string,
   options?: {
     direction?: "incoming" | "outgoing";
+    letterType?: string | undefined;
     exclude?: { table: "letters" | "student_letters"; id: string };
   },
 ) {
@@ -124,10 +126,34 @@ export async function assertUniqueLetterNumber(
   if (!normalized) return;
   const used = await collectUsedLetterNumbers(db, options);
   if (used.has(normalized)) {
+    const typeInfo = options?.letterType?.trim()
+      ? ` pada jenis surat "${options.letterType.trim()}"`
+      : "";
     throw new Error(
-      `Nomor surat "${trimmed}" sudah terdaftar pada surat lain. Gunakan nomor lain agar tidak terjadi duplikasi.`,
+      `Nomor surat "${trimmed}" sudah terdaftar / telah terpakai${typeInfo}. Gunakan nomor lain agar tidak terjadi duplikasi.`,
     );
   }
+}
+
+export async function updateSchemeStartNumber(
+  db: DbClient,
+  schemeId: string,
+  startNumber: number,
+  userId: string,
+  now: Date = new Date(),
+): Promise<{
+  scheme: OutgoingNumberingScheme;
+  schemes: OutgoingNumberingScheme[];
+}> {
+  const schemes = await readNumberingSchemes(db);
+  const schemeIdx = schemes.findIndex((s) => s.id === schemeId);
+  if (schemeIdx === -1) {
+    throw new Error("Jenis penomoran surat keluar tidak ditemukan.");
+  }
+  const updatedScheme = applySchemeStartNumber(schemes[schemeIdx]!, startNumber, now);
+  const updatedSchemes = schemes.map((s, idx) => (idx === schemeIdx ? updatedScheme : s));
+  await writeNumberingSchemes(db, updatedSchemes, userId);
+  return { scheme: updatedScheme, schemes: updatedSchemes };
 }
 
 export async function allocateUniqueOutgoingNumber(

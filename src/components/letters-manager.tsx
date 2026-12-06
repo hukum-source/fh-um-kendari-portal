@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import {
+  AlertCircle,
   ArrowDownToLine,
   Check,
   Copy,
@@ -11,6 +12,7 @@ import {
   Pencil,
   Printer,
   QrCode,
+  RotateCcw,
   Search,
   Sparkles,
   Trash2,
@@ -38,10 +40,14 @@ import {
   listLetterTemplates,
   listLetters,
   listOutgoingNumberingSchemes,
+  listRegisteredLetterNumbers,
   saveLetter,
+  setOutgoingSchemeStartNumber,
+  type RegisteredLetterNumberRow,
 } from "@/lib/letters.functions";
 import {
   DEFAULT_OUTGOING_NUMBERING_SCHEMES,
+  effectiveNextNumber,
   previewNextOutgoingNumber,
   UMK_ECHELON_OPTIONS,
   UMK_PROBLEM_CODES,
@@ -99,6 +105,7 @@ type InitialData = Awaited<ReturnType<typeof listLetters>>;
 
 type LetterForm = Omit<Letter, "id" | "code" | "issued_at" | "created_at"> & {
   numbering_mode: "manual" | "automatic";
+  letter_number_edited: boolean;
   numbering_scheme_id: string | null;
   numbering_problem_code: string;
   numbering_echelon_code: string;
@@ -110,6 +117,7 @@ const blankForm: LetterForm = {
   subject: "",
   direction: "incoming",
   numbering_mode: "manual",
+  letter_number_edited: false,
   numbering_scheme_id: null,
   numbering_problem_code: "A",
   numbering_echelon_code: "1",
@@ -124,6 +132,9 @@ const blankForm: LetterForm = {
   template_id: null,
   template_data: {},
 };
+
+const normalizeCompare = (value: string) =>
+  value.trim().replace(/\s+/g, " ").toLocaleLowerCase("id-ID");
 
 const statusLabels: Record<string, string> = {
   draft: "Draf",
@@ -167,6 +178,10 @@ export function LettersManager({
   const [numberingSchemes, setNumberingSchemes] = useState<OutgoingNumberingScheme[]>(
     DEFAULT_OUTGOING_NUMBERING_SCHEMES,
   );
+  const [registeredNumbers, setRegisteredNumbers] = useState<RegisteredLetterNumberRow[]>([]);
+  const [startNumberInput, setStartNumberInput] = useState("1");
+  const [applyingStartNumber, setApplyingStartNumber] = useState(false);
+  const [startNumberMessage, setStartNumberMessage] = useState("");
   const [letterhead, setLetterhead] = useState<Letterhead | null>(null);
   const [registryVersion, setRegistryVersion] = useState(0);
 
@@ -185,7 +200,16 @@ export function LettersManager({
   const reloadLetters = useServerFn(listLetters);
   const loadTemplates = useServerFn(listLetterTemplates);
   const loadSchemes = useServerFn(listOutgoingNumberingSchemes);
+  const loadRegisteredNumbers = useServerFn(listRegisteredLetterNumbers);
   const loadKop = useServerFn(getPrintableLetterhead);
+
+  function refreshRegisteredNumbers() {
+    void loadRegisteredNumbers()
+      .then((r) => {
+        if (r?.entries) setRegisteredNumbers(r.entries);
+      })
+      .catch(() => undefined);
+  }
 
   function handleRegistryChanged() {
     void reloadLetters()
@@ -201,6 +225,7 @@ export function LettersManager({
         if (r?.schemes?.length > 0) setNumberingSchemes(r.schemes);
       })
       .catch(() => undefined);
+    refreshRegisteredNumbers();
   }
 
   useEffect(() => {
@@ -212,10 +237,15 @@ export function LettersManager({
         if (r.schemes.length > 0) setNumberingSchemes(r.schemes);
       })
       .catch(() => undefined);
+    loadRegisteredNumbers()
+      .then((r) => {
+        if (r?.entries) setRegisteredNumbers(r.entries);
+      })
+      .catch(() => undefined);
     loadKop()
       .then((r) => setLetterhead(r.letterhead))
       .catch(() => undefined);
-  }, [loadTemplates, loadSchemes, loadKop]);
+  }, [loadTemplates, loadSchemes, loadRegisteredNumbers, loadKop]);
 
   const activeSchemes = useMemo(
     () => numberingSchemes.filter((s) => s.is_active),
@@ -257,6 +287,109 @@ export function LettersManager({
         echelon_code: form.numbering_echelon_code,
       })
     : "";
+
+  useEffect(() => {
+    if (selectedScheme) {
+      setStartNumberInput(String(effectiveNextNumber(selectedScheme)));
+      setStartNumberMessage("");
+    }
+  }, [selectedScheme]);
+
+  const activeLetterNumberValue =
+    form.direction === "outgoing" &&
+    form.numbering_mode === "automatic" &&
+    !form.letter_number_edited
+      ? autoNumberPreview
+      : form.letter_number;
+
+  const duplicateNumberInfo = useMemo(() => {
+    const shouldCheck =
+      form.direction === "incoming" ||
+      form.numbering_mode === "manual" ||
+      form.letter_number_edited;
+    if (!shouldCheck) return null;
+
+    const normNum = normalizeCompare(activeLetterNumberValue);
+    if (!normNum) return null;
+
+    const normType = normalizeCompare(form.letter_type);
+    const candidates: Array<{
+      id: string;
+      direction: "incoming" | "outgoing";
+      letter_number: string;
+      letter_type: string;
+      subject: string;
+      source: "admin" | "student";
+    }> = [];
+    const seenAdminIds = new Set<string>();
+
+    for (const l of letters) {
+      if (editingId && l.id === editingId) continue;
+      seenAdminIds.add(l.id);
+      candidates.push({
+        id: l.id,
+        direction: l.direction,
+        letter_number: l.letter_number,
+        letter_type: l.letter_type,
+        subject: l.subject,
+        source: "admin",
+      });
+    }
+
+    if (form.direction === "outgoing") {
+      for (const r of registeredNumbers) {
+        if (r.source === "admin" && (seenAdminIds.has(r.id) || (editingId && r.id === editingId))) {
+          continue;
+        }
+        candidates.push({
+          id: r.id,
+          direction: "outgoing",
+          letter_number: r.letter_number,
+          letter_type: r.letter_type,
+          subject: r.subject,
+          source: r.source,
+        });
+      }
+    }
+
+    const matchingDirectionAndNumber = candidates.filter(
+      (item) =>
+        item.direction === form.direction && normalizeCompare(item.letter_number) === normNum,
+    );
+    if (matchingDirectionAndNumber.length === 0) return null;
+
+    const sameTypeMatch = normType
+      ? matchingDirectionAndNumber.find((item) => normalizeCompare(item.letter_type) === normType)
+      : undefined;
+
+    if (sameTypeMatch) {
+      return {
+        sameType: true,
+        entry: sameTypeMatch,
+        message: `Nomor surat "${activeLetterNumberValue.trim()}" telah terpakai pada jenis surat yang sama (${sameTypeMatch.letter_type}${sameTypeMatch.subject ? ` — ${sameTypeMatch.subject}` : ""}).`,
+      };
+    }
+
+    if (form.direction === "outgoing") {
+      const otherMatch = matchingDirectionAndNumber[0]!;
+      return {
+        sameType: false,
+        entry: otherMatch,
+        message: `Nomor surat "${activeLetterNumberValue.trim()}" telah terpakai pada surat keluar lain (${otherMatch.letter_type}${otherMatch.subject ? ` — ${otherMatch.subject}` : ""}).`,
+      };
+    }
+
+    return null;
+  }, [
+    activeLetterNumberValue,
+    editingId,
+    form.direction,
+    form.letter_number_edited,
+    form.letter_type,
+    form.numbering_mode,
+    letters,
+    registeredNumbers,
+  ]);
 
   async function ensureLetterhead(): Promise<Letterhead | null> {
     if (letterhead) return letterhead;
@@ -350,19 +483,31 @@ export function LettersManager({
   function resetForm() {
     setEditingId(null);
     setForm(blankForm);
+    setStartNumberMessage("");
   }
 
   function edit(letter: Letter) {
     setEditingId(letter.id);
+    const tpl = letter.template_id ? templates.find((t) => t.id === letter.template_id) : undefined;
+    const matchedScheme =
+      letter.direction === "outgoing"
+        ? (activeSchemes.find((s) => s.id === tpl?.meta?.numbering_scheme_id) ??
+          activeSchemes.find(
+            (s) => normalizeCompare(s.letter_type) === normalizeCompare(letter.letter_type),
+          ) ??
+          null)
+        : null;
+
     setForm({
       letter_number: letter.letter_number,
       letter_type: letter.letter_type,
       subject: letter.subject,
       direction: letter.direction,
-      numbering_mode: "manual",
-      numbering_scheme_id: null,
-      numbering_problem_code: "A",
-      numbering_echelon_code: "1",
+      numbering_mode: letter.direction === "outgoing" && matchedScheme ? "automatic" : "manual",
+      letter_number_edited: true,
+      numbering_scheme_id: matchedScheme?.id ?? null,
+      numbering_problem_code: matchedScheme?.problem_code ?? "A",
+      numbering_echelon_code: matchedScheme?.echelon_code ?? "1",
       recipient_name: letter.recipient_name,
       recipient_identifier: letter.recipient_identifier,
       body: letter.body,
@@ -375,6 +520,7 @@ export function LettersManager({
       template_data: (letter.template_data ?? {}) as Record<string, string>,
     });
     setMessage("");
+    setStartNumberMessage("");
   }
 
   function update<K extends keyof LetterForm>(key: K, value: LetterForm[K]) {
@@ -393,6 +539,7 @@ export function LettersManager({
           direction: "outgoing",
           status: !editingId && current.status === "received" ? "issued" : current.status,
           numbering_mode: !editingId && defaultScheme ? "automatic" : current.numbering_mode,
+          letter_number_edited: editingId ? current.letter_number_edited : false,
           numbering_scheme_id:
             !editingId && !current.numbering_scheme_id
               ? (defaultScheme?.id ?? null)
@@ -415,6 +562,7 @@ export function LettersManager({
         ...current,
         direction: "incoming",
         numbering_mode: "manual",
+        letter_number_edited: false,
         numbering_scheme_id: null,
         status: !editingId && current.status === "issued" ? "received" : current.status,
       };
@@ -452,6 +600,7 @@ export function LettersManager({
         letter_type: nextLetterType,
         numbering_mode:
           nextDirection === "outgoing" && linkedScheme ? "automatic" : current.numbering_mode,
+        letter_number_edited: editingId ? current.letter_number_edited : false,
         numbering_scheme_id: linkedScheme?.id ?? current.numbering_scheme_id,
         numbering_problem_code: linkedScheme?.problem_code ?? current.numbering_problem_code,
         numbering_echelon_code: linkedScheme?.echelon_code ?? current.numbering_echelon_code,
@@ -471,7 +620,50 @@ export function LettersManager({
     });
   }
 
+  async function applyStartNumber() {
+    if (!selectedScheme) return;
+    const parsed = Math.trunc(Number(startNumberInput));
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 999999) {
+      setStartNumberMessage("Start nomor surat harus berupa angka minimal 1.");
+      return;
+    }
+    setApplyingStartNumber(true);
+    setStartNumberMessage("");
+    try {
+      const res = await setOutgoingSchemeStartNumber({
+        data: { scheme_id: selectedScheme.id, start_number: parsed },
+      });
+      if (res?.schemes) {
+        setNumberingSchemes(res.schemes);
+      }
+      setForm((current) => ({
+        ...current,
+        letter_number_edited: false,
+        letter_number: "",
+      }));
+      const previewNext = res?.scheme
+        ? previewNextOutgoingNumber(res.scheme, new Date(), {
+            problem_code: form.numbering_problem_code,
+            echelon_code: form.numbering_echelon_code,
+          })
+        : "";
+      setStartNumberMessage(
+        `Start nomor "${selectedScheme.name}" diatur ke urutan ${String(parsed).padStart(3, "0")}${previewNext ? ` (${previewNext})` : ""}.`,
+      );
+    } catch (error) {
+      setStartNumberMessage(
+        error instanceof Error ? error.message : "Start nomor surat belum dapat diterapkan.",
+      );
+    } finally {
+      setApplyingStartNumber(false);
+    }
+  }
+
   async function save() {
+    if (duplicateNumberInfo) {
+      setMessage(duplicateNumberInfo.message);
+      return;
+    }
     for (const field of activeTemplateFields) {
       if (field.required && !(form.template_data[field.key] ?? "").trim()) {
         setMessage(`Kolom "${field.label}" pada template wajib diisi.`);
@@ -482,10 +674,18 @@ export function LettersManager({
     setBusy(true);
     setMessage("");
     try {
+      const payloadNumber =
+        form.direction === "outgoing" &&
+        form.numbering_mode === "automatic" &&
+        !form.letter_number_edited
+          ? ""
+          : activeLetterNumberValue;
+
       const result = await saveLetter({
         data: {
           ...(editingId ? { id: editingId } : {}),
           ...form,
+          letter_number: payloadNumber,
         },
       });
       const savedLetter = result.letter as Letter;
@@ -502,6 +702,7 @@ export function LettersManager({
         setLastSavedOutgoing(savedLetter);
       }
       setRegistryVersion((v) => v + 1);
+      refreshRegisteredNumbers();
       setMessage(
         savedLetter.direction === "outgoing"
           ? `Surat keluar ${savedLetter.letter_number} tersimpan beserta barcode verifikasi publik dan siap diekspor untuk tanda tangan.`
@@ -523,6 +724,7 @@ export function LettersManager({
       setEvents((current) => current.filter((item) => item.letter_id !== id));
       if (lastSavedOutgoing?.id === id) setLastSavedOutgoing(null);
       setRegistryVersion((v) => v + 1);
+      refreshRegisteredNumbers();
     } catch {
       setMessage("Surat belum dapat dihapus.");
     }
@@ -533,7 +735,10 @@ export function LettersManager({
     busy ||
     !form.letter_type.trim() ||
     !form.subject.trim() ||
-    (isAutoMode ? !form.numbering_scheme_id : !form.letter_number.trim());
+    Boolean(duplicateNumberInfo) ||
+    (isAutoMode && !form.letter_number_edited
+      ? !form.numbering_scheme_id
+      : !activeLetterNumberValue.trim());
 
   const showNumbering = mode === "all" || mode === "numbering";
   const showCompose = mode === "all" || mode === "compose";
@@ -611,36 +816,36 @@ export function LettersManager({
 
       {showCompose && (
         <>
-          <section className="rounded-2xl border bg-card p-4 sm:p-6">
-            <div className="mb-4 flex items-center gap-2">
-              <FilePlus2 className="size-5 text-primary" />
+          <section className="min-w-0 overflow-hidden rounded-2xl border bg-card p-4 sm:p-6">
+            <div className="mb-5 flex items-center gap-2">
+              <FilePlus2 className="size-5 shrink-0 text-primary" />
               <h3 className="font-semibold">
                 {editingId ? "Ubah data surat" : "Buat / catat surat"}
               </h3>
             </div>
-            <div className="grid gap-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1.5 text-sm font-medium">
+            <div className="grid min-w-0 gap-5">
+              <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                   Arah surat
                   <select
                     value={form.direction}
                     onChange={(event) =>
                       handleDirectionChange(event.target.value as LetterForm["direction"])
                     }
-                    className="h-10 rounded-md border bg-background px-3 font-normal"
+                    className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                   >
                     <option value="incoming">Surat masuk</option>
                     <option value="outgoing">Surat keluar</option>
                   </select>
                 </label>
-                <label className="grid gap-1.5 text-sm font-medium">
+                <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                   Status
                   <select
                     value={form.status}
                     onChange={(event) =>
                       update("status", event.target.value as LetterForm["status"])
                     }
-                    className="h-10 rounded-md border bg-background px-3 font-normal"
+                    className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                   >
                     {Object.entries(statusLabels).map(([value, label]) => (
                       <option key={value} value={value}>
@@ -651,12 +856,12 @@ export function LettersManager({
                 </label>
               </div>
 
-              <label className="grid gap-1.5 text-sm font-medium">
+              <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                 Template surat (menampilkan kolom input sesuai jenis template)
                 <select
                   value={form.template_id ?? ""}
                   onChange={(event) => handleTemplateChange(event.target.value || null)}
-                  className="h-10 rounded-md border bg-background px-3 font-normal"
+                  className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                 >
                   <option value="">Tanpa template</option>
                   {templates.map((t) => {
@@ -678,19 +883,19 @@ export function LettersManager({
               </label>
 
               {form.direction === "outgoing" && (
-                <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-0 space-y-4 rounded-xl border border-primary/20 bg-primary/5 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold">Penomoran Surat Keluar</span>
                       {activeTemplate?.meta?.numbering_scheme_id &&
                         selectedScheme &&
                         activeTemplate.meta.numbering_scheme_id === selectedScheme.id && (
-                          <span className="rounded-full bg-campus-gold/25 px-2.5 py-0.5 text-[11px] font-medium text-foreground">
+                          <span className="rounded-md border border-campus-gold/50 bg-campus-gold/20 px-2 py-0.5 text-[11px] font-medium text-foreground">
                             Mengikuti template: {selectedScheme.name}
                           </span>
                         )}
                     </div>
-                    <div className="inline-flex rounded-lg border bg-background p-0.5 text-xs">
+                    <div className="inline-flex shrink-0 rounded-lg border bg-background p-0.5 text-xs">
                       <button
                         type="button"
                         onClick={() => {
@@ -698,6 +903,7 @@ export function LettersManager({
                           setForm((current) => ({
                             ...current,
                             numbering_mode: "automatic",
+                            letter_number_edited: editingId ? current.letter_number_edited : false,
                             numbering_scheme_id: firstScheme?.id ?? null,
                             letter_type:
                               !current.letter_type.trim() && firstScheme
@@ -715,7 +921,16 @@ export function LettersManager({
                       </button>
                       <button
                         type="button"
-                        onClick={() => update("numbering_mode", "manual")}
+                        onClick={() =>
+                          setForm((current) => ({
+                            ...current,
+                            numbering_mode: "manual",
+                            letter_number:
+                              current.letter_number.trim() ||
+                              autoNumberPreview ||
+                              current.letter_number,
+                          }))
+                        }
                         className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
                           form.numbering_mode === "manual"
                             ? "bg-primary text-primary-foreground"
@@ -728,9 +943,9 @@ export function LettersManager({
                   </div>
 
                   {form.numbering_mode === "automatic" ? (
-                    <div className="space-y-3">
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <label className="grid gap-1.5 text-sm font-medium">
+                    <div className="min-w-0 space-y-4">
+                      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
+                        <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                           Jenis penomoran surat keluar
                           <select
                             value={form.numbering_scheme_id ?? ""}
@@ -740,6 +955,8 @@ export function LettersManager({
                               setForm((current) => ({
                                 ...current,
                                 numbering_scheme_id: schemeId,
+                                letter_number_edited: false,
+                                letter_number: "",
                                 numbering_problem_code:
                                   scheme?.problem_code ?? current.numbering_problem_code,
                                 numbering_echelon_code:
@@ -747,7 +964,7 @@ export function LettersManager({
                                 letter_type: scheme?.letter_type ?? current.letter_type,
                               }));
                             }}
-                            className="h-10 rounded-md border bg-background px-3 font-normal"
+                            className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                           >
                             <option value="">Pilih jenis penomoran…</option>
                             {activeSchemes.map((s) => (
@@ -756,31 +973,87 @@ export function LettersManager({
                               </option>
                             ))}
                           </select>
-                        </label>
-                        <div className="grid gap-1.5 text-sm font-medium">
-                          <span>Pratinjau nomor otomatis</span>
-                          <div className="flex h-10 items-center gap-2 rounded-md border bg-background px-3 font-mono text-sm font-semibold text-primary">
-                            <Sparkles className="size-4 shrink-0" />
-                            <span className="truncate">
+                          <div className="flex min-w-0 items-center gap-1.5 text-xs font-normal text-primary">
+                            <Sparkles className="size-3.5 shrink-0" />
+                            <span className="truncate font-mono font-medium tabular-nums">
                               {autoNumberPreview || "Pilih jenis penomoran terlebih dahulu"}
                             </span>
                           </div>
+                        </label>
+
+                        <div className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label htmlFor="compose-auto-letter-number" className="font-medium">
+                              Nomor surat
+                            </label>
+                            {form.letter_number_edited && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setForm((current) => ({
+                                    ...current,
+                                    letter_number_edited: false,
+                                    letter_number: "",
+                                  }))
+                                }
+                                className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                              >
+                                <RotateCcw className="size-3" />
+                                Gunakan nomor otomatis
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            id="compose-auto-letter-number"
+                            value={activeLetterNumberValue}
+                            onChange={(event) =>
+                              setForm((current) => ({
+                                ...current,
+                                letter_number: event.target.value,
+                                letter_number_edited: true,
+                              }))
+                            }
+                            maxLength={120}
+                            aria-invalid={duplicateNumberInfo ? "true" : undefined}
+                            placeholder="Otomatis dari skema atau ketik untuk edit langsung"
+                            className={`h-10 w-full min-w-0 rounded-md border px-3 font-mono text-sm transition-colors ${
+                              duplicateNumberInfo
+                                ? "border-destructive bg-destructive/5 text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive"
+                                : "bg-background font-semibold text-foreground"
+                            }`}
+                          />
+                          {duplicateNumberInfo ? (
+                            <p
+                              role="alert"
+                              className="flex items-start gap-1.5 text-xs font-medium text-destructive"
+                            >
+                              <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                              <span>{duplicateNumberInfo.message}</span>
+                            </p>
+                          ) : (
+                            <span className="text-xs font-normal text-muted-foreground">
+                              {form.letter_number_edited
+                                ? "Nomor disesuaikan langsung (mode penomoran tetap Otomatis)."
+                                : "Nomor terisi otomatis dan dapat langsung diedit tanpa mengubah mode."}
+                            </span>
+                          )}
                         </div>
                       </div>
+
                       {selectedScheme &&
                         (selectedScheme.pattern.includes("{MASALAH}") ||
                           selectedScheme.pattern.includes("{ESELON}") ||
                           selectedScheme.unit_code.includes("{ESELON}")) && (
-                          <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                             {selectedScheme.pattern.includes("{MASALAH}") && (
-                              <label className="grid gap-1.5 text-sm font-medium">
+                              <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                                 Kode pokok masalah (A–O)
                                 <select
                                   value={form.numbering_problem_code}
                                   onChange={(event) =>
                                     update("numbering_problem_code", event.target.value)
                                   }
-                                  className="h-10 rounded-md border bg-background px-3 font-normal"
+                                  className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                                 >
                                   {UMK_PROBLEM_CODES.map((item) => (
                                     <option key={item.code} value={item.code}>
@@ -792,14 +1065,14 @@ export function LettersManager({
                             )}
                             {(selectedScheme.pattern.includes("{ESELON}") ||
                               selectedScheme.unit_code.includes("{ESELON}")) && (
-                              <label className="grid gap-1.5 text-sm font-medium">
+                              <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                                 Eselon pimpinan (0–3)
                                 <select
                                   value={form.numbering_echelon_code}
                                   onChange={(event) =>
                                     update("numbering_echelon_code", event.target.value)
                                   }
-                                  className="h-10 rounded-md border bg-background px-3 font-normal"
+                                  className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                                 >
                                   {UMK_ECHELON_OPTIONS.map((item) => (
                                     <option key={item.code} value={item.code}>
@@ -811,183 +1084,266 @@ export function LettersManager({
                             )}
                           </div>
                         )}
+
+                      {selectedScheme && (
+                        <div className="min-w-0 space-y-2 rounded-lg border bg-background/85 p-3">
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold">
+                                Start Nomor Surat (Lanjutkan Surat Fisik)
+                              </p>
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                Atur angka mulai nomor urut apabila sudah ada surat terbit secara
+                                fisik sebelum menggunakan portal ini.
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 flex-wrap items-center gap-2">
+                              <label className="flex items-center gap-2 text-xs font-medium">
+                                <span className="whitespace-nowrap">Mulai dari No.</span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={999999}
+                                  aria-label="Start nomor surat"
+                                  value={startNumberInput}
+                                  onChange={(event) => setStartNumberInput(event.target.value)}
+                                  className="h-9 w-24 min-w-0 rounded-md border bg-background px-2.5 text-sm font-normal tabular-nums"
+                                />
+                              </label>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={applyingStartNumber}
+                                onClick={() => void applyStartNumber()}
+                              >
+                                {applyingStartNumber ? "Menerapkan…" : "Terapkan Start No."}
+                              </Button>
+                            </div>
+                          </div>
+                          {startNumberMessage && (
+                            <p role="status" className="text-xs font-medium text-primary">
+                              {startNumberMessage}
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ) : (
-                    <label className="grid gap-1.5 text-sm font-medium">
-                      Nomor surat (manual)
+                    <div className="grid min-w-0 gap-1.5 text-sm font-medium">
+                      <label htmlFor="compose-manual-letter-number" className="font-medium">
+                        Nomor surat (manual)
+                      </label>
                       <input
+                        id="compose-manual-letter-number"
                         value={form.letter_number}
                         onChange={(event) => update("letter_number", event.target.value)}
                         maxLength={120}
-                        className="h-10 rounded-md border bg-background px-3 font-normal"
+                        aria-invalid={duplicateNumberInfo ? "true" : undefined}
+                        className={`h-10 w-full min-w-0 rounded-md border px-3 font-normal transition-colors ${
+                          duplicateNumberInfo
+                            ? "border-destructive bg-destructive/5 text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive"
+                            : "bg-background"
+                        }`}
                         placeholder="Masukkan nomor surat keluar secara manual"
                       />
-                    </label>
+                      {duplicateNumberInfo && (
+                        <p
+                          role="alert"
+                          className="flex items-start gap-1.5 text-xs font-medium text-destructive"
+                        >
+                          <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                          <span>{duplicateNumberInfo.message}</span>
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                 {form.direction !== "outgoing" && (
-                  <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
-                    Nomor surat
+                  <div className="grid min-w-0 content-start gap-1.5 text-sm font-medium sm:col-span-2">
+                    <label htmlFor="compose-incoming-letter-number" className="font-medium">
+                      Nomor surat
+                    </label>
                     <input
+                      id="compose-incoming-letter-number"
                       value={form.letter_number}
                       onChange={(event) => update("letter_number", event.target.value)}
                       maxLength={120}
-                      className="h-10 rounded-md border bg-background px-3 font-normal"
+                      aria-invalid={duplicateNumberInfo ? "true" : undefined}
+                      className={`h-10 w-full min-w-0 rounded-md border px-3 font-normal transition-colors ${
+                        duplicateNumberInfo
+                          ? "border-destructive bg-destructive/5 text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive"
+                          : "bg-background"
+                      }`}
                       placeholder="Nomor surat"
                     />
-                  </label>
+                    {duplicateNumberInfo && (
+                      <p
+                        role="alert"
+                        className="flex items-start gap-1.5 text-xs font-medium text-destructive"
+                      >
+                        <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                        <span>{duplicateNumberInfo.message}</span>
+                      </p>
+                    )}
+                  </div>
                 )}
-                <label className="grid gap-1.5 text-sm font-medium">
+                <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                   Jenis surat
                   <input
                     value={form.letter_type}
                     onChange={(event) => update("letter_type", event.target.value)}
                     maxLength={120}
-                    className="h-10 rounded-md border bg-background px-3 font-normal"
+                    className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                     placeholder="Surat Keterangan, Tugas, Keputusan…"
                   />
                 </label>
-                <label className="grid gap-1.5 text-sm font-medium">
+                <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                   Perihal
                   <input
                     value={form.subject}
                     onChange={(event) => update("subject", event.target.value)}
                     maxLength={300}
-                    className="h-10 rounded-md border bg-background px-3 font-normal"
+                    className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                     placeholder="Perihal surat"
                   />
                 </label>
-                <label className="grid gap-1.5 text-sm font-medium">
+                <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                   {form.direction === "incoming" ? "Pengirim" : "Penerima"}
                   <input
                     value={form.recipient_name}
                     onChange={(event) => update("recipient_name", event.target.value)}
                     maxLength={200}
-                    className="h-10 rounded-md border bg-background px-3 font-normal"
+                    className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                   />
                 </label>
-                <label className="grid gap-1.5 text-sm font-medium">
+                <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                   Identitas / instansi
                   <input
                     value={form.recipient_identifier}
                     onChange={(event) => update("recipient_identifier", event.target.value)}
                     maxLength={60}
-                    className="h-10 rounded-md border bg-background px-3 font-normal"
+                    className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                   />
                 </label>
-                <label className="grid gap-1.5 text-sm font-medium">
+                <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                   Nama penandatangan
                   <input
                     value={form.signer_name}
                     onChange={(event) => update("signer_name", event.target.value)}
                     maxLength={200}
-                    className="h-10 rounded-md border bg-background px-3 font-normal"
+                    className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                   />
                 </label>
-                <label className="grid gap-1.5 text-sm font-medium">
+                <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                   Jabatan penandatangan
                   <input
                     value={form.signer_title}
                     onChange={(event) => update("signer_title", event.target.value)}
                     maxLength={200}
-                    className="h-10 rounded-md border bg-background px-3 font-normal"
+                    className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                   />
                 </label>
               </div>
 
               {activeTemplate && activeTemplateFields.length > 0 && (
-                <fieldset className="grid gap-3 rounded-xl border border-campus-gold/50 bg-campus-gold/5 p-3.5 sm:grid-cols-2">
-                  <legend className="px-1 text-sm font-semibold">
+                <fieldset className="min-w-0 overflow-hidden rounded-xl border border-campus-gold/50 bg-campus-gold/5 p-4">
+                  <legend className="px-1.5 text-sm font-semibold">
                     Kolom Input Data Template: {activeTemplate.name}
                   </legend>
-                  {activeTemplateFields.map((f) => {
-                    const value = form.template_data[f.key] ?? "";
-                    const updateField = (nextValue: string) =>
-                      update("template_data", {
-                        ...form.template_data,
-                        [f.key]: nextValue,
-                      });
+                  <div className="mt-2 grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                    {activeTemplateFields.map((f) => {
+                      const value = form.template_data[f.key] ?? "";
+                      const updateField = (nextValue: string) =>
+                        update("template_data", {
+                          ...form.template_data,
+                          [f.key]: nextValue,
+                        });
 
-                    return (
-                      <label
-                        key={f.key}
-                        className={`grid gap-1.5 text-sm font-medium ${f.type === "textarea" ? "sm:col-span-2" : ""}`}
-                      >
-                        <span>
-                          {f.label}
-                          {f.required && <span className="ml-1 text-destructive">*</span>}
-                        </span>
-                        {f.type === "textarea" ? (
-                          <Textarea
-                            value={value}
-                            rows={3}
-                            maxLength={5000}
-                            onChange={(e) => updateField(e.target.value)}
-                          />
-                        ) : f.type === "select" ? (
-                          <select
-                            value={value}
-                            onChange={(e) => updateField(e.target.value)}
-                            className="h-10 rounded-md border bg-background px-3 font-normal"
-                          >
-                            <option value="">Pilih {f.label}…</option>
-                            {(f.options ?? []).map((opt) => (
-                              <option key={opt} value={opt}>
-                                {opt}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <input
-                            type={
-                              f.type === "date" ? "date" : f.type === "number" ? "number" : "text"
-                            }
-                            value={value}
-                            maxLength={5000}
-                            onChange={(e) => updateField(e.target.value)}
-                            className="h-10 rounded-md border bg-background px-3 font-normal"
-                          />
-                        )}
-                        {f.helpText && (
-                          <span className="text-xs font-normal text-muted-foreground">
-                            {f.helpText}
+                      return (
+                        <label
+                          key={f.key}
+                          className={`grid min-w-0 content-start gap-1.5 text-sm font-medium ${f.type === "textarea" ? "sm:col-span-2" : ""}`}
+                        >
+                          <span>
+                            {f.label}
+                            {f.required && <span className="ml-1 text-destructive">*</span>}
                           </span>
-                        )}
-                      </label>
-                    );
-                  })}
+                          {f.type === "textarea" ? (
+                            <Textarea
+                              value={value}
+                              rows={3}
+                              maxLength={5000}
+                              className="w-full min-w-0"
+                              onChange={(e) => updateField(e.target.value)}
+                            />
+                          ) : f.type === "select" ? (
+                            <select
+                              value={value}
+                              onChange={(e) => updateField(e.target.value)}
+                              className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
+                            >
+                              <option value="">Pilih {f.label}…</option>
+                              {(f.options ?? []).map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              type={
+                                f.type === "date" ? "date" : f.type === "number" ? "number" : "text"
+                              }
+                              value={value}
+                              maxLength={5000}
+                              onChange={(e) => updateField(e.target.value)}
+                              className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
+                            />
+                          )}
+                          {f.helpText && (
+                            <span className="text-xs font-normal text-muted-foreground">
+                              {f.helpText}
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
                 </fieldset>
               )}
 
-              <label className="grid gap-1.5 text-sm font-medium">
+              <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                 Ringkasan / isi surat
                 <Textarea
                   value={form.body}
                   onChange={(event) => update("body", event.target.value)}
                   rows={4}
                   maxLength={20000}
+                  className="w-full min-w-0"
                 />
               </label>
-              <label className="grid gap-1.5 text-sm font-medium">
+              <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                 Catatan disposisi / tindak lanjut
                 <Textarea
                   value={form.disposition_note}
                   onChange={(event) => update("disposition_note", event.target.value)}
                   rows={3}
                   maxLength={5000}
+                  className="w-full min-w-0"
                   placeholder="Arahan tindak lanjut, unit tujuan, atau catatan petugas…"
                 />
               </label>
-              <label className="grid gap-1.5 text-sm font-medium">
+              <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
                 Tautan dokumen (opsional)
                 <input
                   type="url"
                   value={form.document_url}
                   onChange={(event) => update("document_url", event.target.value)}
-                  className="h-10 rounded-md border bg-background px-3 font-normal"
+                  className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                   placeholder="https://…"
                 />
               </label>
@@ -1042,9 +1398,9 @@ export function LettersManager({
             </div>
           </section>
 
-          <section className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <label className="relative min-w-48 flex-1">
+          <section className="min-w-0 space-y-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              <label className="relative min-w-0 flex-1 sm:min-w-48">
                 <Search
                   aria-hidden="true"
                   className="absolute left-3 top-2.5 size-4 text-muted-foreground"
@@ -1052,14 +1408,14 @@ export function LettersManager({
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  className="h-9 w-full rounded-md border bg-background pl-9 pr-3 text-sm"
+                  className="h-9 w-full min-w-0 rounded-md border bg-background pl-9 pr-3 text-sm"
                   placeholder="Cari nomor, perihal, pengirim/penerima…"
                 />
               </label>
               <select
                 value={directionFilter}
                 onChange={(event) => setDirectionFilter(event.target.value)}
-                className="h-9 rounded-md border bg-background px-3 text-sm"
+                className="h-9 min-w-0 rounded-md border bg-background px-3 text-sm"
               >
                 <option value="all">Semua arah</option>
                 <option value="incoming">Surat masuk</option>
@@ -1068,7 +1424,7 @@ export function LettersManager({
               <select
                 value={statusFilter}
                 onChange={(event) => setStatusFilter(event.target.value)}
-                className="h-9 rounded-md border bg-background px-3 text-sm"
+                className="h-9 min-w-0 rounded-md border bg-background px-3 text-sm"
               >
                 <option value="all">Semua status</option>
                 {Object.entries(statusLabels).map(([value, label]) => (
@@ -1087,9 +1443,9 @@ export function LettersManager({
               pager.pageItems.map((letter) => {
                 const history = events.filter((event) => event.letter_id === letter.id);
                 return (
-                  <article key={letter.id} className="rounded-xl border bg-card p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
+                  <article key={letter.id} className="min-w-0 rounded-xl border bg-card p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">
                             {letter.direction === "incoming" ? "Masuk" : "Keluar"}
@@ -1103,13 +1459,13 @@ export function LettersManager({
                             </span>
                           )}
                         </div>
-                        <h4 className="mt-2 font-semibold">{letter.subject}</h4>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {letter.letter_number} · {letter.letter_type} ·{" "}
-                          {letter.recipient_name || "—"}
+                        <h4 className="mt-2 break-words font-semibold">{letter.subject}</h4>
+                        <p className="mt-1 break-words text-xs text-muted-foreground">
+                          <span className="font-mono">{letter.letter_number}</span> ·{" "}
+                          {letter.letter_type} · {letter.recipient_name || "—"}
                         </p>
                         {letter.disposition_note && (
-                          <p className="mt-2 text-sm text-muted-foreground">
+                          <p className="mt-2 break-words text-sm text-muted-foreground">
                             Disposisi: {letter.disposition_note}
                           </p>
                         )}

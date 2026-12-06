@@ -1,8 +1,17 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Hash, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Hash,
+  Pencil,
+  Plus,
+  RotateCcw,
+  StepForward,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { confirmAction } from "@/components/confirm-dialog";
+import { confirmAction, promptInput } from "@/components/confirm-dialog";
 import { LetterNumberRegistry } from "@/components/letter-number-registry";
 import type { LetterTemplate } from "@/components/letter-templates";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
@@ -12,8 +21,11 @@ import {
   saveOutgoingNumberingSchemes,
 } from "@/lib/letters.functions";
 import {
+  applySchemeStartNumber,
   DEFAULT_OUTGOING_NUMBERING_SCHEMES,
+  effectiveNextNumber,
   previewNextOutgoingNumber,
+  resolvePeriodKey,
   UMK_ECHELON_OPTIONS,
   UMK_PROBLEM_CODES,
   type OutgoingNumberingScheme,
@@ -48,6 +60,7 @@ function makeBlankScheme(): OutgoingNumberingScheme {
     echelon_code: "1",
     pattern: "{NO:3}/{KODE}/{UNIT}/{MASALAH}/{TAHUN}",
     next_number: 1,
+    start_number: 1,
     reset_period: "yearly",
     last_period_key: "",
     is_active: true,
@@ -128,6 +141,9 @@ export function OutgoingNumberingManager({
       setMessage("Nama penomoran, jenis surat, dan kode klasifikasi wajib diisi.");
       return;
     }
+    const originalScheme = schemes.find((s) => s.id === editing.id);
+    const nextSeq = Math.max(1, Number(editing.next_number) || 1);
+    const sequenceChanged = isNew ? nextSeq > 1 : originalScheme?.next_number !== nextSeq;
     const cleaned: OutgoingNumberingScheme = {
       ...editing,
       id: editing.id.trim() || `skema-${crypto.randomUUID().slice(0, 8)}`,
@@ -138,7 +154,13 @@ export function OutgoingNumberingManager({
       problem_code: (editing.problem_code ?? "A").trim() || "A",
       echelon_code: (editing.echelon_code ?? "1").trim() || "1",
       pattern: editing.pattern.trim(),
-      next_number: Math.max(1, Number(editing.next_number) || 1),
+      next_number: nextSeq,
+      start_number: sequenceChanged
+        ? nextSeq
+        : Math.max(1, Number(editing.start_number ?? nextSeq) || 1),
+      last_period_key: sequenceChanged
+        ? resolvePeriodKey(editing.reset_period)
+        : editing.last_period_key,
     };
     const next = isNew
       ? [...schemes, cleaned]
@@ -164,8 +186,9 @@ export function OutgoingNumberingManager({
             const nextMetaMap = linkRes?.metaMap;
             onTemplatesChange(
               templates.map((t) => {
-                if (nextMetaMap?.[t.id]) {
-                  return { ...t, meta: nextMetaMap[t.id] };
+                const updatedMeta = nextMetaMap?.[t.id];
+                if (updatedMeta) {
+                  return { ...t, meta: updatedMeta };
                 }
                 const prevMeta = t.meta ?? {
                   letter_type: "",
@@ -238,9 +261,30 @@ export function OutgoingNumberingManager({
       return;
     }
     const next = schemes.map((s) =>
-      s.id === scheme.id ? { ...s, next_number: 1, last_period_key: "" } : s,
+      s.id === scheme.id ? { ...s, next_number: 1, start_number: 1, last_period_key: "" } : s,
     );
     await persist(next, `Nomor urut "${scheme.name}" direset ke 1.`);
+  }
+
+  async function setStartNumber(scheme: OutgoingNumberingScheme) {
+    const raw = await promptInput(`Start Nomor Surat "${scheme.name}"`, {
+      description:
+        "Masukkan nomor urut mulai (contoh: 45 jika surat fisik nomor 001–044 sudah terbit sebelum fitur ini).",
+      defaultValue: String(effectiveNextNumber(scheme)),
+      placeholder: "Contoh: 45",
+    });
+    if (raw === null) return;
+    const parsed = Math.trunc(Number(raw.trim()));
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 999999) {
+      setMessage("Start nomor surat harus berupa angka antara 1 sampai 999999.");
+      return;
+    }
+    const updatedScheme = applySchemeStartNumber(scheme, parsed);
+    const next = schemes.map((s) => (s.id === scheme.id ? updatedScheme : s));
+    await persist(
+      next,
+      `Start nomor "${scheme.name}" diatur mulai dari ${String(parsed).padStart(3, "0")} (${previewNextOutgoingNumber(updatedScheme)}).`,
+    );
   }
 
   async function applyUmkStandards() {
@@ -342,49 +386,53 @@ export function OutgoingNumberingManager({
                 : "Pola harus memuat {NO:3}"}
             </span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="grid gap-1 text-xs font-medium">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="grid min-w-0 content-start gap-1 text-xs font-medium">
               Nama jenis penomoran
               <Input
                 value={editing.name}
                 onChange={(e) => setEditing({ ...editing, name: e.target.value })}
                 placeholder="Mis. Penomoran Surat Tugas"
                 maxLength={120}
+                className="w-full min-w-0"
               />
             </label>
-            <label className="grid gap-1 text-xs font-medium">
+            <label className="grid min-w-0 content-start gap-1 text-xs font-medium">
               Jenis surat terkait
               <Input
                 value={editing.letter_type}
                 onChange={(e) => setEditing({ ...editing, letter_type: e.target.value })}
                 placeholder="Mis. Surat Tugas"
                 maxLength={120}
+                className="w-full min-w-0"
               />
             </label>
-            <label className="grid gap-1 text-xs font-medium">
+            <label className="grid min-w-0 content-start gap-1 text-xs font-medium">
               Kode klasifikasi
               <Input
                 value={editing.code}
                 onChange={(e) => setEditing({ ...editing, code: e.target.value })}
                 placeholder="Mis. ST, SK, Kep, UND"
                 maxLength={32}
+                className="w-full min-w-0"
               />
             </label>
-            <label className="grid gap-1 text-xs font-medium">
+            <label className="grid min-w-0 content-start gap-1 text-xs font-medium">
               Kode unit / fakultas
               <Input
                 value={editing.unit_code}
                 onChange={(e) => setEditing({ ...editing, unit_code: e.target.value })}
                 placeholder="II.3.AU-{ESELON}/FH"
                 maxLength={40}
+                className="w-full min-w-0"
               />
             </label>
-            <label className="grid gap-1 text-xs font-medium">
+            <label className="grid min-w-0 content-start gap-1 text-xs font-medium">
               Kode eselon pimpinan (bawaan)
               <select
                 value={editing.echelon_code ?? "1"}
                 onChange={(e) => setEditing({ ...editing, echelon_code: e.target.value })}
-                className="h-9 rounded-md border bg-background px-3 text-sm font-normal"
+                className="h-9 w-full min-w-0 rounded-md border bg-background px-3 text-sm font-normal"
               >
                 {UMK_ECHELON_OPTIONS.map((item) => (
                   <option key={item.code} value={item.code}>
@@ -393,12 +441,12 @@ export function OutgoingNumberingManager({
                 ))}
               </select>
             </label>
-            <label className="grid gap-1 text-xs font-medium">
+            <label className="grid min-w-0 content-start gap-1 text-xs font-medium">
               Kode pokok masalah (bawaan)
               <select
                 value={editing.problem_code ?? "A"}
                 onChange={(e) => setEditing({ ...editing, problem_code: e.target.value })}
-                className="h-9 rounded-md border bg-background px-3 text-sm font-normal"
+                className="h-9 w-full min-w-0 rounded-md border bg-background px-3 text-sm font-normal"
               >
                 {UMK_PROBLEM_CODES.map((item) => (
                   <option key={item.code} value={item.code}>
@@ -407,8 +455,8 @@ export function OutgoingNumberingManager({
                 ))}
               </select>
             </label>
-            <label className="grid gap-1 text-xs font-medium">
-              Nomor urut berikutnya
+            <label className="grid min-w-0 content-start gap-1 text-xs font-medium">
+              Start nomor / urutan berikutnya
               <Input
                 type="number"
                 min={1}
@@ -417,9 +465,13 @@ export function OutgoingNumberingManager({
                 onChange={(e) =>
                   setEditing({ ...editing, next_number: Math.max(1, Number(e.target.value) || 1) })
                 }
+                className="w-full min-w-0 tabular-nums"
               />
+              <span className="text-[11px] font-normal text-muted-foreground">
+                Isi &gt; 1 jika melanjutkan nomor surat fisik yang sudah terbit.
+              </span>
             </label>
-            <label className="grid gap-1 text-xs font-medium">
+            <label className="grid min-w-0 content-start gap-1 text-xs font-medium">
               Periode reset nomor urut
               <select
                 value={editing.reset_period}
@@ -429,7 +481,7 @@ export function OutgoingNumberingManager({
                     reset_period: e.target.value as OutgoingResetPeriod,
                   })
                 }
-                className="h-9 rounded-md border bg-background px-3 text-sm font-normal"
+                className="h-9 w-full min-w-0 rounded-md border bg-background px-3 text-sm font-normal"
               >
                 {Object.entries(RESET_LABELS).map(([k, label]) => (
                   <option key={k} value={k}>
@@ -438,13 +490,14 @@ export function OutgoingNumberingManager({
                 ))}
               </select>
             </label>
-            <label className="grid gap-1 text-xs font-medium sm:col-span-2">
+            <label className="grid min-w-0 content-start gap-1 text-xs font-medium sm:col-span-2">
               Pola format nomor surat
               <Input
                 value={editing.pattern}
                 onChange={(e) => setEditing({ ...editing, pattern: e.target.value })}
                 placeholder="{NO:3}/{KODE}/{UNIT}/{MASALAH}/{TAHUN}"
                 maxLength={120}
+                className="w-full min-w-0"
               />
             </label>
             <label className="flex items-center gap-2 self-end pb-2 text-xs font-medium">
@@ -591,6 +644,17 @@ export function OutgoingNumberingManager({
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex justify-end gap-1">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          title="Atur Start Nomor Surat (lanjutkan surat fisik)"
+                          aria-label={`Atur Start Nomor ${scheme.name}`}
+                          disabled={busy}
+                          onClick={() => void setStartNumber(scheme)}
+                        >
+                          <StepForward className="size-4" />
+                        </Button>
                         <Button
                           type="button"
                           size="icon"

@@ -18,6 +18,7 @@ import {
   assertUniqueLetterNumber,
   readNumberingSchemes,
   readTemplateMetaMap,
+  updateSchemeStartNumber,
   writeNumberingSchemes,
   writeTemplateMetaMap,
 } from "./letter-numbering.server";
@@ -365,6 +366,7 @@ const letterSchema = z
     subject: z.string().trim().min(1, "Perihal wajib diisi.").max(300),
     direction: z.enum(["incoming", "outgoing"]),
     numbering_mode: z.enum(["manual", "automatic"]).default("manual"),
+    letter_number_edited: z.boolean().optional().default(false),
     numbering_scheme_id: z.string().trim().max(80).nullable().optional().default(null),
     numbering_problem_code: z.string().trim().max(10).optional(),
     numbering_echelon_code: z.string().trim().max(4).optional(),
@@ -397,13 +399,13 @@ const letterSchema = z
     template_data: z.record(z.string().max(60), z.string().max(5000)).default({}),
   })
   .superRefine((val, ctx) => {
-    const isAutoOutgoing =
-      val.direction === "outgoing" && val.numbering_mode === "automatic" && !val.id;
-    const isAutoRegen =
+    const isAutoAllocated =
       val.direction === "outgoing" &&
       val.numbering_mode === "automatic" &&
-      Boolean(val.numbering_scheme_id || val.template_id);
-    if (!isAutoOutgoing && !isAutoRegen && !val.letter_number.trim()) {
+      !val.letter_number_edited;
+    const requiresNumberInput = !isAutoAllocated || Boolean(val.id && val.letter_number.trim());
+
+    if (requiresNumberInput && !val.letter_number.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["letter_number"],
@@ -413,6 +415,7 @@ const letterSchema = z
     if (
       val.direction === "outgoing" &&
       val.numbering_mode === "automatic" &&
+      !val.letter_number_edited &&
       !val.numbering_scheme_id &&
       !val.template_id
     ) {
@@ -479,6 +482,25 @@ export const saveOutgoingNumberingSchemes = createServerFn({ method: "POST" })
     }
 
     return { schemes: data };
+  });
+
+const startNumberSchema = z.object({
+  scheme_id: z.string().trim().min(1, "Jenis penomoran wajib dipilih.").max(80),
+  start_number: z
+    .number()
+    .int("Nomor awal harus berupa bilangan bulat.")
+    .min(1, "Nomor awal minimal 1.")
+    .max(999999, "Nomor awal maksimal 999999."),
+});
+
+export const setOutgoingSchemeStartNumber = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) => startNumberSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertCorrespondenceStaff(context.supabase, context.userId);
+    const adminClient = await getSupabaseAdmin();
+    const writer = adminClient ?? context.supabase;
+    return updateSchemeStartNumber(writer, data.scheme_id, data.start_number, context.userId);
   });
 
 const linkSchemeTemplatesSchema = z.object({
@@ -650,6 +672,7 @@ export const saveLetter = createServerFn({ method: "POST" })
     const {
       id,
       numbering_mode,
+      letter_number_edited,
       numbering_scheme_id,
       numbering_problem_code,
       numbering_echelon_code,
@@ -724,7 +747,13 @@ export const saveLetter = createServerFn({ method: "POST" })
       effectiveSchemeId = metaMap[fields.template_id]?.numbering_scheme_id ?? null;
     }
 
-    if (fields.direction === "outgoing" && numbering_mode === "automatic") {
+    const shouldAllocateAuto =
+      fields.direction === "outgoing" &&
+      numbering_mode === "automatic" &&
+      !letter_number_edited &&
+      (!id || !fields.letter_number.trim());
+
+    if (shouldAllocateAuto) {
       if (!effectiveSchemeId) {
         throw new Error(
           "Pilih jenis penomoran surat keluar atau gunakan template yang sudah terhubung dengan jenis penomoran.",
@@ -747,6 +776,7 @@ export const saveLetter = createServerFn({ method: "POST" })
     } else {
       await assertUniqueLetterNumber(settingsClient, fields.letter_number, {
         direction: fields.direction,
+        letterType: fields.letter_type,
         ...(id ? { exclude: { table: "letters", id } } : {}),
       });
     }

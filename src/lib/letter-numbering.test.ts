@@ -5,6 +5,7 @@ import {
   assertUniqueLetterNumber,
   normalizeLetterNumber,
   NUMBERING_SETTINGS_KEY,
+  updateSchemeStartNumber,
 } from "./letter-numbering.server";
 import { DEFAULT_OUTGOING_NUMBERING_SCHEMES } from "./outgoing-letter-config";
 import { activeLetterSettingsSchema, emptyActiveLetterSettings } from "./student-letter-schema";
@@ -30,6 +31,10 @@ function createMockDb({
                   : { data: null, error: null },
             }),
           }),
+          upsert: async (payload: { value: typeof DEFAULT_OUTGOING_NUMBERING_SCHEMES }) => {
+            schemes = payload.value;
+            return { error: null };
+          },
         };
       }
       if (table === "letters") {
@@ -130,5 +135,21 @@ describe("penomoran terpadu anti-duplikasi untuk surat admin dan mahasiswa", () 
       numbering_scheme_id: "surat-keterangan",
     });
     expect(parsed.numbering_scheme_id).toBe("surat-keterangan");
+  });
+
+  it("mengatur start nomor surat untuk melanjutkan surat fisik lalu mengalokasikan nomor berikutnya", async () => {
+    const db = createMockDb({
+      schemes: DEFAULT_OUTGOING_NUMBERING_SCHEMES.map((s) => ({ ...s })),
+    });
+    const now = new Date("2026-12-06T08:00:00+08:00");
+
+    const updated = await updateSchemeStartNumber(db, "surat-tugas", 45, "user-1", now);
+    expect(updated.scheme.start_number).toBe(45);
+    expect(updated.scheme.next_number).toBe(45);
+    expect(updated.scheme.last_period_key).toBe("2026");
+
+    const allocated = await allocateUniqueOutgoingNumber(db, "surat-tugas", now);
+    expect(allocated.letterNumber).toBe("045/TGS/II.3.AU-1/FH/A/2026");
+    expect(allocated.updatedSchemes.find((s) => s.id === "surat-tugas")?.next_number).toBe(46);
   });
 });

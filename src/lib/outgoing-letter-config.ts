@@ -77,6 +77,7 @@ export const outgoingNumberingSchemeSchema = z.object({
       "Pola harus memuat token nomor urut {NO} atau {NO:3}.",
     ),
   next_number: z.number().int().min(1, "Nomor berikutnya minimal 1.").max(999999),
+  start_number: z.number().int().min(1, "Nomor awal minimal 1.").max(999999).optional().default(1),
   reset_period: outgoingResetPeriodSchema.default("yearly"),
   last_period_key: z.string().trim().max(20).optional().default(""),
   is_active: z.boolean().default(true),
@@ -161,6 +162,7 @@ export const DEFAULT_OUTGOING_NUMBERING_SCHEMES: OutgoingNumberingScheme[] = [
     echelon_code: "1",
     pattern: "{NO:3}/{KODE}/{UNIT}/{MASALAH}/{TAHUN}",
     next_number: 1,
+    start_number: 1,
     reset_period: "yearly" as const,
     last_period_key: "",
     is_active: true,
@@ -175,6 +177,7 @@ export const DEFAULT_OUTGOING_NUMBERING_SCHEMES: OutgoingNumberingScheme[] = [
     echelon_code: "1",
     pattern: "{NO:3}/{UNIT}/{KODE}/{TAHUN}",
     next_number: 1,
+    start_number: 1,
     reset_period: "yearly" as const,
     last_period_key: "",
     is_active: true,
@@ -228,6 +231,20 @@ export function effectiveNextNumber(
     return 1;
   }
   return Math.max(1, scheme.next_number);
+}
+
+export function applySchemeStartNumber<
+  T extends Pick<OutgoingNumberingScheme, "next_number" | "reset_period" | "last_period_key"> & {
+    start_number?: number | undefined;
+  },
+>(scheme: T, startNumber: number, date: Date = new Date()): T {
+  const safeStart = Math.min(999999, Math.max(1, Math.trunc(Number(startNumber) || 1)));
+  return {
+    ...scheme,
+    start_number: safeStart,
+    next_number: safeStart,
+    last_period_key: resolvePeriodKey(scheme.reset_period, date),
+  };
 }
 
 export type OutgoingNumberFormatOverrides = {

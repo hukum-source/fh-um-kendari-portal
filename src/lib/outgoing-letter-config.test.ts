@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applySchemeStartNumber,
   DEFAULT_OUTGOING_NUMBERING_SCHEMES,
   effectiveNextNumber,
   formatOutgoingNumber,
@@ -54,6 +55,13 @@ describe("penomoran surat keluar & validasi kolom template", () => {
     };
     expect(effectiveNextNumber(monthlyScheme, date2026)).toBe(25);
     expect(effectiveNextNumber(monthlyScheme, new Date("2026-04-01T09:00:00+08:00"))).toBe(1);
+
+    const startedScheme = applySchemeStartNumber(ketScheme, 45, date2026);
+    expect(startedScheme.start_number).toBe(45);
+    expect(startedScheme.next_number).toBe(45);
+    expect(startedScheme.last_period_key).toBe("2026");
+    expect(effectiveNextNumber(startedScheme, date2026)).toBe(45);
+    expect(previewNextOutgoingNumber(startedScheme, date2026)).toBe("045/KET/II.3.AU-1/FH/B/2026");
   });
 
   it("memvalidasi kolom input template sesuai tipe, kewajiban isi, dan opsi pilihan", () => {

@@ -14,8 +14,10 @@ const {
   getStudentDownloadMock,
   getKopMock,
   saveSchemesMock,
+  setStartNumberMock,
   linkTemplatesMock,
   confirmActionMock,
+  promptInputMock,
 } = vi.hoisted(() => ({
   saveLetterMock: vi.fn(),
   deleteLetterMock: vi.fn(),
@@ -28,8 +30,10 @@ const {
   getStudentDownloadMock: vi.fn(),
   getKopMock: vi.fn(),
   saveSchemesMock: vi.fn(),
+  setStartNumberMock: vi.fn(),
   linkTemplatesMock: vi.fn(),
   confirmActionMock: vi.fn(),
+  promptInputMock: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -61,6 +65,7 @@ vi.mock("@/lib/letters.functions", () => ({
   deleteLetterTemplate: Symbol("deleteLetterTemplate"),
   listOutgoingNumberingSchemes: Symbol("listOutgoingNumberingSchemes"),
   saveOutgoingNumberingSchemes: Symbol("saveOutgoingNumberingSchemes"),
+  setOutgoingSchemeStartNumber: (...args: unknown[]) => setStartNumberMock(...args),
   linkNumberingSchemeTemplates: Symbol("linkNumberingSchemeTemplates"),
   listRegisteredLetterNumbers: Symbol("listRegisteredLetterNumbers"),
   updateRegisteredStudentLetter: (...args: unknown[]) => updateStudentLetterMock(...args),
@@ -81,6 +86,7 @@ vi.mock("@/lib/file-download", () => ({
 
 vi.mock("@/components/confirm-dialog", () => ({
   confirmAction: (...args: unknown[]) => confirmActionMock(...args),
+  promptInput: (...args: unknown[]) => promptInputMock(...args),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -128,7 +134,9 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
     deleteStudentLetterMock.mockReset().mockResolvedValue({ deleted: true });
     getStudentDownloadMock.mockReset();
     confirmActionMock.mockReset().mockResolvedValue(true);
+    promptInputMock.mockReset().mockResolvedValue(null);
     saveSchemesMock.mockReset().mockImplementation(async ({ data }) => ({ schemes: data }));
+    setStartNumberMock.mockReset();
     linkTemplatesMock.mockReset().mockResolvedValue({ updated: true, metaMap: {} });
     listTemplatesMock.mockReset().mockResolvedValue({
       templates: [
@@ -500,5 +508,147 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
 
     fireEvent.click(screen.getByRole("button", { name: /Buka Pembuatan Surat/i }));
     expect(onNavigate).toHaveBeenCalledWith("letters");
+  }, 15000);
+
+  it("mengizinkan edit nomor surat tanpa mengubah mode Otomatis, mengatur Start No surat fisik, dan memberi peringatan merah jika nomor duplikat sejenis", async () => {
+    const startUpdatedScheme = {
+      ...DEFAULT_OUTGOING_NUMBERING_SCHEMES.find((s) => s.id === "surat-tugas")!,
+      next_number: 45,
+      start_number: 45,
+      last_period_key: "2026",
+    };
+    const updatedSchemes = DEFAULT_OUTGOING_NUMBERING_SCHEMES.map((s) =>
+      s.id === "surat-tugas" ? startUpdatedScheme : s,
+    );
+    setStartNumberMock.mockResolvedValue({
+      scheme: startUpdatedScheme,
+      schemes: updatedSchemes,
+    });
+    saveLetterMock.mockResolvedValue({
+      letter: {
+        id: "55555555-5555-4555-8555-555555555555",
+        code: "1234567890abcdef1234567890abcdef",
+        letter_number: "045-A/TGS/II.3.AU-1/FH/A/2026",
+        letter_type: "Surat Tugas",
+        subject: "Penugasan Khusus",
+        direction: "outgoing",
+        recipient_name: "Dosen Hukum",
+        recipient_identifier: "",
+        body: "",
+        signer_name: "",
+        signer_title: "",
+        document_url: "",
+        disposition_note: "",
+        template_id: null,
+        template_data: {},
+        status: "issued",
+        issued_at: "2026-12-06T08:00:00Z",
+        created_at: "2026-12-06T08:00:00Z",
+      },
+      event: {
+        id: "66666666-6666-4666-8666-666666666666",
+        letter_id: "55555555-5555-4555-8555-555555555555",
+        event_type: "created",
+        note: "Surat dicatat dalam sistem.",
+        created_at: "2026-12-06T08:00:00Z",
+      },
+      numberingSchemes: updatedSchemes,
+    });
+
+    render(
+      <LettersManager
+        mode="compose"
+        initialData={{
+          letters: [
+            {
+              id: "77777777-7777-4777-8777-777777777777",
+              code: "aaaa",
+              letter_number: "010/TGS/II.3.AU-1/FH/A/2026",
+              letter_type: "Surat Tugas",
+              subject: "Surat Tugas Fisik Lama",
+              direction: "outgoing",
+              recipient_name: "Tim Penguji",
+              recipient_identifier: "",
+              body: "",
+              signer_name: "",
+              signer_title: "",
+              document_url: "",
+              disposition_note: "",
+              template_id: null,
+              template_data: {},
+              status: "issued",
+              issued_at: "2026-12-01T08:00:00Z",
+              created_at: "2026-12-01T08:00:00Z",
+            },
+          ],
+          events: [],
+        }}
+      />,
+    );
+    await waitFor(() => expect(listSchemesMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(screen.getByLabelText(/Arah surat/i), { target: { value: "outgoing" } });
+    fireEvent.change(screen.getByLabelText(/Jenis penomoran surat keluar/i), {
+      target: { value: "surat-tugas" },
+    });
+
+    // 1. Start Nomor Surat untuk melanjutkan surat fisik
+    const startInput = screen.getByLabelText(/Start nomor surat/i) as HTMLInputElement;
+    fireEvent.change(startInput, { target: { value: "45" } });
+    fireEvent.click(screen.getByRole("button", { name: /Terapkan Start No\./i }));
+
+    await waitFor(() =>
+      expect(setStartNumberMock).toHaveBeenCalledWith({
+        data: { scheme_id: "surat-tugas", start_number: 45 },
+      }),
+    );
+
+    const autoNumberInput = screen.getByLabelText(/^Nomor surat$/i) as HTMLInputElement;
+    await waitFor(() => expect(autoNumberInput.value).toMatch(/^045\/TGS\/II\.3\.AU-1\/FH\/A\//));
+
+    // 2. Edit nomor surat langsung tanpa mengubah mode Otomatis
+    fireEvent.change(autoNumberInput, {
+      target: { value: "045-A/TGS/II.3.AU-1/FH/A/2026" },
+    });
+    expect(screen.getByText(/mode penomoran tetap Otomatis/i)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/Perihal/i), { target: { value: "Penugasan Khusus" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan surat" }));
+
+    await waitFor(() => expect(saveLetterMock).toHaveBeenCalledTimes(1));
+    expect(saveLetterMock).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        direction: "outgoing",
+        numbering_mode: "automatic",
+        letter_number_edited: true,
+        letter_number: "045-A/TGS/II.3.AU-1/FH/A/2026",
+      }),
+    });
+
+    // 3. Input manual nomor yang sama dengan jenis surat yang sama -> otomatis merah & muncul info terpakai
+    fireEvent.change(screen.getByLabelText(/Arah surat/i), { target: { value: "outgoing" } });
+    fireEvent.click(screen.getByRole("button", { name: "Manual" }));
+    fireEvent.change(screen.getByLabelText(/^Jenis surat$/i), {
+      target: { value: "Surat Tugas" },
+    });
+    const manualInput = screen.getByLabelText(/Nomor surat \(manual\)/i) as HTMLInputElement;
+    fireEvent.change(manualInput, {
+      target: { value: "010/TGS/II.3.AU-1/FH/A/2026" },
+    });
+
+    expect(manualInput.className).toContain("border-destructive");
+    expect(manualInput.getAttribute("aria-invalid")).toBe("true");
+    const alertBox = screen.getByRole("alert");
+    expect(alertBox.textContent).toMatch(/telah terpakai pada jenis surat yang sama/i);
+    expect(
+      (screen.getByRole("button", { name: "Simpan surat" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+
+    // Mengubah ke nomor unik menghilangkan status merah
+    fireEvent.change(manualInput, {
+      target: { value: "099/TGS/II.3.AU-1/FH/A/2026" },
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(manualInput.className).not.toContain("border-destructive");
   }, 15000);
 });
