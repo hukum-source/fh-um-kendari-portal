@@ -1,22 +1,58 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PaginationBar, usePagination } from "@/components/paged-list";
-import { ArrowDownToLine, FilePlus2, Pencil, QrCode, Search, Trash2 } from "lucide-react";
-import QRCode from "qrcode";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import {
-  listLetters,
-  saveLetter,
+  ArrowDownToLine,
+  Check,
+  Copy,
+  ExternalLink,
+  FileDown,
+  FilePlus2,
+  Pencil,
+  Printer,
+  QrCode,
+  Search,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { confirmAction } from "@/components/confirm-dialog";
+import { LetterTemplates, type LetterTemplate } from "@/components/letter-templates";
+import { OutgoingNumberingManager } from "@/components/outgoing-numbering-manager";
+import { supabase } from "@/integrations/supabase/client";
+import { fillTemplate } from "@/lib/letter-template";
+import { type Letterhead } from "@/lib/letterhead";
+import { getPrintableLetterhead } from "@/lib/letterhead.functions";
+import {
   deleteLetter,
   listLetterTemplates,
+  listLetters,
+  listOutgoingNumberingSchemes,
+  saveLetter,
 } from "@/lib/letters.functions";
-import { useEffect } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { FileDown } from "lucide-react";
-import { confirmAction } from "@/components/confirm-dialog";
-import { supabase } from "@/integrations/supabase/client";
-import { LetterTemplates, type LetterTemplate } from "@/components/letter-templates";
-import { fillTemplate } from "@/lib/letter-template";
+import {
+  DEFAULT_OUTGOING_NUMBERING_SCHEMES,
+  previewNextOutgoingNumber,
+  type ConfiguredTemplateField,
+  type OutgoingNumberingScheme,
+} from "@/lib/outgoing-letter-config";
+import {
+  buildPrintableOutgoingLetterHtml,
+  buildTemplateFillContext,
+  buildVerificationUrl,
+  generateQrDataUrl,
+  generateQrSvg,
+  printHtmlDocument,
+} from "@/lib/outgoing-letter-document";
 
 type Letter = {
   id: string;
@@ -47,6 +83,7 @@ type Letter = {
   issued_at: string | null;
   created_at: string;
 };
+
 type LetterEvent = {
   id: string;
   letter_id: string;
@@ -54,14 +91,21 @@ type LetterEvent = {
   note: string;
   created_at: string;
 };
+
 type InitialData = Awaited<ReturnType<typeof listLetters>>;
-type LetterForm = Omit<Letter, "id" | "code" | "issued_at" | "created_at">;
+
+type LetterForm = Omit<Letter, "id" | "code" | "issued_at" | "created_at"> & {
+  numbering_mode: "manual" | "automatic";
+  numbering_scheme_id: string | null;
+};
 
 const blankForm: LetterForm = {
   letter_number: "",
   letter_type: "",
   subject: "",
   direction: "incoming",
+  numbering_mode: "manual",
+  numbering_scheme_id: null,
   recipient_name: "",
   recipient_identifier: "",
   body: "",
@@ -73,6 +117,7 @@ const blankForm: LetterForm = {
   template_id: null,
   template_data: {},
 };
+
 const statusLabels: Record<string, string> = {
   draft: "Draf",
   received: "Diterima",
@@ -91,22 +136,6 @@ const esc = (v: string) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
   );
 
-async function printQr(letter: Letter) {
-  const url = `${window.location.origin}/verifikasi-surat/${letter.code}`;
-  const svg = await QRCode.toString(url, {
-    type: "svg",
-    margin: 1,
-    width: 220,
-    color: { dark: "#5c0000" },
-  });
-  const w = window.open("", "_blank");
-  if (!w) return;
-  w.document.write(
-    `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>QR Validasi ${esc(letter.letter_number)}</title><style>body{font:11pt Arial,sans-serif;text-align:center;padding:24px;color:#222}h1{color:#8b0000;font-size:14pt}svg{width:220px;height:220px}small{word-break:break-all;color:#555}</style></head><body><h1>Fakultas Hukum Universitas Muhammadiyah Kendari</h1><p><b>${esc(letter.letter_number)}</b><br>${esc(letter.subject)}</p>${svg}<p>Pindai untuk memverifikasi keaslian surat</p><small>${esc(url)}</small><p><button onclick="window.print()">Cetak</button></p></body></html>`,
-  );
-  w.document.close();
-}
-
 export function LettersManager({ initialData }: { initialData: InitialData }) {
   const [letters, setLetters] = useState(initialData.letters as Letter[]);
   const [events, setEvents] = useState(initialData.events as LetterEvent[]);
@@ -117,6 +146,48 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [lastSavedOutgoing, setLastSavedOutgoing] = useState<Letter | null>(null);
+
+  const [templates, setTemplates] = useState<LetterTemplate[]>([]);
+  const [numberingSchemes, setNumberingSchemes] = useState<OutgoingNumberingScheme[]>(
+    DEFAULT_OUTGOING_NUMBERING_SCHEMES,
+  );
+  const [letterhead, setLetterhead] = useState<Letterhead | null>(null);
+
+  const [previewState, setPreviewState] = useState<{
+    letter: Letter;
+    html: string;
+  } | null>(null);
+  const [qrDialogState, setQrDialogState] = useState<{
+    letter: Letter;
+    url: string;
+    svg: string;
+    dataUrl: string;
+  } | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+
+  const loadTemplates = useServerFn(listLetterTemplates);
+  const loadSchemes = useServerFn(listOutgoingNumberingSchemes);
+  const loadKop = useServerFn(getPrintableLetterhead);
+
+  useEffect(() => {
+    loadTemplates()
+      .then((r) => setTemplates(r.templates as LetterTemplate[]))
+      .catch(() => undefined);
+    loadSchemes()
+      .then((r) => {
+        if (r.schemes.length > 0) setNumberingSchemes(r.schemes);
+      })
+      .catch(() => undefined);
+    loadKop()
+      .then((r) => setLetterhead(r.letterhead))
+      .catch(() => undefined);
+  }, [loadTemplates, loadSchemes, loadKop]);
+
+  const activeSchemes = useMemo(
+    () => numberingSchemes.filter((s) => s.is_active),
+    [numberingSchemes],
+  );
 
   const filtered = useMemo(
     () =>
@@ -137,14 +208,80 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
   );
 
   const pager = usePagination(filtered, 10);
-  const loadTemplates = useServerFn(listLetterTemplates);
-  const [templates, setTemplates] = useState<LetterTemplate[]>([]);
-  useEffect(() => {
-    loadTemplates()
-      .then((r) => setTemplates(r.templates))
-      .catch(() => undefined);
-  }, [loadTemplates]);
   const activeTemplate = templates.find((t) => t.id === form.template_id) ?? null;
+  const activeTemplateFields: ConfiguredTemplateField[] = useMemo(
+    () => (activeTemplate?.fields ?? []).filter((f) => f.enabled !== false),
+    [activeTemplate],
+  );
+
+  const selectedScheme = useMemo(
+    () => activeSchemes.find((s) => s.id === form.numbering_scheme_id) ?? null,
+    [activeSchemes, form.numbering_scheme_id],
+  );
+  const autoNumberPreview = selectedScheme ? previewNextOutgoingNumber(selectedScheme) : "";
+
+  async function ensureLetterhead(): Promise<Letterhead | null> {
+    if (letterhead) return letterhead;
+    try {
+      const res = await loadKop();
+      setLetterhead(res.letterhead);
+      return res.letterhead;
+    } catch {
+      return null;
+    }
+  }
+
+  async function openReadyToSignPreview(letter: Letter) {
+    try {
+      const kop = await ensureLetterhead();
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const url = buildVerificationUrl(origin, letter.code);
+      const qrSvg = await generateQrSvg(url, 120);
+      const tpl = templates.find((x) => x.id === letter.template_id);
+      const html = buildPrintableOutgoingLetterHtml({
+        letter,
+        templateFields: tpl?.fields ?? [],
+        letterhead: kop,
+        origin,
+        qrSvg,
+      });
+      setPreviewState({ letter, html });
+    } catch {
+      setMessage("Pratinjau surat siap tanda tangan belum dapat dibuat.");
+    }
+  }
+
+  async function openQrDialog(letter: Letter) {
+    try {
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const url = buildVerificationUrl(origin, letter.code);
+      const [svg, dataUrl] = await Promise.all([
+        generateQrSvg(url, 220),
+        generateQrDataUrl(url, 220),
+      ]);
+      setCopiedUrl(false);
+      setQrDialogState({ letter, url, svg, dataUrl });
+    } catch {
+      setMessage("Barcode QR verifikasi belum dapat dibuat.");
+    }
+  }
+
+  function printQrCard() {
+    if (!qrDialogState) return;
+    const { letter, url, svg } = qrDialogState;
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Barcode Verifikasi ${esc(letter.letter_number)}</title><style>body{font:11pt Arial,sans-serif;text-align:center;padding:24px;color:#111}h1{color:#8b0000;font-size:14pt}svg{width:220px;height:220px}small{word-break:break-all;color:#555;display:block;margin-top:8px}</style></head><body><h1>Fakultas Hukum Universitas Muhammadiyah Kendari</h1><p><b>${esc(letter.letter_number)}</b><br>${esc(letter.subject)}</p>${svg}<p>Pindai barcode ini untuk memverifikasi keaslian surat</p><small>Kode: ${esc(letter.code)}</small><small>${esc(url)}</small></body></html>`;
+    printHtmlDocument(html);
+  }
+
+  async function copyVerificationUrl() {
+    if (!qrDialogState) return;
+    try {
+      await navigator.clipboard.writeText(qrDialogState.url);
+      setCopiedUrl(true);
+    } catch {
+      setMessage("Salin tautan secara manual dari kotak dialog QR.");
+    }
+  }
 
   async function downloadDocx(letter: Letter) {
     const t = templates.find((x) => x.id === letter.template_id);
@@ -155,20 +292,8 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
     try {
       const { data, error } = await supabase.storage.from("letter-templates").download(t.file_path);
       if (error || !data) throw new Error();
-      const date = letter.issued_at ?? letter.created_at;
-      const blob = fillTemplate(await data.arrayBuffer(), {
-        ...(letter.template_data ?? {}),
-        nomor_surat: letter.letter_number,
-        perihal: letter.subject,
-        jenis_surat: letter.letter_type,
-        tanggal: new Intl.DateTimeFormat("id-ID", {
-          dateStyle: "long",
-          timeZone: "Asia/Makassar",
-        }).format(new Date(date)),
-        penerima: letter.recipient_name,
-        penandatangan: letter.signer_name,
-        jabatan_penandatangan: letter.signer_title,
-      });
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const blob = fillTemplate(await data.arrayBuffer(), buildTemplateFillContext(letter, origin));
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -188,6 +313,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
     setEditingId(null);
     setForm(blankForm);
   }
+
   function edit(letter: Letter) {
     setEditingId(letter.id);
     setForm({
@@ -195,6 +321,8 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
       letter_type: letter.letter_type,
       subject: letter.subject,
       direction: letter.direction,
+      numbering_mode: "manual",
+      numbering_scheme_id: null,
       recipient_name: letter.recipient_name,
       recipient_identifier: letter.recipient_identifier,
       body: letter.body,
@@ -208,25 +336,105 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
     });
     setMessage("");
   }
+
   function update<K extends keyof LetterForm>(key: K, value: LetterForm[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
+  function handleDirectionChange(nextDirection: LetterForm["direction"]) {
+    setForm((current) => {
+      if (nextDirection === "outgoing") {
+        const defaultScheme =
+          activeSchemes.find((s) => s.id === current.numbering_scheme_id) ??
+          activeSchemes[0] ??
+          null;
+        return {
+          ...current,
+          direction: "outgoing",
+          status: !editingId && current.status === "received" ? "issued" : current.status,
+          numbering_mode: !editingId && defaultScheme ? "automatic" : current.numbering_mode,
+          numbering_scheme_id:
+            !editingId && !current.numbering_scheme_id
+              ? (defaultScheme?.id ?? null)
+              : current.numbering_scheme_id,
+          letter_type:
+            !current.letter_type.trim() && defaultScheme
+              ? defaultScheme.letter_type
+              : current.letter_type,
+        };
+      }
+      return {
+        ...current,
+        direction: "incoming",
+        numbering_mode: "manual",
+        numbering_scheme_id: null,
+        status: !editingId && current.status === "issued" ? "received" : current.status,
+      };
+    });
+  }
+
+  function handleTemplateChange(templateId: string | null) {
+    const tpl = templates.find((t) => t.id === templateId) ?? null;
+    setForm((current) => {
+      if (!tpl) {
+        return { ...current, template_id: null };
+      }
+      const linkedSchemeId = tpl.meta?.numbering_scheme_id || current.numbering_scheme_id;
+      const linkedScheme = activeSchemes.find((s) => s.id === linkedSchemeId) ?? null;
+      return {
+        ...current,
+        template_id: tpl.id,
+        letter_type: tpl.meta?.letter_type || linkedScheme?.letter_type || current.letter_type,
+        numbering_mode:
+          current.direction === "outgoing" && tpl.meta?.numbering_scheme_id
+            ? "automatic"
+            : current.numbering_mode,
+        numbering_scheme_id: linkedScheme?.id ?? current.numbering_scheme_id,
+        subject: !current.subject.trim() ? (tpl.meta?.default_subject ?? "") : current.subject,
+        signer_name: !current.signer_name.trim()
+          ? (tpl.meta?.default_signer_name ?? "")
+          : current.signer_name,
+        signer_title: !current.signer_title.trim()
+          ? (tpl.meta?.default_signer_title ?? "")
+          : current.signer_title,
+      };
+    });
+  }
+
   async function save() {
+    for (const field of activeTemplateFields) {
+      if (field.required && !(form.template_data[field.key] ?? "").trim()) {
+        setMessage(`Kolom "${field.label}" pada template wajib diisi.`);
+        return;
+      }
+    }
+
     setBusy(true);
     setMessage("");
     try {
       const result = await saveLetter({
-        data: { ...(editingId ? { id: editingId } : {}), ...form },
+        data: {
+          ...(editingId ? { id: editingId } : {}),
+          ...form,
+        },
       });
+      const savedLetter = result.letter as Letter;
       setLetters((current) =>
         editingId
-          ? current.map((item) => (item.id === editingId ? (result.letter as Letter) : item))
-          : [result.letter as Letter, ...current],
+          ? current.map((item) => (item.id === editingId ? savedLetter : item))
+          : [savedLetter, ...current],
       );
       setEvents((current) => [result.event as LetterEvent, ...current]);
+      if (result.numberingSchemes) {
+        setNumberingSchemes(result.numberingSchemes);
+      }
+      if (savedLetter.direction === "outgoing") {
+        setLastSavedOutgoing(savedLetter);
+      }
       setMessage(
-        "Data surat dan riwayat aktivitas berhasil disimpan. Notifikasi telah dikirim kepada petugas persuratan.",
+        savedLetter.direction === "outgoing"
+          ? `Surat keluar ${savedLetter.letter_number} tersimpan beserta barcode verifikasi publik dan siap diekspor untuk tanda tangan.`
+          : "Data surat dan riwayat aktivitas berhasil disimpan.",
       );
       resetForm();
     } catch (error) {
@@ -235,36 +443,53 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
       setBusy(false);
     }
   }
+
   async function remove(id: string) {
     if (!(await confirmAction("Hapus surat ini beserta riwayat aktivitasnya?"))) return;
     try {
       await deleteLetter({ data: { id } });
       setLetters((current) => current.filter((item) => item.id !== id));
       setEvents((current) => current.filter((item) => item.letter_id !== id));
+      if (lastSavedOutgoing?.id === id) setLastSavedOutgoing(null);
     } catch {
       setMessage("Surat belum dapat dihapus.");
     }
   }
 
+  const isAutoMode = form.direction === "outgoing" && form.numbering_mode === "automatic";
+  const saveDisabled =
+    busy ||
+    !form.letter_type.trim() ||
+    !form.subject.trim() ||
+    (isAutoMode ? !form.numbering_scheme_id : !form.letter_number.trim());
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold">Persuratan Internal</h2>
+          <h2 className="text-xl font-bold">Persuratan &amp; Surat Keluar</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Pencatatan surat masuk dan keluar, disposisi, status tindak lanjut, serta riwayat
-            aktivitas petugas.
+            Manajemen penomoran surat keluar otomatis/manual, pengurai isian template Word, ekspor
+            siap tanda tangan, dan barcode verifikasi publik.
           </p>
         </div>
         <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
           {letters.length} surat
         </span>
       </div>
-      <LetterTemplates templates={templates} onChange={setTemplates} />
+
+      <OutgoingNumberingManager schemes={numberingSchemes} onChange={setNumberingSchemes} />
+
+      <LetterTemplates
+        templates={templates}
+        numberingSchemes={numberingSchemes}
+        onChange={setTemplates}
+      />
+
       <section className="rounded-2xl border bg-card p-4 sm:p-6">
         <div className="mb-4 flex items-center gap-2">
           <FilePlus2 className="size-5 text-primary" />
-          <h3 className="font-semibold">{editingId ? "Ubah data surat" : "Catat surat baru"}</h3>
+          <h3 className="font-semibold">{editingId ? "Ubah data surat" : "Buat / catat surat"}</h3>
         </div>
         <div className="grid gap-4">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -273,7 +498,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
               <select
                 value={form.direction}
                 onChange={(event) =>
-                  update("direction", event.target.value as LetterForm["direction"])
+                  handleDirectionChange(event.target.value as LetterForm["direction"])
                 }
                 className="h-10 rounded-md border bg-background px-3 font-normal"
               >
@@ -295,15 +520,129 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
                 ))}
               </select>
             </label>
-            <label className="grid gap-1.5 text-sm font-medium">
-              Nomor surat
-              <input
-                value={form.letter_number}
-                onChange={(event) => update("letter_number", event.target.value)}
-                maxLength={120}
+          </div>
+
+          {form.direction === "outgoing" && (
+            <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-semibold">Penomoran Surat Keluar</span>
+                <div className="inline-flex rounded-lg border bg-background p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const firstScheme = selectedScheme ?? activeSchemes[0] ?? null;
+                      setForm((current) => ({
+                        ...current,
+                        numbering_mode: "automatic",
+                        numbering_scheme_id: firstScheme?.id ?? null,
+                        letter_type:
+                          !current.letter_type.trim() && firstScheme
+                            ? firstScheme.letter_type
+                            : current.letter_type,
+                      }));
+                    }}
+                    className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
+                      form.numbering_mode === "automatic"
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Otomatis
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => update("numbering_mode", "manual")}
+                    className={`rounded-md px-3 py-1.5 font-medium transition-colors ${
+                      form.numbering_mode === "manual"
+                        ? "bg-primary text-primary-foreground"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Manual
+                  </button>
+                </div>
+              </div>
+
+              {form.numbering_mode === "automatic" ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="grid gap-1.5 text-sm font-medium">
+                    Jenis penomoran surat keluar
+                    <select
+                      value={form.numbering_scheme_id ?? ""}
+                      onChange={(event) => {
+                        const schemeId = event.target.value || null;
+                        const scheme = activeSchemes.find((s) => s.id === schemeId);
+                        setForm((current) => ({
+                          ...current,
+                          numbering_scheme_id: schemeId,
+                          letter_type: scheme?.letter_type ?? current.letter_type,
+                        }));
+                      }}
+                      className="h-10 rounded-md border bg-background px-3 font-normal"
+                    >
+                      <option value="">Pilih jenis penomoran…</option>
+                      {activeSchemes.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({previewNextOutgoingNumber(s)})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="grid gap-1.5 text-sm font-medium">
+                    <span>Pratinjau nomor otomatis</span>
+                    <div className="flex h-10 items-center gap-2 rounded-md border bg-background px-3 font-mono text-sm font-semibold text-primary">
+                      <Sparkles className="size-4 shrink-0" />
+                      <span className="truncate">
+                        {autoNumberPreview || "Pilih jenis penomoran terlebih dahulu"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <label className="grid gap-1.5 text-sm font-medium">
+                  Nomor surat (manual)
+                  <input
+                    value={form.letter_number}
+                    onChange={(event) => update("letter_number", event.target.value)}
+                    maxLength={120}
+                    className="h-10 rounded-md border bg-background px-3 font-normal"
+                    placeholder="Masukkan nomor surat keluar secara manual"
+                  />
+                </label>
+              )}
+            </div>
+          )}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {form.direction !== "outgoing" && (
+              <label className="grid gap-1.5 text-sm font-medium">
+                Nomor surat
+                <input
+                  value={form.letter_number}
+                  onChange={(event) => update("letter_number", event.target.value)}
+                  maxLength={120}
+                  className="h-10 rounded-md border bg-background px-3 font-normal"
+                  placeholder="Nomor surat"
+                />
+              </label>
+            )}
+            <label
+              className={`grid gap-1.5 text-sm font-medium ${form.direction === "outgoing" ? "sm:col-span-2" : ""}`}
+            >
+              Template surat (menampilkan kolom input sesuai jenis template)
+              <select
+                value={form.template_id ?? ""}
+                onChange={(event) => handleTemplateChange(event.target.value || null)}
                 className="h-10 rounded-md border bg-background px-3 font-normal"
-                placeholder="Nomor surat"
-              />
+              >
+                <option value="">Tanpa template</option>
+                {templates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                    {t.meta?.letter_type ? ` (${t.meta.letter_type})` : ""}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="grid gap-1.5 text-sm font-medium">
               Jenis surat
@@ -312,10 +651,10 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
                 onChange={(event) => update("letter_type", event.target.value)}
                 maxLength={120}
                 className="h-10 rounded-md border bg-background px-3 font-normal"
-                placeholder="Undangan, tugas, keputusan…"
+                placeholder="Surat Keterangan, Tugas, Keputusan…"
               />
             </label>
-            <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
+            <label className="grid gap-1.5 text-sm font-medium">
               Perihal
               <input
                 value={form.subject}
@@ -362,44 +701,69 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
               />
             </label>
           </div>
-          <label className="grid gap-1.5 text-sm font-medium">
-            Template surat
-            <select
-              value={form.template_id ?? ""}
-              onChange={(event) => update("template_id", event.target.value || null)}
-              className="h-10 rounded-md border bg-background px-3 font-normal"
-            >
-              <option value="">Tanpa template</option>
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {activeTemplate && activeTemplate.fields.length > 0 && (
-            <fieldset className="grid gap-3 rounded-xl border border-campus-gold/40 bg-campus-gold/5 p-3 sm:grid-cols-2">
+
+          {activeTemplate && activeTemplateFields.length > 0 && (
+            <fieldset className="grid gap-3 rounded-xl border border-campus-gold/50 bg-campus-gold/5 p-3.5 sm:grid-cols-2">
               <legend className="px-1 text-sm font-semibold">
-                Isian template: {activeTemplate.name}
+                Kolom Input Data Template: {activeTemplate.name}
               </legend>
-              {activeTemplate.fields.map((f) => (
-                <label key={f.key} className="grid gap-1.5 text-sm font-medium">
-                  {f.label}
-                  <input
-                    value={form.template_data[f.key] ?? ""}
-                    maxLength={5000}
-                    onChange={(event) =>
-                      update("template_data", {
-                        ...form.template_data,
-                        [f.key]: event.target.value,
-                      })
-                    }
-                    className="h-10 rounded-md border bg-background px-3 font-normal"
-                  />
-                </label>
-              ))}
+              {activeTemplateFields.map((f) => {
+                const value = form.template_data[f.key] ?? "";
+                const updateField = (nextValue: string) =>
+                  update("template_data", {
+                    ...form.template_data,
+                    [f.key]: nextValue,
+                  });
+
+                return (
+                  <label
+                    key={f.key}
+                    className={`grid gap-1.5 text-sm font-medium ${f.type === "textarea" ? "sm:col-span-2" : ""}`}
+                  >
+                    <span>
+                      {f.label}
+                      {f.required && <span className="ml-1 text-destructive">*</span>}
+                    </span>
+                    {f.type === "textarea" ? (
+                      <Textarea
+                        value={value}
+                        rows={3}
+                        maxLength={5000}
+                        onChange={(e) => updateField(e.target.value)}
+                      />
+                    ) : f.type === "select" ? (
+                      <select
+                        value={value}
+                        onChange={(e) => updateField(e.target.value)}
+                        className="h-10 rounded-md border bg-background px-3 font-normal"
+                      >
+                        <option value="">Pilih {f.label}…</option>
+                        {(f.options ?? []).map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
+                        value={value}
+                        maxLength={5000}
+                        onChange={(e) => updateField(e.target.value)}
+                        className="h-10 rounded-md border bg-background px-3 font-normal"
+                      />
+                    )}
+                    {f.helpText && (
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {f.helpText}
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
             </fieldset>
           )}
+
           <label className="grid gap-1.5 text-sm font-medium">
             Ringkasan / isi surat
             <Textarea
@@ -430,16 +794,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
             />
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              disabled={
-                busy ||
-                !form.letter_number.trim() ||
-                !form.letter_type.trim() ||
-                !form.subject.trim()
-              }
-              onClick={() => void save()}
-            >
+            <Button type="button" disabled={saveDisabled} onClick={() => void save()}>
               {busy ? "Menyimpan…" : editingId ? "Simpan perubahan" : "Simpan surat"}
             </Button>
             {editingId && (
@@ -449,12 +804,46 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
             )}
           </div>
           {message && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {message}
-            </p>
+            <div role="status" className="space-y-2">
+              <p className="text-sm text-muted-foreground">{message}</p>
+              {lastSavedOutgoing && (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void openReadyToSignPreview(lastSavedOutgoing)}
+                  >
+                    <Printer className="size-4" />
+                    Pratinjau &amp; Ekspor Siap Tanda Tangan
+                  </Button>
+                  {lastSavedOutgoing.template_id && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void downloadDocx(lastSavedOutgoing)}
+                    >
+                      <FileDown className="size-4" />
+                      Unduh Word (.docx)
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void openQrDialog(lastSavedOutgoing)}
+                  >
+                    <QrCode className="size-4" />
+                    Lihat Barcode Verifikasi
+                  </Button>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </section>
+
       <section className="space-y-3">
         <div className="flex flex-wrap gap-2">
           <label className="relative min-w-48 flex-1">
@@ -491,6 +880,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
             ))}
           </select>
         </div>
+
         {filtered.length === 0 ? (
           <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
             Belum ada surat yang sesuai.
@@ -509,6 +899,11 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
                       <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">
                         {statusLabels[letter.status] ?? letter.status}
                       </span>
+                      {letter.direction === "outgoing" && letter.code && (
+                        <span className="rounded-full border px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                          QR: {letter.code.slice(0, 8)}…
+                        </span>
+                      )}
                     </div>
                     <h4 className="mt-2 font-semibold">{letter.subject}</h4>
                     <p className="mt-1 text-xs text-muted-foreground">
@@ -531,7 +926,31 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
                       </a>
                     )}
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex shrink-0 flex-wrap gap-1">
+                    {letter.direction === "outgoing" && letter.code && (
+                      <>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Ekspor surat siap tanda tangan"
+                          title="Pratinjau & Ekspor surat siap tanda tangan (PDF/Cetak)"
+                          onClick={() => void openReadyToSignPreview(letter)}
+                        >
+                          <Printer className="size-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          aria-label="Barcode QR verifikasi"
+                          title="Barcode QR verifikasi publik"
+                          onClick={() => void openQrDialog(letter)}
+                        >
+                          <QrCode className="size-4" />
+                        </Button>
+                      </>
+                    )}
                     {letter.template_id && (
                       <Button
                         type="button"
@@ -544,20 +963,6 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
                         <FileDown className="size-4" />
                       </Button>
                     )}
-                    {letter.direction === "outgoing" &&
-                      letter.status === "issued" &&
-                      letter.code && (
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          aria-label="Cetak QR validasi"
-                          title="Cetak QR validasi"
-                          onClick={() => void printQr(letter)}
-                        >
-                          <QrCode className="size-4" />
-                        </Button>
-                      )}
                     <Button
                       type="button"
                       size="icon"
@@ -603,6 +1008,115 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
         )}
         <PaginationBar {...pager} onPage={pager.setPage} label="surat" />
       </section>
+
+      <Dialog
+        open={previewState !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreviewState(null);
+        }}
+      >
+        <DialogContent className="portal-dialog max-w-4xl">
+          {previewState && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Ekspor Surat Keluar Siap Tanda Tangan</DialogTitle>
+                <DialogDescription>
+                  {previewState.letter.letter_number} · {previewState.letter.subject}
+                </DialogDescription>
+              </DialogHeader>
+              <iframe
+                title={`Pratinjau ${previewState.letter.letter_number}`}
+                srcDoc={previewState.html}
+                sandbox="allow-same-origin"
+                className="h-[62vh] w-full rounded-xl border bg-white"
+              />
+              <DialogFooter className="flex-wrap gap-2">
+                {previewState.letter.template_id && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void downloadDocx(previewState.letter)}
+                  >
+                    <FileDown className="size-4" />
+                    Unduh Word (.docx)
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  onClick={() => {
+                    printHtmlDocument(previewState.html);
+                  }}
+                >
+                  <Printer className="size-4" />
+                  Cetak / Simpan PDF
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={qrDialogState !== null}
+        onOpenChange={(open) => {
+          if (!open) setQrDialogState(null);
+        }}
+      >
+        <DialogContent className="portal-dialog sm:max-w-md">
+          {qrDialogState && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Barcode Verifikasi Publik</DialogTitle>
+                <DialogDescription>
+                  {qrDialogState.letter.letter_number} · {qrDialogState.letter.subject}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex flex-col items-center gap-3 py-2 text-center">
+                <div className="rounded-xl border bg-white p-3 shadow-xs">
+                  <img
+                    src={qrDialogState.dataUrl}
+                    alt={`Barcode verifikasi surat ${qrDialogState.letter.letter_number}`}
+                    className="size-52"
+                  />
+                </div>
+                <div className="w-full rounded-lg border bg-muted/40 p-2.5 text-xs">
+                  <p className="font-mono font-semibold text-foreground">
+                    Kode: {qrDialogState.letter.code}
+                  </p>
+                  <p className="mt-1 break-all text-muted-foreground">{qrDialogState.url}</p>
+                </div>
+                {qrDialogState.letter.status !== "issued" && (
+                  <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    Status surat saat ini masih{" "}
+                    <strong>{statusLabels[qrDialogState.letter.status]}</strong>. Ubah status ke{" "}
+                    <strong>Diterbitkan</strong> agar tautan verifikasi publik menampilkan status
+                    sah.
+                  </p>
+                )}
+              </div>
+              <DialogFooter className="flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => void copyVerificationUrl()}>
+                  {copiedUrl ? <Check className="size-4" /> : <Copy className="size-4" />}
+                  {copiedUrl ? "Tautan disalin" : "Salin tautan"}
+                </Button>
+                <a
+                  href={qrDialogState.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium hover:bg-muted"
+                >
+                  <ExternalLink className="size-4" />
+                  Buka verifikasi
+                </a>
+                <Button type="button" onClick={printQrCard}>
+                  <Printer className="size-4" />
+                  Cetak Barcode
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -34,6 +34,7 @@ export function StudentIdentityManager({
   const [editing, setEditing] = useState<ManagedStudentRow | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [nim, setNim] = useState("");
+  const [semester, setSemester] = useState("");
   const [nimVerified, setNimVerified] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -56,6 +57,7 @@ export function StudentIdentityManager({
     setEditing(student);
     setDisplayName(student.display_name);
     setNim(student.nim ?? "");
+    setSemester(student.semester ? String(student.semester) : "");
     setNimVerified(student.nim_verified);
     setDialogError(null);
   }
@@ -73,6 +75,7 @@ export function StudentIdentityManager({
           displayName: displayName.trim(),
           nim: nim.trim() || null,
           nimVerified,
+          semester: semester ? Number(semester) : null,
         },
       });
       setStudents((current) =>
@@ -83,6 +86,12 @@ export function StudentIdentityManager({
                 display_name: result.student.display_name,
                 nim: result.student.nim,
                 nim_verified: result.student.nim_verified,
+                semester:
+                  "semester" in result.student
+                    ? (result.student.semester ?? null)
+                    : semester
+                      ? Number(semester)
+                      : null,
                 updated_at: result.student.updated_at,
               }
             : item,
@@ -153,6 +162,7 @@ export function StudentIdentityManager({
               <TableHead className="text-primary-foreground">Nama lengkap</TableHead>
               <TableHead className="text-primary-foreground">NIM</TableHead>
               <TableHead className="text-primary-foreground">Program studi</TableHead>
+              <TableHead className="text-primary-foreground">Semester</TableHead>
               <TableHead className="text-primary-foreground">Status NIM</TableHead>
               <TableHead className="w-28 text-primary-foreground">Aksi</TableHead>
             </TableRow>
@@ -160,7 +170,7 @@ export function StudentIdentityManager({
           <TableBody>
             {pager.pageItems.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={7} className="py-10 text-center text-sm text-muted-foreground">
                   Belum ada data mahasiswa yang cocok.
                 </TableCell>
               </TableRow>
@@ -183,6 +193,9 @@ export function StudentIdentityManager({
                   </TableCell>
                   <TableCell className="text-sm">{student.nim || "—"}</TableCell>
                   <TableCell className="text-sm">{student.study_program_name || "—"}</TableCell>
+                  <TableCell className="text-sm">
+                    {student.semester ? `Semester ${student.semester}` : "—"}
+                  </TableCell>
                   <TableCell>
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
@@ -248,6 +261,22 @@ export function StudentIdentityManager({
                   onChange={(event) => setNim(event.target.value)}
                   placeholder="Contoh: 22210123"
                 />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="student-identity-semester">Semester</Label>
+                <select
+                  id="student-identity-semester"
+                  value={semester}
+                  onChange={(event) => setSemester(event.target.value)}
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="">Belum diisi</option>
+                  {Array.from({ length: 14 }, (_, index) => index + 1).map((num) => (
+                    <option key={num} value={String(num)}>
+                      Semester {num}
+                    </option>
+                  ))}
+                </select>
               </div>
               <label className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2.5 text-sm font-medium">
                 <span>NIM terverifikasi</span>

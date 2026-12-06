@@ -11,6 +11,15 @@ export function canManageStudentIdentity(role: PortalRole | null): boolean {
   return role === "admin" || role === "super_admin";
 }
 
+export const studentSemesterSchema = z.union([z.number().int().min(1).max(14), z.null()]);
+
+export function normalizeStudentSemester(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const num = typeof value === "number" ? value : Number(String(value).trim());
+  if (!Number.isInteger(num) || num < 1 || num > 14) return null;
+  return num;
+}
+
 export const updateMyProfileSchema = z.object({
   display_name: z.string().trim().max(120).optional(),
   username: z
@@ -21,6 +30,7 @@ export const updateMyProfileSchema = z.object({
     .nullable(),
   bio: z.string().max(500),
   study_program_id: z.string().uuid().nullable(),
+  semester: studentSemesterSchema.optional(),
   photo_url: z
     .string()
     .max(1000)
@@ -81,4 +91,5 @@ export const studentIdentitySchema = z.object({
     .transform((value) => (value === "" ? null : value))
     .nullable(),
   nimVerified: z.boolean().optional(),
+  semester: studentSemesterSchema.optional(),
 });

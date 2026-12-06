@@ -8,6 +8,7 @@ import {
   resultServiceKey,
 } from "./service-result-schema";
 import { extractFields } from "./letter-template";
+import { normalizeConfiguredFields } from "./outgoing-letter-config";
 import { renderStudentLetter } from "./student-letter-document.server";
 import { serviceKeys, serviceConfig } from "./service-config";
 import { catalogClient } from "./service-catalog-database";
@@ -63,7 +64,7 @@ export const getResultTemplateSettings = createServerFn({ method: "GET" })
       services,
       templates: (templates.data ?? []).map((t) => ({
         ...t,
-        fields: z.array(z.object({ key: z.string(), label: z.string() })).parse(t.fields),
+        fields: normalizeConfiguredFields(t.fields),
       })),
       settings,
     };

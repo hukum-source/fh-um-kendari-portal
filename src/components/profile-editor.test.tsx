@@ -66,6 +66,7 @@ describe("ProfileEditor untuk mahasiswa", () => {
           nim: "22101010",
           nidn: null,
           study_program_id: "11111111-1111-4111-8111-111111111111",
+          semester: 4,
           bio: "Bio awal",
           nim_verified: true,
           photo_url: null,
@@ -84,6 +85,11 @@ describe("ProfileEditor untuk mahasiswa", () => {
     expect(nameInput.disabled).toBe(true);
     expect(screen.getByText(/NIM: 22101010/)).toBeTruthy();
 
+    const semesterSelect = screen.getByLabelText("Semester") as HTMLSelectElement;
+    expect(semesterSelect.value).toBe("4");
+    fireEvent.change(semesterSelect, { target: { value: "6" } });
+    expect(semesterSelect.value).toBe("6");
+
     const bioInput = screen.getByLabelText("Bio singkat") as HTMLTextAreaElement;
     fireEvent.change(bioInput, { target: { value: "Bio baru mahasiswa" } });
 
@@ -95,6 +101,7 @@ describe("ProfileEditor untuk mahasiswa", () => {
         username: "siti",
         bio: "Bio baru mahasiswa",
         study_program_id: "11111111-1111-4111-8111-111111111111",
+        semester: 6,
         photo_url: null,
       },
     });

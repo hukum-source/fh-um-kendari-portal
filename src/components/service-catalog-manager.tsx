@@ -54,6 +54,8 @@ import {
   builtinSlugs,
   configuredService,
   defaultBuiltinSettings,
+  effectiveBuiltinFields,
+  usesAutoTitle,
   type BuiltinSettings,
 } from "@/lib/builtin-service-settings";
 import { getBuiltinServices, saveBuiltinService } from "@/lib/builtin-services.functions";
@@ -365,6 +367,7 @@ export function ServiceCatalogManager({
           <Button
             onClick={() => {
               setError("");
+              setBuiltinEdit(null);
               setForm(empty());
             }}
           >
@@ -378,7 +381,7 @@ export function ServiceCatalogManager({
           {notice}
         </p>
       )}
-      {error && !form && (
+      {error && !form && !builtinEdit && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
@@ -436,7 +439,18 @@ export function ServiceCatalogManager({
                               disabled: !builtinReady,
                               onSelect: () => {
                                 setError("");
-                                setBuiltinEdit({ ...item, fieldLabels: { ...item.fieldLabels } });
+                                setForm(null);
+                                const resolvedFields = effectiveBuiltinFields(item);
+                                setBuiltinEdit({
+                                  ...item,
+                                  fileRequired:
+                                    item.fileRequired ?? serviceConfig[key].fileRequired,
+                                  fields: resolvedFields.map((field) => ({
+                                    ...field,
+                                    ...(field.options ? { options: [...field.options] } : {}),
+                                  })),
+                                  fieldLabels: { ...item.fieldLabels },
+                                });
                               },
                             },
                             { label: "Rincian", icon: Eye, onSelect: () => setBuiltIn(key) },
@@ -499,6 +513,7 @@ export function ServiceCatalogManager({
                             icon: Pencil,
                             onSelect: () => {
                               setError("");
+                              setBuiltinEdit(null);
                               setForm({ ...s });
                             },
                           },
@@ -655,7 +670,7 @@ export function ServiceCatalogManager({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {!["cek_plagiasi", "judul_skripsi"].includes(builtIn) && (
+                  {!usesAutoTitle(builtIn, serviceConfig[builtIn].fields) && (
                     <TableRow>
                       <TableCell>{serviceConfig[builtIn].titleLabel}</TableCell>
                       <TableCell>Wajib</TableCell>
@@ -835,13 +850,6 @@ export function ServiceCatalogManager({
           void refresh();
         }}
       />
-      <BuiltinServiceEditor
-        value={builtinEdit}
-        onChange={setBuiltinEdit}
-        onSave={() => void persistBuiltin()}
-        busy={busy}
-        error={error}
-      />
       <SubmissionEditDialog
         value={submissionEdit}
         fields={editFields.map((f) => ({
@@ -856,6 +864,15 @@ export function ServiceCatalogManager({
         busy={busy}
         error={error}
       />
+      {!submissionsOnly && (
+        <BuiltinServiceEditor
+          value={builtinEdit}
+          onChange={setBuiltinEdit}
+          onSave={() => void persistBuiltin()}
+          busy={busy}
+          error={error}
+        />
+      )}
       {form && (
         <div className="space-y-5 rounded-2xl border bg-card p-4 sm:p-6">
           <div className="flex items-center justify-between">

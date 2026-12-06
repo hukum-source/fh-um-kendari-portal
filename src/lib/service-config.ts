@@ -12,10 +12,11 @@ export type ServiceStatus = (typeof serviceStatuses)[number];
 export type ServiceField = {
   key: string;
   label: string;
-  type: "text" | "textarea" | "select" | "url" | "number";
+  type: "text" | "textarea" | "select" | "checkboxes" | "date" | "url" | "number";
   options?: string[];
   required?: boolean;
   max?: number;
+  helpText?: string;
 };
 
 export const serviceConfig: Record<

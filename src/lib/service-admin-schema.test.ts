@@ -96,4 +96,70 @@ describe("Formulir layanan bawaan", () => {
       }).success,
     ).toBe(false);
   });
+  it("mendukung tambah, ubah jenis/opsi, dan hapus kolom pada formulir bawaan", () => {
+    const defaults = defaultBuiltinSettings("cek_plagiasi");
+    const edited = builtinSettingsSchema.parse({
+      ...defaults,
+      fileRequired: false,
+      fields: [
+        { key: "nama_lengkap", label: "Nama Mahasiswa", type: "text", required: true },
+        {
+          key: "kolom_metode",
+          label: "Metode Pemeriksaan",
+          type: "checkboxes",
+          options: ["Turnitin", "iThenticate"],
+          required: true,
+          helpText: "Pilih minimal satu",
+        },
+        { key: "kolom_jadwal", label: "Tanggal Target", type: "date", required: false },
+      ],
+      fieldLabels: {
+        nama_lengkap: "Nama Mahasiswa",
+        kolom_metode: "Metode Pemeriksaan",
+        kolom_jadwal: "Tanggal Target",
+      },
+    });
+    const config = configuredService(edited);
+    expect(config.fileRequired).toBe(false);
+    expect(config.fields.map((f) => f.key)).toEqual([
+      "nama_lengkap",
+      "kolom_metode",
+      "kolom_jadwal",
+    ]);
+    expect(config.fields[1]).toMatchObject({
+      label: "Metode Pemeriksaan",
+      type: "checkboxes",
+      options: ["Turnitin", "iThenticate"],
+      helpText: "Pilih minimal satu",
+    });
+
+    const validated = validateAdminRequest(
+      "cek_plagiasi",
+      {
+        id,
+        title: "Pemeriksaan Naskah Skripsi",
+        details: {
+          nama_lengkap: "Andi Pratama",
+          kolom_metode: JSON.stringify(["Turnitin"]),
+          kolom_jadwal: "2026-12-10",
+        },
+      },
+      config.fields,
+    );
+    expect(validated.title).toBe("Pemeriksaan Naskah Skripsi");
+    expect(validated.details["kolom_metode"]).toBe('["Turnitin"]');
+    expect(validated.details["kolom_jadwal"]).toBe("2026-12-10");
+  });
+  it("menolak pilihan kosong pada kolom dropdown/kotak centang bawaan", () => {
+    const defaults = defaultBuiltinSettings("validasi_jurnal");
+    expect(
+      builtinSettingsSchema.safeParse({
+        ...defaults,
+        fields: [
+          { key: "kolom_1", label: "Kategori", type: "select", options: [], required: true },
+        ],
+        fieldLabels: { kolom_1: "Kategori" },
+      }).success,
+    ).toBe(false);
+  });
 });

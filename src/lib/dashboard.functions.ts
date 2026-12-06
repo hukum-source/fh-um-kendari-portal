@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePortalRole, type PortalRole } from "./access-rules";
 import { guidanceClient } from "./ebimbingan-database";
@@ -14,6 +14,7 @@ import { isPrivateProfilePhoto } from "./profile-photo";
 import {
   buildSelfProfileUpdate,
   canManageStudentIdentity,
+  normalizeStudentSemester,
   studentIdentitySchema,
   updateMyProfileSchema,
 } from "./student-profile-rules";
@@ -21,6 +22,38 @@ import { ensureStudyProgramsList, resolveStudyProgramIdForSave } from "./study-p
 import { getSupabaseAdmin } from "./supabase-admin.server";
 
 export type { PortalRole } from "./access-rules";
+
+const STUDENT_EXTRAS_KEY = "student_profile_extras";
+type StudentExtrasMap = Record<string, { semester?: number | null }>;
+
+async function readStudentExtrasMap(db: SupabaseClient<Database>): Promise<StudentExtrasMap> {
+  const { data, error } = await db
+    .from("portal_settings")
+    .select("value")
+    .eq("key", STUDENT_EXTRAS_KEY)
+    .maybeSingle();
+  if (error || !data?.value || typeof data.value !== "object" || Array.isArray(data.value)) {
+    return {};
+  }
+  return data.value as StudentExtrasMap;
+}
+
+async function writeStudentSemesterExtra(
+  db: SupabaseClient<Database>,
+  userId: string,
+  semester: number | null,
+  actorId: string,
+) {
+  const map = await readStudentExtrasMap(db);
+  map[userId] = { ...(map[userId] ?? {}), semester };
+  await db.from("portal_settings").upsert({
+    key: STUDENT_EXTRAS_KEY,
+    value: map as unknown as NonNullable<Json>,
+    is_public: false,
+    updated_by: actorId,
+    updated_at: new Date().toISOString(),
+  });
+}
 
 export const getDashboardState = createServerFn({ method: "GET" })
   .middleware([requireAuth])
@@ -84,13 +117,26 @@ export const getDashboardState = createServerFn({ method: "GET" })
       moduleEnabled,
     });
 
+    const adminClient = await getSupabaseAdmin();
+    let semester: number | null = null;
+    if (adminClient) {
+      const extrasMap = await readStudentExtrasMap(adminClient);
+      semester = normalizeStudentSemester(extrasMap[context.userId]?.semester);
+    }
+    if (semester === null) {
+      const claimMeta = context.claims["user_metadata"];
+      if (claimMeta && typeof claimMeta === "object" && !Array.isArray(claimMeta)) {
+        semester = normalizeStudentSemester((claimMeta as Record<string, unknown>)["semester"]);
+      }
+    }
+
     return {
       userId: context.userId,
       email: typeof email === "string" ? email : "",
       role,
       canAccessEbimbingan,
       ebimbinganEnabled: moduleEnabled,
-      profile: profileResult.data,
+      profile: profileResult.data ? { ...profileResult.data, semester } : null,
       studyPrograms: await ensureStudyProgramsList(studyPrograms ?? []),
     };
   });
@@ -130,6 +176,24 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       .eq("user_id", context.userId);
 
     if (error) throw new Error("Profil belum dapat disimpan. Periksa kembali username Anda.");
+
+    if (data.semester !== undefined) {
+      const normalizedSemester = normalizeStudentSemester(data.semester);
+      const adminClient = await getSupabaseAdmin();
+      if (adminClient) {
+        await writeStudentSemesterExtra(
+          adminClient,
+          context.userId,
+          normalizedSemester,
+          context.userId,
+        );
+      } else {
+        await context.supabase.auth
+          .updateUser({ data: { semester: normalizedSemester } })
+          .catch(() => undefined);
+      }
+    }
+
     return { saved: true };
   });
 
@@ -141,6 +205,7 @@ export type ManagedStudentRow = {
   nim_verified: boolean;
   study_program_id: string | null;
   study_program_name: string | null;
+  semester: number | null;
   updated_at: string;
 };
 
@@ -177,6 +242,7 @@ export const listStudentProfiles = createServerFn({ method: "GET" })
     const studentIds = [...new Set((rolesResult.data ?? []).map((row) => row.user_id))];
     if (studentIds.length === 0) return { students: [] };
 
+    const extrasMap = await readStudentExtrasMap(reader);
     const programMap = new Map(
       (programsResult.data ?? []).map((p) => [p.id, `${p.name} (${p.degree})`]),
     );
@@ -195,6 +261,7 @@ export const listStudentProfiles = createServerFn({ method: "GET" })
           study_program_name: row.study_program_id
             ? (programMap.get(row.study_program_id) ?? null)
             : null,
+          semester: normalizeStudentSemester(extrasMap[row.user_id]?.semester),
         });
       }
     }
@@ -244,7 +311,17 @@ export const updateStudentIdentity = createServerFn({ method: "POST" })
       }
       throw new Error("Data mahasiswa belum dapat disimpan.");
     }
-    return { student: updated };
+    let resolvedSemester: number | null | undefined;
+    if (data.semester !== undefined) {
+      resolvedSemester = normalizeStudentSemester(data.semester);
+      await writeStudentSemesterExtra(db, data.userId, resolvedSemester, context.userId);
+    }
+    return {
+      student: {
+        ...updated,
+        ...(resolvedSemester !== undefined ? { semester: resolvedSemester } : {}),
+      },
+    };
   });
 
 export const getPortalOverviewStats = createServerFn({ method: "GET" })

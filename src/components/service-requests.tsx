@@ -7,7 +7,9 @@ import { useBuiltinServices } from "@/hooks/use-builtin-services";
 import { ServiceResultDownload } from "./service-result-download";
 import { ServiceResultUploadDialog, type ResultUploadTarget } from "./service-result-upload-dialog";
 import { canUploadServiceResult } from "@/lib/service-result-upload";
-import { serviceTableColumns, serviceTableValue } from "@/lib/service-table-columns";
+import { resolveBuiltinTableColumns, serviceTableValue } from "@/lib/service-table-columns";
+import { deriveBuiltinTitle, usesAutoTitle } from "@/lib/builtin-service-settings";
+import { readChoices } from "@/lib/custom-service-answers";
 import { CustomSubmissionHistory } from "./custom-submission-history";
 import { CustomServiceForm } from "./custom-service-form";
 import {
@@ -144,16 +146,33 @@ function Details({
   configOverride?: (typeof serviceConfig)[ServiceKey];
 }) {
   const config = configOverride ?? serviceConfig[row.service];
+  const configuredKeys = new Set(config.fields.map((f) => f.key));
+  const archivedDetails = Object.entries(row.details).filter(
+    ([key, val]) => !configuredKeys.has(key) && Boolean(val),
+  );
   return (
     <dl className="grid gap-2 text-sm">
-      {config.fields.map((f) =>
-        row.details[f.key] ? (
+      {config.fields.map((f) => {
+        const raw = row.details[f.key];
+        if (!raw) return null;
+        const display = f.type === "checkboxes" ? readChoices(raw).join("; ") : raw;
+        return display ? (
           <div key={f.key}>
             <dt className="text-xs font-semibold uppercase text-muted-foreground">{f.label}</dt>
-            <dd className="whitespace-pre-wrap break-words">{row.details[f.key]}</dd>
+            <dd className="whitespace-pre-wrap break-words">{display}</dd>
           </div>
-        ) : null,
-      )}
+        ) : null;
+      })}
+      {archivedDetails.map(([key, raw]) => (
+        <div key={key}>
+          <dt className="text-xs font-semibold uppercase text-muted-foreground">
+            {key.replaceAll("_", " ")}
+          </dt>
+          <dd className="whitespace-pre-wrap break-words">
+            {raw.startsWith("[") && raw.endsWith("]") ? readChoices(raw).join("; ") : raw}
+          </dd>
+        </div>
+      ))}
       {row.result_value && (
         <div>
           <dt className="text-xs font-semibold uppercase text-muted-foreground">
@@ -219,7 +238,12 @@ function printRequest(
     ["Layanan", config.label],
     ["Mahasiswa", `${row.student_name ?? ""} ${row.student_nim ? `(${row.student_nim})` : ""}`],
     [config.titleLabel, row.title],
-    ...config.fields.map((f) => [f.label, row.details[f.key] ?? ""]),
+    ...config.fields.map((f) => [
+      f.label,
+      f.type === "checkboxes"
+        ? readChoices(row.details[f.key] ?? "").join("; ")
+        : (row.details[f.key] ?? ""),
+    ]),
     ["Status", statusLabels[row.status]],
     [config.resultLabel, row.result_value],
     ["Catatan petugas", row.admin_note],
@@ -376,12 +400,17 @@ export function StudentServices({
         if (up.error) throw new Error("Berkas belum dapat diunggah.");
         filePath = uploaded;
       }
-      const title =
-        form.service === "cek_plagiasi"
-          ? `Cek Plagiasi ke-${form.details["plagiasi_ke"]} - ${form.details["nama_lengkap"]}`
-          : form.service === "judul_skripsi"
-            ? `Pendaftaran ${form.details["jenis_tugas_akhir"]} - ${form.details["nama_lengkap"]}: ${form.details["judul_1"]}`
-            : form.title;
+      const activeConfig = serviceConfig[form.service];
+      for (const f of activeConfig.fields) {
+        if (
+          f.type === "checkboxes" &&
+          f.required &&
+          readChoices(form.details[f.key] ?? "").length === 0
+        ) {
+          throw new Error(`${f.label} wajib diisi.`);
+        }
+      }
+      const title = deriveBuiltinTitle(form.service, activeConfig, form.details, form.title);
       const result = await submit({
         data: {
           ...(form.id ? { id: form.id } : {}),
@@ -703,7 +732,7 @@ export function StudentServices({
                 </DialogDescription>
               </DialogHeader>
             )}
-            {!["cek_plagiasi", "judul_skripsi"].includes(form.service) && (
+            {!usesAutoTitle(form.service, config.fields) && (
               <div className="grid gap-1.5">
                 <Label htmlFor="svc-title-input">{config.titleLabel} *</Label>
                 <Textarea
@@ -722,6 +751,7 @@ export function StudentServices({
                   {f.label}
                   {f.required ? " *" : ""}
                 </Label>
+                {f.helpText && <p className="text-xs text-muted-foreground">{f.helpText}</p>}
                 {f.type === "textarea" ? (
                   <Textarea
                     id={`svc-${f.key}`}
@@ -750,11 +780,39 @@ export function StudentServices({
                       </option>
                     ))}
                   </select>
+                ) : f.type === "checkboxes" ? (
+                  <div className="space-y-2 rounded-md border bg-background p-3">
+                    {f.options?.map((option) => {
+                      const selected = readChoices(form.details[f.key] ?? "");
+                      return (
+                        <label key={option} className="flex items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={selected.includes(option)}
+                            onChange={(e) =>
+                              setForm({
+                                ...form,
+                                details: {
+                                  ...form.details,
+                                  [f.key]: JSON.stringify(
+                                    e.target.checked
+                                      ? [...selected, option]
+                                      : selected.filter((item) => item !== option),
+                                  ),
+                                },
+                              })
+                            }
+                          />
+                          {option}
+                        </label>
+                      );
+                    })}
+                  </div>
                 ) : (
                   <Input
                     id={`svc-${f.key}`}
                     required={f.required}
-                    type={f.type === "number" ? "number" : "text"}
+                    type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
                     min={f.type === "number" ? 1 : undefined}
                     max={f.type === "number" ? 999999999 : undefined}
                     step={f.type === "number" ? 1 : undefined}
@@ -1103,7 +1161,10 @@ export function AdminServices({
       </div>
       <ServiceReportControls scope="admin" service={service} status={status} query={query} />
       {[service].map((tableService) => {
-        const columns = serviceTableColumns[tableService];
+        const columns = resolveBuiltinTableColumns(
+          tableService,
+          serviceConfig[tableService].fields,
+        );
         const rows = pager.pageItems.filter((r) => r.service === tableService);
         return (
           <section key={tableService} className="space-y-3">
@@ -1339,7 +1400,7 @@ export function AdminServices({
       <SubmissionEditDialog
         value={editing}
         fields={serviceConfig[editingService].fields}
-        {...(editingService === "validasi_jurnal"
+        {...(!usesAutoTitle(editingService, serviceConfig[editingService].fields)
           ? { titleLabel: serviceConfig[editingService].titleLabel }
           : {})}
         onChange={setEditing}

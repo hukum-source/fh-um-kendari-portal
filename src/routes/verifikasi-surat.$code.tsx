@@ -59,6 +59,7 @@ function fmt(value: string | null) {
 
 function VerifyPage() {
   const { portal, letter, error } = Route.useLoaderData();
+  const codeParam = Route.useParams().code.toLowerCase();
   const valid = letter && letter.status !== "revoked";
   return (
     <PortalShell portal={portal} wideContainer>
@@ -102,6 +103,8 @@ function VerifyPage() {
               <dd data-private="">{fmt(letter.issued_at)}</dd>
               <dt className="font-semibold text-muted-foreground">Status</dt>
               <dd data-private="">{statusLabels[letter.status] ?? letter.status}</dd>
+              <dt className="font-semibold text-muted-foreground">Kode verifikasi</dt>
+              <dd className="font-mono text-xs">{codeParam}</dd>
             </dl>
           )}
         </div>

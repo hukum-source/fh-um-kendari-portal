@@ -34,6 +34,7 @@ export function ProfileEditor({
   const [username, setUsername] = useState(profile?.username ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
   const [studyProgramId, setStudyProgramId] = useState(profile?.study_program_id ?? "");
+  const [semester, setSemester] = useState(profile?.semester ? String(profile.semester) : "");
   const [photoUrl, setPhotoUrl] = useState(profile?.photo_url ?? "");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -53,6 +54,7 @@ export function ProfileEditor({
           username: username.trim() || null,
           bio,
           study_program_id: studyProgramId || null,
+          ...(isStudent ? { semester: semester ? Number(semester) : null } : {}),
           photo_url: null,
         },
       });
@@ -123,6 +125,7 @@ export function ProfileEditor({
           username: username.trim() || null,
           bio,
           study_program_id: studyProgramId || null,
+          ...(isStudent ? { semester: semester ? Number(semester) : null } : {}),
           photo_url: nextPhotoUrl,
         },
       });
@@ -152,7 +155,7 @@ export function ProfileEditor({
           </h2>
           <p className="text-sm text-muted-foreground">
             {isStudent
-              ? "Perubahan data diri (foto, username, program studi, dan bio) langsung tersimpan tanpa peninjauan. Perubahan Nama lengkap dan NIM dilakukan oleh Admin atau Super Admin."
+              ? "Perubahan data diri (foto, username, program studi, semester, dan bio) langsung tersimpan tanpa peninjauan. Perubahan Nama lengkap dan NIM dilakukan oleh Admin atau Super Admin."
               : "Perbarui foto dan informasi akun Anda. Data identitas resmi dikelola oleh petugas."}
           </p>
         </div>
@@ -244,6 +247,24 @@ export function ProfileEditor({
             ))}
           </select>
         </div>
+        {isStudent && (
+          <div className="grid gap-2">
+            <Label htmlFor="profile-semester">Semester</Label>
+            <select
+              id="profile-semester"
+              value={semester}
+              onChange={(event) => setSemester(event.target.value)}
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+            >
+              <option value="">Pilih semester</option>
+              {Array.from({ length: 14 }, (_, index) => index + 1).map((num) => (
+                <option key={num} value={String(num)}>
+                  Semester {num}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="grid gap-2">
           <Label htmlFor="profile-bio">Bio singkat</Label>
           <Textarea

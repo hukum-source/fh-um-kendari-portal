@@ -1,0 +1,401 @@
+import { useState } from "react";
+import { ChevronDown, ChevronUp, Hash, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { confirmAction } from "@/components/confirm-dialog";
+import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
+import { saveOutgoingNumberingSchemes } from "@/lib/letters.functions";
+import {
+  previewNextOutgoingNumber,
+  type OutgoingNumberingScheme,
+  type OutgoingResetPeriod,
+} from "@/lib/outgoing-letter-config";
+
+const PATTERN_TOKENS = [
+  { token: "{NO:3}", hint: "Urut 3 digit (001)" },
+  { token: "{KODE}", hint: "Kode jenis" },
+  { token: "{UNIT}", hint: "Kode unit" },
+  { token: "{ROMAWI_BULAN}", hint: "Bulan Romawi" },
+  { token: "{BULAN}", hint: "Bulan angka" },
+  { token: "{TAHUN}", hint: "Tahun 4 digit" },
+];
+
+const RESET_LABELS: Record<OutgoingResetPeriod, string> = {
+  yearly: "Reset tiap tahun",
+  monthly: "Reset tiap bulan",
+  never: "Lanjut terus (tanpa reset)",
+};
+
+function makeBlankScheme(): OutgoingNumberingScheme {
+  return {
+    id: `skema-${crypto.randomUUID().slice(0, 8)}`,
+    name: "",
+    letter_type: "",
+    code: "",
+    unit_code: "FH-UMK",
+    pattern: "{NO:3}/{KODE}/{UNIT}/{ROMAWI_BULAN}/{TAHUN}",
+    next_number: 1,
+    reset_period: "yearly",
+    last_period_key: "",
+    is_active: true,
+  };
+}
+
+export function OutgoingNumberingManager({
+  schemes,
+  onChange,
+}: {
+  schemes: OutgoingNumberingScheme[];
+  onChange: (next: OutgoingNumberingScheme[]) => void;
+}) {
+  const saveFn = useSavingServerFn(saveOutgoingNumberingSchemes);
+  const [expanded, setExpanded] = useState(false);
+  const [editing, setEditing] = useState<OutgoingNumberingScheme | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function persist(next: OutgoingNumberingScheme[], okText: string) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const res = await saveFn({ data: next });
+      onChange(res.schemes);
+      setMessage(okText);
+      return true;
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Pengaturan penomoran belum dapat disimpan.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startNew() {
+    setExpanded(true);
+    setIsNew(true);
+    setEditing(makeBlankScheme());
+    setMessage("");
+  }
+
+  function startEdit(scheme: OutgoingNumberingScheme) {
+    setExpanded(true);
+    setIsNew(false);
+    setEditing({ ...scheme });
+    setMessage("");
+  }
+
+  async function submitEdit() {
+    if (!editing) return;
+    if (!editing.name.trim() || !editing.letter_type.trim() || !editing.code.trim()) {
+      setMessage("Nama penomoran, jenis surat, dan kode klasifikasi wajib diisi.");
+      return;
+    }
+    const cleaned: OutgoingNumberingScheme = {
+      ...editing,
+      id: editing.id.trim() || `skema-${crypto.randomUUID().slice(0, 8)}`,
+      name: editing.name.trim(),
+      letter_type: editing.letter_type.trim(),
+      code: editing.code.trim(),
+      unit_code: editing.unit_code.trim() || "FH-UMK",
+      pattern: editing.pattern.trim(),
+      next_number: Math.max(1, Number(editing.next_number) || 1),
+    };
+    const next = isNew
+      ? [...schemes, cleaned]
+      : schemes.map((s) => (s.id === cleaned.id ? cleaned : s));
+    const saved = await persist(
+      next,
+      isNew
+        ? `Jenis penomoran "${cleaned.name}" ditambahkan.`
+        : `Jenis penomoran "${cleaned.name}" diperbarui.`,
+    );
+    if (saved) {
+      setEditing(null);
+      setIsNew(false);
+    }
+  }
+
+  async function removeScheme(scheme: OutgoingNumberingScheme) {
+    if (
+      !(await confirmAction(`Hapus jenis penomoran "${scheme.name}"?`, {
+        description: "Surat keluar yang sudah terbit tetap menyimpan nomor lamanya.",
+      }))
+    ) {
+      return;
+    }
+    const next = schemes.filter((s) => s.id !== scheme.id);
+    await persist(next, `Jenis penomoran "${scheme.name}" dihapus.`);
+    if (editing?.id === scheme.id) setEditing(null);
+  }
+
+  async function resetCounter(scheme: OutgoingNumberingScheme) {
+    if (
+      !(await confirmAction(`Reset nomor urut "${scheme.name}" ke 1?`, {
+        description: "Nomor berikutnya akan dimulai kembali dari 001.",
+      }))
+    ) {
+      return;
+    }
+    const next = schemes.map((s) =>
+      s.id === scheme.id ? { ...s, next_number: 1, last_period_key: "" } : s,
+    );
+    await persist(next, `Nomor urut "${scheme.name}" direset ke 1.`);
+  }
+
+  return (
+    <section className="rounded-2xl border bg-card p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5">
+          <Hash className="mt-0.5 size-5 shrink-0 text-primary" />
+          <div>
+            <h3 className="font-semibold">Manajemen Penomoran Surat Keluar</h3>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              Atur pola dan kode penomoran otomatis per jenis surat keluar ({schemes.length} skema).
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={startNew}>
+            <Plus className="size-4" />
+            Tambah jenis penomoran
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-expanded={expanded}
+          >
+            {expanded ? (
+              <>
+                Tutup daftar <ChevronUp className="size-4" />
+              </>
+            ) : (
+              <>
+                Kelola ({schemes.length}) <ChevronDown className="size-4" />
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+
+      {message && (
+        <p role="status" className="mt-3 text-sm text-muted-foreground">
+          {message}
+        </p>
+      )}
+
+      {editing && (
+        <div className="mt-4 space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-sm font-semibold">
+              {isNew ? "Tambah Skema Penomoran Baru" : `Ubah Skema: ${editing.name}`}
+            </h4>
+            <span className="rounded-md bg-background px-2.5 py-1 text-xs font-medium text-primary shadow-xs">
+              Pratinjau:{" "}
+              {/{NO(?::\d+)?}/.test(editing.pattern)
+                ? previewNextOutgoingNumber(editing)
+                : "Pola harus memuat {NO:3}"}
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="grid gap-1 text-xs font-medium">
+              Nama jenis penomoran
+              <Input
+                value={editing.name}
+                onChange={(e) => setEditing({ ...editing, name: e.target.value })}
+                placeholder="Mis. Penomoran Surat Tugas"
+                maxLength={120}
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-medium">
+              Jenis surat terkait
+              <Input
+                value={editing.letter_type}
+                onChange={(e) => setEditing({ ...editing, letter_type: e.target.value })}
+                placeholder="Mis. Surat Tugas"
+                maxLength={120}
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-medium">
+              Kode klasifikasi
+              <Input
+                value={editing.code}
+                onChange={(e) => setEditing({ ...editing, code: e.target.value })}
+                placeholder="Mis. ST, SK, Kep, UND"
+                maxLength={32}
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-medium">
+              Kode unit / fakultas
+              <Input
+                value={editing.unit_code}
+                onChange={(e) => setEditing({ ...editing, unit_code: e.target.value })}
+                placeholder="FH-UMK"
+                maxLength={40}
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-medium">
+              Nomor urut berikutnya
+              <Input
+                type="number"
+                min={1}
+                max={999999}
+                value={editing.next_number}
+                onChange={(e) =>
+                  setEditing({ ...editing, next_number: Math.max(1, Number(e.target.value) || 1) })
+                }
+              />
+            </label>
+            <label className="grid gap-1 text-xs font-medium">
+              Periode reset nomor urut
+              <select
+                value={editing.reset_period}
+                onChange={(e) =>
+                  setEditing({
+                    ...editing,
+                    reset_period: e.target.value as OutgoingResetPeriod,
+                  })
+                }
+                className="h-9 rounded-md border bg-background px-3 text-sm font-normal"
+              >
+                {Object.entries(RESET_LABELS).map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium sm:col-span-2">
+              Pola format nomor surat
+              <Input
+                value={editing.pattern}
+                onChange={(e) => setEditing({ ...editing, pattern: e.target.value })}
+                placeholder="{NO:3}/{KODE}/{UNIT}/{ROMAWI_BULAN}/{TAHUN}"
+                maxLength={120}
+              />
+            </label>
+            <label className="flex items-center gap-2 self-end pb-2 text-xs font-medium">
+              <input
+                type="checkbox"
+                checked={editing.is_active}
+                onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })}
+                className="size-4 rounded border"
+              />
+              Aktif digunakan saat buat surat keluar
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <span>Sisipkan token:</span>
+            {PATTERN_TOKENS.map((item) => (
+              <button
+                key={item.token}
+                type="button"
+                onClick={() =>
+                  setEditing((prev) =>
+                    prev ? { ...prev, pattern: `${prev.pattern}${item.token}` } : prev,
+                  )
+                }
+                title={item.hint}
+                className="rounded border bg-background px-2 py-0.5 font-mono text-[11px] hover:bg-muted"
+              >
+                {item.token}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" disabled={busy} onClick={() => void submitEdit()}>
+              {busy ? "Menyimpan…" : "Simpan penomoran"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setEditing(null);
+                setIsNew(false);
+              }}
+            >
+              Batal
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {expanded && (
+        <div className="mt-4 overflow-x-auto rounded-xl border">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">Jenis Penomoran</th>
+                <th className="px-3 py-2 font-medium">Pola</th>
+                <th className="px-3 py-2 font-medium">Nomor Berikutnya</th>
+                <th className="px-3 py-2 font-medium">Reset &amp; Status</th>
+                <th className="px-3 py-2 text-right font-medium">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {schemes.map((scheme) => (
+                <tr key={scheme.id} className="hover:bg-muted/20">
+                  <td className="px-3 py-2.5">
+                    <p className="font-medium">{scheme.name}</p>
+                    <p className="text-xs text-muted-foreground">{scheme.letter_type}</p>
+                  </td>
+                  <td className="px-3 py-2.5 font-mono text-xs">{scheme.pattern}</td>
+                  <td className="px-3 py-2.5">
+                    <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-xs font-semibold text-primary">
+                      {previewNextOutgoingNumber(scheme)}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2.5 text-xs text-muted-foreground">
+                    <div>{RESET_LABELS[scheme.reset_period]}</div>
+                    <div>{scheme.is_active ? "Aktif" : "Nonaktif"}</div>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title="Reset nomor ke 1"
+                        aria-label={`Reset nomor ${scheme.name}`}
+                        disabled={busy}
+                        onClick={() => void resetCounter(scheme)}
+                      >
+                        <RotateCcw className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title="Ubah skema penomoran"
+                        aria-label={`Ubah ${scheme.name}`}
+                        disabled={busy}
+                        onClick={() => startEdit(scheme)}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title="Hapus skema penomoran"
+                        aria-label={`Hapus ${scheme.name}`}
+                        disabled={busy}
+                        onClick={() => void removeScheme(scheme)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

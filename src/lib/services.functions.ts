@@ -4,7 +4,8 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { readBuiltinSettings } from "./builtin-services.functions";
-import { configuredService } from "./builtin-service-settings";
+import { configuredService, deriveBuiltinTitle } from "./builtin-service-settings";
+import { validateChoice } from "./custom-service-answers";
 import { editServiceRequestSchema, validateAdminRequest } from "./service-admin-schema";
 import { normalizeLink } from "@/lib/link-normalize";
 import { generateServiceResult, resultBucket } from "./service-result.server";
@@ -12,7 +13,6 @@ import { resultRoute } from "./service-result-schema";
 import {
   isPlagiarismAttempt,
   reviewTransitions,
-  serviceConfig,
   serviceKeys,
   serviceStatuses,
   type ServiceKey,
@@ -184,42 +184,56 @@ export const submitServiceRequest = createServerFn({ method: "POST" })
     const config = configuredService(settings);
     const details: Record<string, string> = {};
     const supplied = { ...data.details };
-    if (data.service === "cek_plagiasi" || data.service === "judul_skripsi") {
+    const hasNamaField = config.fields.some((f) => f.key === "nama_lengkap");
+    const hasNimField = config.fields.some((f) => f.key === "nim");
+    if (hasNamaField || hasNimField) {
       const { data: profile, error } = await context.supabase
         .from("profiles")
         .select("display_name,nim")
         .eq("user_id", context.userId)
         .maybeSingle();
       if (error) throw new Error("Profil mahasiswa belum dapat dimuat.");
-      supplied["nama_lengkap"] = profile?.display_name?.trim() || supplied["nama_lengkap"] || "";
-      supplied["nim"] = profile?.nim?.trim() || supplied["nim"] || "";
-      if (
-        data.service === "cek_plagiasi" &&
-        !isPlagiarismAttempt((supplied["plagiasi_ke"] ?? "").trim())
-      )
-        throw new Error("Plagiasi ke berapa harus berupa bilangan bulat positif.");
-      if (
-        data.service === "judul_skripsi" &&
-        !["Tesis", "Skripsi", "Jurnal", "Legal Memorandum"].includes(
-          (supplied["jenis_tugas_akhir"] ?? "").trim(),
-        )
-      )
-        throw new Error("Jenis tugas akhir tidak valid.");
+      if (hasNamaField)
+        supplied["nama_lengkap"] = profile?.display_name?.trim() || supplied["nama_lengkap"] || "";
+      if (hasNimField) supplied["nim"] = profile?.nim?.trim() || supplied["nim"] || "";
+    }
+    const hasPlagiasiKe = config.fields.some((f) => f.key === "plagiasi_ke" && f.type === "number");
+    if (
+      data.service === "cek_plagiasi" &&
+      hasPlagiasiKe &&
+      !isPlagiarismAttempt((supplied["plagiasi_ke"] ?? "").trim())
+    ) {
+      throw new Error("Plagiasi ke berapa harus berupa bilangan bulat positif.");
     }
     for (const field of config.fields) {
-      let value = (supplied[field.key] ?? "").trim().slice(0, field.max ?? 300);
+      const maxLen =
+        field.max ?? (field.type === "url" ? 2048 : field.type === "textarea" ? 2000 : 500);
+      let value = (supplied[field.key] ?? "").trim().slice(0, maxLen);
+      if (field.type === "checkboxes") {
+        value = validateChoice(
+          "checkboxes",
+          field.options ?? [],
+          value || "[]",
+          Boolean(field.required),
+        );
+        details[field.key] = value;
+        continue;
+      }
       if (field.type === "url") value = normalizeLink(value) ?? "";
       if (field.type === "select" && value && !field.options?.includes(value))
         throw new Error(`Pilihan ${field.label} tidak valid.`);
+      if (field.type === "date" && value && !/^\d{4}-\d{2}-\d{2}$/.test(value))
+        throw new Error(`Format tanggal ${field.label} tidak valid.`);
+      if (field.type === "number" && value) {
+        if (field.key === "plagiasi_ke" && !isPlagiarismAttempt(value))
+          throw new Error("Plagiasi ke berapa harus berupa bilangan bulat positif.");
+        if (field.key !== "plagiasi_ke" && !/^-?\d+(\.\d+)?$/.test(value))
+          throw new Error(`${field.label} harus berupa angka.`);
+      }
       if (field.required && !value) throw new Error(`${field.label} wajib diisi.`);
       details[field.key] = value;
     }
-    const title =
-      data.service === "cek_plagiasi"
-        ? `Cek Plagiasi ke-${details["plagiasi_ke"]} - ${details["nama_lengkap"]}`
-        : data.service === "judul_skripsi"
-          ? `Pendaftaran ${details["jenis_tugas_akhir"]} - ${details["nama_lengkap"]}: ${details["judul_1"]}`
-          : data.title;
+    const title = deriveBuiltinTitle(data.service, config, details, data.title);
     if (title.length < 3) throw new Error("Judul minimal 3 karakter.");
     if (
       data.file_path &&
@@ -471,7 +485,9 @@ export const editServiceRequest = createServerFn({ method: "POST" })
       .maybeSingle();
     if (readError || !current) throw new Error("Pengajuan tidak ditemukan.");
     const service = z.enum(serviceKeys).parse(current.service);
-    const payload = validateAdminRequest(service, data);
+    const settings = await readBuiltinSettings(context.supabase, service);
+    const config = configuredService(settings);
+    const payload = validateAdminRequest(service, data, config.fields);
     const { data: row, error } = await context.supabase
       .from("service_requests")
       .update({ ...payload, updated_at: new Date().toISOString() })
