@@ -54,7 +54,7 @@ use the editor.
 - Sign-in is email/username/NIM/NIDN with a password only; Google and Lovable providers are disabled. Why: owner request.
 - Partners: public `/mitra` lists `partners` with status active via `listPublicPartners`; staff manage them in the dashboard section "Mitra Kerja Sama" (RLS staff policies). Why: owner wants a partner table with logo, type and SK link.
 - Server functions use `requireAuth` (src/lib/auth-mfa-middleware.ts), which wraps requireSupabaseAuth and rejects aal1 sessions for accounts with 2FA. Why: the TOTP gate was client-only.
-- Pending service-catalog migration types live in a separate typed client adapter, not generated integration files; this keeps the app compilable without modifying the live schema.
+- Pending service-catalog types live in a typed client adapter, not generated files. Why: compiles without schema changes.
 
 - Tendik role assignments create missing published CMS profiles via restricted DB triggers; staff retain editing/publication control. Roles stay separate to prevent privilege escalation.
 - Tendik career records are validated structured JSON on each profile; they inherit publication and staff access rules and save atomically with the profile.
@@ -67,4 +67,4 @@ use the editor.
 - Custom service choice answers are validated per field; checkbox arrays are JSON-encoded with legacy comma-separated reads, and documents use JSON metadata in existing answers plus private storage. Why: preserve item values including commas and enforce owned uploads with bounded file sizes without exposing permanent document URLs.
 - Service results use private owner/admin storage reads; templates generate from validated answers, or Admin uploads PDF/DOCX through an authorized server function. Existing results cannot be overwritten. Why: students cannot issue results.
 - Built-in submission tables use explicit service-specific column keys; actions/detail dialogs hold status and results. Why: avoid unwanted columns.
-- Self-review is blocked by the prevent_self_review DB triggers plus owner checks in admin-client server functions; restore projects rows to live columns (backup_table_columns) and skips the restorer's own owned rows. Why: no conflict-of-interest approvals.
+- Self-review blocked by prevent_self_review triggers + owner checks; restore keeps live columns only, skips caller-owned rows. Why: no self-approval.
