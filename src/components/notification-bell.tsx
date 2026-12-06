@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
-import { Bell, CheckCheck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Bell, CheckCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { getMyNotifications, markNotificationRead } from "@/lib/announcements.functions";
+import {
+  deleteReadNotifications,
+  getMyNotifications,
+  markNotificationRead,
+} from "@/lib/announcements.functions";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 
 type NotificationItem = {
@@ -16,13 +20,19 @@ type NotificationItem = {
 
 export function NotificationBell({ userId }: { userId: string }) {
   const [items, setItems] = useState<NotificationItem[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
     try {
       const result = await getMyNotifications();
-      setItems(result.notifications as NotificationItem[]);
+      const next = result.notifications as NotificationItem[];
+      setItems(next);
+      setSelectedIds((prev) =>
+        prev.filter((id) => next.some((item) => item.id === id && Boolean(item.read_at))),
+      );
       setError("");
     } catch {
       setError("Notifikasi belum dapat dimuat.");
@@ -52,6 +62,11 @@ export function NotificationBell({ userId }: { userId: string }) {
   }, [refresh, userId]);
 
   const unread = items.filter((item) => !item.read_at).length;
+  const readIds = useMemo(
+    () => items.filter((item) => Boolean(item.read_at)).map((item) => item.id),
+    [items],
+  );
+  const allReadSelected = readIds.length > 0 && readIds.every((id) => selectedIds.includes(id));
   const pager = usePagination(items, 8);
 
   async function markRead(id: string) {
@@ -68,6 +83,48 @@ export function NotificationBell({ userId }: { userId: string }) {
     setItems((current) =>
       current.map((item) => ({ ...item, read_at: item.read_at ?? new Date().toISOString() })),
     );
+  }
+
+  function toggleSelect(id: string, checked: boolean) {
+    setSelectedIds((current) =>
+      checked ? Array.from(new Set([...current, id])) : current.filter((item) => item !== id),
+    );
+  }
+
+  function toggleSelectAllRead(checked: boolean) {
+    setSelectedIds(checked ? readIds : []);
+  }
+
+  async function removeSelected(ids: string[]) {
+    if (ids.length === 0) return;
+    setDeleting(true);
+    setError("");
+    try {
+      const result = await deleteReadNotifications({ data: { ids } });
+      const removed = new Set(result.deletedIds);
+      setItems((current) => current.filter((item) => !removed.has(item.id)));
+      setSelectedIds((current) => current.filter((id) => !removed.has(id)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Notifikasi belum dapat dihapus.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function removeAllRead() {
+    if (readIds.length === 0) return;
+    setDeleting(true);
+    setError("");
+    try {
+      const result = await deleteReadNotifications({ data: { allRead: true } });
+      const removed = new Set(result.deletedIds);
+      setItems((current) => current.filter((item) => !removed.has(item.id)));
+      setSelectedIds([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Notifikasi terbaca belum dapat dihapus.");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -90,7 +147,7 @@ export function NotificationBell({ userId }: { userId: string }) {
       {open && (
         <section
           aria-label="Daftar notifikasi"
-          className="absolute right-0 top-12 z-50 w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xl"
+          className="absolute right-0 top-12 z-50 w-[min(25rem,calc(100vw-2rem))] overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xl"
         >
           <div className="flex items-center justify-between border-b px-4 py-3">
             <div>
@@ -101,35 +158,92 @@ export function NotificationBell({ userId }: { userId: string }) {
               type="button"
               size="sm"
               variant="ghost"
-              disabled={unread === 0}
+              disabled={unread === 0 || deleting}
               onClick={() => void markAllRead()}
             >
               <CheckCheck className="mr-1 size-4" /> Baca semua
             </Button>
           </div>
+          {readIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2 text-xs">
+              <label className="flex cursor-pointer items-center gap-2 font-medium text-foreground">
+                <input
+                  type="checkbox"
+                  checked={allReadSelected}
+                  disabled={deleting}
+                  onChange={(event) => toggleSelectAllRead(event.target.checked)}
+                />
+                <span>Pilih semua terbaca ({readIds.length})</span>
+              </label>
+              <div className="flex items-center gap-1.5">
+                {selectedIds.length > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    className="h-7 px-2 text-xs"
+                    disabled={deleting}
+                    onClick={() => void removeSelected(selectedIds)}
+                  >
+                    <Trash2 className="mr-1 size-3.5" />
+                    Hapus ({selectedIds.length})
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  disabled={deleting}
+                  onClick={() => void removeAllRead()}
+                >
+                  Hapus terbaca
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="max-h-96 overflow-y-auto">
-            {error ? (
-              <p role="alert" className="p-4 text-sm text-destructive">
+            {error && (
+              <p role="alert" className="border-b bg-destructive/5 p-3 text-xs text-destructive">
                 {error}
               </p>
-            ) : items.length === 0 ? (
+            )}
+            {items.length === 0 ? (
               <p className="p-6 text-center text-sm text-muted-foreground">Belum ada notifikasi.</p>
             ) : (
-              pager.pageItems.map((item) => (
-                <a
-                  key={item.id}
-                  href={item.href}
-                  onClick={() => {
-                    if (!item.read_at) void markRead(item.id);
-                    setOpen(false);
-                  }}
-                  className={`block border-b px-4 py-3 transition-colors hover:bg-muted/60 ${item.read_at ? "" : "bg-primary/5"}`}
-                >
-                  <span className="flex items-start gap-2">
-                    <span
-                      className={`mt-1.5 size-2 shrink-0 rounded-full ${item.read_at ? "bg-muted" : "bg-primary"}`}
-                    />
-                    <span className="min-w-0">
+              pager.pageItems.map((item) => {
+                const isRead = Boolean(item.read_at);
+                const isChecked = selectedIds.includes(item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className={`flex items-start gap-2 border-b px-3 py-3 transition-colors hover:bg-muted/60 ${isRead ? "" : "bg-primary/5"}`}
+                  >
+                    <div className="pt-1">
+                      {isRead ? (
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          disabled={deleting}
+                          aria-label={`Pilih notifikasi ${item.title}`}
+                          onChange={(event) => toggleSelect(item.id, event.target.checked)}
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="mt-1 block size-2.5 rounded-full bg-primary"
+                          title="Belum dibaca"
+                        />
+                      )}
+                    </div>
+                    <a
+                      href={item.href}
+                      onClick={() => {
+                        if (!item.read_at) void markRead(item.id);
+                        setOpen(false);
+                      }}
+                      className="min-w-0 flex-1"
+                    >
                       <strong className="block text-sm">{item.title}</strong>
                       <span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">
                         {item.body}
@@ -141,12 +255,26 @@ export function NotificationBell({ userId }: { userId: string }) {
                           timeZone: "Asia/Makassar",
                         }).format(new Date(item.created_at))}
                       </time>
-                    </span>
-                  </span>
-                </a>
-              ))
+                    </a>
+                    {isRead && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="size-7 shrink-0 text-muted-foreground hover:text-destructive"
+                        disabled={deleting}
+                        aria-label={`Hapus notifikasi ${item.title}`}
+                        title="Hapus notifikasi"
+                        onClick={() => void removeSelected([item.id])}
+                      >
+                        <Trash2 aria-hidden="true" className="size-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                );
+              })
             )}
-            {!error && (
+            {items.length > 0 && (
               <div className="px-3 pb-3">
                 <PaginationBar {...pager} onPage={pager.setPage} label="notifikasi" />
               </div>

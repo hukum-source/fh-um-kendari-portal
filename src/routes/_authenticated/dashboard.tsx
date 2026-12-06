@@ -434,8 +434,8 @@ function DashboardPage() {
           </span>
         </div>
         <div aria-hidden="true" className="portal-gradient h-px" />
+        <BroadcastTicker items={activeBroadcasts} variant="dashboard" />
       </header>
-      <BroadcastTicker items={activeBroadcasts} variant="dashboard" />
 
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent>
@@ -507,7 +507,11 @@ function DashboardPage() {
       >
         <aside id="dashboard-sidebar" className="hidden min-w-0 border-r bg-card lg:block">
           <div
-            className={`sticky top-[65px] max-h-[calc(100dvh-65px)] overflow-y-auto py-4 ${compact ? "px-1 [&_nav>a]:justify-center [&_nav>button]:justify-center [&_nav>button]:px-1" : "px-4"}`}
+            className={`sticky overflow-y-auto py-4 ${
+              activeBroadcasts.length > 0
+                ? "top-[102px] max-h-[calc(100dvh-102px)]"
+                : "top-[65px] max-h-[calc(100dvh-65px)]"
+            } ${compact ? "px-1 [&_nav>a]:justify-center [&_nav>button]:justify-center [&_nav>button]:px-1" : "px-4"}`}
           >
             {!compact && (
               <>

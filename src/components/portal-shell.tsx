@@ -577,8 +577,8 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
           </div>
         </div>
         <div aria-hidden="true" className="header-accent" />
+        <BroadcastTicker items={portal.broadcasts ?? []} />
       </header>
-      <BroadcastTicker items={portal.broadcasts ?? []} />
 
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent>

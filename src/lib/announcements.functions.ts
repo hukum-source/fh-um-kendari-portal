@@ -120,3 +120,43 @@ export const markNotificationRead = createServerFn({ method: "POST" })
     if (error) throw new Error("Status notifikasi belum dapat diperbarui.");
     return { saved: true };
   });
+
+export const deleteReadNotifications = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        ids: z.array(z.string().uuid()).min(1).max(200).optional(),
+        allRead: z.boolean().optional(),
+      })
+      .refine(
+        (value) => Boolean(value.ids?.length) !== Boolean(value.allRead),
+        "Pilih notifikasi terbaca atau pilih hapus semua terbaca.",
+      )
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const writer = (await getSupabaseAdmin()) ?? context.supabase;
+    let query = writer
+      .from("notifications")
+      .delete()
+      .eq("recipient_id", context.userId)
+      .not("read_at", "is", null);
+    if (data.ids?.length) {
+      query = query.in("id", data.ids);
+    }
+    const { data: deletedRows, error } = await query.select("id");
+    if (error) {
+      if (
+        error.code === "42501" ||
+        error.message.toLowerCase().includes("permission denied") ||
+        error.message.toLowerCase().includes("row-level security")
+      ) {
+        throw new Error(
+          "Izin hapus notifikasi belum aktif di basis data. Jalankan /sql/notifications-delete-read.sql di Supabase SQL Editor atau aktifkan SUPABASE_SERVICE_ROLE_KEY.",
+        );
+      }
+      throw new Error("Notifikasi belum dapat dihapus.");
+    }
+    return { deletedIds: (deletedRows ?? []).map((row) => row.id) };
+  });
