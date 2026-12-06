@@ -37,12 +37,16 @@ export const Route = createFileRoute("/mitra")({
 function PartnersPage() {
   const { portal, partners, error } = Route.useLoaderData();
   const [search, setSearch] = useState("");
+  const [levelFilter, setLevelFilter] = useState("");
   const query = search.trim().toLocaleLowerCase("id-ID");
-  const filtered = partners.filter((item) =>
-    `${item.name} ${item.cooperation_type ?? ""} ${item.description ?? ""} ${item.notes ?? ""}`
-      .toLocaleLowerCase("id-ID")
-      .includes(query),
-  );
+  const filtered = partners.filter((item) => {
+    const matchesQuery =
+      `${item.name} ${item.cooperation_type ?? ""} ${item.description ?? ""} ${item.notes ?? ""}`
+        .toLocaleLowerCase("id-ID")
+        .includes(query);
+    const level = (item.description || "Nasional").trim();
+    return matchesQuery && (!levelFilter || level === levelFilter);
+  });
   const pager = usePagination(filtered, 15);
 
   return (
@@ -55,23 +59,42 @@ function PartnersPage() {
     >
       <div className="space-y-6">
         {partners.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-sm">
-            <div className="relative w-full sm:max-w-sm">
-              <Search
-                aria-hidden="true"
-                className="absolute left-3 top-3 size-4 text-muted-foreground"
-              />
-              <Input
-                type="search"
-                aria-label="Cari mitra"
-                placeholder="Cari mitra"
-                className="h-10 pl-9"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-3.5 shadow-xs">
+            <div className="flex flex-1 flex-wrap items-center gap-3">
+              <div className="relative min-w-[14rem] flex-1 sm:max-w-sm">
+                <Search
+                  aria-hidden="true"
+                  className="absolute left-3 top-2.5 size-4 text-muted-foreground"
+                />
+                <Input
+                  type="search"
+                  aria-label="Cari mitra"
+                  placeholder="Cari nama mitra, kerja sama, atau implementasi…"
+                  className="h-9 pl-9 text-sm"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    pager.setPage(1);
+                  }}
+                />
+              </div>
+              <select
+                aria-label="Filter tingkat mitra"
+                className="h-9 rounded-md border border-input bg-background px-3 text-sm sm:w-44"
+                value={levelFilter}
+                onChange={(event) => {
+                  setLevelFilter(event.target.value);
+                  pager.setPage(1);
+                }}
+              >
+                <option value="">Semua tingkat</option>
+                <option value="Internasional">Internasional</option>
+                <option value="Nasional">Nasional</option>
+                <option value="Lokal">Lokal</option>
+              </select>
             </div>
-            <p role="status" className="text-sm font-semibold text-muted-foreground">
-              {filtered.length} mitra ditemukan
+            <p role="status" className="text-xs font-medium text-muted-foreground">
+              Menampilkan {pager.pageItems.length} dari {filtered.length} mitra
             </p>
           </div>
         )}
@@ -89,74 +112,90 @@ function PartnersPage() {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] border-collapse font-poppins text-[11px] font-normal leading-relaxed">
+              <table className="w-full min-w-[920px] table-auto border-collapse font-poppins text-[11px] font-normal leading-[1.6] [overflow-wrap:break-word]">
                 <thead className="portal-gradient text-primary-foreground">
                   <tr>
-                    <th className="w-10 px-2.5 py-2.5 text-center font-normal">No</th>
-                    <th className="w-16 px-2.5 py-2.5 text-center font-normal">Logo</th>
-                    <th className="w-44 px-3 py-2.5 text-left font-normal">Nama Instansi</th>
-                    <th className="w-32 px-3 py-2.5 text-left font-normal">Jenis Kerja Sama</th>
-                    <th className="w-24 px-3 py-2.5 text-left font-normal">Tingkat</th>
-                    <th className="px-3 py-2.5 text-left font-normal">Implementasi</th>
-                    <th className="w-28 px-3 py-2.5 text-center font-normal">Dokumen SK</th>
+                    <th className="w-12 whitespace-nowrap px-3 py-3 text-center font-normal">No</th>
+                    <th className="w-20 whitespace-nowrap px-3 py-3 text-center font-normal">
+                      Logo
+                    </th>
+                    <th className="min-w-[200px] whitespace-nowrap px-4 py-3 text-left font-normal">
+                      Nama Instansi
+                    </th>
+                    <th className="min-w-[160px] whitespace-nowrap px-4 py-3 text-left font-normal">
+                      Jenis Kerja Sama
+                    </th>
+                    <th className="w-32 whitespace-nowrap px-4 py-3 text-center font-normal">
+                      Tingkat
+                    </th>
+                    <th className="min-w-[260px] whitespace-nowrap px-4 py-3 text-left font-normal">
+                      Implementasi
+                    </th>
+                    <th className="w-32 whitespace-nowrap px-4 py-3 text-center font-normal">
+                      Dokumen SK
+                    </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-border">
                   {pager.pageItems.map((p, i) => (
                     <tr
                       key={p.id}
-                      className="border-t align-top transition-colors odd:bg-background even:bg-muted/25 hover:bg-muted/40"
+                      className="transition-colors odd:bg-background even:bg-muted/20 hover:bg-muted/40"
                     >
-                      <td className="px-2.5 py-2.5 text-center font-normal text-muted-foreground">
+                      <td className="px-3 py-3.5 text-center align-middle font-normal text-muted-foreground">
                         {(pager.page - 1) * pager.pageSize + i + 1}
                       </td>
-                      <td className="px-2.5 py-2.5">
+                      <td className="px-3 py-3.5 align-middle">
                         <div className="flex justify-center">
                           {p.logo_url ? (
                             <img
                               src={p.logo_url}
                               alt={`Logo ${p.name}`}
                               loading="lazy"
-                              className="size-10 rounded-md border bg-background object-contain p-0.5"
+                              className="size-10 shrink-0 rounded-md border bg-background object-contain p-0.5"
                             />
                           ) : (
-                            <span className="flex size-10 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                            <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
                               <Building2 className="size-4" />
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-3 py-2.5">
-                        <p className="font-normal text-foreground">{p.name}</p>
-                        {p.website_url && (
-                          <a
-                            href={p.website_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-normal text-primary hover:underline"
-                          >
-                            Situs web <ExternalLink className="size-3" />
-                          </a>
-                        )}
+                      <td className="min-w-[200px] px-4 py-3.5 align-middle">
+                        <div className="space-y-1">
+                          <p className="font-normal text-foreground">{p.name}</p>
+                          {p.website_url && (
+                            <a
+                              href={p.website_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-normal text-primary hover:underline"
+                            >
+                              Situs web <ExternalLink className="size-3 shrink-0" />
+                            </a>
+                          )}
+                        </div>
                       </td>
-                      <td className="px-3 py-2.5 text-foreground">{p.cooperation_type || "—"}</td>
-                      <td className="px-3 py-2.5">
-                        <span className="inline-block rounded-full bg-campus-gold/20 px-2.5 py-0.5 text-[11px] font-normal text-foreground">
+                      <td className="min-w-[160px] px-4 py-3.5 align-middle text-foreground">
+                        {p.cooperation_type || "—"}
+                      </td>
+                      <td className="px-4 py-3.5 text-center align-middle">
+                        <span className="inline-block whitespace-nowrap rounded-full bg-campus-gold/20 px-3 py-1 text-[11px] font-normal text-foreground">
                           {p.description || "Nasional"}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 font-normal text-muted-foreground">
-                        {p.notes || "—"}
+                      <td className="min-w-[260px] max-w-[380px] px-4 py-3.5 align-middle font-normal text-muted-foreground">
+                        <p className="line-clamp-3 leading-relaxed">{p.notes || "—"}</p>
                       </td>
-                      <td className="px-3 py-2.5 text-center">
+                      <td className="px-4 py-3.5 text-center align-middle">
                         {p.sk_document_url ? (
                           <a
                             href={p.sk_document_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1 rounded-full border border-primary/30 px-2.5 py-1 text-[11px] font-normal text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-primary/30 px-3 py-1 text-[11px] font-normal text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
                           >
-                            <FileText className="size-3" /> Lihat SK
+                            <FileText className="size-3 shrink-0" /> Lihat SK
                           </a>
                         ) : (
                           <span className="text-muted-foreground">—</span>

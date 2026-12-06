@@ -223,57 +223,67 @@ export function PartnersManager() {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full min-w-[760px] border-collapse font-poppins text-[11px] font-normal leading-relaxed">
+          <table className="w-full min-w-[980px] table-auto border-collapse font-poppins text-[11px] font-normal leading-[1.6]">
             <thead className="bg-primary text-primary-foreground">
               <tr>
-                <th className="w-14 px-2.5 py-2.5 text-center font-normal">Logo</th>
-                <th className="w-44 px-3 py-2.5 text-left font-normal">Nama instansi</th>
-                <th className="w-32 px-3 py-2.5 text-left font-normal">Jenis kerja sama</th>
-                <th className="w-24 px-3 py-2.5 text-left font-normal">Tingkat</th>
-                <th className="px-3 py-2.5 text-left font-normal">Implementasi</th>
-                <th className="w-16 px-2.5 py-2.5 text-center font-normal">SK</th>
-                <th className="w-24 px-2.5 py-2.5 text-left font-normal">Status</th>
-                <th className="w-32 px-3 py-2.5 text-right font-normal">Aksi</th>
+                <th className="w-16 whitespace-nowrap px-3 py-3 text-center font-normal">Logo</th>
+                <th className="min-w-[190px] whitespace-nowrap px-3.5 py-3 text-left font-normal">
+                  Nama instansi
+                </th>
+                <th className="min-w-[150px] whitespace-nowrap px-3.5 py-3 text-left font-normal">
+                  Jenis kerja sama
+                </th>
+                <th className="w-28 whitespace-nowrap px-3.5 py-3 text-center font-normal">
+                  Tingkat
+                </th>
+                <th className="min-w-[230px] whitespace-nowrap px-3.5 py-3 text-left font-normal">
+                  Implementasi
+                </th>
+                <th className="w-20 whitespace-nowrap px-3 py-3 text-center font-normal">SK</th>
+                <th className="w-28 whitespace-nowrap px-3.5 py-3 text-left font-normal">Status</th>
+                <th className="w-36 whitespace-nowrap px-3.5 py-3 text-right font-normal">Aksi</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-border">
               {rows.map((p) => (
                 <tr
                   key={p.id}
-                  className="border-t align-top transition-colors odd:bg-background even:bg-muted/20 hover:bg-muted/35"
+                  className="transition-colors odd:bg-background even:bg-muted/20 hover:bg-muted/35"
                 >
-                  <td className="px-2.5 py-2.5">
+                  <td className="px-3 py-3.5 align-middle">
                     <div className="flex justify-center">
                       {p.logo_url ? (
                         <img
                           src={p.logo_url}
                           alt=""
-                          className="size-9 rounded border bg-background object-contain p-0.5"
+                          className="size-9 shrink-0 rounded border bg-background object-contain p-0.5"
                         />
                       ) : (
                         "—"
                       )}
                     </div>
                   </td>
-                  <td className="px-3 py-2.5 font-normal text-foreground">{p.name}</td>
-                  <td className="px-3 py-2.5 font-normal text-foreground">
+                  <td className="min-w-[190px] px-3.5 py-3.5 align-middle font-normal text-foreground">
+                    {p.name}
+                  </td>
+                  <td className="min-w-[150px] px-3.5 py-3.5 align-middle font-normal text-foreground">
                     {p.cooperation_type || "—"}
                   </td>
-                  <td className="px-3 py-2.5">
-                    <span className="inline-block rounded-full bg-campus-gold/20 px-2.5 py-0.5 text-[11px] font-normal">
+                  <td className="px-3.5 py-3.5 text-center align-middle">
+                    <span className="inline-block whitespace-nowrap rounded-full bg-campus-gold/20 px-2.5 py-0.5 text-[11px] font-normal">
                       {p.description || "Nasional"}
                     </span>
                   </td>
-                  <td className="max-w-[220px] px-3 py-2.5 font-normal text-muted-foreground">
-                    {p.notes || "—"}
+                  <td className="min-w-[230px] max-w-[300px] px-3.5 py-3.5 align-middle font-normal text-muted-foreground">
+                    <p className="line-clamp-3 leading-relaxed">{p.notes || "—"}</p>
                   </td>
-                  <td className="px-2.5 py-2.5 text-center">
+                  <td className="px-3 py-3.5 text-center align-middle">
                     {p.sk_document_url ? (
                       <a
                         href={p.sk_document_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[11px] font-normal text-primary underline"
+                        className="whitespace-nowrap text-[11px] font-normal text-primary underline"
                       >
                         Buka
                       </a>
@@ -281,38 +291,40 @@ export function PartnersManager() {
                       "—"
                     )}
                   </td>
-                  <td className="px-2.5 py-2.5 font-normal">
+                  <td className="whitespace-nowrap px-3.5 py-3.5 align-middle font-normal">
                     {statusLabel[p.status as Form["status"]] ?? p.status}
                   </td>
-                  <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-[11px] font-normal"
-                      onClick={() =>
-                        setForm({
-                          id: p.id,
-                          name: p.name,
-                          cooperation_type: p.cooperation_type ?? "",
-                          description: p.description ?? "Nasional",
-                          notes: p.notes ?? "",
-                          logo_url: p.logo_url ?? "",
-                          website_url: p.website_url ?? "",
-                          sk_document_url: p.sk_document_url ?? "",
-                          status: p.status as Form["status"],
-                        })
-                      }
-                    >
-                      <Pencil className="size-3" /> Ubah
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-[11px] font-normal text-destructive"
-                      onClick={() => void del(p)}
-                    >
-                      <Trash2 className="size-3" /> Hapus
-                    </Button>
+                  <td className="px-3.5 py-3.5 text-right align-middle whitespace-nowrap">
+                    <div className="inline-flex items-center justify-end gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-[11px] font-normal"
+                        onClick={() =>
+                          setForm({
+                            id: p.id,
+                            name: p.name,
+                            cooperation_type: p.cooperation_type ?? "",
+                            description: p.description ?? "Nasional",
+                            notes: p.notes ?? "",
+                            logo_url: p.logo_url ?? "",
+                            website_url: p.website_url ?? "",
+                            sk_document_url: p.sk_document_url ?? "",
+                            status: p.status as Form["status"],
+                          })
+                        }
+                      >
+                        <Pencil className="size-3" /> Ubah
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-[11px] font-normal text-destructive"
+                        onClick={() => void del(p)}
+                      >
+                        <Trash2 className="size-3" /> Hapus
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
