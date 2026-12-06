@@ -212,6 +212,9 @@ export function AccountCreateDialog({ onCreated }: { onCreated: (result: Result)
                 {visible ? <EyeOff /> : <Eye />}
               </Button>
             </div>
+            <p className="text-xs text-muted-foreground">
+              Minimal 8 karakter; dapat berupa angka semua, huruf semua, atau campuran.
+            </p>
           </div>
           {error && (
             <p role="alert" className="text-sm text-destructive">

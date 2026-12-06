@@ -232,12 +232,12 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
     const imageWrapper = hero.querySelector("[data-hero-media]");
     expect(imageWrapper).toBeTruthy();
     expect(imageWrapper?.className).toContain("h-[28svh]");
-    expect(imageWrapper?.className).toContain("lg:h-[52svh]");
-    expect(imageWrapper?.className).toContain("lg:max-h-[32rem]");
+    expect(imageWrapper?.className).toContain("lg:h-[64svh]");
+    expect(imageWrapper?.className).toContain("lg:max-h-[42rem]");
     expect(hero.querySelector(".hero-image")?.className).not.toContain("sm:absolute");
-    expect(
-      within(hero).getByRole("heading", { name: "Kuliah Umum Hukum Konstitusi" }),
-    ).toBeVisible();
+    const heroHeading = within(hero).getByRole("heading", { name: "Kuliah Umum Hukum Konstitusi" });
+    expect(heroHeading).toBeVisible();
+    expect(heroHeading.className).toContain("lg:text-xl");
     expect(within(hero).getByText("Ringkasan berita kegiatan akademik fakultas.")).toBeVisible();
     expect(within(hero).getByRole("link", { name: /Baca selengkapnya/i })).toBeVisible();
 

@@ -132,6 +132,66 @@ describe("pembuatan akun manual", () => {
   it("menolak pembuatan akun tanpa peran", () => {
     expect(createAccountSchema.safeParse({ ...data, username: "", roles: [] }).success).toBe(false);
   });
+  it.each(["12345678", "abcdefgh", "Campur123"])(
+    "menerima kata sandi %s (angka penuh, huruf penuh, atau campuran)",
+    (password) => {
+      const parsed = createAccountSchema.safeParse({ ...data, password });
+      expect(parsed.success).toBe(true);
+      if (parsed.success) expect(parsed.data.password).toBe(password);
+    },
+  );
+  it("tetap berhasil membuat akun dengan password_hash jika auth menolak kompleksitas kata sandi angka/huruf penuh", async () => {
+    const bcrypt = await import("bcryptjs");
+    const requests: Array<{ path: string; method: string; body: Record<string, unknown> | null }> =
+      [];
+    let userCreateAttempts = 0;
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      const method = init?.method ?? "GET";
+      const body =
+        typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : null;
+      requests.push({ path, method, body });
+      if (path === "/auth/v1/admin/users" && method === "POST") {
+        userCreateAttempts += 1;
+        if (userCreateAttempts === 1) {
+          return new Response(
+            JSON.stringify({ code: "weak_password", message: "Password should contain letters" }),
+            { status: 422 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            id: uid,
+            aud: "authenticated",
+            created_at: "2026-01-01T00:00:00Z",
+            email: data.email,
+            email_confirmed_at: "2026-01-01T00:00:00Z",
+            app_metadata: {},
+            user_metadata: {},
+          }),
+          { status: 200 },
+        );
+      }
+      if (method === "DELETE") return new Response(null, { status: 204 });
+      return new Response("{}", { status: 200 });
+    });
+    const admin = createClient<Database>("https://unit-test.example.invalid", "unit-test-key", {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: fetcher },
+    });
+
+    const parsed = createAccountSchema.parse({ ...data, password: "12345678", roles: ["student"] });
+    const result = await provisionAccount(admin, parsed);
+    expect(result.account.emailConfirmed).toBe(true);
+
+    const createCalls = requests.filter((r) => r.path === "/auth/v1/admin/users");
+    expect(createCalls).toHaveLength(2);
+    expect(createCalls[0]?.body).toMatchObject({ password: "12345678" });
+    expect(createCalls[1]?.body).not.toHaveProperty("password");
+    const hash = createCalls[1]?.body?.["password_hash"];
+    expect(typeof hash).toBe("string");
+    expect(await bcrypt.compare("12345678", String(hash))).toBe(true);
+  });
 });
 
 describe("reset kata sandi dengan konfirmasi otomatis", () => {
@@ -146,6 +206,61 @@ describe("reset kata sandi dengan konfirmasi otomatis", () => {
     expect(
       requests.find((r) => r.path === `/auth/v1/admin/users/${uid}` && r.method === "PUT")?.body,
     ).toEqual({ password: "SandiBaru-123", email_confirm: true });
+  });
+
+  it("menggunakan password_hash saat reset kata sandi langsung ditolak karena kompleksitas", async () => {
+    const bcrypt = await import("bcryptjs");
+    const requests: Array<{ path: string; method: string; body: Record<string, unknown> | null }> =
+      [];
+    let putAttempts = 0;
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      const method = init?.method ?? "GET";
+      const body =
+        typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : null;
+      requests.push({ path, method, body });
+      if (path === `/auth/v1/admin/users/${uid}` && method === "PUT") {
+        putAttempts += 1;
+        if (putAttempts === 1) {
+          return new Response(
+            JSON.stringify({ code: "weak_password", message: "Password is too weak" }),
+            { status: 422 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            id: uid,
+            aud: "authenticated",
+            created_at: "2026-01-01T00:00:00Z",
+            email: data.email,
+            email_confirmed_at: "2026-01-01T00:00:00Z",
+            app_metadata: {},
+            user_metadata: {},
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response("{}", { status: 200 });
+    });
+    const admin = createClient<Database>("https://unit-test.example.invalid", "unit-test-key", {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch: fetcher },
+    });
+
+    const result = await resetAccountPasswordWithAutoConfirm(admin, {
+      mode: "set",
+      userId: uid,
+      password: "abcdefgh",
+    });
+    expect(result).toEqual({ done: "set", emailConfirmed: true });
+    const putCalls = requests.filter(
+      (r) => r.path === `/auth/v1/admin/users/${uid}` && r.method === "PUT",
+    );
+    expect(putCalls).toHaveLength(2);
+    expect(putCalls[1]?.body).not.toHaveProperty("password");
+    expect(await bcrypt.compare("abcdefgh", String(putCalls[1]?.body?.["password_hash"]))).toBe(
+      true,
+    );
   });
 
   it("mengonfirmasi akun yang belum terkonfirmasi sebelum mengirim tautan reset", async () => {

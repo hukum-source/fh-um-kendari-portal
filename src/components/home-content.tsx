@@ -215,7 +215,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       {current.media_url && (
         <div
           data-hero-media="true"
-          className="relative h-[28svh] min-h-[10rem] max-h-[14rem] w-full overflow-hidden bg-campus-dark sm:h-[34svh] sm:min-h-[12.5rem] sm:max-h-[18rem] lg:h-[52svh] lg:min-h-[22rem] lg:max-h-[32rem]"
+          className="relative h-[28svh] min-h-[10rem] max-h-[14rem] w-full overflow-hidden bg-campus-dark sm:h-[34svh] sm:min-h-[12.5rem] sm:max-h-[18rem] lg:h-[64svh] lg:min-h-[28rem] lg:max-h-[42rem]"
         >
           <img
             key={current.id}
@@ -239,7 +239,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
               </p>
             )}
             <h1
-              className={`mt-1.5 break-words font-extrabold leading-tight sm:mt-2 ${current.title.length > 75 ? "text-lg leading-snug sm:text-xl sm:leading-tight lg:text-2xl" : "text-xl leading-snug sm:text-2xl sm:leading-tight lg:text-3xl"}`}
+              className={`mt-1.5 break-words font-extrabold leading-tight sm:mt-2 ${current.title.length > 75 ? "text-lg leading-snug sm:text-xl sm:leading-tight lg:text-lg lg:leading-snug" : "text-xl leading-snug sm:text-2xl sm:leading-tight lg:text-xl lg:leading-snug"}`}
             >
               {current.title}
             </h1>
