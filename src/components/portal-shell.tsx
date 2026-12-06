@@ -481,7 +481,7 @@ export function PortalShell({
           >
             <Link
               to="/"
-              className="block w-full min-w-0 max-w-60 sm:max-w-80 lg:w-64 lg:shrink-0 xl:w-72"
+              className="block w-full min-w-0 max-w-44 sm:max-w-52 lg:w-48 lg:shrink-0 xl:w-52"
               aria-label={`${institutionName}, beranda`}
             >
               <PortalLogo />
@@ -690,7 +690,7 @@ export function PortalShell({
               <Link
                 to="/"
                 aria-label={`${institutionName}, beranda`}
-                className="block w-full max-w-sm"
+                className="block w-full max-w-60"
               >
                 <PortalLogo />
               </Link>

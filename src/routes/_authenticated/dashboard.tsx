@@ -410,7 +410,7 @@ function DashboardPage() {
           </Button>
           <Link
             to="/"
-            className="block w-full min-w-0 max-w-52 sm:max-w-72"
+            className="block w-full min-w-0 max-w-40 sm:max-w-52"
             aria-label="Beranda Fakultas Hukum UM Kendari"
           >
             <PortalLogo />
