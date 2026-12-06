@@ -9,7 +9,10 @@ export function usePagination<T>(items: readonly T[], pageSize = 10) {
     if (page > totalPages) setPage(totalPages);
   }, [page, totalPages]);
   const current = Math.min(page, totalPages);
-  const pageItems = useMemo(() => items.slice((current - 1) * pageSize, current * pageSize), [items, current, pageSize]);
+  const pageItems = useMemo(
+    () => items.slice((current - 1) * pageSize, current * pageSize),
+    [items, current, pageSize],
+  );
   return { page: current, setPage, totalPages, pageItems, total: items.length, pageSize };
 }
 
@@ -26,29 +29,68 @@ export function pageNumbers(page: number, totalPages: number): Array<number | "g
   return out;
 }
 
-export function PaginationBar({ page, totalPages, total, pageSize, onPage, label = "data" }: {
-  page: number; totalPages: number; total: number; pageSize: number; onPage: (page: number) => void; label?: string;
+export function PaginationBar({
+  page,
+  totalPages,
+  total,
+  pageSize,
+  onPage,
+  label = "data",
+}: {
+  page: number;
+  totalPages: number;
+  total: number;
+  pageSize: number;
+  onPage: (page: number) => void;
+  label?: string;
 }) {
   if (total <= pageSize) return null;
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
-  const btn = "flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm font-medium transition-colors disabled:opacity-40";
+  const btn =
+    "flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm font-medium transition-colors disabled:opacity-40";
   return (
-    <nav aria-label={`Halaman ${label}`} className="mt-5 flex flex-wrap items-center justify-between gap-3">
-      <p className="text-xs text-muted-foreground">Menampilkan {from}–{to} dari {total} {label}</p>
+    <nav
+      aria-label={`Halaman ${label}`}
+      className="mt-5 flex flex-wrap items-center justify-between gap-3"
+    >
+      <p className="text-xs text-muted-foreground">
+        Menampilkan {from}–{to} dari {total} {label}
+      </p>
       <div className="flex items-center gap-1">
-        <button type="button" aria-label="Halaman sebelumnya" disabled={page === 1} onClick={() => onPage(page - 1)} className={`${btn} border hover:bg-muted`}>
+        <button
+          type="button"
+          aria-label="Halaman sebelumnya"
+          disabled={page === 1}
+          onClick={() => onPage(page - 1)}
+          className={`${btn} border hover:bg-muted`}
+        >
           <ChevronLeft aria-hidden="true" className="size-4" />
         </button>
         {pageNumbers(page, totalPages).map((p, i) =>
-          p === "gap" ? <span key={`gap-${i}`} className="px-1 text-muted-foreground">…</span> : (
-            <button key={p} type="button" aria-current={p === page ? "page" : undefined} onClick={() => onPage(p)}
-              className={`${btn} ${p === page ? "portal-gradient text-primary-foreground shadow" : "border hover:bg-campus-gold/20"}`}>
+          p === "gap" ? (
+            <span key={`gap-${i}`} className="px-1 text-muted-foreground">
+              …
+            </span>
+          ) : (
+            <button
+              key={p}
+              type="button"
+              aria-current={p === page ? "page" : undefined}
+              onClick={() => onPage(p)}
+              className={`${btn} ${p === page ? "portal-gradient text-primary-foreground shadow" : "border hover:bg-campus-gold/20"}`}
+            >
               {p}
             </button>
           ),
         )}
-        <button type="button" aria-label="Halaman berikutnya" disabled={page === totalPages} onClick={() => onPage(page + 1)} className={`${btn} border hover:bg-muted`}>
+        <button
+          type="button"
+          aria-label="Halaman berikutnya"
+          disabled={page === totalPages}
+          onClick={() => onPage(page + 1)}
+          className={`${btn} border hover:bg-muted`}
+        >
           <ChevronRight aria-hidden="true" className="size-4" />
         </button>
       </div>

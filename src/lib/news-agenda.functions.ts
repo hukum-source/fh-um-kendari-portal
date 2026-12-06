@@ -12,20 +12,35 @@ async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: st
     supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     supabase.rpc("has_role", { _user_id: userId, _role: "super_admin" }),
   ]);
-  if (adminResult.error || superAdminResult.error) throw new Error("Izin akun belum dapat diverifikasi.");
+  if (adminResult.error || superAdminResult.error)
+    throw new Error("Izin akun belum dapat diverifikasi.");
   if (!adminResult.data && !superAdminResult.data) throw new Error("Akses ditolak.");
 }
 
-const slugSchema = z.string().trim().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-const optionalHttpsSchema = z.string().trim().max(2048).nullable().transform((v) => normalizeLink(v)).refine((value) => {
-  if (!value) return true;
-  try {
-    return new URL(value).protocol === "https:";
-  } catch {
-    return false;
-  }
-}, "Gunakan alamat HTTPS yang valid.");
-const isoDateSchema = z.string().max(50).refine((value) => !Number.isNaN(new Date(value).getTime()), "Tanggal belum valid.");
+const slugSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const optionalHttpsSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .nullable()
+  .transform((v) => normalizeLink(v))
+  .refine((value) => {
+    if (!value) return true;
+    try {
+      return new URL(value).protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, "Gunakan alamat HTTPS yang valid.");
+const isoDateSchema = z
+  .string()
+  .max(50)
+  .refine((value) => !Number.isNaN(new Date(value).getTime()), "Tanggal belum valid.");
 
 const newsInputSchema = z.object({
   id: z.string().uuid().optional(),
@@ -69,14 +84,29 @@ export const saveNewsPost = createServerFn({ method: "POST" })
       tags: [...new Set(data.tags)],
       cover_caption: data.cover_caption,
       status: data.status,
-      published_at: resolvePublicationTime(data.status, previousPublishedAt, now, data.published_at ? new Date(data.published_at).toISOString() : null),
+      published_at: resolvePublicationTime(
+        data.status,
+        previousPublishedAt,
+        now,
+        data.published_at ? new Date(data.published_at).toISOString() : null,
+      ),
       updated_by: context.userId,
       updated_at: now,
     };
     const result = data.id
-      ? await context.supabase.from("news_posts").update(values).eq("id", data.id).select("*").single()
-      : await context.supabase.from("news_posts").insert({ ...values, created_by: context.userId }).select("*").single();
-    if (result.error) throw new Error("Berita belum dapat disimpan. Pastikan alamat berita belum digunakan.");
+      ? await context.supabase
+          .from("news_posts")
+          .update(values)
+          .eq("id", data.id)
+          .select("*")
+          .single()
+      : await context.supabase
+          .from("news_posts")
+          .insert({ ...values, created_by: context.userId })
+          .select("*")
+          .single();
+    if (result.error)
+      throw new Error("Berita belum dapat disimpan. Pastikan alamat berita belum digunakan.");
     return result.data;
   });
 
@@ -139,8 +169,13 @@ export const saveAgenda = createServerFn({ method: "POST" })
     };
     const result = data.id
       ? await context.supabase.from("agendas").update(values).eq("id", data.id).select("*").single()
-      : await context.supabase.from("agendas").insert({ ...values, created_by: context.userId }).select("*").single();
-    if (result.error) throw new Error("Agenda belum dapat disimpan. Pastikan alamat agenda belum digunakan.");
+      : await context.supabase
+          .from("agendas")
+          .insert({ ...values, created_by: context.userId })
+          .select("*")
+          .single();
+    if (result.error)
+      throw new Error("Agenda belum dapat disimpan. Pastikan alamat agenda belum digunakan.");
     return result.data;
   });
 

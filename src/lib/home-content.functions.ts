@@ -12,7 +12,8 @@ async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: st
     supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     supabase.rpc("has_role", { _user_id: userId, _role: "super_admin" }),
   ]);
-  if (adminResult.error || superAdminResult.error) throw new Error("Izin akun belum dapat diverifikasi.");
+  if (adminResult.error || superAdminResult.error)
+    throw new Error("Izin akun belum dapat diverifikasi.");
   if (!adminResult.data && !superAdminResult.data) throw new Error("Akses ditolak.");
 }
 
@@ -22,27 +23,35 @@ function validateUrl(value: string | null, label: string, allowInternal = false)
   try {
     if (new URL(value).protocol !== "https:") throw new Error();
   } catch {
-    throw new Error(`${label} harus berupa alamat HTTPS yang valid${allowInternal ? " atau tautan internal" : ""}.`);
+    throw new Error(
+      `${label} harus berupa alamat HTTPS yang valid${allowInternal ? " atau tautan internal" : ""}.`,
+    );
   }
 }
 
-const homeInputSchema = z.object({
-  id: z.string().uuid().optional(),
-  section: z.enum(homeSections),
-  title: z.string().trim().min(1).max(200),
-  subtitle: z.string().max(500),
-  body: z.string().max(20000),
-  value: z.string().max(100),
-  media_url: z.string().trim().max(2048).nullable(),
-  link_url: z.string().trim().max(2048).nullable(),
-  link_label: z.string().max(80),
-  sort_order: z.number().int().min(-10000).max(10000),
-  status: z.enum(["draft", "published"]),
-}).superRefine((data, context) => {
-  if (data.section === "statistics" && !data.value.trim()) {
-    context.addIssue({ code: "custom", path: ["value"], message: "Nilai statistik wajib diisi." });
-  }
-});
+const homeInputSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    section: z.enum(homeSections),
+    title: z.string().trim().min(1).max(200),
+    subtitle: z.string().max(500),
+    body: z.string().max(20000),
+    value: z.string().max(100),
+    media_url: z.string().trim().max(2048).nullable(),
+    link_url: z.string().trim().max(2048).nullable(),
+    link_label: z.string().max(80),
+    sort_order: z.number().int().min(-10000).max(10000),
+    status: z.enum(["draft", "published"]),
+  })
+  .superRefine((data, context) => {
+    if (data.section === "statistics" && !data.value.trim()) {
+      context.addIssue({
+        code: "custom",
+        path: ["value"],
+        message: "Nilai statistik wajib diisi.",
+      });
+    }
+  });
 
 export const saveHomeContentItem = createServerFn({ method: "POST" })
   .middleware([requireAuth])
@@ -68,7 +77,10 @@ export const saveHomeContentItem = createServerFn({ method: "POST" })
       section: data.section,
       title: data.title,
       subtitle: data.subtitle,
-      body: data.section === "dean_welcome" ? (await import("./rich-text.server")).cleanBody(data.body) : data.body,
+      body:
+        data.section === "dean_welcome"
+          ? (await import("./rich-text.server")).cleanBody(data.body)
+          : data.body,
       value: data.value,
       media_url: data.media_url || null,
       link_url: data.link_url || null,
@@ -81,7 +93,9 @@ export const saveHomeContentItem = createServerFn({ method: "POST" })
     };
     const query = data.id
       ? context.supabase.from("home_content_items").update(values).eq("id", data.id)
-      : context.supabase.from("home_content_items").insert({ ...values, created_by: context.userId });
+      : context.supabase
+          .from("home_content_items")
+          .insert({ ...values, created_by: context.userId });
     const { data: saved, error } = await query.select("*").single();
     if (error) throw new Error("Konten beranda belum dapat disimpan.");
     return saved;

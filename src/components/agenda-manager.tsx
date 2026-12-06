@@ -25,11 +25,23 @@ type AgendaDraft = {
   ends_at: string;
 };
 
-const blankAgenda = (): AgendaDraft => ({ title: "", slug: "", description: "", location: "", starts_at: "", ends_at: "" });
+const blankAgenda = (): AgendaDraft => ({
+  title: "",
+  slug: "",
+  description: "",
+  location: "",
+  starts_at: "",
+  ends_at: "",
+});
 
 function slugify(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
 function toDraft(row: AgendaRow): AgendaDraft {
@@ -83,7 +95,7 @@ export function AgendaManager({ initialAgendas }: { initialAgendas: AgendaRow[] 
   }
 
   async function removeAgenda(row: AgendaRow) {
-    if (!await confirmAction(`Hapus agenda “${row.title}”?`)) return;
+    if (!(await confirmAction(`Hapus agenda “${row.title}”?`))) return;
     setSaving(true);
     setMessage(null);
     try {
@@ -107,22 +119,42 @@ export function AgendaManager({ initialAgendas }: { initialAgendas: AgendaRow[] 
             <CalendarPlus aria-hidden="true" /> Tambah agenda
           </Button>
         </div>
-        {message && <p role="status" className="mb-4 text-sm text-muted-foreground">{message}</p>}
+        {message && (
+          <p role="status" className="mb-4 text-sm text-muted-foreground">
+            {message}
+          </p>
+        )}
         {agendas.length === 0 ? (
-          <p className="border-l-2 border-primary/30 bg-muted/50 px-4 py-5 text-sm text-muted-foreground">Belum ada agenda tersimpan.</p>
+          <p className="border-l-2 border-primary/30 bg-muted/50 px-4 py-5 text-sm text-muted-foreground">
+            Belum ada agenda tersimpan.
+          </p>
         ) : (
           <div className="divide-y border-y">
             {pager.pageItems.map((row) => (
               <article key={row.id} className="flex items-start justify-between gap-3 py-4">
                 <div className="min-w-0">
                   <h4 className="font-semibold text-foreground">{row.title}</h4>
-                  <p className="mt-1 text-xs text-muted-foreground">{row.status === "published" ? "Terbit" : "Draf"} · {formatWitaDateTime(row.starts_at)}</p>
-                  {row.location && <p className="mt-1 text-xs text-muted-foreground">{row.location}</p>}
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {row.status === "published" ? "Terbit" : "Draf"} ·{" "}
+                    {formatWitaDateTime(row.starts_at)}
+                  </p>
+                  {row.location && (
+                    <p className="mt-1 text-xs text-muted-foreground">{row.location}</p>
+                  )}
                 </div>
-<ActionMenu label={row.title} disabled={saving} items={[
-                  { label: "Edit", icon: Pencil, onSelect: () => setDraft(toDraft(row)) },
-                  { label: "Hapus", icon: Trash2, destructive: true, onSelect: () => void removeAgenda(row) },
-                ]} />
+                <ActionMenu
+                  label={row.title}
+                  disabled={saving}
+                  items={[
+                    { label: "Edit", icon: Pencil, onSelect: () => setDraft(toDraft(row)) },
+                    {
+                      label: "Hapus",
+                      icon: Trash2,
+                      destructive: true,
+                      onSelect: () => void removeAgenda(row),
+                    },
+                  ]}
+                />
               </article>
             ))}
           </div>
@@ -133,44 +165,123 @@ export function AgendaManager({ initialAgendas }: { initialAgendas: AgendaRow[] 
       {draft && (
         <div className="border-t pt-5 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
           <div className="mb-4 flex items-center justify-between">
-            <h3 className="font-semibold text-foreground">{draft.id ? "Edit agenda" : "Agenda baru"}</h3>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(null)}>Batal</Button>
+            <h3 className="font-semibold text-foreground">
+              {draft.id ? "Edit agenda" : "Agenda baru"}
+            </h3>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setDraft(null)}>
+              Batal
+            </Button>
           </div>
           <div className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="agenda-title">Judul agenda</Label>
-              <Input id="agenda-title" value={draft.title} maxLength={200} onChange={(event) => setDraft((current) => current && ({ ...current, title: event.target.value, slug: current.id ? current.slug : slugify(event.target.value) }))} />
+              <Input
+                id="agenda-title"
+                value={draft.title}
+                maxLength={200}
+                onChange={(event) =>
+                  setDraft(
+                    (current) =>
+                      current && {
+                        ...current,
+                        title: event.target.value,
+                        slug: current.id ? current.slug : slugify(event.target.value),
+                      },
+                  )
+                }
+              />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="agenda-slug">Alamat agenda</Label>
-              <Input id="agenda-slug" value={draft.slug} maxLength={120} onChange={(event) => setDraft((current) => current && ({ ...current, slug: slugify(event.target.value) }))} />
-              <p className="text-xs text-muted-foreground">/agenda/{draft.slug || "alamat-agenda"}</p>
+              <Input
+                id="agenda-slug"
+                value={draft.slug}
+                maxLength={120}
+                onChange={(event) =>
+                  setDraft(
+                    (current) => current && { ...current, slug: slugify(event.target.value) },
+                  )
+                }
+              />
+              <p className="text-xs text-muted-foreground">
+                /agenda/{draft.slug || "alamat-agenda"}
+              </p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
                 <Label htmlFor="agenda-starts">Mulai (WITA)</Label>
-                <Input id="agenda-starts" type="datetime-local" value={draft.starts_at} onChange={(event) => setDraft((current) => current && ({ ...current, starts_at: event.target.value }))} required />
+                <Input
+                  id="agenda-starts"
+                  type="datetime-local"
+                  value={draft.starts_at}
+                  onChange={(event) =>
+                    setDraft((current) => current && { ...current, starts_at: event.target.value })
+                  }
+                  required
+                />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="agenda-ends">Selesai (opsional)</Label>
-                <Input id="agenda-ends" type="datetime-local" value={draft.ends_at} onChange={(event) => setDraft((current) => current && ({ ...current, ends_at: event.target.value }))} />
+                <Input
+                  id="agenda-ends"
+                  type="datetime-local"
+                  value={draft.ends_at}
+                  onChange={(event) =>
+                    setDraft((current) => current && { ...current, ends_at: event.target.value })
+                  }
+                />
               </div>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="agenda-location">Lokasi</Label>
-              <Input id="agenda-location" value={draft.location} maxLength={300} onChange={(event) => setDraft((current) => current && ({ ...current, location: event.target.value }))} />
+              <Input
+                id="agenda-location"
+                value={draft.location}
+                maxLength={300}
+                onChange={(event) =>
+                  setDraft((current) => current && { ...current, location: event.target.value })
+                }
+              />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="agenda-description">Deskripsi</Label>
-              <Textarea id="agenda-description" rows={8} value={draft.description} maxLength={50000} onChange={(event) => setDraft((current) => current && ({ ...current, description: event.target.value }))} />
+              <Textarea
+                id="agenda-description"
+                rows={8}
+                value={draft.description}
+                maxLength={50000}
+                onChange={(event) =>
+                  setDraft((current) => current && { ...current, description: event.target.value })
+                }
+              />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" disabled={saving || !draft.title.trim() || !draft.slug || !draft.starts_at} onClick={() => void submit("draft")}>
-                {saving ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Save aria-hidden="true" />} Simpan draf
+              <Button
+                type="button"
+                variant="outline"
+                disabled={saving || !draft.title.trim() || !draft.slug || !draft.starts_at}
+                onClick={() => void submit("draft")}
+              >
+                {saving ? (
+                  <LoaderCircle aria-hidden="true" className="animate-spin" />
+                ) : (
+                  <Save aria-hidden="true" />
+                )}{" "}
+                Simpan draf
               </Button>
-              <Button type="button" disabled={saving || !draft.title.trim() || !draft.slug || !draft.starts_at} onClick={() => void submit("published")}>Terbitkan</Button>
+              <Button
+                type="button"
+                disabled={saving || !draft.title.trim() || !draft.slug || !draft.starts_at}
+                onClick={() => void submit("published")}
+              >
+                Terbitkan
+              </Button>
               {draft.id && agendas.find((row) => row.id === draft.id)?.status === "published" && (
-                <Button asChild type="button" variant="ghost"><Link to="/agenda/$slug" params={{ slug: draft.slug }}>Lihat agenda</Link></Button>
+                <Button asChild type="button" variant="ghost">
+                  <Link to="/agenda/$slug" params={{ slug: draft.slug }}>
+                    Lihat agenda
+                  </Link>
+                </Button>
               )}
             </div>
           </div>

@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  resolvePortalRole,
-  roleCanManageAccounts,
-  roleCanManageContent,
-} from "@/lib/access-rules";
+import { resolvePortalRole, roleCanManageAccounts, roleCanManageContent } from "@/lib/access-rules";
 
 describe("portal role access rules", () => {
   it("routes student accounts to the student dashboard", () => {

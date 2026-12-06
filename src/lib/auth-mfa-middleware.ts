@@ -9,7 +9,8 @@ export const requireAuth = createMiddleware({ type: "function" })
       const { getRequest } = await import("@tanstack/react-start/server");
       const token = (getRequest().headers.get("authorization") ?? "").replace("Bearer ", "");
       const { data, error } = await context.supabase.auth.mfa.getAuthenticatorAssuranceLevel(token);
-      if (error || data.nextLevel === "aal2") throw new Error("Unauthorized: Verifikasi dua faktor diperlukan.");
+      if (error || data.nextLevel === "aal2")
+        throw new Error("Unauthorized: Verifikasi dua faktor diperlukan.");
     }
     return next();
   });

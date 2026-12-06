@@ -15,15 +15,24 @@ export const Route = createFileRoute("/")({
     return {
       meta: [
         { title: "Portal Fakultas Hukum UM Kendari" },
-        { name: "description", content: "Informasi Fakultas Hukum Universitas Muhammadiyah Kendari, program studi, agenda, dan layanan mahasiswa." },
+        {
+          name: "description",
+          content:
+            "Informasi Fakultas Hukum Universitas Muhammadiyah Kendari, program studi, agenda, dan layanan mahasiswa.",
+        },
         { property: "og:title", content: "Portal Fakultas Hukum UM Kendari" },
-        { property: "og:description", content: "Informasi fakultas, program studi, agenda, dan layanan mahasiswa." },
+        {
+          property: "og:description",
+          content: "Informasi fakultas, program studi, agenda, dan layanan mahasiswa.",
+        },
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: heroImage ? "summary_large_image" : "summary" },
-        ...(heroImage ? [
-          { property: "og:image", content: heroImage },
-          { name: "twitter:image", content: heroImage },
-        ] : []),
+        ...(heroImage
+          ? [
+              { property: "og:image", content: heroImage },
+              { name: "twitter:image", content: heroImage },
+            ]
+          : []),
       ],
     };
   },

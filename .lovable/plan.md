@@ -20,13 +20,13 @@ Laporan audit lengkap disimpan pada `.lovable/reviews/e-bimbingan-audit.md` dan 
 
 ## Menu menurut kewenangan
 
-| Pengguna | Bagian dalam E-Bimbingan | Batas kewenangan |
-| --- | --- | --- |
-| Super Admin | Ringkasan, Mahasiswa & Pembimbing, Administrasi Keputusan, Monitoring, Laporan & Surat, Template & Nomor, Arsip & Audit, Pengaturan | Menjalankan keputusan resmi Dekan; tidak membuat keputusan penugasan sendiri |
-| Dekan | Ringkasan, Penetapan & Pergantian, Riwayat Keputusan, Monitoring, Laporan, Pengesahan | Menetapkan Pembimbing 1/2 dan perubahan, dengan alasan dan tanggal efektif |
-| Dosen | Mahasiswa Bimbingan, Dokumen & Revisi, Chat & Konsultasi, Validasi, Laporan & Pengesahan | Hanya proyek/tahap penugasannya; peran Pembimbing 1/2 ditentukan per proyek |
-| Mahasiswa | Bimbingan Saya, Pembimbing & Tahapan, Dokumen & Revisi, Chat & Konsultasi, Laporan, Surat Keterangan | Hanya proyek dan dokumen milik sendiri |
-| Admin/Tendik | Tidak ada akses modul baru secara bawaan | Hak portal lama tetap; penambahan kewenangan modul tidak otomatis |
+| Pengguna     | Bagian dalam E-Bimbingan                                                                                                            | Batas kewenangan                                                             |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Super Admin  | Ringkasan, Mahasiswa & Pembimbing, Administrasi Keputusan, Monitoring, Laporan & Surat, Template & Nomor, Arsip & Audit, Pengaturan | Menjalankan keputusan resmi Dekan; tidak membuat keputusan penugasan sendiri |
+| Dekan        | Ringkasan, Penetapan & Pergantian, Riwayat Keputusan, Monitoring, Laporan, Pengesahan                                               | Menetapkan Pembimbing 1/2 dan perubahan, dengan alasan dan tanggal efektif   |
+| Dosen        | Mahasiswa Bimbingan, Dokumen & Revisi, Chat & Konsultasi, Validasi, Laporan & Pengesahan                                            | Hanya proyek/tahap penugasannya; peran Pembimbing 1/2 ditentukan per proyek  |
+| Mahasiswa    | Bimbingan Saya, Pembimbing & Tahapan, Dokumen & Revisi, Chat & Konsultasi, Laporan, Surat Keterangan                                | Hanya proyek dan dokumen milik sendiri                                       |
+| Admin/Tendik | Tidak ada akses modul baru secara bawaan                                                                                            | Hak portal lama tetap; penambahan kewenangan modul tidak otomatis            |
 
 Untuk akun dengan kewenangan ganda, ruang kerja yang diizinkan tersedia dalam E-Bimbingan tanpa mengganti peran utama portal. Akun Dekan dipilih dari akun lama oleh Super Admin; aktivasi menunggu penentuan pemilik, tanpa mengarang pejabat.
 
@@ -49,24 +49,24 @@ Pergantian pembimbing mempertahankan dokumen, chat, komentar dan laporan lama. P
 
 Semua tabel menggunakan nama snake_case, UUID sebagai identitas, waktu WITA dalam tampilan, dan referensi akun melalui `profiles.user_id`. Data identitas historis pada laporan berupa snapshot, bukan tabel mahasiswa/dosen baru.
 
-| Tabel baru | Isi dan hubungan utama |
-| --- | --- |
-| `guidance_permissions` | Penugasan kewenangan Dekan pada akun, masa berlaku dan pemberi kewenangan; terpisah dari profil |
-| `guidance_projects` | Mahasiswa, program studi, judul, jenis tugas akhir dan status proyek |
-| `dean_decisions` | Proyek, catatan/nomor keputusan, alasan, tanggal efektif, pengesah, dasar dokumen privat dan instruksi pengulangan tahap |
-| `supervisor_assignments` | Proyek, tahap 1/2, akun dosen, keputusan, mulai/akhir masa tugas; baris historis dipertahankan |
-| `guidance_stages` | Proyek, nomor tahap, siklus dan status; siklus lama disimpan jika tahap diulang |
-| `guidance_sessions` | Tahap, waktu konsultasi, pokok pembahasan dan versi yang diperiksa |
-| `guidance_validations` | Tahap/siklus, pembimbing, hasil, waktu dan bukti validasi yang tidak dapat diedit langsung |
-| `guidance_documents` | Proyek/tahap, kategori dan judul dokumen |
-| `guidance_document_versions` | Dokumen, nomor versi unik, berkas privat, pengunggah dan waktu; tidak dapat ditimpa/dihapus lewat aplikasi |
-| `document_annotations` | Versi, halaman, teks terpilih, koordinat ternormalisasi, komentar, pembuat dan waktu |
-| `annotation_replies` | Anotasi, tanggapan mahasiswa dan waktu |
-| `guidance_chat_rooms` | Proyek/tahap; tetap sama ketika pembimbing diganti |
-| `guidance_messages` | Ruang, pengirim, isi, waktu, status diterima/dibaca dan referensi penugasan saat dikirim |
-| `guidance_attachments` | Pesan/keputusan/dokumen induk dan metadata berkas privat; izin mengikuti induknya |
-| `guidance_reports` | Laporan tahap atau surat, nomor unik, kode verifikasi, snapshot identitas/riwayat, status, draf/final dan pemeriksa |
-| `guidance_report_signatures` | Laporan, pihak 1/2/Dekan, konfirmasi tanda tangan manual, waktu dan pemeriksa; bukan tanda tangan digital |
+| Tabel baru                   | Isi dan hubungan utama                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `guidance_permissions`       | Penugasan kewenangan Dekan pada akun, masa berlaku dan pemberi kewenangan; terpisah dari profil                          |
+| `guidance_projects`          | Mahasiswa, program studi, judul, jenis tugas akhir dan status proyek                                                     |
+| `dean_decisions`             | Proyek, catatan/nomor keputusan, alasan, tanggal efektif, pengesah, dasar dokumen privat dan instruksi pengulangan tahap |
+| `supervisor_assignments`     | Proyek, tahap 1/2, akun dosen, keputusan, mulai/akhir masa tugas; baris historis dipertahankan                           |
+| `guidance_stages`            | Proyek, nomor tahap, siklus dan status; siklus lama disimpan jika tahap diulang                                          |
+| `guidance_sessions`          | Tahap, waktu konsultasi, pokok pembahasan dan versi yang diperiksa                                                       |
+| `guidance_validations`       | Tahap/siklus, pembimbing, hasil, waktu dan bukti validasi yang tidak dapat diedit langsung                               |
+| `guidance_documents`         | Proyek/tahap, kategori dan judul dokumen                                                                                 |
+| `guidance_document_versions` | Dokumen, nomor versi unik, berkas privat, pengunggah dan waktu; tidak dapat ditimpa/dihapus lewat aplikasi               |
+| `document_annotations`       | Versi, halaman, teks terpilih, koordinat ternormalisasi, komentar, pembuat dan waktu                                     |
+| `annotation_replies`         | Anotasi, tanggapan mahasiswa dan waktu                                                                                   |
+| `guidance_chat_rooms`        | Proyek/tahap; tetap sama ketika pembimbing diganti                                                                       |
+| `guidance_messages`          | Ruang, pengirim, isi, waktu, status diterima/dibaca dan referensi penugasan saat dikirim                                 |
+| `guidance_attachments`       | Pesan/keputusan/dokumen induk dan metadata berkas privat; izin mengikuti induknya                                        |
+| `guidance_reports`           | Laporan tahap atau surat, nomor unik, kode verifikasi, snapshot identitas/riwayat, status, draf/final dan pemeriksa      |
+| `guidance_report_signatures` | Laporan, pihak 1/2/Dekan, konfirmasi tanda tangan manual, waktu dan pemeriksa; bukan tanda tangan digital                |
 
 Riwayat pergantian berasal dari keputusan dan penugasan historis; tidak dibuat tabel riwayat duplikat. Kode verifikasi disimpan pada laporan dengan pembacaan publik melalui fungsi terbatas. Audit memakai tabel `audit_logs` yang ada, ditambah riwayat proyek terstruktur bila diperlukan untuk tampilan peserta. Pengaturan jenis dokumen, format nomor, template dan persyaratan memakai konfigurasi privat modul.
 

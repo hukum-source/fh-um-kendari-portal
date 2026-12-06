@@ -13,12 +13,7 @@ import {
   type ServiceStatus,
 } from "@/lib/service-config";
 import { formatWitaDateTime, toWitaInputValue } from "@/lib/portal-dates";
-import {
-  groupReport,
-  printHtml,
-  reportCsv,
-  type ReportRow,
-} from "@/lib/service-report";
+import { groupReport, printHtml, reportCsv, type ReportRow } from "@/lib/service-report";
 import { workbook } from "@/lib/report-workbook";
 
 type Props =
@@ -30,10 +25,13 @@ type Props =
       query: string;
     };
 export function ServiceReportControls(props: Props) {
-  const initial: ServiceKey = props.scope === "admin" && props.service !== "all" ? props.service : "judul_skripsi";
+  const initial: ServiceKey =
+    props.scope === "admin" && props.service !== "all" ? props.service : "judul_skripsi";
   const [own, setOwn] = useState<ServiceKey>(initial);
   const adminService = props.scope === "admin" ? props.service : "all";
-  useEffect(() => { if (adminService !== "all") setOwn(adminService); }, [adminService]);
+  useEffect(() => {
+    if (adminService !== "all") setOwn(adminService);
+  }, [adminService]);
   const fetchKop = useServerFn(getPrintableLetterhead);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -69,8 +67,7 @@ export function ServiceReportControls(props: Props) {
         rows.push(...page.rows);
       } while (rows.length < total);
       const groups = groupReport(rows, query);
-      if (!groups.length)
-        throw Error("Tidak ada pengajuan yang sesuai dengan filter laporan.");
+      if (!groups.length) throw Error("Tidak ada pengajuan yang sesuai dengan filter laporan.");
       const count = groups.reduce((sum, g) => sum + g.rows.length, 0);
       const now = new Date().toISOString();
       const name =
@@ -89,7 +86,9 @@ export function ServiceReportControls(props: Props) {
           .filter(Boolean)
           .join(" · ");
         preview.document.open();
-        const kop = await fetchKop().then((r) => letterheadHtml(r.letterhead, window.location.origin)).catch(() => letterheadHtml(null));
+        const kop = await fetchKop()
+          .then((r) => letterheadHtml(r.letterhead, window.location.origin))
+          .catch(() => letterheadHtml(null));
         preview.document.write(printHtml(groups, caption, kop));
         preview.document.close();
         preview.focus();
@@ -110,16 +109,10 @@ export function ServiceReportControls(props: Props) {
         a.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 60000);
       }
-      setMessage(
-        "Laporan siap. " +
-          count +
-          " pengajuan " + serviceConfig[service].label + ".",
-      );
+      setMessage("Laporan siap. " + count + " pengajuan " + serviceConfig[service].label + ".");
     } catch (e) {
       preview?.close();
-      setMessage(
-        e instanceof Error ? e.message : "Laporan belum dapat dibuat.",
-      );
+      setMessage(e instanceof Error ? e.message : "Laporan belum dapat dibuat.");
     } finally {
       setBusy(false);
     }
@@ -129,17 +122,15 @@ export function ServiceReportControls(props: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold">
-            Rekap{" "}
-            {serviceConfig[service].label}{props.scope === "mine" ? " (pengajuan saya)" : ""}
+            Rekap {serviceConfig[service].label}
+            {props.scope === "mine" ? " (pengajuan saya)" : ""}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            {props.scope === "admin"
-              ? "Mengikuti status dan pencarian di halaman. "
-              : ""}
+            {props.scope === "admin" ? "Mengikuti status dan pencarian di halaman. " : ""}
             Ekspor dilakukan per layanan; kolom mengikuti isian formulir layanan.
           </p>
         </div>
-        {(
+        {
           <select
             aria-label="Layanan untuk laporan"
             className="max-w-full rounded-md border bg-background px-3 py-2 text-sm"
@@ -155,14 +146,9 @@ export function ServiceReportControls(props: Props) {
               </option>
             ))}
           </select>
-        )}
+        }
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            disabled={busy}
-            onClick={() => void run("xlsx")}
-          >
+          <Button type="button" size="sm" disabled={busy} onClick={() => void run("xlsx")}>
             <Download aria-hidden="true" />
             Ekspor Excel
           </Button>

@@ -17,7 +17,11 @@ export const listAnnouncements = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const db = context.supabase as any;
     await assertAnnouncementStaff(db, context.userId);
-    const { data, error } = await db.from("announcements").select("*").order("created_at", { ascending: false }).limit(200);
+    const { data, error } = await db
+      .from("announcements")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200);
     if (error) throw new Error("Daftar pengumuman belum dapat dimuat.");
     return { announcements: data ?? [] };
   });
@@ -26,7 +30,10 @@ const announcementSchema = z.object({
   id: z.string().uuid().optional(),
   title: z.string().trim().min(3).max(180),
   body: z.string().trim().min(1).max(12000),
-  audience_roles: z.array(z.enum(["student", "lecturer", "tendik", "admin", "super_admin"])).min(1).max(5),
+  audience_roles: z
+    .array(z.enum(["student", "lecturer", "tendik", "admin", "super_admin"]))
+    .min(1)
+    .max(5),
   status: z.enum(["draft", "published", "archived"]),
 });
 
@@ -37,10 +44,18 @@ export const saveAnnouncement = createServerFn({ method: "POST" })
     const db = context.supabase as any;
     await assertAnnouncementStaff(db, context.userId);
     const { id, ...fields } = data;
-    const row = { ...fields, updated_by: context.userId, published_at: fields.status === "published" ? new Date().toISOString() : null };
+    const row = {
+      ...fields,
+      updated_by: context.userId,
+      published_at: fields.status === "published" ? new Date().toISOString() : null,
+    };
     const result = id
       ? await db.from("announcements").update(row).eq("id", id).select("*").single()
-      : await db.from("announcements").insert({ ...row, created_by: context.userId }).select("*").single();
+      : await db
+          .from("announcements")
+          .insert({ ...row, created_by: context.userId })
+          .select("*")
+          .single();
     if (result.error || !result.data) throw new Error("Pengumuman belum dapat disimpan.");
     return { announcement: result.data };
   });
@@ -60,17 +75,34 @@ export const getMyNotifications = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
     const db = context.supabase as any;
-    const { data, error } = await db.from("notifications").select("id,title,body,href,read_at,created_at,notification_type").eq("recipient_id", context.userId).order("created_at", { ascending: false }).limit(30);
+    const { data, error } = await db
+      .from("notifications")
+      .select("id,title,body,href,read_at,created_at,notification_type")
+      .eq("recipient_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(30);
     if (error) throw new Error("Notifikasi belum dapat dimuat.");
     return { notifications: data ?? [] };
   });
 
 export const markNotificationRead = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((input) => z.object({ id: z.string().uuid().optional(), all: z.boolean().optional() }).refine((value) => Boolean(value.id) !== Boolean(value.all), "Pilih satu notifikasi atau tandai semua.").parse(input))
+  .inputValidator((input) =>
+    z
+      .object({ id: z.string().uuid().optional(), all: z.boolean().optional() })
+      .refine(
+        (value) => Boolean(value.id) !== Boolean(value.all),
+        "Pilih satu notifikasi atau tandai semua.",
+      )
+      .parse(input),
+  )
   .handler(async ({ data, context }) => {
     const db = context.supabase as any;
-    let query = db.from("notifications").update({ read_at: new Date().toISOString() }).eq("recipient_id", context.userId).is("read_at", null);
+    let query = db
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("recipient_id", context.userId)
+      .is("read_at", null);
     if (data.id) query = query.eq("id", data.id);
     const { error } = await query;
     if (error) throw new Error("Status notifikasi belum dapat diperbarui.");

@@ -5,7 +5,16 @@ import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ExternalLink, FileUp, LoaderCircle, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import {
+  Check,
+  ExternalLink,
+  FileUp,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Send,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,8 +22,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import type { getLecturerWorkspace } from "@/lib/lecturer.functions";
-import { deleteAcademicEntry, reviewAcademicEntry, saveAcademicEntry } from "@/lib/lecturer.functions";
-import { entryDetails, getLecturerCategory, lecturerCategories, reviewStatusLabels, type LecturerCategory, type ReviewStatus } from "@/lib/lecturer";
+import {
+  deleteAcademicEntry,
+  reviewAcademicEntry,
+  saveAcademicEntry,
+} from "@/lib/lecturer.functions";
+import {
+  entryDetails,
+  getLecturerCategory,
+  lecturerCategories,
+  reviewStatusLabels,
+  type LecturerCategory,
+  type ReviewStatus,
+} from "@/lib/lecturer";
 import { ActionMenu } from "@/components/action-menu";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 
@@ -52,7 +72,11 @@ function statusLabel(status: string) {
 }
 
 function safeFileName(value: string) {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-120);
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .slice(-120);
 }
 
 export function AcademicEntryManager({
@@ -92,7 +116,9 @@ export function AcademicEntryManager({
     try {
       const data = await getFile({ data: { bucket: "lecturer-evidence", path } });
       await deliverFile(payloadBlob(data), data.filename);
-    } catch { setMessage("Berkas bukti tidak tersedia atau akses ditolak."); }
+    } catch {
+      setMessage("Berkas bukti tidak tersedia atau akses ditolak.");
+    }
   }
 
   async function submit(action: "draft" | "submit") {
@@ -103,7 +129,8 @@ export function AcademicEntryManager({
     try {
       if (file) {
         if (file.size > 10 * 1024 * 1024) throw new Error("Ukuran bukti maksimal 10 MB.");
-        if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Bukti harus berupa PDF, JPG, PNG, atau WebP.");
+        if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.type))
+          throw new Error("Bukti harus berupa PDF, JPG, PNG, atau WebP.");
         uploadedPath = `${currentUserId}/${crypto.randomUUID()}/${safeFileName(file.name)}`;
         const upload = await supabase.storage.from("lecturer-evidence").upload(uploadedPath, file);
         if (upload.error) throw new Error("Berkas bukti belum dapat diunggah.");
@@ -122,7 +149,8 @@ export function AcademicEntryManager({
           action,
         },
       });
-      if (previousPath && uploadedPath && previousPath !== uploadedPath) await supabase.storage.from("lecturer-evidence").remove([previousPath]);
+      if (previousPath && uploadedPath && previousPath !== uploadedPath)
+        await supabase.storage.from("lecturer-evidence").remove([previousPath]);
       onEntriesChange([saved, ...entries.filter((entry) => entry.id !== saved.id)]);
       setDraft(toDraft(saved));
       setFile(null);
@@ -141,9 +169,11 @@ export function AcademicEntryManager({
     try {
       const note = reviewNotes[entry.id] ?? entry.review_note;
       const saved = await review({ data: { id: entry.id, action, note } });
-      onEntriesChange(entries.map((item) => item.id === saved.id ? saved : item));
+      onEntriesChange(entries.map((item) => (item.id === saved.id ? saved : item)));
       setReviewNotes((current) => ({ ...current, [entry.id]: saved.review_note }));
-      setMessage(action === "publish" ? "Entri akademik diterbitkan." : "Catatan revisi dikirim ke dosen.");
+      setMessage(
+        action === "publish" ? "Entri akademik diterbitkan." : "Catatan revisi dikirim ke dosen.",
+      );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Peninjauan belum dapat disimpan.");
     } finally {
@@ -152,12 +182,13 @@ export function AcademicEntryManager({
   }
 
   async function deleteEntry(entry: Entry) {
-    if (!await confirmAction(`Hapus entri ${entry.title}?`)) return;
+    if (!(await confirmAction(`Hapus entri ${entry.title}?`))) return;
     setSaving(true);
     setMessage(null);
     try {
       await remove({ data: { id: entry.id } });
-      if (entry.evidence_path) await supabase.storage.from("lecturer-evidence").remove([entry.evidence_path]);
+      if (entry.evidence_path)
+        await supabase.storage.from("lecturer-evidence").remove([entry.evidence_path]);
       onEntriesChange(entries.filter((item) => item.id !== entry.id));
       if (draft?.id === entry.id) setDraft(null);
       setMessage("Entri akademik dihapus.");
@@ -172,23 +203,67 @@ export function AcademicEntryManager({
     <section className="mt-10 border-t pt-8" aria-labelledby="academic-entries-title">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 id="academic-entries-title" className="text-lg font-semibold">Delapan tab akademik</h3>
-          <p className="mt-1 text-sm text-muted-foreground">{reviewer ? `Meninjau entri milik ${profile.full_name}.` : "Kelola entri Anda, lalu ajukan untuk ditinjau."}</p>
+          <h3 id="academic-entries-title" className="text-lg font-semibold">
+            Delapan tab akademik
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {reviewer
+              ? `Meninjau entri milik ${profile.full_name}.`
+              : "Kelola entri Anda, lalu ajukan untuk ditinjau."}
+          </p>
         </div>
-        {!reviewer && <Button type="button" size="sm" onClick={() => { setDraft(blankEntry(category)); setFile(null); setMessage(null); }}><Plus aria-hidden="true" /> Tambah entri</Button>}
+        {!reviewer && (
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setDraft(blankEntry(category));
+              setFile(null);
+              setMessage(null);
+            }}
+          >
+            <Plus aria-hidden="true" /> Tambah entri
+          </Button>
+        )}
       </div>
-      <div className="flex gap-1 overflow-x-auto border-b pb-px" role="tablist" aria-label="Kategori akademik">
+      <div
+        className="flex gap-1 overflow-x-auto border-b pb-px"
+        role="tablist"
+        aria-label="Kategori akademik"
+      >
         {lecturerCategories.map((item) => (
-          <button key={item.key} type="button" role="tab" aria-selected={category === item.key} onClick={() => { setCategory(item.key); setDraft(null); setMessage(null); }} className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${category === item.key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+          <button
+            key={item.key}
+            type="button"
+            role="tab"
+            aria-selected={category === item.key}
+            onClick={() => {
+              setCategory(item.key);
+              setDraft(null);
+              setMessage(null);
+            }}
+            className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${category === item.key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          >
             {item.label}
           </button>
         ))}
       </div>
-      {message && <p role="status" className="mt-4 border-l-2 border-primary/30 bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{message}</p>}
-      <div className={`mt-6 grid gap-8 ${draft ? "2xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]" : ""}`}>
+      {message && (
+        <p
+          role="status"
+          className="mt-4 border-l-2 border-primary/30 bg-muted/50 px-4 py-3 text-sm text-muted-foreground"
+        >
+          {message}
+        </p>
+      )}
+      <div
+        className={`mt-6 grid gap-8 ${draft ? "2xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]" : ""}`}
+      >
         <div>
           {visibleEntries.length === 0 ? (
-            <p className="border-l-2 border-primary/30 bg-muted/50 px-4 py-5 text-sm text-muted-foreground">Belum ada entri pada tab {definition.label}.</p>
+            <p className="border-l-2 border-primary/30 bg-muted/50 px-4 py-5 text-sm text-muted-foreground">
+              Belum ada entri pada tab {definition.label}.
+            </p>
           ) : (
             <div className="divide-y border-y">
               {entryPager.pageItems.map((entry) => {
@@ -200,35 +275,109 @@ export function AcademicEntryManager({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h4 className="font-semibold text-foreground">{entry.title}</h4>
-                          <Badge variant={entry.status === "published" ? "default" : "outline"}>{statusLabel(entry.status)}</Badge>
+                          <Badge variant={entry.status === "published" ? "default" : "outline"}>
+                            {statusLabel(entry.status)}
+                          </Badge>
                         </div>
-                        <p className="mt-1 text-xs text-muted-foreground">{entry.year ?? "Tahun belum diisi"}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {entry.year ?? "Tahun belum diisi"}
+                        </p>
                       </div>
                       {!reviewer && (
-<ActionMenu label={entry.title} disabled={saving} items={[
-                  { label: "Edit", icon: Pencil, onSelect: () => editEntry(entry) },
-                  { label: "Hapus", icon: Trash2, destructive: true, onSelect: () => void deleteEntry(entry) },
-                ]} />
+                        <ActionMenu
+                          label={entry.title}
+                          disabled={saving}
+                          items={[
+                            { label: "Edit", icon: Pencil, onSelect: () => editEntry(entry) },
+                            {
+                              label: "Hapus",
+                              icon: Trash2,
+                              destructive: true,
+                              onSelect: () => void deleteEntry(entry),
+                            },
+                          ]}
+                        />
                       )}
                     </div>
                     <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                      {entryDefinition.fields.filter((field) => details[field.key]).map((field) => (
-                        <div key={field.key}><dt className="text-xs text-muted-foreground">{field.label}</dt><dd>{details[field.key]}</dd></div>
-                      ))}
+                      {entryDefinition.fields
+                        .filter((field) => details[field.key])
+                        .map((field) => (
+                          <div key={field.key}>
+                            <dt className="text-xs text-muted-foreground">{field.label}</dt>
+                            <dd>{details[field.key]}</dd>
+                          </div>
+                        ))}
                     </dl>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {entry.public_url && <Button asChild type="button" size="sm" variant="link" className="px-0"><a href={entry.public_url} target="_blank" rel="noreferrer">Buka tautan <ExternalLink aria-hidden="true" /></a></Button>}
-                      {entry.evidence_path && <Button type="button" size="sm" variant="link" className="px-0" onClick={() => void openEvidence(entry.evidence_path ?? "")}>Buka bukti privat <FileUp aria-hidden="true" /></Button>}
+                      {entry.public_url && (
+                        <Button asChild type="button" size="sm" variant="link" className="px-0">
+                          <a href={entry.public_url} target="_blank" rel="noreferrer">
+                            Buka tautan <ExternalLink aria-hidden="true" />
+                          </a>
+                        </Button>
+                      )}
+                      {entry.evidence_path && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="link"
+                          className="px-0"
+                          onClick={() => void openEvidence(entry.evidence_path ?? "")}
+                        >
+                          Buka bukti privat <FileUp aria-hidden="true" />
+                        </Button>
+                      )}
                     </div>
-                    {entry.review_note && <p className="mt-3 border-l-2 border-primary/30 bg-muted/50 px-3 py-2 text-sm text-muted-foreground">Catatan peninjau: {entry.review_note}</p>}
+                    {entry.review_note && (
+                      <p className="mt-3 border-l-2 border-primary/30 bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                        Catatan peninjau: {entry.review_note}
+                      </p>
+                    )}
                     {reviewer && (
                       <div className="mt-4 grid gap-2 border-t pt-4">
                         <Label htmlFor={`entry-note-${entry.id}`}>Catatan peninjau</Label>
-                        <Textarea id={`entry-note-${entry.id}`} rows={2} maxLength={2000} value={reviewNotes[entry.id] ?? entry.review_note} onChange={(event) => setReviewNotes((current) => ({ ...current, [entry.id]: event.target.value }))} />
+                        <Textarea
+                          id={`entry-note-${entry.id}`}
+                          rows={2}
+                          maxLength={2000}
+                          value={reviewNotes[entry.id] ?? entry.review_note}
+                          onChange={(event) =>
+                            setReviewNotes((current) => ({
+                              ...current,
+                              [entry.id]: event.target.value,
+                            }))
+                          }
+                        />
                         <div className="flex flex-wrap gap-2">
-                          <Button type="button" size="sm" disabled={saving} onClick={() => void submitReview(entry, "publish")}><Check aria-hidden="true" /> Terbitkan</Button>
-                          <Button type="button" size="sm" variant="outline" disabled={saving || !(reviewNotes[entry.id] ?? entry.review_note).trim()} onClick={() => void submitReview(entry, "revise")}>Perlu revisi</Button>
-                          <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => void deleteEntry(entry)}><Trash2 aria-hidden="true" /> Hapus</Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={saving}
+                            onClick={() => void submitReview(entry, "publish")}
+                          >
+                            <Check aria-hidden="true" /> Terbitkan
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={
+                              saving || !(reviewNotes[entry.id] ?? entry.review_note).trim()
+                            }
+                            onClick={() => void submitReview(entry, "revise")}
+                          >
+                            Perlu revisi
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={saving}
+                            onClick={() => void deleteEntry(entry)}
+                          >
+                            <Trash2 aria-hidden="true" /> Hapus
+                          </Button>
                         </div>
                       </div>
                     )}
@@ -243,37 +392,117 @@ export function AcademicEntryManager({
         {draft && !reviewer && (
           <div className="border-t pt-5 2xl:border-l 2xl:border-t-0 2xl:pl-6 2xl:pt-0">
             <div className="mb-4 flex items-center justify-between">
-              <h4 className="font-semibold">{draft.id ? "Edit entri" : `Entri ${definition.label}`}</h4>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>Batal</Button>
+              <h4 className="font-semibold">
+                {draft.id ? "Edit entri" : `Entri ${definition.label}`}
+              </h4>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(null)}>
+                Batal
+              </Button>
             </div>
             <div className="grid gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="academic-title">{definition.titleLabel}</Label>
-                <Textarea id="academic-title" rows={2} maxLength={500} value={draft.title} onChange={(event) => setDraft((current) => current ? { ...current, title: event.target.value } : current)} required />
+                <Textarea
+                  id="academic-title"
+                  rows={2}
+                  maxLength={500}
+                  value={draft.title}
+                  onChange={(event) =>
+                    setDraft((current) =>
+                      current ? { ...current, title: event.target.value } : current,
+                    )
+                  }
+                  required
+                />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="academic-year">Tahun</Label>
-                <Input id="academic-year" type="number" min={1000} max={9999} value={draft.year} onChange={(event) => setDraft((current) => current ? { ...current, year: event.target.value } : current)} />
+                <Input
+                  id="academic-year"
+                  type="number"
+                  min={1000}
+                  max={9999}
+                  value={draft.year}
+                  onChange={(event) =>
+                    setDraft((current) =>
+                      current ? { ...current, year: event.target.value } : current,
+                    )
+                  }
+                />
               </div>
               {definition.fields.map((field) => (
                 <div className="grid gap-2" key={field.key}>
                   <Label htmlFor={`academic-${field.key}`}>{field.label}</Label>
-                  <Input id={`academic-${field.key}`} maxLength={2000} value={draft.details[field.key] ?? ""} onChange={(event) => setDraft((current) => current ? { ...current, details: { ...current.details, [field.key]: event.target.value } } : current)} />
+                  <Input
+                    id={`academic-${field.key}`}
+                    maxLength={2000}
+                    value={draft.details[field.key] ?? ""}
+                    onChange={(event) =>
+                      setDraft((current) =>
+                        current
+                          ? {
+                              ...current,
+                              details: { ...current.details, [field.key]: event.target.value },
+                            }
+                          : current,
+                      )
+                    }
+                  />
                 </div>
               ))}
               <div className="grid gap-2">
                 <Label htmlFor="academic-url">{definition.urlLabel} (HTTPS)</Label>
-                <Input id="academic-url" type="url" value={draft.public_url} onChange={(event) => setDraft((current) => current ? { ...current, public_url: event.target.value } : current)} />
+                <Input
+                  id="academic-url"
+                  type="url"
+                  value={draft.public_url}
+                  onChange={(event) =>
+                    setDraft((current) =>
+                      current ? { ...current, public_url: event.target.value } : current,
+                    )
+                  }
+                />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="academic-evidence">Bukti privat (PDF/JPG/PNG/WebP, maksimal 10 MB)</Label>
-                <Input id="academic-evidence" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-                {draft.evidence_path && !file && <p className="text-xs text-muted-foreground">Bukti sudah tersimpan. Pilih berkas baru untuk menggantinya.</p>}
+                <Label htmlFor="academic-evidence">
+                  Bukti privat (PDF/JPG/PNG/WebP, maksimal 10 MB)
+                </Label>
+                <Input
+                  id="academic-evidence"
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png,image/webp"
+                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                />
+                {draft.evidence_path && !file && (
+                  <p className="text-xs text-muted-foreground">
+                    Bukti sudah tersimpan. Pilih berkas baru untuk menggantinya.
+                  </p>
+                )}
               </div>
-              <p className="text-xs text-muted-foreground">Menyimpan perubahan akan mengembalikan entri ke alur peninjauan.</p>
+              <p className="text-xs text-muted-foreground">
+                Menyimpan perubahan akan mengembalikan entri ke alur peninjauan.
+              </p>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" disabled={saving || !draft.title.trim()} onClick={() => void submit("draft")}>{saving ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Check aria-hidden="true" />} Simpan draf</Button>
-                <Button type="button" disabled={saving || !draft.title.trim()} onClick={() => void submit("submit")}><Send aria-hidden="true" /> Ajukan tinjauan</Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={saving || !draft.title.trim()}
+                  onClick={() => void submit("draft")}
+                >
+                  {saving ? (
+                    <LoaderCircle aria-hidden="true" className="animate-spin" />
+                  ) : (
+                    <Check aria-hidden="true" />
+                  )}{" "}
+                  Simpan draf
+                </Button>
+                <Button
+                  type="button"
+                  disabled={saving || !draft.title.trim()}
+                  onClick={() => void submit("submit")}
+                >
+                  <Send aria-hidden="true" /> Ajukan tinjauan
+                </Button>
               </div>
             </div>
           </div>

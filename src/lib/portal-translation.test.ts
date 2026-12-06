@@ -18,9 +18,7 @@ it("translates dynamic content and restores the latest source without editing us
     expect(document.querySelector("div")!.textContent).toBe("Masuk");
     expect(document.querySelector("span")!.textContent).toBe("Batal");
     main.textContent = "Kegiatan terbaru";
-    await vi.waitFor(() =>
-      expect(main.textContent).toBe("EN Kegiatan terbaru"),
-    );
+    await vi.waitFor(() => expect(main.textContent).toBe("EN Kegiatan terbaru"));
     expect(engine).toHaveBeenCalledTimes(1);
   } finally {
     stop();

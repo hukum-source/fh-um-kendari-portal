@@ -119,7 +119,9 @@ export function getLecturerCategory(value: string) {
 export function entryDetails(details: unknown): Record<string, string> {
   if (!details || typeof details !== "object" || Array.isArray(details)) return {};
   return Object.fromEntries(
-    Object.entries(details).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+    Object.entries(details).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
   );
 }
 

@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useState, type ReactNode, type FormEvent } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+  type FormEvent,
+} from "react";
 import { useRouter } from "@tanstack/react-router";
 import type { Session } from "@supabase/supabase-js";
 import { LoaderCircle, ShieldCheck } from "lucide-react";
@@ -23,11 +30,14 @@ function MfaChallengeGate() {
     void supabase.auth.mfa.listFactors().then(({ data, error: factorError }) => {
       if (!active) return;
       const factor = data?.totp.find((item) => item.status === "verified");
-      if (factorError || !factor) setError("Faktor autentikator tidak dapat dimuat. Silakan keluar dan masuk kembali.");
+      if (factorError || !factor)
+        setError("Faktor autentikator tidak dapat dimuat. Silakan keluar dan masuk kembali.");
       else setFactorId(factor.id);
       setLoading(false);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function verify(event: FormEvent<HTMLFormElement>) {
@@ -36,9 +46,15 @@ function MfaChallengeGate() {
     setWorking(true);
     setError(null);
     try {
-      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId });
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({
+        factorId,
+      });
       if (challengeError) throw challengeError;
-      const { error: verifyError } = await supabase.auth.mfa.verify({ factorId, challengeId: challenge.id, code });
+      const { error: verifyError } = await supabase.auth.mfa.verify({
+        factorId,
+        challengeId: challenge.id,
+        code,
+      });
       if (verifyError) throw verifyError;
       await supabase.auth.refreshSession();
       await router.invalidate();
@@ -56,19 +72,52 @@ function MfaChallengeGate() {
 
   return (
     <div className="fixed inset-0 z-[100] flex min-h-screen items-center justify-center bg-background px-4 py-8">
-      <section className="w-full max-w-md rounded-xl border bg-card p-6 shadow-xl sm:p-8" aria-labelledby="mfa-login-title">
-        <div className="mb-5 flex size-12 items-center justify-center rounded-full bg-soft-red text-primary"><ShieldCheck className="size-6" /></div>
-        <h1 id="mfa-login-title" className="text-xl font-bold text-foreground">Verifikasi dua faktor</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">Akun Anda dilindungi 2FA. Masukkan kode dari aplikasi autentikator untuk melanjutkan.</p>
-        {loading ? <p className="mt-5 text-sm text-muted-foreground">Memuat verifikasi…</p> : (
+      <section
+        className="w-full max-w-md rounded-xl border bg-card p-6 shadow-xl sm:p-8"
+        aria-labelledby="mfa-login-title"
+      >
+        <div className="mb-5 flex size-12 items-center justify-center rounded-full bg-soft-red text-primary">
+          <ShieldCheck className="size-6" />
+        </div>
+        <h1 id="mfa-login-title" className="text-xl font-bold text-foreground">
+          Verifikasi dua faktor
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          Akun Anda dilindungi 2FA. Masukkan kode dari aplikasi autentikator untuk melanjutkan.
+        </p>
+        {loading ? (
+          <p className="mt-5 text-sm text-muted-foreground">Memuat verifikasi…</p>
+        ) : (
           <form className="mt-5 grid gap-4" onSubmit={(event) => void verify(event)}>
             <div className="grid gap-2">
               <Label htmlFor="login-totp-code">Kode autentikator</Label>
-              <Input id="login-totp-code" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" required autoFocus />
+              <Input
+                id="login-totp-code"
+                value={code}
+                onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 8))}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="123456"
+                required
+                autoFocus
+              />
             </div>
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" disabled={working || code.length < 6} className="portal-gradient w-full text-primary-foreground">{working ? <LoaderCircle className="animate-spin" /> : <ShieldCheck />} Verifikasi dan lanjutkan</Button>
-            <Button type="button" variant="outline" onClick={() => void signOut()}>Keluar dari akun</Button>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <Button
+              type="submit"
+              disabled={working || code.length < 6}
+              className="portal-gradient w-full text-primary-foreground"
+            >
+              {working ? <LoaderCircle className="animate-spin" /> : <ShieldCheck />} Verifikasi dan
+              lanjutkan
+            </Button>
+            <Button type="button" variant="outline" onClick={() => void signOut()}>
+              Keluar dari akun
+            </Button>
           </form>
         )}
       </section>
@@ -84,10 +133,17 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
       setReady(true);
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED" || event === "TOKEN_REFRESHED") {
+      if (
+        event === "SIGNED_IN" ||
+        event === "SIGNED_OUT" ||
+        event === "USER_UPDATED" ||
+        event === "TOKEN_REFRESHED"
+      ) {
         void router.invalidate();
       }
     });
@@ -97,7 +153,10 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
         setReady(true);
       }
     });
-    return () => { active = false; subscription.unsubscribe(); };
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, [router]);
 
   useEffect(() => {
@@ -106,13 +165,18 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
       setRequiresMfa(false);
       return;
     }
-    void supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data, error }) => {
-      if (!active) return;
-      setRequiresMfa(!error && data.currentLevel === "aal1" && data.nextLevel === "aal2");
-    }).catch(() => {
-      if (active) setRequiresMfa(false);
-    });
-    return () => { active = false; };
+    void supabase.auth.mfa
+      .getAuthenticatorAssuranceLevel()
+      .then(({ data, error }) => {
+        if (!active) return;
+        setRequiresMfa(!error && data.currentLevel === "aal1" && data.nextLevel === "aal2");
+      })
+      .catch(() => {
+        if (active) setRequiresMfa(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [session?.access_token]);
 
   return (

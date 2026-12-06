@@ -40,7 +40,9 @@ export function AccountSecurity() {
       }
       setLoading(false);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function beginEnrollment() {
@@ -68,7 +70,9 @@ export function AccountSecurity() {
     if (!pendingFactorId) return;
     setWorking(true);
     try {
-      const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId: pendingFactorId });
+      const { error: unenrollError } = await supabase.auth.mfa.unenroll({
+        factorId: pendingFactorId,
+      });
       if (unenrollError) throw unenrollError;
       setPendingFactorId(null);
       setQrCode("");
@@ -91,7 +95,9 @@ export function AccountSecurity() {
     setError(null);
     setMessage(null);
     try {
-      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: pendingFactorId });
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({
+        factorId: pendingFactorId,
+      });
       if (challengeError) throw challengeError;
       const { error: verifyError } = await supabase.auth.mfa.verify({
         factorId: pendingFactorId,
@@ -106,7 +112,9 @@ export function AccountSecurity() {
       setEnrollCode("");
       setMessage("Autentikasi dua faktor berhasil diaktifkan.");
     } catch {
-      setError("Kode tidak valid atau sudah kedaluwarsa. Periksa aplikasi autentikator dan coba lagi.");
+      setError(
+        "Kode tidak valid atau sudah kedaluwarsa. Periksa aplikasi autentikator dan coba lagi.",
+      );
     } finally {
       setWorking(false);
     }
@@ -163,8 +171,12 @@ export function AccountSecurity() {
       });
       if (reauthError) throw new Error("Kata sandi saat ini tidak sesuai.");
       if (factorId) {
-        if (!/^\d{6,8}$/.test(passwordTotpCode.trim())) throw new Error("Kode autentikator diperlukan untuk mengubah kata sandi.");
-        const { error: mfaError } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: passwordTotpCode.trim() });
+        if (!/^\d{6,8}$/.test(passwordTotpCode.trim()))
+          throw new Error("Kode autentikator diperlukan untuk mengubah kata sandi.");
+        const { error: mfaError } = await supabase.auth.mfa.challengeAndVerify({
+          factorId,
+          code: passwordTotpCode.trim(),
+        });
         if (mfaError) throw new Error("Kode autentikator tidak valid.");
       }
       const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
@@ -175,9 +187,11 @@ export function AccountSecurity() {
       setConfirmPassword("");
       setMessage("Kata sandi berhasil diperbarui.");
     } catch (changeError) {
-      setError(changeError instanceof Error && changeError.message === "Kata sandi saat ini tidak sesuai."
-        ? changeError.message
-        : "Kata sandi belum dapat diubah. Periksa kembali kata sandi saat ini dan coba lagi.");
+      setError(
+        changeError instanceof Error && changeError.message === "Kata sandi saat ini tidak sesuai."
+          ? changeError.message
+          : "Kata sandi belum dapat diubah. Periksa kembali kata sandi saat ini dan coba lagi.",
+      );
     } finally {
       setWorking(false);
     }
@@ -190,8 +204,12 @@ export function AccountSecurity() {
           <ShieldCheck aria-hidden="true" className="size-5" />
         </span>
         <div>
-          <h2 id="account-security-title" className="text-lg font-bold text-foreground">Keamanan akun</h2>
-          <p className="text-sm text-muted-foreground">Kelola verifikasi dua langkah dan kata sandi akun Anda.</p>
+          <h2 id="account-security-title" className="text-lg font-bold text-foreground">
+            Keamanan akun
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Kelola verifikasi dua langkah dan kata sandi akun Anda.
+          </p>
         </div>
       </div>
 
@@ -199,65 +217,200 @@ export function AccountSecurity() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="font-semibold text-foreground">Autentikasi dua faktor (2FA)</h3>
-            <p className="mt-1 text-sm text-muted-foreground">Gunakan aplikasi autentikator seperti Google Authenticator atau Microsoft Authenticator untuk menghasilkan kode sekali pakai.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Gunakan aplikasi autentikator seperti Google Authenticator atau Microsoft
+              Authenticator untuk menghasilkan kode sekali pakai.
+            </p>
           </div>
-          {factorId ? <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary"><Check className="size-4" /> Aktif</span> : <span className="shrink-0 text-xs text-muted-foreground">Nonaktif</span>}
+          {factorId ? (
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
+              <Check className="size-4" /> Aktif
+            </span>
+          ) : (
+            <span className="shrink-0 text-xs text-muted-foreground">Nonaktif</span>
+          )}
         </div>
-        {loading ? <p className="text-sm text-muted-foreground">Memeriksa status 2FA…</p> : factorId ? (
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Memeriksa status 2FA…</p>
+        ) : factorId ? (
           <form className="grid gap-3" onSubmit={(event) => void disableTwoFactor(event)}>
-            <p className="text-sm text-muted-foreground">Untuk menonaktifkan 2FA, masukkan kode terbaru dari aplikasi autentikator.</p>
+            <p className="text-sm text-muted-foreground">
+              Untuk menonaktifkan 2FA, masukkan kode terbaru dari aplikasi autentikator.
+            </p>
             <div className="grid gap-2">
               <Label htmlFor="disable-2fa-code">Kode autentikator</Label>
-              <Input id="disable-2fa-code" value={disableCode} onChange={(event) => setDisableCode(event.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" required />
+              <Input
+                id="disable-2fa-code"
+                value={disableCode}
+                onChange={(event) =>
+                  setDisableCode(event.target.value.replace(/\D/g, "").slice(0, 8))
+                }
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="123456"
+                required
+              />
             </div>
-            <div><Button type="submit" variant="outline" disabled={working || disableCode.length < 6}>{working ? <LoaderCircle className="animate-spin" /> : <ShieldOff />} Nonaktifkan 2FA</Button></div>
+            <div>
+              <Button type="submit" variant="outline" disabled={working || disableCode.length < 6}>
+                {working ? <LoaderCircle className="animate-spin" /> : <ShieldOff />} Nonaktifkan
+                2FA
+              </Button>
+            </div>
           </form>
         ) : pendingFactorId ? (
           <form className="grid gap-3" onSubmit={(event) => void verifyEnrollment(event)}>
-            <p className="text-sm text-muted-foreground">Pindai QR Code berikut dengan aplikasi autentikator, lalu masukkan kode yang muncul untuk menyelesaikan aktivasi.</p>
-            {qrCode && <div className="flex justify-center rounded-lg bg-white p-3"><img src={qrCode} alt="QR Code untuk mengaktifkan autentikasi dua faktor" className="size-48 max-w-full" /></div>}
+            <p className="text-sm text-muted-foreground">
+              Pindai QR Code berikut dengan aplikasi autentikator, lalu masukkan kode yang muncul
+              untuk menyelesaikan aktivasi.
+            </p>
+            {qrCode && (
+              <div className="flex justify-center rounded-lg bg-white p-3">
+                <img
+                  src={qrCode}
+                  alt="QR Code untuk mengaktifkan autentikasi dua faktor"
+                  className="size-48 max-w-full"
+                />
+              </div>
+            )}
             <div className="grid gap-2">
               <Label htmlFor="2fa-secret">Kunci manual jika QR tidak dapat dipindai</Label>
-              <Input id="2fa-secret" value={secret} readOnly onFocus={(event) => event.currentTarget.select()} />
+              <Input
+                id="2fa-secret"
+                value={secret}
+                readOnly
+                onFocus={(event) => event.currentTarget.select()}
+              />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="enable-2fa-code">Kode dari aplikasi autentikator</Label>
-              <Input id="enable-2fa-code" value={enrollCode} onChange={(event) => setEnrollCode(event.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" required />
+              <Input
+                id="enable-2fa-code"
+                value={enrollCode}
+                onChange={(event) =>
+                  setEnrollCode(event.target.value.replace(/\D/g, "").slice(0, 8))
+                }
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="123456"
+                required
+              />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={working || enrollCode.length < 6} className="portal-gradient text-primary-foreground">{working ? <LoaderCircle className="animate-spin" /> : <ShieldCheck />} Verifikasi dan aktifkan</Button>
-              <Button type="button" variant="outline" disabled={working} onClick={() => void cancelEnrollment()}>Batalkan</Button>
+              <Button
+                type="submit"
+                disabled={working || enrollCode.length < 6}
+                className="portal-gradient text-primary-foreground"
+              >
+                {working ? <LoaderCircle className="animate-spin" /> : <ShieldCheck />} Verifikasi
+                dan aktifkan
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={working}
+                onClick={() => void cancelEnrollment()}
+              >
+                Batalkan
+              </Button>
             </div>
           </form>
         ) : (
-          <div><Button type="button" disabled={working} onClick={() => void beginEnrollment()} className="portal-gradient text-primary-foreground">{working ? <LoaderCircle className="animate-spin" /> : <ShieldCheck />} Aktifkan 2FA</Button></div>
+          <div>
+            <Button
+              type="button"
+              disabled={working}
+              onClick={() => void beginEnrollment()}
+              className="portal-gradient text-primary-foreground"
+            >
+              {working ? <LoaderCircle className="animate-spin" /> : <ShieldCheck />} Aktifkan 2FA
+            </Button>
+          </div>
         )}
       </div>
 
-      <form className="grid max-w-2xl gap-4 rounded-xl border p-4" onSubmit={(event) => void changePassword(event)}>
-        <div className="flex items-center gap-2"><KeyRound className="size-5 text-primary" /><h3 className="font-semibold text-foreground">Ganti kata sandi</h3></div>
+      <form
+        className="grid max-w-2xl gap-4 rounded-xl border p-4"
+        onSubmit={(event) => void changePassword(event)}
+      >
+        <div className="flex items-center gap-2">
+          <KeyRound className="size-5 text-primary" />
+          <h3 className="font-semibold text-foreground">Ganti kata sandi</h3>
+        </div>
         <div className="grid gap-2">
           <Label htmlFor="current-password">Kata sandi saat ini</Label>
-          <Input id="current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required />
+          <Input
+            id="current-password"
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(event) => setCurrentPassword(event.target.value)}
+            required
+          />
         </div>
-        {factorId && <div className="grid gap-2">
-          <Label htmlFor="password-totp-code">Kode autentikator 2FA</Label>
-          <Input id="password-totp-code" value={passwordTotpCode} onChange={(event) => setPasswordTotpCode(event.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" autoComplete="one-time-code" placeholder="123456" required />
-          <p className="text-xs text-muted-foreground">Verifikasi tambahan diperlukan karena 2FA aktif.</p>
-        </div>}
+        {factorId && (
+          <div className="grid gap-2">
+            <Label htmlFor="password-totp-code">Kode autentikator 2FA</Label>
+            <Input
+              id="password-totp-code"
+              value={passwordTotpCode}
+              onChange={(event) =>
+                setPasswordTotpCode(event.target.value.replace(/\D/g, "").slice(0, 8))
+              }
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="123456"
+              required
+            />
+            <p className="text-xs text-muted-foreground">
+              Verifikasi tambahan diperlukan karena 2FA aktif.
+            </p>
+          </div>
+        )}
         <div className="grid gap-2">
           <Label htmlFor="new-password">Kata sandi baru</Label>
-          <Input id="new-password" type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required />
+          <Input
+            id="new-password"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+            required
+          />
           <p className="text-xs text-muted-foreground">Minimal 8 karakter.</p>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="confirm-new-password">Konfirmasi kata sandi baru</Label>
-          <Input id="confirm-new-password" type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required />
+          <Input
+            id="confirm-new-password"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+            required
+          />
         </div>
-        <div><Button type="submit" disabled={working || !currentPassword || !newPassword || !confirmPassword}>{working ? <LoaderCircle className="animate-spin" /> : <KeyRound />} Simpan kata sandi baru</Button></div>
+        <div>
+          <Button
+            type="submit"
+            disabled={working || !currentPassword || !newPassword || !confirmPassword}
+          >
+            {working ? <LoaderCircle className="animate-spin" /> : <KeyRound />} Simpan kata sandi
+            baru
+          </Button>
+        </div>
       </form>
 
-      {(message || error) && <p role={error ? "alert" : "status"} className={`mt-4 text-sm ${error ? "text-destructive" : "text-muted-foreground"}`}>{error ?? message}</p>}
+      {(message || error) && (
+        <p
+          role={error ? "alert" : "status"}
+          className={`mt-4 text-sm ${error ? "text-destructive" : "text-muted-foreground"}`}
+        >
+          {error ?? message}
+        </p>
+      )}
     </section>
   );
 }

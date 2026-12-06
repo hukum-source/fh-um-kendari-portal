@@ -177,10 +177,7 @@ function visit(fn: (n: Node, k: string) => void) {
   const title = document.querySelector("title")?.firstChild;
   if (title) fn(title, "");
 }
-export function translatePage(
-  engine: ((s: string) => Promise<string>) | null,
-  failed: () => void,
-) {
+export function translatePage(engine: ((s: string) => Promise<string>) | null, failed: () => void) {
   let active = true,
     scheduled = false;
   const cache = new Map<string, Promise<string>>();
@@ -194,8 +191,7 @@ export function translatePage(
     const raw = value.trim();
     if (
       !/\p{L}/u.test(raw) ||
-      (/^(https?:|www\.|\S+@\S+$|[A-Z0-9_.-]{1,5}$)/.test(raw) &&
-        !labels.has(raw.toLowerCase()))
+      (/^(https?:|www\.|\S+@\S+$|[A-Z0-9_.-]{1,5}$)/.test(raw) && !labels.has(raw.toLowerCase()))
     )
       return;
     const element = n instanceof Element ? n : n.parentElement;

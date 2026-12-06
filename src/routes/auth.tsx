@@ -13,14 +13,25 @@ import { supabase } from "@/integrations/supabase/client";
 type AuthMode = "signin" | "signup" | "forgot" | "confirm";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>): { service?: string } => (typeof search["service"] === "string" && ["judul-skripsi", "cek-plagiasi", "validasi-jurnal"].includes(search["service"]) ? { service: search["service"] } : {}),
+  validateSearch: (search: Record<string, unknown>): { service?: string } =>
+    typeof search["service"] === "string" &&
+    ["judul-skripsi", "cek-plagiasi", "validasi-jurnal"].includes(search["service"])
+      ? { service: search["service"] }
+      : {},
   loader: () => getPublicPortal(),
   head: () => ({
     meta: [
       { title: "Masuk dan Daftar | Portal FH UM Kendari" },
-      { name: "description", content: "Masuk atau daftar sebagai mahasiswa pada Portal Fakultas Hukum Universitas Muhammadiyah Kendari." },
+      {
+        name: "description",
+        content:
+          "Masuk atau daftar sebagai mahasiswa pada Portal Fakultas Hukum Universitas Muhammadiyah Kendari.",
+      },
       { property: "og:title", content: "Masuk dan Daftar | Portal FH UM Kendari" },
-      { property: "og:description", content: "Akses akun Portal Fakultas Hukum Universitas Muhammadiyah Kendari." },
+      {
+        property: "og:description",
+        content: "Akses akun Portal Fakultas Hukum Universitas Muhammadiyah Kendari.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -43,7 +54,10 @@ function AuthPage() {
   const signIn = useServerFn(signInWithIdentifier);
   const navigate = useNavigate();
   const { service } = Route.useSearch();
-  const afterLogin = () => service ? navigate({ to: "/layanan/$slug", params: { slug: service }, replace: true }) : navigate({ to: "/dashboard", replace: true });
+  const afterLogin = () =>
+    service
+      ? navigate({ to: "/layanan/$slug", params: { slug: service }, replace: true })
+      : navigate({ to: "/dashboard", replace: true });
 
   function changeMode(nextMode: AuthMode) {
     setMode(nextMode);
@@ -97,7 +111,9 @@ function AuthPage() {
       return;
     }
     if (data.session === null) {
-      setMessage("Pendaftaran diterima. Periksa email untuk mengonfirmasi akun sebelum masuk. NIM menunggu verifikasi petugas.");
+      setMessage(
+        "Pendaftaran diterima. Periksa email untuk mengonfirmasi akun sebelum masuk. NIM menunggu verifikasi petugas.",
+      );
       setMode("signin");
       setIdentifier(email.trim());
       return;
@@ -142,11 +158,20 @@ function AuthPage() {
   return (
     <PortalShell portal={portal}>
       <main className="mx-auto flex min-h-[72vh] max-w-portal items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
-        <section className="w-full max-w-md border bg-card p-6 shadow-sm sm:p-8" aria-labelledby="auth-title">
+        <section
+          className="w-full max-w-md border bg-card p-6 shadow-sm sm:p-8"
+          aria-labelledby="auth-title"
+        >
           <div className="mb-7">
             <p className="text-xs font-bold uppercase text-primary">Akun portal</p>
             <h1 id="auth-title" className="mt-2 text-2xl font-bold text-foreground">
-              {mode === "signup" ? "Daftar akun mahasiswa" : mode === "forgot" ? "Lupa kata sandi" : mode === "confirm" ? "Konfirmasi email" : "Masuk"}
+              {mode === "signup"
+                ? "Daftar akun mahasiswa"
+                : mode === "forgot"
+                  ? "Lupa kata sandi"
+                  : mode === "confirm"
+                    ? "Konfirmasi email"
+                    : "Masuk"}
             </h1>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               {mode === "signup"
@@ -174,7 +199,13 @@ function AuthPage() {
               <div className="grid gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="login-password">Kata sandi</Label>
-                  <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => changeMode("forgot")}>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto px-0"
+                    onClick={() => changeMode("forgot")}
+                  >
                     Lupa kata sandi?
                   </Button>
                 </div>
@@ -200,13 +231,34 @@ function AuthPage() {
                   </Button>
                 </div>
               </div>
-              {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
-              {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-              <Button type="submit" disabled={working} className="portal-gradient mt-1 w-full text-primary-foreground">
+              {errorMessage && (
+                <p role="alert" className="text-sm text-destructive">
+                  {errorMessage}
+                </p>
+              )}
+              {message && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {message}
+                </p>
+              )}
+              <Button
+                type="submit"
+                disabled={working}
+                className="portal-gradient mt-1 w-full text-primary-foreground"
+              >
                 {working && <LoaderCircle aria-hidden="true" className="animate-spin" />}
                 Masuk
               </Button>
-              <Button type="button" variant="link" size="sm" className="h-auto" onClick={() => { setEmail(identifier.includes("@") ? identifier : ""); changeMode("confirm"); }}>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="h-auto"
+                onClick={() => {
+                  setEmail(identifier.includes("@") ? identifier : "");
+                  changeMode("confirm");
+                }}
+              >
                 Email belum terkonfirmasi?
               </Button>
             </form>
@@ -216,15 +268,37 @@ function AuthPage() {
             <form className="grid gap-4" onSubmit={(event) => void submitSignUp(event)}>
               <div className="grid gap-2">
                 <Label htmlFor="signup-name">Nama lengkap</Label>
-                <Input id="signup-name" autoComplete="name" value={displayName} maxLength={120} onChange={(event) => setDisplayName(event.target.value)} required />
+                <Input
+                  id="signup-name"
+                  autoComplete="name"
+                  value={displayName}
+                  maxLength={120}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                  required
+                />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="signup-nim">NIM</Label>
-                <Input id="signup-nim" autoComplete="off" value={nim} maxLength={32} onChange={(event) => setNim(event.target.value)} required />
+                <Input
+                  id="signup-nim"
+                  autoComplete="off"
+                  value={nim}
+                  maxLength={32}
+                  onChange={(event) => setNim(event.target.value)}
+                  required
+                />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="signup-email">Email</Label>
-                <Input id="signup-email" type="email" autoComplete="email" value={email} maxLength={254} onChange={(event) => setEmail(event.target.value)} required />
+                <Input
+                  id="signup-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  maxLength={254}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="signup-password">Kata sandi</Label>
@@ -239,15 +313,39 @@ function AuthPage() {
                     className="pr-11"
                     required
                   />
-                  <Button type="button" size="icon" variant="ghost" aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"} className="absolute right-0 top-0" onClick={() => setShowPassword((visible) => !visible)}>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                    className="absolute right-0 top-0"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                  >
                     {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
                   </Button>
                 </div>
               </div>
-              {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
-              {message && <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground"><MailCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{message}</p>}
-              <Button type="submit" disabled={working} className="portal-gradient mt-1 w-full text-primary-foreground">
-                {working ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <UserRoundPlus aria-hidden="true" />}
+              {errorMessage && (
+                <p role="alert" className="text-sm text-destructive">
+                  {errorMessage}
+                </p>
+              )}
+              {message && (
+                <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <MailCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                  {message}
+                </p>
+              )}
+              <Button
+                type="submit"
+                disabled={working}
+                className="portal-gradient mt-1 w-full text-primary-foreground"
+              >
+                {working ? (
+                  <LoaderCircle aria-hidden="true" className="animate-spin" />
+                ) : (
+                  <UserRoundPlus aria-hidden="true" />
+                )}
                 Daftar sebagai mahasiswa
               </Button>
             </form>
@@ -257,11 +355,31 @@ function AuthPage() {
             <form className="grid gap-4" onSubmit={(event) => void submitPasswordReset(event)}>
               <div className="grid gap-2">
                 <Label htmlFor="reset-email">Email akun</Label>
-                <Input id="reset-email" type="email" autoComplete="email" value={email} maxLength={254} onChange={(event) => setEmail(event.target.value)} required />
+                <Input
+                  id="reset-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  maxLength={254}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
               </div>
-              {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
-              {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-              <Button type="submit" disabled={working} className="portal-gradient w-full text-primary-foreground">
+              {errorMessage && (
+                <p role="alert" className="text-sm text-destructive">
+                  {errorMessage}
+                </p>
+              )}
+              {message && (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {message}
+                </p>
+              )}
+              <Button
+                type="submit"
+                disabled={working}
+                className="portal-gradient w-full text-primary-foreground"
+              >
                 {working && <LoaderCircle aria-hidden="true" className="animate-spin" />}
                 Kirim tautan pemulihan
               </Button>
@@ -272,11 +390,32 @@ function AuthPage() {
             <form className="grid gap-4" onSubmit={(event) => void submitConfirmation(event)}>
               <div className="grid gap-2">
                 <Label htmlFor="confirm-email">Email akun</Label>
-                <Input id="confirm-email" type="email" autoComplete="email" value={email} maxLength={254} onChange={(event) => setEmail(event.target.value)} required />
+                <Input
+                  id="confirm-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  maxLength={254}
+                  onChange={(event) => setEmail(event.target.value)}
+                  required
+                />
               </div>
-              {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
-              {message && <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground"><MailCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{message}</p>}
-              <Button type="submit" disabled={working} className="portal-gradient w-full text-primary-foreground">
+              {errorMessage && (
+                <p role="alert" className="text-sm text-destructive">
+                  {errorMessage}
+                </p>
+              )}
+              {message && (
+                <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <MailCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                  {message}
+                </p>
+              )}
+              <Button
+                type="submit"
+                disabled={working}
+                className="portal-gradient w-full text-primary-foreground"
+              >
                 {working && <LoaderCircle aria-hidden="true" className="animate-spin" />}
                 Kirim ulang konfirmasi
               </Button>
@@ -285,11 +424,38 @@ function AuthPage() {
 
           <div className="mt-6 border-t pt-5 text-center text-sm text-muted-foreground">
             {mode === "signup" ? (
-              <span>Sudah memiliki akun? <Button type="button" variant="link" className="h-auto px-1" onClick={() => changeMode("signin")}>Masuk</Button></span>
+              <span>
+                Sudah memiliki akun?{" "}
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto px-1"
+                  onClick={() => changeMode("signin")}
+                >
+                  Masuk
+                </Button>
+              </span>
             ) : mode === "forgot" || mode === "confirm" ? (
-              <Button type="button" variant="link" className="h-auto px-1" onClick={() => changeMode("signin")}>Kembali ke masuk</Button>
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto px-1"
+                onClick={() => changeMode("signin")}
+              >
+                Kembali ke masuk
+              </Button>
             ) : (
-              <span>Belum memiliki akun? <Button type="button" variant="link" className="h-auto px-1" onClick={() => changeMode("signup")}>Daftar mahasiswa</Button></span>
+              <span>
+                Belum memiliki akun?{" "}
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto px-1"
+                  onClick={() => changeMode("signup")}
+                >
+                  Daftar mahasiswa
+                </Button>
+              </span>
             )}
           </div>
         </section>

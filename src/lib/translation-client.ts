@@ -1,7 +1,5 @@
 type Item = { text: string; resolve: (s: string) => void; reject: () => void };
-export function createBatchTranslator(
-  send: (lines: string[]) => Promise<string[]>,
-) {
+export function createBatchTranslator(send: (lines: string[]) => Promise<string[]>) {
   const waiting: Item[] = [];
   let running = 0,
     closed = false;
@@ -9,11 +7,7 @@ export function createBatchTranslator(
     while (!closed && running < 2 && waiting.length) {
       const batch: Item[] = [];
       let length = 0;
-      while (
-        waiting.length &&
-        batch.length < 24 &&
-        length + waiting[0]!.text.length + 1 <= 1000
-      ) {
+      while (waiting.length && batch.length < 24 && length + waiting[0]!.text.length + 1 <= 1000) {
         const item = waiting.shift()!;
         batch.push(item);
         length += item.text.length + 1;

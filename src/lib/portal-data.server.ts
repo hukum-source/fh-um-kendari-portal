@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { normalizePublicMediaValue } from './public-media-url';
+import { normalizePublicMediaValue } from "./public-media-url";
 
 export function createPublicPortalClient() {
   const url = process.env["SUPABASE_URL"];
@@ -19,11 +19,12 @@ export function createPublicPortalClient() {
     }
     headers.set("apikey", key);
     const response = await fetch(input, { ...init, headers });
-    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return response;
+    if (!response.ok || !response.headers.get("content-type")?.includes("application/json"))
+      return response;
     const body: unknown = await response.json();
     const responseHeaders = new Headers(response.headers);
-    responseHeaders.delete('content-length');
-    responseHeaders.delete('content-encoding');
+    responseHeaders.delete("content-length");
+    responseHeaders.delete("content-encoding");
     return new Response(JSON.stringify(normalizePublicMediaValue(body)), {
       status: response.status,
       statusText: response.statusText,

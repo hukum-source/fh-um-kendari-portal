@@ -1,6 +1,12 @@
 import { dashboardMenu, type DashboardSection } from "@/lib/dashboard-menu";
 import { dashboardSearchFor, parseDashboardSearch } from "@/lib/dashboard-search";
-import { createFileRoute, Link, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  useNavigate,
+  useRouter,
+  type ErrorComponentProps,
+} from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { AuditLog } from "@/components/audit-log";
@@ -27,7 +33,13 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { AccountsManager } from "@/components/accounts-manager";
 import { FileManager } from "@/components/file-manager";
 import { CmsWorkspace, type SectionKey } from "@/components/cms-workspace";
@@ -49,8 +61,8 @@ import { StudentServices } from "@/components/service-requests";
 import { AdminServiceTabs } from "@/components/admin-service-tabs";
 import { roleCanManageAccounts, roleCanManageContent } from "@/lib/access-rules";
 import { supabase } from "@/integrations/supabase/client";
-import { PortalLogo } from '@/components/portal-logo';
-import { ProfilePhoto } from '@/components/profile-photo';
+import { PortalLogo } from "@/components/portal-logo";
+import { ProfilePhoto } from "@/components/profile-photo";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: parseDashboardSearch,
@@ -60,19 +72,52 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     const canManageAnnouncements = isContentAdmin || state.role === "tendik";
     const canManageCorrespondence = isContentAdmin || state.role === "tendik";
     // Fetch in parallel so the dashboard loads faster and one slow request cannot hold up the rest.
-    const [workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics, tendikProfiles, studentLetters] = await Promise.all([
+    const [
+      workspace,
+      accounts,
+      lecturerWorkspace,
+      services,
+      overviewStats,
+      announcements,
+      letters,
+      visitorAnalytics,
+      tendikProfiles,
+      studentLetters,
+    ] = await Promise.all([
       isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
-      roleCanManageAccounts(state.role) ? listPortalAccounts().catch(() => null) : Promise.resolve(null),
+      roleCanManageAccounts(state.role)
+        ? listPortalAccounts().catch(() => null)
+        : Promise.resolve(null),
       isContentAdmin || state.role === "lecturer" ? getLecturerWorkspace() : Promise.resolve(null),
-      isContentAdmin ? listAllServiceRequests().catch(() => null) : state.role === "student" ? listMyServiceRequests().catch(() => null) : Promise.resolve(null),
+      isContentAdmin
+        ? listAllServiceRequests().catch(() => null)
+        : state.role === "student"
+          ? listMyServiceRequests().catch(() => null)
+          : Promise.resolve(null),
       isContentAdmin ? getPortalOverviewStats() : Promise.resolve(null),
       canManageAnnouncements ? listAnnouncements().catch(() => null) : Promise.resolve(null),
       canManageCorrespondence ? listLetters().catch(() => null) : Promise.resolve(null),
-      state.role === "super_admin" ? getVisitorAnalytics().catch(() => null) : Promise.resolve(null),
+      state.role === "super_admin"
+        ? getVisitorAnalytics().catch(() => null)
+        : Promise.resolve(null),
       isContentAdmin ? listManagedTendik().catch(() => null) : Promise.resolve(null),
-      isContentAdmin || state.role === "student" ? getStudentLetterWorkspace().catch(() => null) : Promise.resolve(null),
+      isContentAdmin || state.role === "student"
+        ? getStudentLetterWorkspace().catch(() => null)
+        : Promise.resolve(null),
     ]);
-    return { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics, tendikProfiles, studentLetters };
+    return {
+      state,
+      workspace,
+      accounts,
+      lecturerWorkspace,
+      services,
+      overviewStats,
+      announcements,
+      letters,
+      visitorAnalytics,
+      tendikProfiles,
+      studentLetters,
+    };
   },
   errorComponent: DashboardError,
   head: ({ loaderData }) => {
@@ -103,7 +148,19 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 function DashboardPage() {
-  const { state, workspace, accounts, lecturerWorkspace, services, overviewStats, announcements, letters, visitorAnalytics, tendikProfiles, studentLetters } = Route.useLoaderData();
+  const {
+    state,
+    workspace,
+    accounts,
+    lecturerWorkspace,
+    services,
+    overviewStats,
+    announcements,
+    letters,
+    visitorAnalytics,
+    tendikProfiles,
+    studentLetters,
+  } = Route.useLoaderData();
   const dashboardRouter = useRouter();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -131,9 +188,20 @@ function DashboardPage() {
   const sidebarAccount = (icons = false) => (
     <div className={`mt-4 flex items-center gap-3 border-t pt-4 ${icons ? "justify-center" : ""}`}>
       <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-campus-gold/60 bg-muted">
-        <ProfilePhoto src={state.profile?.photo_url} alt={`Foto ${state.profile?.display_name || "akun"}`} className="size-full object-cover" />
+        <ProfilePhoto
+          src={state.profile?.photo_url}
+          alt={`Foto ${state.profile?.display_name || "akun"}`}
+          className="size-full object-cover"
+        />
       </span>
-      {!icons && <span className="min-w-0"><span className="block truncate text-sm font-semibold">{state.profile?.display_name || "Akun"}</span><span className="block truncate text-xs text-muted-foreground">{roleLabel}</span></span>}
+      {!icons && (
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">
+            {state.profile?.display_name || "Akun"}
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">{roleLabel}</span>
+        </span>
+      )}
     </div>
   );
 
@@ -142,27 +210,46 @@ function DashboardPage() {
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
   type DashSection = DashboardSection;
-  const menuGroups = dashboardMenu(state.role, { accounts: Boolean(accounts), lecturer: Boolean(lecturerWorkspace) });
-  const items = menuGroups.flatMap(item => item.sections);
+  const menuGroups = dashboardMenu(state.role, {
+    accounts: Boolean(accounts),
+    lecturer: Boolean(lecturerWorkspace),
+  });
+  const items = menuGroups.flatMap((item) => item.sections);
   const { menu } = Route.useSearch();
   // Resolve deep links only against the current user's available sections.
   const activeItem = items.find((item) => item.key === menu) ?? items[0];
   const active = activeItem?.key ?? "overview";
-  const activeGroup = menuGroups.find(item => item.sections.some(section => section.key === active));
+  const activeGroup = menuGroups.find((item) =>
+    item.sections.some((section) => section.key === active),
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuQuery, setMenuQuery] = useState("");
   useEffect(() => {
-    try { setCompact(localStorage.getItem("fh-sidebar") === "compact"); } catch { /* optional */ }
+    try {
+      setCompact(localStorage.getItem("fh-sidebar") === "compact");
+    } catch {
+      /* optional */
+    }
   }, []);
   function toggleSidebar() {
     setCompact(!compact);
-    try { localStorage.setItem("fh-sidebar", compact ? "expanded" : "compact"); } catch { /* optional */ }
+    try {
+      localStorage.setItem("fh-sidebar", compact ? "expanded" : "compact");
+    } catch {
+      /* optional */
+    }
   }
   const activeLabel = activeItem?.label ?? "Dashboard";
-  const filteredMenu = items.filter(item => `${item.label} ${item.group}`.toLocaleLowerCase("id-ID").includes(menuQuery.trim().toLocaleLowerCase("id-ID")));
-  const quickItems = menuGroups.filter(item => item.key !== "overview" && item.key !== "profile").slice(0, 4);
+  const filteredMenu = items.filter((item) =>
+    `${item.label} ${item.group}`
+      .toLocaleLowerCase("id-ID")
+      .includes(menuQuery.trim().toLocaleLowerCase("id-ID")),
+  );
+  const quickItems = menuGroups
+    .filter((item) => item.key !== "overview" && item.key !== "profile")
+    .slice(0, 4);
   function openSection(key: DashSection) {
     if (!items.some((item) => item.key === key)) return;
     if (key !== active || (menu && menu !== key)) {
@@ -183,7 +270,13 @@ function DashboardPage() {
     timeZone: "Asia/Makassar",
   }).format(new Date());
   const cmsSection: SectionKey | null =
-    active === "home" || active === "pages" || active === "news" || active === "agendas" || active === "banners" || active === "navigation" || active === "identity"
+    active === "home" ||
+    active === "pages" ||
+    active === "news" ||
+    active === "agendas" ||
+    active === "banners" ||
+    active === "navigation" ||
+    active === "identity"
       ? active
       : null;
 
@@ -193,32 +286,51 @@ function DashboardPage() {
         {menuGroups.map(({ key, label, icon: Icon, group, sections }, index) => (
           <div key={key}>
             {index === 0 || menuGroups[index - 1]?.group !== group ? (
-              icons
-                ? <div aria-hidden="true" className="mx-2 my-2 border-t" />
-                : <p className={`px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/75 ${index === 0 ? "pt-2" : ""}`}>{group}</p>
+              icons ? (
+                <div aria-hidden="true" className="mx-2 my-2 border-t" />
+              ) : (
+                <p
+                  className={`px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/75 ${index === 0 ? "pt-2" : ""}`}
+                >
+                  {group}
+                </p>
+              )
             ) : null}
             <Button
               type="button"
               variant="ghost"
               title={label}
               aria-current={activeGroup?.key === key ? "page" : undefined}
-              onClick={() => openSection(sections.some(section => section.key === active) ? active : key)}
+              onClick={() =>
+                openSection(sections.some((section) => section.key === active) ? active : key)
+              }
               className={`group relative flex h-auto min-h-11 w-full items-center justify-start gap-3 rounded-md px-3 py-2 text-left text-[13px] font-medium transition-colors ${icons ? "justify-center px-1" : ""} ${
                 activeGroup?.key === key
                   ? "portal-gradient text-primary-foreground shadow-sm hover:bg-primary hover:text-primary-foreground"
                   : "text-muted-foreground hover:bg-primary/5 hover:text-primary"
               }`}
             >
-              {activeGroup?.key === key ? <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-campus-gold" /> : null}
+              {activeGroup?.key === key ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-campus-gold"
+                />
+              ) : null}
               <span
                 className={`flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
-                  activeGroup?.key === key ? "bg-primary-foreground/15 text-campus-gold" : "bg-muted/80 text-primary group-hover:bg-campus-gold/20"
+                  activeGroup?.key === key
+                    ? "bg-primary-foreground/15 text-campus-gold"
+                    : "bg-muted/80 text-primary group-hover:bg-campus-gold/20"
                 }`}
               >
                 <Icon aria-hidden="true" className="size-4" />
               </span>
-              <span className={icons ? "sr-only" : "min-w-0 flex-1 whitespace-normal leading-5"}>{label}</span>
-              {!icons && sections.length > 1 && <ChevronRight aria-hidden="true" className="size-3 shrink-0 opacity-60" />}
+              <span className={icons ? "sr-only" : "min-w-0 flex-1 whitespace-normal leading-5"}>
+                {label}
+              </span>
+              {!icons && sections.length > 1 && (
+                <ChevronRight aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+              )}
             </Button>
           </div>
         ))}
@@ -228,7 +340,9 @@ function DashboardPage() {
           title={icons ? "Laman publik" : undefined}
           className={`flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-primary/5 hover:text-primary ${icons ? "justify-center px-1" : ""}`}
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/80 text-primary"><Globe aria-hidden="true" className="size-4" /></span>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/80 text-primary">
+            <Globe aria-hidden="true" className="size-4" />
+          </span>
           <span className={icons ? "sr-only" : undefined}>Laman publik</span>
         </Link>
         <Button
@@ -238,7 +352,9 @@ function DashboardPage() {
           onClick={() => void signOut()}
           className={`flex h-auto w-full items-center justify-start gap-3 rounded-md px-3 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive ${icons ? "justify-center px-1" : ""}`}
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/80"><LogOut aria-hidden="true" className="size-4" /></span>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/80">
+            <LogOut aria-hidden="true" className="size-4" />
+          </span>
           <span className={icons ? "sr-only" : undefined}>Keluar</span>
         </Button>
       </nav>
@@ -247,7 +363,9 @@ function DashboardPage() {
 
   return (
     <div data-dashboard-portal="" className="min-h-screen bg-background">
-      <a href="#dashboard-content" className="portal-skip-link">Ke isi halaman</a>
+      <a href="#dashboard-content" className="portal-skip-link">
+        Ke isi halaman
+      </a>
       <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
         <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
           <Button
@@ -260,17 +378,39 @@ function DashboardPage() {
           >
             <Menu aria-hidden="true" />
           </Button>
-          <Button type="button" size="icon" variant="outline" className="hidden shrink-0 lg:inline-flex"
-            aria-controls="dashboard-sidebar" aria-expanded={!compact}
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            className="hidden shrink-0 lg:inline-flex"
+            aria-controls="dashboard-sidebar"
+            aria-expanded={!compact}
             aria-label={compact ? "Perbesar sidebar" : "Perkecil sidebar"}
-            title={compact ? "Perbesar sidebar" : "Perkecil sidebar"} onClick={toggleSidebar}>
+            title={compact ? "Perbesar sidebar" : "Perkecil sidebar"}
+            onClick={toggleSidebar}
+          >
             {compact ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
           </Button>
-          <Link to="/" className="block w-full min-w-0 max-w-52 sm:max-w-72" aria-label="Beranda Fakultas Hukum UM Kendari">
+          <Link
+            to="/"
+            className="block w-full min-w-0 max-w-52 sm:max-w-72"
+            aria-label="Beranda Fakultas Hukum UM Kendari"
+          >
             <PortalLogo />
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <Button variant="outline" size="icon" aria-label="Cari menu dashboard" title="Cari menu dashboard" onClick={() => { setMenuQuery(""); setSearchOpen(true); }}><Search aria-hidden="true" /></Button>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Cari menu dashboard"
+              title="Cari menu dashboard"
+              onClick={() => {
+                setMenuQuery("");
+                setSearchOpen(true);
+              }}
+            >
+              <Search aria-hidden="true" />
+            </Button>
             {state.role && <NotificationBell userId={state.userId} />}
           </div>
           <span className="hidden shrink-0 rounded-full bg-campus-gold/20 px-3 py-1 text-xs font-bold text-primary sm:inline-block">
@@ -282,11 +422,48 @@ function DashboardPage() {
 
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Cari menu dashboard</DialogTitle><DialogDescription>Ruang kerja {roleLabel}</DialogDescription></DialogHeader>
-          <div className="relative"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" aria-hidden="true" /><Input autoFocus aria-label="Cari menu" placeholder="Nama menu atau kategori" className="h-10 pl-9" value={menuQuery} onChange={event => setMenuQuery(event.target.value)} /></div>
-          <nav aria-label="Hasil pencarian menu" className="max-h-[50dvh] overflow-y-auto space-y-1">
-            {filteredMenu.map(({ key, label, group, icon: Icon }) => <Button key={key} variant="ghost" className="h-auto w-full justify-start gap-3 py-3 text-left" onClick={() => openSection(key)}><Icon className="size-4 text-primary" /><span className="min-w-0 flex-1 whitespace-normal"><span className="block">{label}</span><span className="block text-xs font-normal text-muted-foreground">{group}</span></span><ChevronRight className="size-4 text-muted-foreground" /></Button>)}
-            {filteredMenu.length === 0 && <p role="status" className="py-6 text-center text-sm text-muted-foreground">Menu tidak ditemukan.</p>}
+          <DialogHeader>
+            <DialogTitle>Cari menu dashboard</DialogTitle>
+            <DialogDescription>Ruang kerja {roleLabel}</DialogDescription>
+          </DialogHeader>
+          <div className="relative">
+            <Search
+              className="absolute left-3 top-3 size-4 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              autoFocus
+              aria-label="Cari menu"
+              placeholder="Nama menu atau kategori"
+              className="h-10 pl-9"
+              value={menuQuery}
+              onChange={(event) => setMenuQuery(event.target.value)}
+            />
+          </div>
+          <nav
+            aria-label="Hasil pencarian menu"
+            className="max-h-[50dvh] overflow-y-auto space-y-1"
+          >
+            {filteredMenu.map(({ key, label, group, icon: Icon }) => (
+              <Button
+                key={key}
+                variant="ghost"
+                className="h-auto w-full justify-start gap-3 py-3 text-left"
+                onClick={() => openSection(key)}
+              >
+                <Icon className="size-4 text-primary" />
+                <span className="min-w-0 flex-1 whitespace-normal">
+                  <span className="block">{label}</span>
+                  <span className="block text-xs font-normal text-muted-foreground">{group}</span>
+                </span>
+                <ChevronRight className="size-4 text-muted-foreground" />
+              </Button>
+            ))}
+            {filteredMenu.length === 0 && (
+              <p role="status" className="py-6 text-center text-sm text-muted-foreground">
+                Menu tidak ditemukan.
+              </p>
+            )}
           </nav>
         </DialogContent>
       </Dialog>
@@ -294,7 +471,12 @@ function DashboardPage() {
         <SheetContent side="left" className="w-72 overflow-y-auto p-4">
           <SheetHeader className="mb-4 border-b pb-4 pr-8 text-left">
             <SheetTitle className="sr-only">Menu {roleLabel}</SheetTitle>
-            <Link to="/" className="block w-full" aria-label="Beranda Fakultas Hukum UM Kendari" onClick={() => setMenuOpen(false)}>
+            <Link
+              to="/"
+              className="block w-full"
+              aria-label="Beranda Fakultas Hukum UM Kendari"
+              onClick={() => setMenuOpen(false)}
+            >
               <PortalLogo />
             </Link>
           </SheetHeader>
@@ -303,88 +485,251 @@ function DashboardPage() {
         </SheetContent>
       </Sheet>
 
-      <div className={`lg:grid motion-safe:transition-[grid-template-columns] motion-safe:duration-200 ${compact ? "lg:grid-cols-[4.5rem_minmax(0,1fr)]" : "lg:grid-cols-[16rem_minmax(0,1fr)]"}`}>
+      <div
+        className={`lg:grid motion-safe:transition-[grid-template-columns] motion-safe:duration-200 ${compact ? "lg:grid-cols-[4.5rem_minmax(0,1fr)]" : "lg:grid-cols-[16rem_minmax(0,1fr)]"}`}
+      >
         <aside id="dashboard-sidebar" className="hidden min-w-0 border-r bg-card lg:block">
-          <div className={`sticky top-[65px] max-h-[calc(100dvh-65px)] overflow-y-auto py-4 ${compact ? "px-1 [&_nav>a]:justify-center [&_nav>button]:justify-center [&_nav>button]:px-1" : "px-4"}`}>
-            {!compact && <>
-              <div className="mb-4 flex items-center justify-between border-b px-3 pb-3">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Masuk sebagai</p>
-                  <p className="mt-0.5 text-sm font-bold text-primary">{roleLabel}</p>
+          <div
+            className={`sticky top-[65px] max-h-[calc(100dvh-65px)] overflow-y-auto py-4 ${compact ? "px-1 [&_nav>a]:justify-center [&_nav>button]:justify-center [&_nav>button]:px-1" : "px-4"}`}
+          >
+            {!compact && (
+              <>
+                <div className="mb-4 flex items-center justify-between border-b px-3 pb-3">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Masuk sebagai
+                    </p>
+                    <p className="mt-0.5 text-sm font-bold text-primary">{roleLabel}</p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Cari menu sidebar"
+                    title="Cari menu"
+                    onClick={() => {
+                      setMenuQuery("");
+                      setSearchOpen(true);
+                    }}
+                  >
+                    <Search />
+                  </Button>
                 </div>
-                <Button variant="ghost" size="icon" aria-label="Cari menu sidebar" title="Cari menu" onClick={() => { setMenuQuery(""); setSearchOpen(true); }}><Search /></Button>
-              </div>
-            </>}
+              </>
+            )}
             <SidebarNav icons={compact} />
             {sidebarAccount(compact)}
           </div>
         </aside>
 
-        <main id="dashboard-content" tabIndex={-1} className="dashboard-shell min-w-0 px-4 py-6 sm:px-6 lg:px-8">
+        <main
+          id="dashboard-content"
+          tabIndex={-1}
+          className="dashboard-shell min-w-0 px-4 py-6 sm:px-6 lg:px-8"
+        >
           <div className="mx-auto max-w-portal">
             <header className="border-b pb-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span className="flex flex-wrap items-center gap-2">Dashboard <ChevronRight className="size-3" aria-hidden="true" /> {activeGroup?.group}{activeGroup && activeGroup.sections.length > 1 && <><ChevronRight className="size-3" aria-hidden="true" />{activeGroup.label}</>}</span><span>{todayLabel}</span></div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span className="flex flex-wrap items-center gap-2">
+                  Dashboard <ChevronRight className="size-3" aria-hidden="true" />{" "}
+                  {activeGroup?.group}
+                  {activeGroup && activeGroup.sections.length > 1 && (
+                    <>
+                      <ChevronRight className="size-3" aria-hidden="true" />
+                      {activeGroup.label}
+                    </>
+                  )}
+                </span>
+                <span>{todayLabel}</span>
+              </div>
               <h1 className="mt-3 text-2xl font-bold text-foreground">{activeLabel}</h1>
-              {active === "overview" && <p className="mt-2 text-sm text-muted-foreground">Selamat datang{state.profile?.display_name ? `, ${state.profile.display_name}` : ""}.</p>}
+              {active === "overview" && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Selamat datang
+                  {state.profile?.display_name ? `, ${state.profile.display_name}` : ""}.
+                </p>
+              )}
             </header>
-            {active === "overview" && quickItems.length > 0 && <nav aria-label="Akses cepat dashboard" className="grid gap-3 pt-5 sm:grid-cols-2 xl:grid-cols-4">{quickItems.map(({ key, label, icon: Icon }) => <Button key={key} variant="outline" className="h-auto min-h-16 justify-start gap-3 whitespace-normal bg-card px-4 py-3 text-left" onClick={() => openSection(key)}><Icon className="size-5 shrink-0 text-primary" /><span className="flex-1">{label}</span><ArrowUpRight className="size-4 shrink-0 text-muted-foreground" /></Button>)}</nav>}
-          {activeGroup && activeGroup.sections.length > 1 && <nav aria-label={`Bagian ${activeGroup.label}`} className="flex flex-wrap gap-1 border-b py-3">{activeGroup.sections.map(({ key, label, icon: Icon }) => <Button key={key} variant={active === key ? "secondary" : "ghost"} aria-current={active === key ? "page" : undefined} onClick={() => openSection(key)} className={`h-auto min-h-9 min-w-0 whitespace-normal text-left ${active === key ? "text-primary" : "text-muted-foreground"}`}><Icon aria-hidden="true" className="size-4 shrink-0" /><span>{label}</span></Button>)}</nav>}
-          <div className="dashboard-panel dashboard-module portal-reveal" key={active}>
-          {isContentAdmin && cmsSection ? (
-            workspace ? (
-              <CmsWorkspace initialData={workspace} section={cmsSection} onSectionChange={openSection} />
-            ) : (
-              <p role="status">Memuat ruang pengelolaan…</p>
-            )
-          ) : isContentAdmin && active === "overview" ? (
-            overviewStats ? <PortalOverview stats={overviewStats} /> : <p role="status">Statistik portal belum dapat dimuat. Silakan muat ulang halaman.</p>
-          ) : active === "student-letters" && (isContentAdmin || state.role === "student") ? (
-            studentLetters ? <StudentLetters initialData={studentLetters} /> : <section className="space-y-3"><p role="alert">Layanan surat belum dapat dimuat.</p><Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>Muat ulang</Button></section>
-          ) : active === "letters" && canManageCorrespondence ? (
-            letters ? <LettersManager initialData={letters} /> : <p role="status">Data persuratan belum dapat dimuat. Periksa migration database 0022.</p>
-          ) : active === "announcements" && canManageAnnouncements ? (
-            announcements ? <AnnouncementsManager initialData={announcements} /> : <p role="status">Pengumuman belum dapat dimuat. Muat ulang halaman atau periksa migrasi database.</p>
-          ) : active === "files" ? (
-            <FileManager userId={state.userId} />
-          ) : active === "service-catalog" && isContentAdmin ? (
-            <ServiceCatalogManager studentLetters={studentLetters} onOpenRequests={() => openSection("services")} />
-          ) : active === "services" && !services ? (
-            <section className="space-y-4">
-              <h2 className="font-bold">{activeLabel}</h2>
-              <p role="alert">Daftar pengajuan belum dapat dimuat. Coba ambil ulang data layanan.</p>
-              <Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>Muat ulang layanan</Button>
-            </section>
-          ) : active === "services" && services ? (
-            isContentAdmin ? <AdminServiceTabs requests={services.requests} letters={studentLetters} /> : <StudentServices userId={state.userId} initialRequests={services.requests} profile={state.profile} />
-          ) : active === "letterhead" && isContentAdmin ? (
-            <LetterheadManager />
-          ) : active === "partners" && isContentAdmin ? (
-            <PartnersManager />
-          ) : active === "backup" && isSuperAdmin ? (
-            <BackupManager />
-          ) : active === "traffic" && isSuperAdmin ? (
-            visitorAnalytics ? <VisitorAnalytics data={visitorAnalytics} /> : <section className="space-y-2"><h2 className="font-bold">Statistik Pengunjung</h2><p role="status">Data analitik belum dapat dimuat. Periksa tabel page_views dan migrasi database 0018.</p><Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>Muat ulang data</Button></section>
-          ) : active === "audit" && isSuperAdmin ? (
-            <AuditLog />
-          ) : active === "accounts" && isSuperAdmin && accounts ? (
-            <AccountsManager initialData={accounts} />
-          ) : active === "tendik" && isContentAdmin ? (
-            tendikProfiles ? <TendikManager profiles={tendikProfiles} /> : <section><p role="alert">Daftar tendik belum dapat dimuat.</p><Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>Muat ulang tendik</Button></section>
-          ) : active === "lecturers" && lecturerWorkspace ? (
-            <LecturerWorkspace initialData={lecturerWorkspace} />
-          ) : active === "profile" ? (
-            <ProfileEditor profile={state.profile} userId={state.userId} studyPrograms={state.studyPrograms} />
-          ) : state.role ? (
-            <section className="space-y-4">
-              <h2 className="text-lg font-semibold">Akun Saya</h2>
-              <div className="flex flex-wrap items-center gap-4 border-y py-4"><span className="flex size-12 items-center justify-center rounded-md bg-card text-primary"><UserRound /></span><div className="min-w-0 flex-1"><p className="font-semibold">{state.profile?.display_name || "Akun"}</p><p className="break-all text-sm text-muted-foreground">{state.email}</p></div><Button variant="outline" onClick={() => openSection("profile")}><UserRound className="size-4" />Profil Akun</Button></div>
-            </section>
-          ) : (
-            <div role="alert" className="border-l-2 border-destructive bg-muted px-5 py-5 text-sm text-muted-foreground">
-              Akun belum memiliki peran portal. Hubungi pengelola untuk pemeriksaan akses.
+            {active === "overview" && quickItems.length > 0 && (
+              <nav
+                aria-label="Akses cepat dashboard"
+                className="grid gap-3 pt-5 sm:grid-cols-2 xl:grid-cols-4"
+              >
+                {quickItems.map(({ key, label, icon: Icon }) => (
+                  <Button
+                    key={key}
+                    variant="outline"
+                    className="h-auto min-h-16 justify-start gap-3 whitespace-normal bg-card px-4 py-3 text-left"
+                    onClick={() => openSection(key)}
+                  >
+                    <Icon className="size-5 shrink-0 text-primary" />
+                    <span className="flex-1">{label}</span>
+                    <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" />
+                  </Button>
+                ))}
+              </nav>
+            )}
+            {activeGroup && activeGroup.sections.length > 1 && (
+              <nav
+                aria-label={`Bagian ${activeGroup.label}`}
+                className="flex flex-wrap gap-1 border-b py-3"
+              >
+                {activeGroup.sections.map(({ key, label, icon: Icon }) => (
+                  <Button
+                    key={key}
+                    variant={active === key ? "secondary" : "ghost"}
+                    aria-current={active === key ? "page" : undefined}
+                    onClick={() => openSection(key)}
+                    className={`h-auto min-h-9 min-w-0 whitespace-normal text-left ${active === key ? "text-primary" : "text-muted-foreground"}`}
+                  >
+                    <Icon aria-hidden="true" className="size-4 shrink-0" />
+                    <span>{label}</span>
+                  </Button>
+                ))}
+              </nav>
+            )}
+            <div className="dashboard-panel dashboard-module portal-reveal" key={active}>
+              {isContentAdmin && cmsSection ? (
+                workspace ? (
+                  <CmsWorkspace
+                    initialData={workspace}
+                    section={cmsSection}
+                    onSectionChange={openSection}
+                  />
+                ) : (
+                  <p role="status">Memuat ruang pengelolaan…</p>
+                )
+              ) : isContentAdmin && active === "overview" ? (
+                overviewStats ? (
+                  <PortalOverview stats={overviewStats} />
+                ) : (
+                  <p role="status">
+                    Statistik portal belum dapat dimuat. Silakan muat ulang halaman.
+                  </p>
+                )
+              ) : active === "student-letters" && (isContentAdmin || state.role === "student") ? (
+                studentLetters ? (
+                  <StudentLetters initialData={studentLetters} />
+                ) : (
+                  <section className="space-y-3">
+                    <p role="alert">Layanan surat belum dapat dimuat.</p>
+                    <Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>
+                      Muat ulang
+                    </Button>
+                  </section>
+                )
+              ) : active === "letters" && canManageCorrespondence ? (
+                letters ? (
+                  <LettersManager initialData={letters} />
+                ) : (
+                  <p role="status">
+                    Data persuratan belum dapat dimuat. Periksa migration database 0022.
+                  </p>
+                )
+              ) : active === "announcements" && canManageAnnouncements ? (
+                announcements ? (
+                  <AnnouncementsManager initialData={announcements} />
+                ) : (
+                  <p role="status">
+                    Pengumuman belum dapat dimuat. Muat ulang halaman atau periksa migrasi database.
+                  </p>
+                )
+              ) : active === "files" ? (
+                <FileManager userId={state.userId} />
+              ) : active === "service-catalog" && isContentAdmin ? (
+                <ServiceCatalogManager
+                  studentLetters={studentLetters}
+                  onOpenRequests={() => openSection("services")}
+                />
+              ) : active === "services" && !services ? (
+                <section className="space-y-4">
+                  <h2 className="font-bold">{activeLabel}</h2>
+                  <p role="alert">
+                    Daftar pengajuan belum dapat dimuat. Coba ambil ulang data layanan.
+                  </p>
+                  <Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>
+                    Muat ulang layanan
+                  </Button>
+                </section>
+              ) : active === "services" && services ? (
+                isContentAdmin ? (
+                  <AdminServiceTabs requests={services.requests} letters={studentLetters} />
+                ) : (
+                  <StudentServices
+                    userId={state.userId}
+                    initialRequests={services.requests}
+                    profile={state.profile}
+                  />
+                )
+              ) : active === "letterhead" && isContentAdmin ? (
+                <LetterheadManager />
+              ) : active === "partners" && isContentAdmin ? (
+                <PartnersManager />
+              ) : active === "backup" && isSuperAdmin ? (
+                <BackupManager />
+              ) : active === "traffic" && isSuperAdmin ? (
+                visitorAnalytics ? (
+                  <VisitorAnalytics data={visitorAnalytics} />
+                ) : (
+                  <section className="space-y-2">
+                    <h2 className="font-bold">Statistik Pengunjung</h2>
+                    <p role="status">
+                      Data analitik belum dapat dimuat. Periksa tabel page_views dan migrasi
+                      database 0018.
+                    </p>
+                    <Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>
+                      Muat ulang data
+                    </Button>
+                  </section>
+                )
+              ) : active === "audit" && isSuperAdmin ? (
+                <AuditLog />
+              ) : active === "accounts" && isSuperAdmin && accounts ? (
+                <AccountsManager initialData={accounts} />
+              ) : active === "tendik" && isContentAdmin ? (
+                tendikProfiles ? (
+                  <TendikManager profiles={tendikProfiles} />
+                ) : (
+                  <section>
+                    <p role="alert">Daftar tendik belum dapat dimuat.</p>
+                    <Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>
+                      Muat ulang tendik
+                    </Button>
+                  </section>
+                )
+              ) : active === "lecturers" && lecturerWorkspace ? (
+                <LecturerWorkspace initialData={lecturerWorkspace} />
+              ) : active === "profile" ? (
+                <ProfileEditor
+                  profile={state.profile}
+                  userId={state.userId}
+                  studyPrograms={state.studyPrograms}
+                />
+              ) : state.role ? (
+                <section className="space-y-4">
+                  <h2 className="text-lg font-semibold">Akun Saya</h2>
+                  <div className="flex flex-wrap items-center gap-4 border-y py-4">
+                    <span className="flex size-12 items-center justify-center rounded-md bg-card text-primary">
+                      <UserRound />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">{state.profile?.display_name || "Akun"}</p>
+                      <p className="break-all text-sm text-muted-foreground">{state.email}</p>
+                    </div>
+                    <Button variant="outline" onClick={() => openSection("profile")}>
+                      <UserRound className="size-4" />
+                      Profil Akun
+                    </Button>
+                  </div>
+                </section>
+              ) : (
+                <div
+                  role="alert"
+                  className="border-l-2 border-destructive bg-muted px-5 py-5 text-sm text-muted-foreground"
+                >
+                  Akun belum memiliki peran portal. Hubungi pengelola untuk pemeriksaan akses.
+                </div>
+              )}
             </div>
-          )}
-          </div>
           </div>
         </main>
       </div>
@@ -398,14 +743,20 @@ function DashboardError({ reset }: ErrorComponentProps) {
     <div className="flex min-h-[60vh] items-center justify-center px-4">
       <div className="max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm">
         <h1 className="text-lg font-bold text-foreground">Dashboard belum dapat dimuat</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Koneksi ke server sempat terputus. Silakan coba lagi.</p>
-        <Button type="button" onClick={() => { void router.invalidate(); reset(); }}
-          className="portal-gradient mt-5 inline-flex rounded-full px-5 py-2 text-sm font-semibold text-primary-foreground">
+        <p className="mt-2 text-sm text-muted-foreground">
+          Koneksi ke server sempat terputus. Silakan coba lagi.
+        </p>
+        <Button
+          type="button"
+          onClick={() => {
+            void router.invalidate();
+            reset();
+          }}
+          className="portal-gradient mt-5 inline-flex rounded-full px-5 py-2 text-sm font-semibold text-primary-foreground"
+        >
           Coba lagi
         </Button>
       </div>
     </div>
   );
 }
-
-

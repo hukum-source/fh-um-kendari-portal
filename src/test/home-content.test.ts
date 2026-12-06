@@ -15,7 +15,9 @@ describe("Jadwal banner WITA", () => {
   });
 
   it("menyembunyikan banner sebelum jadwal mulai", () => {
-    expect(isBannerActive({ ...published, starts_at: "2026-12-04T14:00:00.000Z" }, now)).toBe(false);
+    expect(isBannerActive({ ...published, starts_at: "2026-12-04T14:00:00.000Z" }, now)).toBe(
+      false,
+    );
   });
 
   it("menyembunyikan banner tepat saat jadwal berakhir", () => {
@@ -29,7 +31,9 @@ describe("Jadwal banner WITA", () => {
 
 describe("Video fakultas", () => {
   it("mengubah tautan YouTube menjadi sematan privat", () => {
-    expect(toYoutubeEmbedUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+    expect(toYoutubeEmbedUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")).toBe(
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+    );
   });
 
   it("menolak tautan yang bukan YouTube", () => {
@@ -37,6 +41,8 @@ describe("Video fakultas", () => {
   });
 
   it("membuat gambar kecil dari video YouTube yang valid", () => {
-    expect(toYoutubeThumbnailUrl("https://youtu.be/dQw4w9WgXcQ")).toBe("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
+    expect(toYoutubeThumbnailUrl("https://youtu.be/dQw4w9WgXcQ")).toBe(
+      "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+    );
   });
 });

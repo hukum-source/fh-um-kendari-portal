@@ -15,8 +15,8 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthSessionProvider } from "@/lib/auth-session";
-import { PrivateMediaPreview } from '@/components/private-media-preview';
-import { getPublicPortal } from '@/lib/portal.functions';
+import { PrivateMediaPreview } from "@/components/private-media-preview";
+import { getPublicPortal } from "@/lib/portal.functions";
 
 function NotFoundComponent() {
   return (
@@ -54,7 +54,8 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           Halaman belum dapat dimuat
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Koneksi ke server sempat terputus atau terjadi kesalahan. Silakan coba lagi atau kembali ke beranda.
+          Koneksi ke server sempat terputus atau terjadi kesalahan. Silakan coba lagi atau kembali
+          ke beranda.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button

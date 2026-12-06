@@ -11,26 +11,81 @@ import { serviceTableColumns, serviceTableValue } from "@/lib/service-table-colu
 import { CustomSubmissionHistory } from "./custom-submission-history";
 import { ServiceReportControls } from "@/components/service-report-controls";
 import { useEffect, useMemo, useState } from "react";
-import { BookOpenCheck, Download, FileCheck2, FileText, History, LoaderCircle, Paperclip, Pencil, Plus, Search, Send, Trash2, Archive, ArchiveRestore, FileUp, type LucideIcon } from "lucide-react";
+import {
+  BookOpenCheck,
+  Download,
+  FileCheck2,
+  FileText,
+  History,
+  LoaderCircle,
+  Paperclip,
+  Pencil,
+  Plus,
+  Search,
+  Send,
+  Trash2,
+  Archive,
+  ArchiveRestore,
+  FileUp,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { ActionMenu } from "@/components/action-menu";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
-import { letterheadCss as headerCss, documentFooterCss, letterheadHtml, pageMarginCss } from "@/lib/letterhead";
+import {
+  letterheadCss as headerCss,
+  documentFooterCss,
+  letterheadHtml,
+  pageMarginCss,
+} from "@/lib/letterhead";
 const letterheadCss = headerCss + documentFooterCss;
 import { confirmAction } from "@/components/confirm-dialog";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { supabase } from "@/integrations/supabase/client";
 import { formatWitaDateTime } from "@/lib/portal-dates";
-import { reviewTransitions, serviceConfig, serviceKeys, statusLabels, type ServiceKey, type ServiceStatus } from "@/lib/service-config";
-import { editServiceRequest, deleteServiceRequest, reviewServiceRequest, submitServiceRequest, listMyServiceRequests, setServiceRequestArchived, type ServiceRequestRow } from "@/lib/services.functions";
+import {
+  reviewTransitions,
+  serviceConfig,
+  serviceKeys,
+  statusLabels,
+  type ServiceKey,
+  type ServiceStatus,
+} from "@/lib/service-config";
+import {
+  editServiceRequest,
+  deleteServiceRequest,
+  reviewServiceRequest,
+  submitServiceRequest,
+  listMyServiceRequests,
+  setServiceRequestArchived,
+  type ServiceRequestRow,
+} from "@/lib/services.functions";
 
-const serviceIcons: Record<ServiceKey, LucideIcon> = { judul_skripsi: BookOpenCheck, cek_plagiasi: FileCheck2, validasi_jurnal: FileText };
+const serviceIcons: Record<ServiceKey, LucideIcon> = {
+  judul_skripsi: BookOpenCheck,
+  cek_plagiasi: FileCheck2,
+  validasi_jurnal: FileText,
+};
 const statusStyles: Record<ServiceStatus, string> = {
   submitted: "bg-muted text-foreground",
   in_review: "bg-campus-gold/25 text-foreground",
@@ -40,14 +95,22 @@ const statusStyles: Record<ServiceStatus, string> = {
 };
 
 function StatusBadge({ status }: { status: ServiceStatus }) {
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[status]}`}>{statusLabels[status]}</span>;
+  return (
+    <span
+      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[status]}`}
+    >
+      {statusLabels[status]}
+    </span>
+  );
 }
 
 async function openFile(path: string) {
   try {
     const data = await downloadPrivateFile({ data: { bucket: "service-files", path } });
     await deliverFile(payloadBlob(data), data.filename);
-  } catch { await confirmAction("Berkas tidak tersedia atau akses ditolak.", { confirmLabel: "Tutup" }); }
+  } catch {
+    await confirmAction("Berkas tidak tersedia atau akses ditolak.", { confirmLabel: "Tutup" });
+  }
 }
 
 function Timeline({ row }: { row: ServiceRequestRow }) {
@@ -55,8 +118,12 @@ function Timeline({ row }: { row: ServiceRequestRow }) {
     <ol className="space-y-2 border-l-2 border-campus-gold/50 pl-4">
       {row.events.map((e) => (
         <li key={e.id} className="text-sm">
-          <span className="font-semibold">{statusLabels[e.status as ServiceStatus] ?? e.status}</span>
-          <span className="ml-2 text-xs text-muted-foreground">{formatWitaDateTime(e.created_at)}</span>
+          <span className="font-semibold">
+            {statusLabels[e.status as ServiceStatus] ?? e.status}
+          </span>
+          <span className="ml-2 text-xs text-muted-foreground">
+            {formatWitaDateTime(e.created_at)}
+          </span>
           {e.note && <p className="text-muted-foreground">{e.note}</p>}
         </li>
       ))}
@@ -68,13 +135,49 @@ function Details({ row }: { row: ServiceRequestRow }) {
   const config = serviceConfig[row.service];
   return (
     <dl className="grid gap-2 text-sm">
-      {config.fields.map((f) => row.details[f.key] ? (
-        <div key={f.key}><dt className="text-xs font-semibold uppercase text-muted-foreground">{f.label}</dt><dd className="whitespace-pre-wrap break-words">{row.details[f.key]}</dd></div>
-      ) : null)}
-      {row.result_value && <div><dt className="text-xs font-semibold uppercase text-muted-foreground">{config.resultLabel}</dt><dd className="font-semibold text-primary">{row.result_value}</dd></div>}
-      {row.result_file_path&&row.status==="approved"&&<div><dt className="text-xs font-semibold text-muted-foreground">Hasil layanan</dt><dd className="mt-2"><ServiceResultDownload id={row.id} kind="builtin"/></dd></div>}
-      {row.admin_note && <div className="rounded-xl bg-campus-gold/10 p-3"><dt className="text-xs font-semibold uppercase text-muted-foreground">Catatan petugas</dt><dd className="whitespace-pre-wrap">{row.admin_note}</dd></div>}
-      {row.file_path && <div><Button type="button" size="sm" variant="outline" className="rounded-full" onClick={() => row.file_path && void openFile(row.file_path)}><Paperclip className="text-campus-gold" /> Buka berkas</Button></div>}
+      {config.fields.map((f) =>
+        row.details[f.key] ? (
+          <div key={f.key}>
+            <dt className="text-xs font-semibold uppercase text-muted-foreground">{f.label}</dt>
+            <dd className="whitespace-pre-wrap break-words">{row.details[f.key]}</dd>
+          </div>
+        ) : null,
+      )}
+      {row.result_value && (
+        <div>
+          <dt className="text-xs font-semibold uppercase text-muted-foreground">
+            {config.resultLabel}
+          </dt>
+          <dd className="font-semibold text-primary">{row.result_value}</dd>
+        </div>
+      )}
+      {row.result_file_path && row.status === "approved" && (
+        <div>
+          <dt className="text-xs font-semibold text-muted-foreground">Hasil layanan</dt>
+          <dd className="mt-2">
+            <ServiceResultDownload id={row.id} kind="builtin" />
+          </dd>
+        </div>
+      )}
+      {row.admin_note && (
+        <div className="rounded-xl bg-campus-gold/10 p-3">
+          <dt className="text-xs font-semibold uppercase text-muted-foreground">Catatan petugas</dt>
+          <dd className="whitespace-pre-wrap">{row.admin_note}</dd>
+        </div>
+      )}
+      {row.file_path && (
+        <div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="rounded-full"
+            onClick={() => row.file_path && void openFile(row.file_path)}
+          >
+            <Paperclip className="text-campus-gold" /> Buka berkas
+          </Button>
+        </div>
+      )}
     </dl>
   );
 }
@@ -82,7 +185,11 @@ function Details({ row }: { row: ServiceRequestRow }) {
 function useKop() {
   const load = useServerFn(getPrintableLetterhead);
   const [kop, setKop] = useState("");
-  useEffect(() => { load().then((r) => setKop(letterheadHtml(r.letterhead, window.location.origin))).catch(() => setKop(letterheadHtml(null))); }, [load]);
+  useEffect(() => {
+    load()
+      .then((r) => setKop(letterheadHtml(r.letterhead, window.location.origin)))
+      .catch(() => setKop(letterheadHtml(null)));
+  }, [load]);
   return kop;
 }
 
@@ -90,37 +197,94 @@ function printRequest(row: ServiceRequestRow, kop: string) {
   const config = serviceConfig[row.service];
   const w = window.open("", "_blank", "noopener=no");
   if (!w) return;
-  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-  const rows = [["Kode pengajuan", row.code], ["Layanan", config.label], ["Mahasiswa", `${row.student_name ?? ""} ${row.student_nim ? `(${row.student_nim})` : ""}`], [config.titleLabel, row.title],
-    ...config.fields.map((f) => [f.label, row.details[f.key] ?? ""]), ["Status", statusLabels[row.status]], [config.resultLabel, row.result_value], ["Catatan petugas", row.admin_note],
-    ["Diajukan", formatWitaDateTime(row.created_at)], ["Diperbarui", formatWitaDateTime(row.updated_at)]].filter(([, v]) => v);
-  w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>@page{size:A4;${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;color:#222}${letterheadCss}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}</style></head><body>${kop || letterheadHtml(null)}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table><script>window.onload=()=>window.print()</script></body></html>`);
+  const esc = (s: string) =>
+    s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const rows = [
+    ["Kode pengajuan", row.code],
+    ["Layanan", config.label],
+    ["Mahasiswa", `${row.student_name ?? ""} ${row.student_nim ? `(${row.student_nim})` : ""}`],
+    [config.titleLabel, row.title],
+    ...config.fields.map((f) => [f.label, row.details[f.key] ?? ""]),
+    ["Status", statusLabels[row.status]],
+    [config.resultLabel, row.result_value],
+    ["Catatan petugas", row.admin_note],
+    ["Diajukan", formatWitaDateTime(row.created_at)],
+    ["Diperbarui", formatWitaDateTime(row.updated_at)],
+  ].filter(([, v]) => v);
+  w.document.write(
+    `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>@page{size:A4;${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;color:#222}${letterheadCss}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}</style></head><body>${kop || letterheadHtml(null)}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table><script>window.onload=()=>window.print()</script></body></html>`,
+  );
   w.document.close();
 }
 
 /* ---------------- Mahasiswa ---------------- */
 
-export function StudentServices({ userId, initialRequests, publicService, profile }: { userId: string; initialRequests: ServiceRequestRow[]; publicService?: ServiceKey; profile?: { display_name: string | null; nim: string | null } | null }) {
-  const { config: serviceConfig, settings, ready: servicesReady, error: servicesError } = useBuiltinServices();
+export function StudentServices({
+  userId,
+  initialRequests,
+  publicService,
+  profile,
+}: {
+  userId: string;
+  initialRequests: ServiceRequestRow[];
+  publicService?: ServiceKey;
+  profile?: { display_name: string | null; nim: string | null } | null;
+}) {
+  const {
+    config: serviceConfig,
+    settings,
+    ready: servicesReady,
+    error: servicesError,
+  } = useBuiltinServices();
   const kop = useKop();
-  const identity = (service: ServiceKey, details: Record<string, string> = {}) => ["cek_plagiasi", "judul_skripsi"].includes(service) ? { ...details, nama_lengkap: profile?.display_name || details["nama_lengkap"] || "", nim: profile?.nim || details["nim"] || "" } : details;
+  const identity = (service: ServiceKey, details: Record<string, string> = {}) =>
+    ["cek_plagiasi", "judul_skripsi"].includes(service)
+      ? {
+          ...details,
+          nama_lengkap: profile?.display_name || details["nama_lengkap"] || "",
+          nim: profile?.nim || details["nim"] || "",
+        }
+      : details;
   const [requests, setRequests] = useState(initialRequests);
   const [statusFilter, setStatusFilter] = useState<ServiceStatus | "all">("all");
   const [searchQuery, setSearchQuery] = useState("");
-  useEffect(() => { setRequests(initialRequests); }, [initialRequests]);
+  useEffect(() => {
+    setRequests(initialRequests);
+  }, [initialRequests]);
   const visibleRequests = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase("id-ID");
-    return requests.filter((request) => (statusFilter === "all" || request.status === statusFilter)
-      && (!query || [request.code, request.title, serviceConfig[request.service].label].some((value) => value.toLocaleLowerCase("id-ID").includes(query))));
+    return requests.filter(
+      (request) =>
+        (statusFilter === "all" || request.status === statusFilter) &&
+        (!query ||
+          [request.code, request.title, serviceConfig[request.service].label].some((value) =>
+            value.toLocaleLowerCase("id-ID").includes(query),
+          )),
+    );
   }, [requests, statusFilter, searchQuery]);
-  const statusCounts = useMemo(() => ({
-    all: requests.length,
-    submitted: requests.filter((request) => request.status === "submitted").length,
-    in_review: requests.filter((request) => request.status === "in_review").length,
-    revision: requests.filter((request) => request.status === "revision").length,
-    completed: requests.filter((request) => request.status === "approved" || request.status === "rejected").length,
-  }), [requests]);
-  const [form, setForm] = useState<{ id?: string; service: ServiceKey; title: string; details: Record<string, string>; file_path: string | null } | null>(() => publicService ? { service: publicService, title: "", details: identity(publicService), file_path: null } : null);
+  const statusCounts = useMemo(
+    () => ({
+      all: requests.length,
+      submitted: requests.filter((request) => request.status === "submitted").length,
+      in_review: requests.filter((request) => request.status === "in_review").length,
+      revision: requests.filter((request) => request.status === "revision").length,
+      completed: requests.filter(
+        (request) => request.status === "approved" || request.status === "rejected",
+      ).length,
+    }),
+    [requests],
+  );
+  const [form, setForm] = useState<{
+    id?: string;
+    service: ServiceKey;
+    title: string;
+    details: Record<string, string>;
+    file_path: string | null;
+  } | null>(() =>
+    publicService
+      ? { service: publicService, title: "", details: identity(publicService), file_path: null }
+      : null,
+  );
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -128,41 +292,109 @@ export function StudentServices({ userId, initialRequests, publicService, profil
   const [detail, setDetail] = useState<ServiceRequestRow | null>(null);
   const submit = useSavingServerFn(submitServiceRequest);
   const refresh = useServerFn(listMyServiceRequests);
-  const scopedRequests = publicService ? visibleRequests.filter((r) => r.service === publicService) : visibleRequests;
+  const scopedRequests = publicService
+    ? visibleRequests.filter((r) => r.service === publicService)
+    : visibleRequests;
   const pager = usePagination(scopedRequests, 10);
 
   function start(service: ServiceKey, row?: ServiceRequestRow) {
-    if (!row && !settings.find(item => item.service === service)?.enabled) return;
-    setError(null); setFile(null);
-    setForm(row ? { id: row.id, service: row.service, title: row.title, details: identity(service, row.details), file_path: row.file_path } : { service, title: "", details: identity(service), file_path: null });
+    if (!row && !settings.find((item) => item.service === service)?.enabled) return;
+    setError(null);
+    setFile(null);
+    setForm(
+      row
+        ? {
+            id: row.id,
+            service: row.service,
+            title: row.title,
+            details: identity(service, row.details),
+            file_path: row.file_path,
+          }
+        : { service, title: "", details: identity(service), file_path: null },
+    );
   }
 
   async function send() {
-    if (!form || (!form.id && !settings.find(item => item.service === form.service)?.enabled)) return;
-    setBusy(true); setError(null);
+    if (!form || (!form.id && !settings.find((item) => item.service === form.service)?.enabled))
+      return;
+    setBusy(true);
+    setError(null);
     let uploaded: string | null = null;
     try {
       let filePath = form.file_path;
       if (file) {
         if (file.size > 10 * 1024 * 1024) throw new Error("Ukuran berkas maksimal 10 MB.");
         const ext = file.name.split(".").pop()?.toLowerCase() ?? "pdf";
-        if (!["pdf", "doc", "docx"].includes(ext)) throw new Error("Berkas harus PDF, DOC, atau DOCX.");
+        if (!["pdf", "doc", "docx"].includes(ext))
+          throw new Error("Berkas harus PDF, DOC, atau DOCX.");
         uploaded = `${userId}/${crypto.randomUUID()}.${ext}`;
-        const up = await supabase.storage.from("service-files").upload(uploaded, file, { contentType: file.type });
+        const up = await supabase.storage
+          .from("service-files")
+          .upload(uploaded, file, { contentType: file.type });
         if (up.error) throw new Error("Berkas belum dapat diunggah.");
         filePath = uploaded;
       }
-      const title = form.service === "cek_plagiasi" ? `Cek Plagiasi ke-${form.details["plagiasi_ke"]} - ${form.details["nama_lengkap"]}` : form.service === "judul_skripsi" ? `Pendaftaran ${form.details["jenis_tugas_akhir"]} - ${form.details["nama_lengkap"]}: ${form.details["judul_1"]}` : form.title;
-      const result = await submit({ data: { ...(form.id ? { id: form.id } : {}), service: form.service, title, details: form.details, file_path: filePath } });
-      if (uploaded && form.file_path) void supabase.storage.from("service-files").remove([form.file_path]);
+      const title =
+        form.service === "cek_plagiasi"
+          ? `Cek Plagiasi ke-${form.details["plagiasi_ke"]} - ${form.details["nama_lengkap"]}`
+          : form.service === "judul_skripsi"
+            ? `Pendaftaran ${form.details["jenis_tugas_akhir"]} - ${form.details["nama_lengkap"]}: ${form.details["judul_1"]}`
+            : form.title;
+      const result = await submit({
+        data: {
+          ...(form.id ? { id: form.id } : {}),
+          service: form.service,
+          title,
+          details: form.details,
+          file_path: filePath,
+        },
+      });
+      if (uploaded && form.file_path)
+        void supabase.storage.from("service-files").remove([form.file_path]);
       const now = new Date().toISOString();
-      setRequests((current) => form.id
-        ? current.map((r) => r.id === form.id ? { ...r, title, details: form.details, file_path: filePath, status: "submitted", updated_at: now, events: [...r.events, { id: now, status: "submitted", note: "Revisi dikirim mahasiswa.", created_at: now }] } : r)
-        : current);
-      setMessage(result.automatic ? "Hasil layanan sudah tersedia. Buka detail pengajuan untuk mengunduh surat." : form.id ? "Revisi terkirim ke Admin." : "Pengajuan terkirim ke Admin untuk ditinjau.");
+      setRequests((current) =>
+        form.id
+          ? current.map((r) =>
+              r.id === form.id
+                ? {
+                    ...r,
+                    title,
+                    details: form.details,
+                    file_path: filePath,
+                    status: "submitted",
+                    updated_at: now,
+                    events: [
+                      ...r.events,
+                      {
+                        id: now,
+                        status: "submitted",
+                        note: "Revisi dikirim mahasiswa.",
+                        created_at: now,
+                      },
+                    ],
+                  }
+                : r,
+            )
+          : current,
+      );
+      setMessage(
+        result.automatic
+          ? "Hasil layanan sudah tersedia. Buka detail pengajuan untuk mengunduh surat."
+          : form.id
+            ? "Revisi terkirim ke Admin."
+            : "Pengajuan terkirim ke Admin untuk ditinjau.",
+      );
       setFile(null);
-      setForm(publicService ? { service: publicService, title: "", details: identity(publicService), file_path: null } : null);
-      try { setRequests((await refresh()).requests); } catch { setMessage("Pengajuan terkirim. Muat ulang halaman untuk memperbarui riwayat."); }
+      setForm(
+        publicService
+          ? { service: publicService, title: "", details: identity(publicService), file_path: null }
+          : null,
+      );
+      try {
+        setRequests((await refresh()).requests);
+      } catch {
+        setMessage("Pengajuan terkirim. Muat ulang halaman untuk memperbarui riwayat.");
+      }
     } catch (e) {
       if (uploaded) void supabase.storage.from("service-files").remove([uploaded]);
       setError(e instanceof Error ? e.message : "Pengajuan belum dapat dikirim.");
@@ -171,112 +403,369 @@ export function StudentServices({ userId, initialRequests, publicService, profil
     }
   }
 
-  const activeForm = form && (form.id || settings.find(item => item.service === form.service)?.enabled);
+  const activeForm =
+    form && (form.id || settings.find((item) => item.service === form.service)?.enabled);
   const config = activeForm && servicesReady ? serviceConfig[form.service] : null;
   return (
     <section aria-labelledby="svc-title" className="space-y-5">
-      {servicesError && <p role="alert" className="text-sm text-destructive">{servicesError}</p>}
-      {servicesReady && publicService && !settings.find(item => item.service === publicService)?.enabled && <p role="status" className="text-sm text-muted-foreground">Layanan ini sudah dinonaktifkan. Riwayat pengajuan tetap tersedia.</p>}
+      {servicesError && (
+        <p role="alert" className="text-sm text-destructive">
+          {servicesError}
+        </p>
+      )}
+      {servicesReady &&
+        publicService &&
+        !settings.find((item) => item.service === publicService)?.enabled && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Layanan ini sudah dinonaktifkan. Riwayat pengajuan tetap tersedia.
+          </p>
+        )}
       <div className="rounded-2xl border bg-gradient-to-br from-card via-card to-muted/60 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Ruang layanan akademik</p>
-            <h2 id="svc-title" className="mt-1 text-xl font-bold text-foreground sm:text-2xl">Layanan Mahasiswa</h2>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Ajukan kebutuhan akademik, pantau proses, dan tindak lanjuti permintaan revisi dari petugas dalam satu tempat.</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+              Ruang layanan akademik
+            </p>
+            <h2 id="svc-title" className="mt-1 text-xl font-bold text-foreground sm:text-2xl">
+              Layanan Mahasiswa
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+              Ajukan kebutuhan akademik, pantau proses, dan tindak lanjuti permintaan revisi dari
+              petugas dalam satu tempat.
+            </p>
           </div>
-          <span className="rounded-xl bg-primary/10 px-3 py-2 text-sm font-semibold text-primary">{requests.length} pengajuan</span>
+          <span className="rounded-xl bg-primary/10 px-3 py-2 text-sm font-semibold text-primary">
+            {requests.length} pengajuan
+          </span>
         </div>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-xl border bg-background/80 p-3"><p className="text-xs text-muted-foreground">Diajukan</p><p className="mt-1 text-2xl font-bold tabular-nums">{statusCounts.submitted}</p></div>
-          <div className="rounded-xl border bg-background/80 p-3"><p className="text-xs text-muted-foreground">Diproses</p><p className="mt-1 text-2xl font-bold tabular-nums">{statusCounts.in_review}</p></div>
-          <div className="rounded-xl border bg-background/80 p-3"><p className="text-xs text-muted-foreground">Perlu revisi</p><p className="mt-1 text-2xl font-bold tabular-nums">{statusCounts.revision}</p></div>
-          <div className="rounded-xl border bg-background/80 p-3"><p className="text-xs text-muted-foreground">Selesai / ditolak</p><p className="mt-1 text-2xl font-bold tabular-nums">{statusCounts.completed}</p></div>
+          <div className="rounded-xl border bg-background/80 p-3">
+            <p className="text-xs text-muted-foreground">Diajukan</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums">{statusCounts.submitted}</p>
+          </div>
+          <div className="rounded-xl border bg-background/80 p-3">
+            <p className="text-xs text-muted-foreground">Diproses</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums">{statusCounts.in_review}</p>
+          </div>
+          <div className="rounded-xl border bg-background/80 p-3">
+            <p className="text-xs text-muted-foreground">Perlu revisi</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums">{statusCounts.revision}</p>
+          </div>
+          <div className="rounded-xl border bg-background/80 p-3">
+            <p className="text-xs text-muted-foreground">Selesai / ditolak</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums">{statusCounts.completed}</p>
+          </div>
         </div>
       </div>
       <div>
-        <h3 className="mb-3 text-sm font-semibold text-foreground">Pilih layanan yang ingin diajukan</h3>
+        <h3 className="mb-3 text-sm font-semibold text-foreground">
+          Pilih layanan yang ingin diajukan
+        </h3>
         <div className="grid gap-3 sm:grid-cols-3">
-        {(publicService ? [publicService] : serviceKeys).filter(key => servicesReady && settings.find(item => item.service === key)?.enabled).map((key) => {
-          const Icon = serviceIcons[key];
-          return (
-            <button key={key} type="button" onClick={() => start(key)} className="group flex items-start gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md">
-              <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl"><Icon className="size-5 text-campus-gold" aria-hidden="true" /></span>
-              <span className="min-w-0"><span className="block font-semibold text-foreground">{serviceConfig[key].label}</span><span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary"><Plus className="size-3" /> Ajukan</span></span>
-            </button>
-          );
-        })}
+          {(publicService ? [publicService] : serviceKeys)
+            .filter(
+              (key) => servicesReady && settings.find((item) => item.service === key)?.enabled,
+            )
+            .map((key) => {
+              const Icon = serviceIcons[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => start(key)}
+                  className="group flex items-start gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md"
+                >
+                  <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl">
+                    <Icon className="size-5 text-campus-gold" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-foreground">
+                      {serviceConfig[key].label}
+                    </span>
+                    <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary">
+                      <Plus className="size-3" /> Ajukan
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
         </div>
       </div>
-      {message && <p role="status" className="rounded-xl border border-emerald-600/20 bg-emerald-600/5 px-4 py-3 text-sm text-foreground">{message}</p>}
+      {message && (
+        <p
+          role="status"
+          className="rounded-xl border border-emerald-600/20 bg-emerald-600/5 px-4 py-3 text-sm text-foreground"
+        >
+          {message}
+        </p>
+      )}
       {!publicService && <ServiceReportControls scope="mine" />}
       <div className="flex flex-col gap-3 rounded-2xl border bg-card p-3 sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={searchQuery} onChange={(event) => { setSearchQuery(event.target.value); pager.setPage(1); }} placeholder="Cari kode, judul, atau jenis layanan…" className="pl-9" aria-label="Cari pengajuan layanan" />
+          <Input
+            value={searchQuery}
+            onChange={(event) => {
+              setSearchQuery(event.target.value);
+              pager.setPage(1);
+            }}
+            placeholder="Cari kode, judul, atau jenis layanan…"
+            className="pl-9"
+            aria-label="Cari pengajuan layanan"
+          />
         </div>
-        <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value as ServiceStatus | "all"); pager.setPage(1); }} className="h-10 rounded-md border bg-background px-3 text-sm" aria-label="Filter status pengajuan">
+        <select
+          value={statusFilter}
+          onChange={(event) => {
+            setStatusFilter(event.target.value as ServiceStatus | "all");
+            pager.setPage(1);
+          }}
+          className="h-10 rounded-md border bg-background px-3 text-sm"
+          aria-label="Filter status pengajuan"
+        >
           <option value="all">Semua status ({statusCounts.all})</option>
-          {(["submitted", "in_review", "revision", "approved", "rejected"] as ServiceStatus[]).map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}
+          {(["submitted", "in_review", "revision", "approved", "rejected"] as ServiceStatus[]).map(
+            (value) => (
+              <option key={value} value={value}>
+                {statusLabels[value]}
+              </option>
+            ),
+          )}
         </select>
       </div>
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
         <Table>
-          <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">
-            <TableHead className="text-primary-foreground">Kode</TableHead><TableHead className="text-primary-foreground">Layanan</TableHead>
-            <TableHead className="text-primary-foreground">Judul</TableHead><TableHead className="text-primary-foreground">Status</TableHead>
-            <TableHead className="text-primary-foreground">Diajukan</TableHead><TableHead className="w-24 text-primary-foreground">Aksi</TableHead>
-          </TableRow></TableHeader>
+          <TableHeader className="portal-gradient">
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="text-primary-foreground">Kode</TableHead>
+              <TableHead className="text-primary-foreground">Layanan</TableHead>
+              <TableHead className="text-primary-foreground">Judul</TableHead>
+              <TableHead className="text-primary-foreground">Status</TableHead>
+              <TableHead className="text-primary-foreground">Diajukan</TableHead>
+              <TableHead className="w-24 text-primary-foreground">Aksi</TableHead>
+            </TableRow>
+          </TableHeader>
           <TableBody>
-            {pager.pageItems.length === 0 ? <TableRow><TableCell colSpan={6} className="py-12 text-center"><div className="mx-auto flex max-w-sm flex-col items-center gap-2"><span className="flex size-11 items-center justify-center rounded-full bg-muted"><FileText className="size-5 text-muted-foreground" /></span><span className="font-semibold text-foreground">{requests.length === 0 ? "Belum ada pengajuan layanan" : "Pengajuan tidak ditemukan"}</span><span className="text-sm text-muted-foreground">{requests.length === 0 ? "Pilih salah satu layanan di atas untuk memulai pengajuan pertama Anda." : "Ubah kata kunci atau filter status untuk melihat pengajuan lainnya."}</span></div></TableCell></TableRow>
-              : pager.pageItems.map((r) => (
+            {pager.pageItems.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} className="py-12 text-center">
+                  <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
+                    <span className="flex size-11 items-center justify-center rounded-full bg-muted">
+                      <FileText className="size-5 text-muted-foreground" />
+                    </span>
+                    <span className="font-semibold text-foreground">
+                      {requests.length === 0
+                        ? "Belum ada pengajuan layanan"
+                        : "Pengajuan tidak ditemukan"}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {requests.length === 0
+                        ? "Pilih salah satu layanan di atas untuk memulai pengajuan pertama Anda."
+                        : "Ubah kata kunci atau filter status untuk melihat pengajuan lainnya."}
+                    </span>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : (
+              pager.pageItems.map((r) => (
                 <TableRow key={r.id} className="odd:bg-background even:bg-muted/40">
                   <TableCell className="font-mono text-xs">{r.code}</TableCell>
                   <TableCell className="text-sm">{serviceConfig[r.service].label}</TableCell>
                   <TableCell className="max-w-xs text-sm font-medium">{r.title}</TableCell>
-                  <TableCell><StatusBadge status={r.status} /></TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{formatWitaDateTime(r.created_at)}</TableCell>
-                  <TableCell><ActionMenu label={r.code} items={[
-                    { label: "Lihat detail", icon: History, onSelect: () => setDetail(r) },
-                    { label: "Perbaiki & kirim ulang", icon: Pencil, hidden: r.status !== "revision", onSelect: () => start(r.service, r) },
-                    { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r, kop) },
-                  ]} /></TableCell>
+                  <TableCell>
+                    <StatusBadge status={r.status} />
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {formatWitaDateTime(r.created_at)}
+                  </TableCell>
+                  <TableCell>
+                    <ActionMenu
+                      label={r.code}
+                      items={[
+                        { label: "Lihat detail", icon: History, onSelect: () => setDetail(r) },
+                        {
+                          label: "Perbaiki & kirim ulang",
+                          icon: Pencil,
+                          hidden: r.status !== "revision",
+                          onSelect: () => start(r.service, r),
+                        },
+                        {
+                          label: "Cetak bukti (PDF)",
+                          icon: Download,
+                          onSelect: () => printRequest(r, kop),
+                        },
+                      ]}
+                    />
+                  </TableCell>
                 </TableRow>
-              ))}
+              ))
+            )}
           </TableBody>
         </Table>
       </div>
       <PaginationBar {...pager} onPage={pager.setPage} label="pengajuan" />
-      {!publicService&&<CustomSubmissionHistory/>}
+      {!publicService && <CustomSubmissionHistory />}
 
       {(() => {
         const fields = form && config && (
-            <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="space-y-4">
-              {publicService ? <div><h3 className="text-lg font-bold">{form.id ? "Perbaiki pengajuan" : config.label}</h3><p className="text-sm text-muted-foreground">Isi data dengan benar. Kolom bertanda * wajib diisi.</p></div> : <DialogHeader><DialogTitle>{form.id ? "Perbaiki pengajuan" : config.label}</DialogTitle><DialogDescription>Isi data dengan benar. Kolom bertanda * wajib diisi.</DialogDescription></DialogHeader>}
-              {!["cek_plagiasi", "judul_skripsi"].includes(form.service) && <div className="grid gap-1.5"><Label htmlFor="svc-title-input">{config.titleLabel} *</Label><Textarea id="svc-title-input" required maxLength={500} rows={2} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>}
-              {config.fields.map((f) => (
-                <div key={f.key} className="grid gap-1.5">
-                  <Label htmlFor={`svc-${f.key}`}>{f.label}{f.required ? " *" : ""}</Label>
-                  {f.type === "textarea" ? <Textarea id={`svc-${f.key}`} required={f.required} maxLength={f.max} rows={3} value={form.details[f.key] ?? ""} onChange={(e) => setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })} />
-                    : f.type === "select" ? (
-                      <select id={`svc-${f.key}`} required={f.required} value={form.details[f.key] ?? ""} onChange={(e) => setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })} className="h-9 rounded-md border bg-background px-2 text-sm">
-                        <option value="">Pilih…</option>{f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
-                      </select>
-                    ) : <Input id={`svc-${f.key}`} required={f.required} type={f.type === "number" ? "number" : "text"} min={f.type === "number" ? 1 : undefined} max={f.type === "number" ? 999999999 : undefined} step={f.type === "number" ? 1 : undefined} readOnly={["cek_plagiasi", "judul_skripsi"].includes(form.service) && ((f.key === "nama_lengkap" && Boolean(profile?.display_name)) || (f.key === "nim" && Boolean(profile?.nim)))} maxLength={f.max} value={form.details[f.key] ?? ""} onChange={(e) => setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })} />}
-                </div>
-              ))}
-              <div className="grid gap-1.5">
-                <Label htmlFor="svc-file">{config.fileLabel}{config.fileRequired ? " *" : ""}</Label>
-                <Input id="svc-file" type="file" required={config.fileRequired && !form.file_path} accept=".pdf,.doc,.docx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-                {form.file_path && !file && <p className="text-xs text-muted-foreground">Berkas sebelumnya tetap dipakai bila tidak memilih berkas baru.</p>}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send();
+            }}
+            className="space-y-4"
+          >
+            {publicService ? (
+              <div>
+                <h3 className="text-lg font-bold">
+                  {form.id ? "Perbaiki pengajuan" : config.label}
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Isi data dengan benar. Kolom bertanda * wajib diisi.
+                </p>
               </div>
-              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-              <DialogFooter>
-                <Button type="button" variant="outline" disabled={busy} onClick={() => { setFile(null); setError(null); setForm(publicService ? { service: publicService, title: "", details: identity(publicService), file_path: null } : null); }}>{publicService ? "Reset" : "Batal"}</Button>
-                <Button type="submit" disabled={busy} className="portal-gradient">{busy ? <LoaderCircle className="animate-spin" /> : <Send />} Kirim</Button>
-              </DialogFooter>
-            </form>
-          );
-        return publicService ? <div className="rounded-2xl border bg-card p-5">{fields}</div> : <Dialog open={form !== null} onOpenChange={(o) => { if (!o && !busy) setForm(null); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">{fields}</DialogContent></Dialog>;
+            ) : (
+              <DialogHeader>
+                <DialogTitle>{form.id ? "Perbaiki pengajuan" : config.label}</DialogTitle>
+                <DialogDescription>
+                  Isi data dengan benar. Kolom bertanda * wajib diisi.
+                </DialogDescription>
+              </DialogHeader>
+            )}
+            {!["cek_plagiasi", "judul_skripsi"].includes(form.service) && (
+              <div className="grid gap-1.5">
+                <Label htmlFor="svc-title-input">{config.titleLabel} *</Label>
+                <Textarea
+                  id="svc-title-input"
+                  required
+                  maxLength={500}
+                  rows={2}
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                />
+              </div>
+            )}
+            {config.fields.map((f) => (
+              <div key={f.key} className="grid gap-1.5">
+                <Label htmlFor={`svc-${f.key}`}>
+                  {f.label}
+                  {f.required ? " *" : ""}
+                </Label>
+                {f.type === "textarea" ? (
+                  <Textarea
+                    id={`svc-${f.key}`}
+                    required={f.required}
+                    maxLength={f.max}
+                    rows={3}
+                    value={form.details[f.key] ?? ""}
+                    onChange={(e) =>
+                      setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })
+                    }
+                  />
+                ) : f.type === "select" ? (
+                  <select
+                    id={`svc-${f.key}`}
+                    required={f.required}
+                    value={form.details[f.key] ?? ""}
+                    onChange={(e) =>
+                      setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })
+                    }
+                    className="h-9 rounded-md border bg-background px-2 text-sm"
+                  >
+                    <option value="">Pilih…</option>
+                    {f.options?.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    id={`svc-${f.key}`}
+                    required={f.required}
+                    type={f.type === "number" ? "number" : "text"}
+                    min={f.type === "number" ? 1 : undefined}
+                    max={f.type === "number" ? 999999999 : undefined}
+                    step={f.type === "number" ? 1 : undefined}
+                    readOnly={
+                      ["cek_plagiasi", "judul_skripsi"].includes(form.service) &&
+                      ((f.key === "nama_lengkap" && Boolean(profile?.display_name)) ||
+                        (f.key === "nim" && Boolean(profile?.nim)))
+                    }
+                    maxLength={f.max}
+                    value={form.details[f.key] ?? ""}
+                    onChange={(e) =>
+                      setForm({ ...form, details: { ...form.details, [f.key]: e.target.value } })
+                    }
+                  />
+                )}
+              </div>
+            ))}
+            <div className="grid gap-1.5">
+              <Label htmlFor="svc-file">
+                {config.fileLabel}
+                {config.fileRequired ? " *" : ""}
+              </Label>
+              <Input
+                id="svc-file"
+                type="file"
+                required={config.fileRequired && !form.file_path}
+                accept=".pdf,.doc,.docx"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+              {form.file_path && !file && (
+                <p className="text-xs text-muted-foreground">
+                  Berkas sebelumnya tetap dipakai bila tidak memilih berkas baru.
+                </p>
+              )}
+            </div>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setFile(null);
+                  setError(null);
+                  setForm(
+                    publicService
+                      ? {
+                          service: publicService,
+                          title: "",
+                          details: identity(publicService),
+                          file_path: null,
+                        }
+                      : null,
+                  );
+                }}
+              >
+                {publicService ? "Reset" : "Batal"}
+              </Button>
+              <Button type="submit" disabled={busy} className="portal-gradient">
+                {busy ? <LoaderCircle className="animate-spin" /> : <Send />} Kirim
+              </Button>
+            </DialogFooter>
+          </form>
+        );
+        return publicService ? (
+          <div className="rounded-2xl border bg-card p-5">{fields}</div>
+        ) : (
+          <Dialog
+            open={form !== null}
+            onOpenChange={(o) => {
+              if (!o && !busy) setForm(null);
+            }}
+          >
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+              {fields}
+            </DialogContent>
+          </Dialog>
+        );
       })()}
       <DetailDialog row={detail} onClose={() => setDetail(null)} />
     </section>
@@ -285,14 +774,27 @@ export function StudentServices({ userId, initialRequests, publicService, profil
 
 function DetailDialog({ row, onClose }: { row: ServiceRequestRow | null; onClose: () => void }) {
   return (
-    <Dialog open={row !== null} onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog
+      open={row !== null}
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+    >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         {row && (
           <div className="space-y-4">
-            <DialogHeader><DialogTitle>{row.title}</DialogTitle><DialogDescription>{serviceConfig[row.service].label} · {row.code}</DialogDescription></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>{row.title}</DialogTitle>
+              <DialogDescription>
+                {serviceConfig[row.service].label} · {row.code}
+              </DialogDescription>
+            </DialogHeader>
             <StatusBadge status={row.status} />
             <Details row={row} />
-            <div><h3 className="mb-2 text-sm font-semibold">Riwayat</h3><Timeline row={row} /></div>
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Riwayat</h3>
+              <Timeline row={row} />
+            </div>
           </div>
         )}
       </DialogContent>
@@ -302,18 +804,31 @@ function DetailDialog({ row, onClose }: { row: ServiceRequestRow | null; onClose
 
 /* ---------------- Admin ---------------- */
 
-export function AdminServices({ initialRequests, selectedService }: { initialRequests: ServiceRequestRow[]; selectedService: ServiceKey }) {
+export function AdminServices({
+  initialRequests,
+  selectedService,
+}: {
+  initialRequests: ServiceRequestRow[];
+  selectedService: ServiceKey;
+}) {
   const { config: serviceConfig } = useBuiltinServices();
   const [uploadTarget, setUploadTarget] = useState<ResultUploadTarget | null>(null);
-  const [editing,setEditing]=useState<EditableSubmission|null>(null);
-  const [editingService,setEditingService]=useState<ServiceKey>("judul_skripsi");
-  const edit=useSavingServerFn(editServiceRequest);
+  const [editing, setEditing] = useState<EditableSubmission | null>(null);
+  const [editingService, setEditingService] = useState<ServiceKey>("judul_skripsi");
+  const edit = useSavingServerFn(editServiceRequest);
   const [requests, setRequests] = useState(initialRequests);
-  useEffect(() => { setRequests(initialRequests); }, [initialRequests]);
+  useEffect(() => {
+    setRequests(initialRequests);
+  }, [initialRequests]);
   const service = selectedService;
   const [status, setStatus] = useState<ServiceStatus | "all">("all");
   const [query, setQuery] = useState("");
-  const [review, setReview] = useState<{ row: ServiceRequestRow; status: ServiceStatus; note: string; result: string } | null>(null);
+  const [review, setReview] = useState<{
+    row: ServiceRequestRow;
+    status: ServiceStatus;
+    note: string;
+    result: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -325,8 +840,16 @@ export function AdminServices({ initialRequests, selectedService }: { initialReq
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return requests.filter((r) => Boolean(r.archived_at) === showArchived && r.service === service && (status === "all" || r.status === status)
-      && (!q || [r.code, r.title, r.student_name ?? "", r.student_nim ?? ""].some((v) => v.toLowerCase().includes(q))));
+    return requests.filter(
+      (r) =>
+        Boolean(r.archived_at) === showArchived &&
+        r.service === service &&
+        (status === "all" || r.status === status) &&
+        (!q ||
+          [r.code, r.title, r.student_name ?? "", r.student_nim ?? ""].some((v) =>
+            v.toLowerCase().includes(q),
+          )),
+    );
   }, [requests, service, status, query, showArchived]);
   const pager = usePagination(filtered, 10);
   const activeRequests = requests.filter((r) => r.service === service && !r.archived_at);
@@ -336,107 +859,455 @@ export function AdminServices({ initialRequests, selectedService }: { initialReq
 
   async function submitReview() {
     if (!review) return;
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     try {
-      await save({ data: { id: review.row.id, status: review.status, note: review.note, result_value: review.result } });
+      await save({
+        data: {
+          id: review.row.id,
+          status: review.status,
+          note: review.note,
+          result_value: review.result,
+        },
+      });
       const now = new Date().toISOString();
-      setRequests((c) => c.map((r) => r.id === review.row.id ? { ...r, status: review.status, admin_note: review.note, result_value: review.result, reviewed_at: now, updated_at: now, events: [...r.events, { id: now, status: review.status, note: review.note, created_at: now }] } : r));
+      setRequests((c) =>
+        c.map((r) =>
+          r.id === review.row.id
+            ? {
+                ...r,
+                status: review.status,
+                admin_note: review.note,
+                result_value: review.result,
+                reviewed_at: now,
+                updated_at: now,
+                events: [
+                  ...r.events,
+                  { id: now, status: review.status, note: review.note, created_at: now },
+                ],
+              }
+            : r,
+        ),
+      );
       setMessage(`Status ${review.row.code} menjadi ${statusLabels[review.status]}.`);
       setReview(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Status belum dapat disimpan.");
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function saveEdit() {
     if (!editing) return;
-    setBusy(true); setError(null);
-    try { const result = await edit({ data: editing }); setRequests(current => current.map(row => row.id === editing.id ? { ...row, title: result.title, details: result.details } : row)); setEditing(null); setMessage("Pengajuan berhasil disimpan."); }
-    catch(e) { setError(e instanceof Error ? e.message : "Pengajuan gagal disimpan."); }
-    finally { setBusy(false); }
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await edit({ data: editing });
+      setRequests((current) =>
+        current.map((row) =>
+          row.id === editing.id ? { ...row, title: result.title, details: result.details } : row,
+        ),
+      );
+      setEditing(null);
+      setMessage("Pengajuan berhasil disimpan.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Pengajuan gagal disimpan.");
+    } finally {
+      setBusy(false);
+    }
   }
   async function removeRow(row: ServiceRequestRow) {
-    if (!(await confirmAction(`Hapus pengajuan ${row.code}?`, { description: "Pengajuan, riwayat, dan berkasnya akan dihapus permanen." }))) return;
-    try { await remove({ data: { id: row.id } }); setRequests((c) => c.filter((r) => r.id !== row.id)); setMessage("Pengajuan dihapus."); }
-    catch (e) { setMessage(e instanceof Error ? e.message : "Pengajuan belum dapat dihapus."); }
+    if (
+      !(await confirmAction(`Hapus pengajuan ${row.code}?`, {
+        description: "Pengajuan, riwayat, dan berkasnya akan dihapus permanen.",
+      }))
+    )
+      return;
+    try {
+      await remove({ data: { id: row.id } });
+      setRequests((c) => c.filter((r) => r.id !== row.id));
+      setMessage("Pengajuan dihapus.");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Pengajuan belum dapat dihapus.");
+    }
   }
 
   return (
     <section className="space-y-4">
       <div className="flex gap-2 rounded-xl border bg-muted/50 p-1.5">
-        <button type="button" onClick={() => { setShowArchived(false); pager.setPage(1); }} className={`rounded-lg px-4 py-2 text-sm font-semibold ${!showArchived ? "portal-gradient text-primary-foreground" : "text-muted-foreground"}`}>Aktif</button>
-        <button type="button" onClick={() => { setShowArchived(true); pager.setPage(1); }} className={`rounded-lg px-4 py-2 text-sm font-semibold ${showArchived ? "portal-gradient text-primary-foreground" : "text-muted-foreground"}`}>Arsip ({archivedRequests.length})</button>
+        <button
+          type="button"
+          onClick={() => {
+            setShowArchived(false);
+            pager.setPage(1);
+          }}
+          className={`rounded-lg px-4 py-2 text-sm font-semibold ${!showArchived ? "portal-gradient text-primary-foreground" : "text-muted-foreground"}`}
+        >
+          Aktif
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setShowArchived(true);
+            pager.setPage(1);
+          }}
+          className={`rounded-lg px-4 py-2 text-sm font-semibold ${showArchived ? "portal-gradient text-primary-foreground" : "text-muted-foreground"}`}
+        >
+          Arsip ({archivedRequests.length})
+        </button>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {(["submitted", "in_review", "revision", "approved", "rejected"] as const).map((s) => (
-          <button key={s} type="button" onClick={() => { setStatus(status === s ? "all" : s); pager.setPage(1); }}
-            className={`rounded-xl border p-3 text-left transition ${status === s ? "border-primary bg-primary/5" : "bg-card hover:border-primary/30"}`}>
-            <span className="block text-2xl font-bold text-foreground">{counts(s)}</span><span className="text-xs text-muted-foreground">{statusLabels[s]}</span>
+          <button
+            key={s}
+            type="button"
+            onClick={() => {
+              setStatus(status === s ? "all" : s);
+              pager.setPage(1);
+            }}
+            className={`rounded-xl border p-3 text-left transition ${status === s ? "border-primary bg-primary/5" : "bg-card hover:border-primary/30"}`}
+          >
+            <span className="block text-2xl font-bold text-foreground">{counts(s)}</span>
+            <span className="text-xs text-muted-foreground">{statusLabels[s]}</span>
           </button>
         ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-full sm:w-80"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input value={query} onChange={(e) => { setQuery(e.target.value); pager.setPage(1); }} placeholder="Cari kode, judul, nama, NIM" aria-label="Cari pengajuan" className="rounded-full pl-9" /></div>
-        {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+        <div className="relative w-full sm:w-80">
+          <Search
+            className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              pager.setPage(1);
+            }}
+            placeholder="Cari kode, judul, nama, NIM"
+            aria-label="Cari pengajuan"
+            className="rounded-full pl-9"
+          />
+        </div>
+        {message && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {message}
+          </p>
+        )}
       </div>
       <ServiceReportControls scope="admin" service={service} status={status} query={query} />
-      {[service].map(tableService => {
+      {[service].map((tableService) => {
         const columns = serviceTableColumns[tableService];
-        const rows = pager.pageItems.filter(r => r.service === tableService);
-        return <section key={tableService} className="space-y-3">
-          <div className="overflow-x-auto rounded-lg border bg-card"><Table aria-label={serviceConfig[tableService].label}>
-            <TableHeader className="portal-gradient"><TableRow className="hover:bg-transparent">
-              {columns.map(column => <TableHead key={column.key} className="whitespace-nowrap text-primary-foreground">{column.label}</TableHead>)}
-              <TableHead className="w-16 text-primary-foreground"><span className="sr-only">Aksi</span></TableHead>
-            </TableRow></TableHeader>
-            <TableBody>{!rows.length ? <TableRow><TableCell colSpan={columns.length + 1} className="py-10 text-center text-sm text-muted-foreground">Belum ada pengajuan yang sesuai.</TableCell></TableRow> : rows.map(r => <TableRow key={r.id} className="odd:bg-background even:bg-muted/40">
-              {columns.map(column => <TableCell key={column.key} className="min-w-36 max-w-xs whitespace-pre-wrap break-words align-top text-sm">
-                {column.key === "identity" ? <><p className="font-semibold">{r.student_name || r.details["nama_lengkap"] || "—"}</p><p className="mt-1 text-xs text-muted-foreground">{r.student_nim || r.details["nim"] || "—"}</p></>
-                : column.key === "attachment" ? r.file_path ? <Button size="sm" variant="outline" onClick={() => { if (r.file_path) void openFile(r.file_path); }}><Download className="size-4" />Unduh dokumen</Button> : "—"
-                : column.key === "url_artikel" && /^https:\/\//i.test(serviceTableValue(column.key, r)) ? <a href={serviceTableValue(column.key, r)} target="_blank" rel="noopener noreferrer" className="text-primary underline">{serviceTableValue(column.key, r)}</a>
-                : serviceTableValue(column.key, r) || "—"}
-              </TableCell>)}
-                  <TableCell><ActionMenu label={r.code} items={[
-                    { label: "Unggah hasil layanan", icon: FileUp, hidden: !canUploadServiceResult(r.status, r.result_file_path ?? null), onSelect: () => setUploadTarget({ id: r.id, kind: "builtin", label: r.title }) },
-                    { label: "Lihat detail / hasil", icon: History, onSelect: () => { setError(null); setReview({ row: r, status: r.status, note: r.admin_note, result: r.result_value }); } },
-                    { label: "Edit", icon: Pencil, onSelect: () => { setError(null); setEditingService(r.service); setEditing({ id:r.id, code:r.code, title:r.title, details:{...r.details} }); } },
-                    { label: "Tinjau", icon: History, hidden: showArchived, onSelect: () => { setError(null); setReview({ row: r, status: reviewTransitions[r.status][0] ?? r.status, note: r.admin_note, result: r.result_value }); } },
-                    { label: "Cetak bukti (PDF)", icon: Download, onSelect: () => printRequest(r, kop) },
-                    { label: showArchived ? "Pulihkan" : "Arsipkan", icon: showArchived ? ArchiveRestore : Archive, onSelect: () => void (async () => { try { await setArchived({ data: { id: r.id, archived: !showArchived } }); setRequests((c) => c.map((x) => x.id === r.id ? { ...x, archived_at: showArchived ? null : new Date().toISOString(), archived_by: null } : x)); setMessage(showArchived ? "Pengajuan dipulihkan." : "Pengajuan diarsipkan."); } catch (e) { setMessage(e instanceof Error ? e.message : "Status arsip gagal diubah."); } })() },
-                    { label: "Hapus permanen", icon: Trash2, destructive: true, onSelect: () => void removeRow(r) },
-                  ]} /></TableCell>
-            </TableRow>)}</TableBody>
-          </Table></div>
-        </section>;
+        const rows = pager.pageItems.filter((r) => r.service === tableService);
+        return (
+          <section key={tableService} className="space-y-3">
+            <div className="overflow-x-auto rounded-lg border bg-card">
+              <Table aria-label={serviceConfig[tableService].label}>
+                <TableHeader className="portal-gradient">
+                  <TableRow className="hover:bg-transparent">
+                    {columns.map((column) => (
+                      <TableHead
+                        key={column.key}
+                        className="whitespace-nowrap text-primary-foreground"
+                      >
+                        {column.label}
+                      </TableHead>
+                    ))}
+                    <TableHead className="w-16 text-primary-foreground">
+                      <span className="sr-only">Aksi</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {!rows.length ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={columns.length + 1}
+                        className="py-10 text-center text-sm text-muted-foreground"
+                      >
+                        Belum ada pengajuan yang sesuai.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    rows.map((r) => (
+                      <TableRow key={r.id} className="odd:bg-background even:bg-muted/40">
+                        {columns.map((column) => (
+                          <TableCell
+                            key={column.key}
+                            className="min-w-36 max-w-xs whitespace-pre-wrap break-words align-top text-sm"
+                          >
+                            {column.key === "identity" ? (
+                              <>
+                                <p className="font-semibold">
+                                  {r.student_name || r.details["nama_lengkap"] || "—"}
+                                </p>
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  {r.student_nim || r.details["nim"] || "—"}
+                                </p>
+                              </>
+                            ) : column.key === "attachment" ? (
+                              r.file_path ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    if (r.file_path) void openFile(r.file_path);
+                                  }}
+                                >
+                                  <Download className="size-4" />
+                                  Unduh dokumen
+                                </Button>
+                              ) : (
+                                "—"
+                              )
+                            ) : column.key === "url_artikel" &&
+                              /^https:\/\//i.test(serviceTableValue(column.key, r)) ? (
+                              <a
+                                href={serviceTableValue(column.key, r)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-primary underline"
+                              >
+                                {serviceTableValue(column.key, r)}
+                              </a>
+                            ) : (
+                              serviceTableValue(column.key, r) || "—"
+                            )}
+                          </TableCell>
+                        ))}
+                        <TableCell>
+                          <ActionMenu
+                            label={r.code}
+                            items={[
+                              {
+                                label: "Unggah hasil layanan",
+                                icon: FileUp,
+                                hidden: !canUploadServiceResult(
+                                  r.status,
+                                  r.result_file_path ?? null,
+                                ),
+                                onSelect: () =>
+                                  setUploadTarget({ id: r.id, kind: "builtin", label: r.title }),
+                              },
+                              {
+                                label: "Lihat detail / hasil",
+                                icon: History,
+                                onSelect: () => {
+                                  setError(null);
+                                  setReview({
+                                    row: r,
+                                    status: r.status,
+                                    note: r.admin_note,
+                                    result: r.result_value,
+                                  });
+                                },
+                              },
+                              {
+                                label: "Edit",
+                                icon: Pencil,
+                                onSelect: () => {
+                                  setError(null);
+                                  setEditingService(r.service);
+                                  setEditing({
+                                    id: r.id,
+                                    code: r.code,
+                                    title: r.title,
+                                    details: { ...r.details },
+                                  });
+                                },
+                              },
+                              {
+                                label: "Tinjau",
+                                icon: History,
+                                hidden: showArchived,
+                                onSelect: () => {
+                                  setError(null);
+                                  setReview({
+                                    row: r,
+                                    status: reviewTransitions[r.status][0] ?? r.status,
+                                    note: r.admin_note,
+                                    result: r.result_value,
+                                  });
+                                },
+                              },
+                              {
+                                label: "Cetak bukti (PDF)",
+                                icon: Download,
+                                onSelect: () => printRequest(r, kop),
+                              },
+                              {
+                                label: showArchived ? "Pulihkan" : "Arsipkan",
+                                icon: showArchived ? ArchiveRestore : Archive,
+                                onSelect: () =>
+                                  void (async () => {
+                                    try {
+                                      await setArchived({
+                                        data: { id: r.id, archived: !showArchived },
+                                      });
+                                      setRequests((c) =>
+                                        c.map((x) =>
+                                          x.id === r.id
+                                            ? {
+                                                ...x,
+                                                archived_at: showArchived
+                                                  ? null
+                                                  : new Date().toISOString(),
+                                                archived_by: null,
+                                              }
+                                            : x,
+                                        ),
+                                      );
+                                      setMessage(
+                                        showArchived
+                                          ? "Pengajuan dipulihkan."
+                                          : "Pengajuan diarsipkan.",
+                                      );
+                                    } catch (e) {
+                                      setMessage(
+                                        e instanceof Error
+                                          ? e.message
+                                          : "Status arsip gagal diubah.",
+                                      );
+                                    }
+                                  })(),
+                              },
+                              {
+                                label: "Hapus permanen",
+                                icon: Trash2,
+                                destructive: true,
+                                onSelect: () => void removeRow(r),
+                              },
+                            ]}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </section>
+        );
       })}
       <PaginationBar {...pager} onPage={pager.setPage} label="pengajuan" />
 
-      <ServiceResultUploadDialog target={uploadTarget} onClose={() => setUploadTarget(null)} onSaved={() => setMessage("Hasil layanan sudah tersedia bagi mahasiswa.")} />
-      <SubmissionEditDialog value={editing} fields={serviceConfig[editingService].fields} {...(editingService === "validasi_jurnal" ? { titleLabel:serviceConfig[editingService].titleLabel } : {})} onChange={setEditing} onSave={()=>void saveEdit()} busy={busy} error={error??""}/>
-      <Dialog open={review !== null} onOpenChange={(o) => { if (!o && !busy) setReview(null); }}>
+      <ServiceResultUploadDialog
+        target={uploadTarget}
+        onClose={() => setUploadTarget(null)}
+        onSaved={() => setMessage("Hasil layanan sudah tersedia bagi mahasiswa.")}
+      />
+      <SubmissionEditDialog
+        value={editing}
+        fields={serviceConfig[editingService].fields}
+        {...(editingService === "validasi_jurnal"
+          ? { titleLabel: serviceConfig[editingService].titleLabel }
+          : {})}
+        onChange={setEditing}
+        onSave={() => void saveEdit()}
+        busy={busy}
+        error={error ?? ""}
+      />
+      <Dialog
+        open={review !== null}
+        onOpenChange={(o) => {
+          if (!o && !busy) setReview(null);
+        }}
+      >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           {review && (
-            <form onSubmit={(e) => { e.preventDefault(); void submitReview(); }} className="space-y-4">
-              <DialogHeader><DialogTitle>{review.row.title}</DialogTitle><DialogDescription>{serviceConfig[review.row.service].label} · {review.row.code} · {review.row.student_name}</DialogDescription></DialogHeader>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submitReview();
+              }}
+              className="space-y-4"
+            >
+              <DialogHeader>
+                <DialogTitle>{review.row.title}</DialogTitle>
+                <DialogDescription>
+                  {serviceConfig[review.row.service].label} · {review.row.code} ·{" "}
+                  {review.row.student_name}
+                </DialogDescription>
+              </DialogHeader>
               <div className="grid gap-5 md:grid-cols-2">
-                <div className="space-y-4"><StatusBadge status={review.row.status} /><Details row={review.row} /></div>
-                <div><h3 className="mb-2 text-sm font-semibold">Riwayat</h3><Timeline row={review.row} /></div>
+                <div className="space-y-4">
+                  <StatusBadge status={review.row.status} />
+                  <Details row={review.row} />
+                </div>
+                <div>
+                  <h3 className="mb-2 text-sm font-semibold">Riwayat</h3>
+                  <Timeline row={review.row} />
+                </div>
               </div>
-              {reviewTransitions[review.row.status].length === 0 ? <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">Pengajuan ini sudah final.</p> : (
+              {reviewTransitions[review.row.status].length === 0 ? (
+                <p className="rounded-xl bg-muted p-3 text-sm text-muted-foreground">
+                  Pengajuan ini sudah final.
+                </p>
+              ) : (
                 <div className="grid gap-3 border-t pt-4">
-                  <div className="grid gap-1.5"><Label htmlFor="rv-status">Ubah status</Label>
-                    <select id="rv-status" value={review.status} onChange={(e) => setReview({ ...review, status: e.target.value as ServiceStatus })} className="h-9 rounded-md border bg-background px-2 text-sm">
-                      {reviewTransitions[review.row.status].map((s) => <option key={s} value={s}>{statusLabels[s]}</option>)}
-                    </select></div>
-                  <div className="grid gap-1.5"><Label htmlFor="rv-result">{serviceConfig[review.row.service].resultLabel}</Label><Input id="rv-result" maxLength={300} value={review.result} onChange={(e) => setReview({ ...review, result: e.target.value })} /></div>
-                  <div className="grid gap-1.5"><Label htmlFor="rv-note">Catatan untuk mahasiswa{review.status === "revision" || review.status === "rejected" ? " *" : ""}</Label><Textarea id="rv-note" rows={3} maxLength={3000} value={review.note} onChange={(e) => setReview({ ...review, note: e.target.value })} /></div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="rv-status">Ubah status</Label>
+                    <select
+                      id="rv-status"
+                      value={review.status}
+                      onChange={(e) =>
+                        setReview({ ...review, status: e.target.value as ServiceStatus })
+                      }
+                      className="h-9 rounded-md border bg-background px-2 text-sm"
+                    >
+                      {reviewTransitions[review.row.status].map((s) => (
+                        <option key={s} value={s}>
+                          {statusLabels[s]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="rv-result">
+                      {serviceConfig[review.row.service].resultLabel}
+                    </Label>
+                    <Input
+                      id="rv-result"
+                      maxLength={300}
+                      value={review.result}
+                      onChange={(e) => setReview({ ...review, result: e.target.value })}
+                    />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="rv-note">
+                      Catatan untuk mahasiswa
+                      {review.status === "revision" || review.status === "rejected" ? " *" : ""}
+                    </Label>
+                    <Textarea
+                      id="rv-note"
+                      rows={3}
+                      maxLength={3000}
+                      value={review.note}
+                      onChange={(e) => setReview({ ...review, note: e.target.value })}
+                    />
+                  </div>
                 </div>
               )}
-              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              {error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
               <DialogFooter>
-                <Button type="button" variant="outline" disabled={busy} onClick={() => setReview(null)}>Tutup</Button>
-                {reviewTransitions[review.row.status].length > 0 && <Button type="submit" disabled={busy} className="portal-gradient">{busy && <LoaderCircle className="animate-spin" />} Simpan status</Button>}
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setReview(null)}
+                >
+                  Tutup
+                </Button>
+                {reviewTransitions[review.row.status].length > 0 && (
+                  <Button type="submit" disabled={busy} className="portal-gradient">
+                    {busy && <LoaderCircle className="animate-spin" />} Simpan status
+                  </Button>
+                )}
               </DialogFooter>
             </form>
           )}

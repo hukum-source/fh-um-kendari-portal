@@ -10,13 +10,17 @@ import { deleteMyAccount } from "@/lib/accounts.functions";
 import { confirmAction, promptInput } from "@/components/confirm-dialog";
 import { useServerFn } from "@tanstack/react-start";
 import { AccountSecurity } from "@/components/account-security";
-import { ProfilePhoto } from '@/components/profile-photo';
+import { ProfilePhoto } from "@/components/profile-photo";
 import { supabase } from "@/integrations/supabase/client";
 import type { getDashboardState } from "@/lib/dashboard.functions";
 
 type DashboardState = Awaited<ReturnType<typeof getDashboardState>>;
 
-export function ProfileEditor({ profile, userId, studyPrograms }: {
+export function ProfileEditor({
+  profile,
+  userId,
+  studyPrograms,
+}: {
   profile: DashboardState["profile"];
   userId: string;
   studyPrograms: DashboardState["studyPrograms"];
@@ -35,29 +39,58 @@ export function ProfileEditor({ profile, userId, studyPrograms }: {
 
   async function removePhoto() {
     if (!(await confirmAction("Hapus foto profil?", { confirmLabel: "Hapus foto" }))) return;
-    setSaving(true); setMessage(null);
+    setSaving(true);
+    setMessage(null);
     try {
-      await saveProfile({ data: { display_name: displayName.trim(), username: username.trim() || null, bio, study_program_id: studyProgramId || null, photo_url: null } });
-      setPhotoUrl(""); setPhotoFile(null); setMessage("Foto profil dihapus.");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Foto belum dapat dihapus."); }
-    finally { setSaving(false); }
+      await saveProfile({
+        data: {
+          display_name: displayName.trim(),
+          username: username.trim() || null,
+          bio,
+          study_program_id: studyProgramId || null,
+          photo_url: null,
+        },
+      });
+      setPhotoUrl("");
+      setPhotoFile(null);
+      setMessage("Foto profil dihapus.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Foto belum dapat dihapus.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function removeMyAccount() {
-    const typed = await promptInput("Hapus akun dan profil Anda?", { description: "Tindakan ini permanen: Anda tidak dapat masuk lagi dengan akun ini. Ketik HAPUS untuk melanjutkan.", placeholder: "HAPUS" });
+    const typed = await promptInput("Hapus akun dan profil Anda?", {
+      description:
+        "Tindakan ini permanen: Anda tidak dapat masuk lagi dengan akun ini. Ketik HAPUS untuk melanjutkan.",
+      placeholder: "HAPUS",
+    });
     if (typed === null) return;
-    if (typed.trim() !== "HAPUS") { setMessage("Penghapusan dibatalkan karena konfirmasi tidak sesuai."); return; }
-    setDeleting(true); setMessage(null);
+    if (typed.trim() !== "HAPUS") {
+      setMessage("Penghapusan dibatalkan karena konfirmasi tidak sesuai.");
+      return;
+    }
+    setDeleting(true);
+    setMessage(null);
     try {
       await removeAccount({ data: { confirm: "HAPUS" } });
       await supabase.auth.signOut();
       window.location.assign("/");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Akun belum dapat dihapus."); setDeleting(false); }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Akun belum dapat dihapus.");
+      setDeleting(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (photoFile && (!["image/jpeg", "image/png", "image/webp"].includes(photoFile.type) || photoFile.size > 3 * 1024 * 1024)) {
+    if (
+      photoFile &&
+      (!["image/jpeg", "image/png", "image/webp"].includes(photoFile.type) ||
+        photoFile.size > 3 * 1024 * 1024)
+    ) {
       setMessage("Foto harus JPG, PNG, atau WebP dan berukuran maksimal 3 MB.");
       return;
     }
@@ -66,13 +99,16 @@ export function ProfileEditor({ profile, userId, studyPrograms }: {
     try {
       let nextPhotoUrl = photoUrl || null;
       if (photoFile) {
-        const extension = photoFile.type === "image/png" ? "png" : photoFile.type === "image/webp" ? "webp" : "jpg";
+        const extension =
+          photoFile.type === "image/png" ? "png" : photoFile.type === "image/webp" ? "webp" : "jpg";
         const path = `${userId}/avatar-${Date.now()}.${extension}`;
-        const { error: uploadError } = await supabase.storage.from("profile-photos").upload(path, photoFile, {
-          upsert: true,
-          contentType: photoFile.type,
-          cacheControl: "3600",
-        });
+        const { error: uploadError } = await supabase.storage
+          .from("profile-photos")
+          .upload(path, photoFile, {
+            upsert: true,
+            contentType: photoFile.type,
+            cacheControl: "3600",
+          });
         if (uploadError) throw new Error("Foto belum dapat diunggah.");
         nextPhotoUrl = supabase.storage.from("profile-photos").getPublicUrl(path).data.publicUrl;
       }
@@ -89,7 +125,11 @@ export function ProfileEditor({ profile, userId, studyPrograms }: {
       setPhotoFile(null);
       setMessage("Perubahan profil tersimpan.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Profil belum dapat disimpan. Periksa kembali data Anda.");
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Profil belum dapat disimpan. Periksa kembali data Anda.",
+      );
     } finally {
       setSaving(false);
     }
@@ -102,60 +142,136 @@ export function ProfileEditor({ profile, userId, studyPrograms }: {
           <UserRound aria-hidden="true" className="size-5" />
         </span>
         <div>
-          <h2 id="profile-title" className="text-lg font-bold text-foreground">Pengaturan profil</h2>
-          <p className="text-sm text-muted-foreground">Perbarui foto dan informasi akun Anda. Data identitas resmi dikelola oleh petugas.</p>
+          <h2 id="profile-title" className="text-lg font-bold text-foreground">
+            Pengaturan profil
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Perbarui foto dan informasi akun Anda. Data identitas resmi dikelola oleh petugas.
+          </p>
         </div>
       </div>
 
       <form className="grid max-w-2xl gap-5" onSubmit={(event) => void handleSubmit(event)}>
         <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-muted/30 p-4">
-          <ProfilePhoto src={photoUrl} alt="Foto profil" className="size-20 rounded-full border object-cover" />
+          <ProfilePhoto
+            src={photoUrl}
+            alt="Foto profil"
+            className="size-20 rounded-full border object-cover"
+          />
           <div className="grid min-w-0 flex-1 gap-2">
             <Label htmlFor="profile-photo">Foto profil</Label>
-            <Input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)} />
-            <p className="text-xs text-muted-foreground">Format JPG, PNG, atau WebP. Maksimal 3 MB.</p>
+            <Input
+              id="profile-photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Format JPG, PNG, atau WebP. Maksimal 3 MB.
+            </p>
             {photoFile && <p className="text-xs text-primary">{photoFile.name}</p>}
-            {photoUrl && <Button type="button" size="sm" variant="ghost" className="w-fit text-destructive" disabled={saving} onClick={() => void removePhoto()}><Trash2 /> Hapus foto</Button>}
+            {photoUrl && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="w-fit text-destructive"
+                disabled={saving}
+                onClick={() => void removePhoto()}
+              >
+                <Trash2 /> Hapus foto
+              </Button>
+            )}
           </div>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-display-name">Nama lengkap</Label>
-          <Input id="profile-display-name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" maxLength={120} required />
+          <Input
+            id="profile-display-name"
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            autoComplete="name"
+            maxLength={120}
+            required
+          />
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-username">Username</Label>
-          <Input id="profile-username" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" maxLength={40} pattern="[A-Za-z0-9._-]*" aria-describedby="username-hint" />
-          <p id="username-hint" className="text-xs text-muted-foreground">Gunakan huruf, angka, titik, garis bawah, atau tanda hubung.</p>
+          <Input
+            id="profile-username"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            autoComplete="username"
+            maxLength={40}
+            pattern="[A-Za-z0-9._-]*"
+            aria-describedby="username-hint"
+          />
+          <p id="username-hint" className="text-xs text-muted-foreground">
+            Gunakan huruf, angka, titik, garis bawah, atau tanda hubung.
+          </p>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-study-program">Program studi</Label>
-          <select id="profile-study-program" value={studyProgramId} onChange={(event) => setStudyProgramId(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm">
+          <select
+            id="profile-study-program"
+            value={studyProgramId}
+            onChange={(event) => setStudyProgramId(event.target.value)}
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+          >
             <option value="">Pilih program studi</option>
-            {studyPrograms.map((program) => <option key={program.id} value={program.id}>{program.name} ({program.degree})</option>)}
+            {studyPrograms.map((program) => (
+              <option key={program.id} value={program.id}>
+                {program.name} ({program.degree})
+              </option>
+            ))}
           </select>
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-bio">Bio singkat</Label>
-          <Textarea id="profile-bio" value={bio} onChange={(event) => setBio(event.target.value)} rows={4} maxLength={500} />
+          <Textarea
+            id="profile-bio"
+            value={bio}
+            onChange={(event) => setBio(event.target.value)}
+            rows={4}
+            maxLength={500}
+          />
           <p className="text-xs text-muted-foreground">Maksimal 500 karakter.</p>
         </div>
         {(profile?.nim || profile?.nidn) && (
           <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-3 text-sm">
             {profile?.nim && <p className="font-medium text-foreground">NIM: {profile.nim}</p>}
             {profile?.nidn && <p className="font-medium text-foreground">NIDN: {profile.nidn}</p>}
-            {profile?.nim && <p className="mt-1 text-muted-foreground">{profile.nim_verified ? "NIM telah diverifikasi." : "NIM menunggu verifikasi petugas."}</p>}
-            <p className="mt-1 text-xs text-muted-foreground">NIM/NIDN tidak dapat diubah dari halaman ini.</p>
+            {profile?.nim && (
+              <p className="mt-1 text-muted-foreground">
+                {profile.nim_verified
+                  ? "NIM telah diverifikasi."
+                  : "NIM menunggu verifikasi petugas."}
+              </p>
+            )}
+            <p className="mt-1 text-xs text-muted-foreground">
+              NIM/NIDN tidak dapat diubah dari halaman ini.
+            </p>
           </div>
         )}
         {message && (
           <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-            {message === "Perubahan profil tersimpan." && <Check aria-hidden="true" className="size-4 text-primary" />}
+            {message === "Perubahan profil tersimpan." && (
+              <Check aria-hidden="true" className="size-4 text-primary" />
+            )}
             {message}
           </p>
         )}
         <div>
-          <Button type="submit" disabled={saving} className="portal-gradient text-primary-foreground">
-            {saving ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Camera aria-hidden="true" />}
+          <Button
+            type="submit"
+            disabled={saving}
+            className="portal-gradient text-primary-foreground"
+          >
+            {saving ? (
+              <LoaderCircle aria-hidden="true" className="animate-spin" />
+            ) : (
+              <Camera aria-hidden="true" />
+            )}
             Simpan perubahan
           </Button>
         </div>
@@ -163,8 +279,18 @@ export function ProfileEditor({ profile, userId, studyPrograms }: {
       <AccountSecurity />
       <div className="mt-8 max-w-2xl rounded-xl border border-destructive/30 bg-destructive/5 p-4">
         <h3 className="font-semibold text-destructive">Hapus profil & akun</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Menghapus akun, foto, dan data profil Anda secara permanen.</p>
-        <Button type="button" variant="destructive" className="mt-3" disabled={deleting} onClick={() => void removeMyAccount()}>{deleting ? <LoaderCircle className="animate-spin" /> : <Trash2 />} Hapus akun saya</Button>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Menghapus akun, foto, dan data profil Anda secara permanen.
+        </p>
+        <Button
+          type="button"
+          variant="destructive"
+          className="mt-3"
+          disabled={deleting}
+          onClick={() => void removeMyAccount()}
+        >
+          {deleting ? <LoaderCircle className="animate-spin" /> : <Trash2 />} Hapus akun saya
+        </Button>
       </div>
     </section>
   );

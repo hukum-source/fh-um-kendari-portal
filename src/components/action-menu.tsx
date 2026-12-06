@@ -1,7 +1,12 @@
 import { MoreHorizontal, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
 export type ActionItem = {
@@ -14,19 +19,36 @@ export type ActionItem = {
 };
 
 /** One "Aksi" button that groups every row action into a dropdown. Destructive items go last, after a separator. */
-export function ActionMenu({ label, items, disabled }: { label: string; items: ActionItem[]; disabled?: boolean }) {
+export function ActionMenu({
+  label,
+  items,
+  disabled,
+}: {
+  label: string;
+  items: ActionItem[];
+  disabled?: boolean;
+}) {
   const visible = items.filter((item) => !item.hidden);
   const normal = visible.filter((item) => !item.destructive);
   const danger = visible.filter((item) => item.destructive);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" size="sm" variant="outline" disabled={Boolean(disabled)} aria-label={`Aksi untuk ${label}`} className="shrink-0 rounded-full">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={Boolean(disabled)}
+          aria-label={`Aksi untuk ${label}`}
+          className="shrink-0 rounded-full"
+        >
           <MoreHorizontal aria-hidden="true" /> Aksi
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuLabel className="truncate text-xs text-muted-foreground">{label}</DropdownMenuLabel>
+        <DropdownMenuLabel className="truncate text-xs text-muted-foreground">
+          {label}
+        </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {normal.map(({ label: itemLabel, icon: Icon, onSelect, disabled: itemDisabled }) => (
           <DropdownMenuItem key={itemLabel} disabled={Boolean(itemDisabled)} onSelect={onSelect}>
@@ -35,7 +57,12 @@ export function ActionMenu({ label, items, disabled }: { label: string; items: A
         ))}
         {danger.length > 0 && normal.length > 0 && <DropdownMenuSeparator />}
         {danger.map(({ label: itemLabel, icon: Icon, onSelect, disabled: itemDisabled }) => (
-          <DropdownMenuItem key={itemLabel} disabled={Boolean(itemDisabled)} onSelect={onSelect} className="text-destructive focus:bg-destructive/10 focus:text-destructive">
+          <DropdownMenuItem
+            key={itemLabel}
+            disabled={Boolean(itemDisabled)}
+            onSelect={onSelect}
+            className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+          >
             <Icon aria-hidden="true" /> {itemLabel}
           </DropdownMenuItem>
         ))}

@@ -10,12 +10,7 @@ it("preserves manual order and follows the current published article without dup
     summary: "Ringkasan",
     cover_image_url: "/foto.jpg",
   };
-  const slides = [
-    manual,
-    linked,
-    linked,
-    { value: newsSlideKey("removed"), title: "Ditarik" },
-  ];
+  const slides = [manual, linked, linked, { value: newsSlideKey("removed"), title: "Ditarik" }];
   expect(resolveNewsSlides(slides, [article])).toEqual([
     manual,
     {

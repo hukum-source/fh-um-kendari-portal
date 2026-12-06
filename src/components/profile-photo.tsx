@@ -1,20 +1,44 @@
-import { useEffect, useState } from 'react';
-import { useServerFn } from '@tanstack/react-start';
-import { UserRound } from 'lucide-react';
-import { downloadPrivateFile } from '@/lib/private-files.functions';
-import { isPrivateProfilePhoto, profilePhotoSource } from '@/lib/profile-photo';
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { UserRound } from "lucide-react";
+import { downloadPrivateFile } from "@/lib/private-files.functions";
+import { isPrivateProfilePhoto, profilePhotoSource } from "@/lib/profile-photo";
 
-export function ProfilePhoto({ src, alt, className }: { src: string | null | undefined; alt: string; className: string }) {
+export function ProfilePhoto({
+  src,
+  alt,
+  className,
+}: {
+  src: string | null | undefined;
+  alt: string;
+  className: string;
+}) {
   const download = useServerFn(downloadPrivateFile);
   const [privatePhoto, setPrivatePhoto] = useState<{ path: string; url: string } | null>(null);
   useEffect(() => {
     if (!isPrivateProfilePhoto(src)) return;
     let active = true;
-    void download({ data: { bucket: 'lecturer-photos', path: src } }).then(file => {
-      if (active) setPrivatePhoto({ path: src, url: `data:${file.mime};base64,${file.base64}` });
-    }).catch(() => { if (active) setPrivatePhoto(null); });
-    return () => { active = false; };
+    void download({ data: { bucket: "lecturer-photos", path: src } })
+      .then((file) => {
+        if (active) setPrivatePhoto({ path: src, url: `data:${file.mime};base64,${file.base64}` });
+      })
+      .catch(() => {
+        if (active) setPrivatePhoto(null);
+      });
+    return () => {
+      active = false;
+    };
   }, [src, download]);
-  const url = isPrivateProfilePhoto(src) ? (privatePhoto?.path === src ? privatePhoto.url : null) : profilePhotoSource(src);
-  return url ? <img src={url} alt={alt} className={className} /> : <span aria-label={alt} className={className}><UserRound aria-hidden="true" className="size-full p-4 text-muted-foreground" /></span>;
+  const url = isPrivateProfilePhoto(src)
+    ? privatePhoto?.path === src
+      ? privatePhoto.url
+      : null
+    : profilePhotoSource(src);
+  return url ? (
+    <img src={url} alt={alt} className={className} />
+  ) : (
+    <span aria-label={alt} className={className}>
+      <UserRound aria-hidden="true" className="size-full p-4 text-muted-foreground" />
+    </span>
+  );
 }

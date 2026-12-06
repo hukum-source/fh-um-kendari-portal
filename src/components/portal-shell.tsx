@@ -25,15 +25,26 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthSession } from "@/lib/auth-session";
-import { socialProviderLabels, type PublicNavigationItem, type SocialProvider } from "@/lib/portal.functions";
-import { PortalLogo } from '@/components/portal-logo';
+import {
+  socialProviderLabels,
+  type PublicNavigationItem,
+  type SocialProvider,
+} from "@/lib/portal.functions";
+import { PortalLogo } from "@/components/portal-logo";
 
 const campusAddress = "Jl. K.H. Ahmad Dahlan No. 10, Kendari, Sulawesi Tenggara";
-const campusMapUrl = "https://maps.google.com/?q=Jl.KH.Ahmad%20Dahlan%20No.%2010%2C%20Kendari%20%2C%20Sulawesi%20Tenggara";
+const campusMapUrl =
+  "https://maps.google.com/?q=Jl.KH.Ahmad%20Dahlan%20No.%2010%2C%20Kendari%20%2C%20Sulawesi%20Tenggara";
 
 type PortalData = {
   identity: {
@@ -63,10 +74,11 @@ type NavigationNode = { item: PublicNavigationItem; children: NavigationNode[] }
 
 function buildNavigationTree(items: PublicNavigationItem[]) {
   // Hide the retired online exam-registration destination from public navigation.
-  const visibleItems = items.filter((item) =>
-    item.target_url !== "/layanan/pendaftaran-ujian" &&
-    item.target_url !== "/layanan/pendaftaran-ujian/" &&
-    item.label.trim().toLocaleLowerCase("id-ID") !== "pendaftaran ujian"
+  const visibleItems = items.filter(
+    (item) =>
+      item.target_url !== "/layanan/pendaftaran-ujian" &&
+      item.target_url !== "/layanan/pendaftaran-ujian/" &&
+      item.label.trim().toLocaleLowerCase("id-ID") !== "pendaftaran ujian",
   );
   const nodes = visibleItems.map((item) => ({ item, children: [] as NavigationNode[] }));
   const byId = new Map(nodes.map((node) => [node.item.id, node]));
@@ -86,10 +98,20 @@ function buildNavigationTree(items: PublicNavigationItem[]) {
   return roots;
 }
 
-function navigationEntries(nodes: NavigationNode[], parent = ""): Array<{ item: PublicNavigationItem; category: string }> {
-  return nodes.flatMap(node => node.children.length > 0
-    ? navigationEntries(node.children, parent ? `${parent} / ${node.item.label}` : node.item.label)
-    : node.item.target_type !== "submenu" ? [{ item: node.item, category: parent }] : []);
+function navigationEntries(
+  nodes: NavigationNode[],
+  parent = "",
+): Array<{ item: PublicNavigationItem; category: string }> {
+  return nodes.flatMap((node) =>
+    node.children.length > 0
+      ? navigationEntries(
+          node.children,
+          parent ? `${parent} / ${node.item.label}` : node.item.label,
+        )
+      : node.item.target_type !== "submenu"
+        ? [{ item: node.item, category: parent }]
+        : [],
+  );
 }
 
 function isHttpsUrl(value: string | null): value is string {
@@ -102,33 +124,117 @@ function isHttpsUrl(value: string | null): value is string {
 }
 
 function NavigationLink({ item }: { item: PublicNavigationItem }) {
-  if (item.target_type === "internal" && item.target_url === "/") return <Link to="/" className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
-  if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/berita") return <Link to="/berita" className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
-  if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/agenda") return <Link to="/agenda" className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
-  if ((item.target_type === "internal" || item.target_type === "module") && item.target_url === "/dosen") return <Link to="/dosen" className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
-  if (["internal", "module"].includes(item.target_type) && item.target_url === "/tendik") return <Link to="/tendik" className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
-  if (["internal", "module"].includes(item.target_type) && item.target_url === "/mitra") return <Link to="/mitra" className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
-  if (["internal", "module", "service"].includes(item.target_type) && item.target_url?.startsWith("/layanan/")) return <Link to="/layanan/$slug" params={{ slug: item.target_url.slice(9).replace(/\/$/, "") }} className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
-  if (item.target_type === "page" && item.page_slug) return <Link to="/laman/$slug" params={{ slug: item.page_slug }} className="nav-link" activeProps={{ "aria-current": "page" }}>{item.label}</Link>;
-  if (item.target_type === "external" && isHttpsUrl(item.target_url)) return <a className="nav-link" href={item.target_url} target="_blank" rel="noreferrer">{item.label}</a>;
-  if (["internal", "module", "service"].includes(item.target_type) && item.target_url?.startsWith("/") && !item.target_url.startsWith("//")) return <a className="nav-link" href={item.target_url}>{item.label}</a>;
-  return <span className="nav-link cursor-not-allowed opacity-60" title="Laman belum tersedia">{item.label}</span>;
+  if (item.target_type === "internal" && item.target_url === "/")
+    return (
+      <Link to="/" className="nav-link" activeProps={{ "aria-current": "page" }}>
+        {item.label}
+      </Link>
+    );
+  if (
+    (item.target_type === "internal" || item.target_type === "module") &&
+    item.target_url === "/berita"
+  )
+    return (
+      <Link to="/berita" className="nav-link" activeProps={{ "aria-current": "page" }}>
+        {item.label}
+      </Link>
+    );
+  if (
+    (item.target_type === "internal" || item.target_type === "module") &&
+    item.target_url === "/agenda"
+  )
+    return (
+      <Link to="/agenda" className="nav-link" activeProps={{ "aria-current": "page" }}>
+        {item.label}
+      </Link>
+    );
+  if (
+    (item.target_type === "internal" || item.target_type === "module") &&
+    item.target_url === "/dosen"
+  )
+    return (
+      <Link to="/dosen" className="nav-link" activeProps={{ "aria-current": "page" }}>
+        {item.label}
+      </Link>
+    );
+  if (["internal", "module"].includes(item.target_type) && item.target_url === "/tendik")
+    return (
+      <Link to="/tendik" className="nav-link" activeProps={{ "aria-current": "page" }}>
+        {item.label}
+      </Link>
+    );
+  if (["internal", "module"].includes(item.target_type) && item.target_url === "/mitra")
+    return (
+      <Link to="/mitra" className="nav-link" activeProps={{ "aria-current": "page" }}>
+        {item.label}
+      </Link>
+    );
+  if (
+    ["internal", "module", "service"].includes(item.target_type) &&
+    item.target_url?.startsWith("/layanan/")
+  )
+    return (
+      <Link
+        to="/layanan/$slug"
+        params={{ slug: item.target_url.slice(9).replace(/\/$/, "") }}
+        className="nav-link"
+        activeProps={{ "aria-current": "page" }}
+      >
+        {item.label}
+      </Link>
+    );
+  if (item.target_type === "page" && item.page_slug)
+    return (
+      <Link
+        to="/laman/$slug"
+        params={{ slug: item.page_slug }}
+        className="nav-link"
+        activeProps={{ "aria-current": "page" }}
+      >
+        {item.label}
+      </Link>
+    );
+  if (item.target_type === "external" && isHttpsUrl(item.target_url))
+    return (
+      <a className="nav-link" href={item.target_url} target="_blank" rel="noreferrer">
+        {item.label}
+      </a>
+    );
+  if (
+    ["internal", "module", "service"].includes(item.target_type) &&
+    item.target_url?.startsWith("/") &&
+    !item.target_url.startsWith("//")
+  )
+    return (
+      <a className="nav-link" href={item.target_url}>
+        {item.label}
+      </a>
+    );
+  return (
+    <span className="nav-link cursor-not-allowed opacity-60" title="Laman belum tersedia">
+      {item.label}
+    </span>
+  );
 }
 
 function NavigationBranch({ node }: { node: NavigationNode }) {
-  if (node.children.length === 0 && node.item.target_type !== "submenu") return <NavigationLink item={node.item} />;
+  if (node.children.length === 0 && node.item.target_type !== "submenu")
+    return <NavigationLink item={node.item} />;
   return (
     <details
       className="menu-dropdown"
       onMouseLeave={(event) => {
-        if (window.matchMedia("(min-width: 64rem) and (hover: hover)").matches) event.currentTarget.open = false;
+        if (window.matchMedia("(min-width: 64rem) and (hover: hover)").matches)
+          event.currentTarget.open = false;
       }}
       onToggle={(event) => {
         const menu = event.currentTarget;
         if (!menu.open) return;
-        menu.parentElement?.querySelectorAll<HTMLDetailsElement>(":scope > details.menu-dropdown[open]").forEach((other) => {
-          if (other !== menu) other.open = false;
-        });
+        menu.parentElement
+          ?.querySelectorAll<HTMLDetailsElement>(":scope > details.menu-dropdown[open]")
+          .forEach((other) => {
+            if (other !== menu) other.open = false;
+          });
       }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !event.currentTarget.open) return;
@@ -138,10 +244,15 @@ function NavigationBranch({ node }: { node: NavigationNode }) {
       }}
     >
       <summary className="nav-link flex cursor-pointer list-none items-center gap-1">
-        {node.item.label}<ChevronDown aria-hidden="true" className="size-3.5" />
+        {node.item.label}
+        <ChevronDown aria-hidden="true" className="size-3.5" />
       </summary>
       <div className="menu-dropdown-panel">
-        {node.children.map((child) => <div className="menu-dropdown-child" key={child.item.id}><NavigationBranch node={child} /></div>)}
+        {node.children.map((child) => (
+          <div className="menu-dropdown-child" key={child.item.id}>
+            <NavigationBranch node={child} />
+          </div>
+        ))}
       </div>
     </details>
   );
@@ -169,12 +280,42 @@ function AccountActions({ stacked = false }: { stacked?: boolean }) {
     await supabase.auth.signOut();
     await navigate({ to: "/auth", replace: true });
   }
-  if (!ready) return <span className="text-sm text-muted-foreground" aria-live="polite">Memuat akun…</span>;
-  if (!session?.user) return <Button asChild size="sm" className={`portal-gradient rounded-lg text-primary-foreground lg:text-[13px] ${stacked ? "h-8 px-3 text-xs" : ""}`}><Link to="/auth"><LogIn aria-hidden="true" /> Masuk</Link></Button>;
+  if (!ready)
+    return (
+      <span className="text-sm text-muted-foreground" aria-live="polite">
+        Memuat akun…
+      </span>
+    );
+  if (!session?.user)
+    return (
+      <Button
+        asChild
+        size="sm"
+        className={`portal-gradient rounded-lg text-primary-foreground lg:text-[13px] ${stacked ? "h-8 px-3 text-xs" : ""}`}
+      >
+        <Link to="/auth">
+          <LogIn aria-hidden="true" /> Masuk
+        </Link>
+      </Button>
+    );
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button asChild size="sm" variant="outline" className={stacked ? "h-8 px-3 text-xs" : "lg:text-[13px]"}><Link to="/dashboard">Dashboard</Link></Button>
-      <Button size="sm" variant="ghost" className={stacked ? "h-8 px-3 text-xs" : "lg:text-[13px]"} onClick={() => void signOut()}>Keluar</Button>
+      <Button
+        asChild
+        size="sm"
+        variant="outline"
+        className={stacked ? "h-8 px-3 text-xs" : "lg:text-[13px]"}
+      >
+        <Link to="/dashboard">Dashboard</Link>
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        className={stacked ? "h-8 px-3 text-xs" : "lg:text-[13px]"}
+        onClick={() => void signOut()}
+      >
+        Keluar
+      </Button>
     </div>
   );
 }
@@ -185,9 +326,11 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
 
   const closeNavigation = useCallback(() => {
     setMobileOpen(false);
-    headerRef.current?.querySelectorAll<HTMLDetailsElement>("details.menu-dropdown[open]").forEach((menu) => {
-      menu.open = false;
-    });
+    headerRef.current
+      ?.querySelectorAll<HTMLDetailsElement>("details.menu-dropdown[open]")
+      .forEach((menu) => {
+        menu.open = false;
+      });
   }, []);
 
   useEffect(() => {
@@ -200,12 +343,21 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
   const identity = portal.identity;
   const institutionName = identity?.name ?? "Fakultas Hukum Universitas Muhammadiyah Kendari";
   const shortName = identity?.short_name ?? "FH UM Kendari";
-  const socialLinks = (identity?.social_links ?? []).filter((link) => link.is_visible && isHttpsUrl(link.url)).sort((first, second) => first.sort_order - second.sort_order);
+  const socialLinks = (identity?.social_links ?? [])
+    .filter((link) => link.is_visible && isHttpsUrl(link.url))
+    .sort((first, second) => first.sort_order - second.sort_order);
   const navigationTree = buildNavigationTree(portal.navigation);
-  const menuEntries = navigationEntries(navigationTree).filter(entry => `${entry.item.label} ${entry.category}`.toLocaleLowerCase("id-ID").includes(search.trim().toLocaleLowerCase("id-ID")));
-  const phoneVisible = Boolean(identity?.contact_phone) && identity?.contact_phone_visible !== false;
-  const emailVisible = Boolean(identity?.contact_email) && identity?.contact_email_visible !== false;
-  const ctaVisible = Boolean(identity?.cta_label && identity?.cta_url) && identity?.cta_visible !== false;
+  const menuEntries = navigationEntries(navigationTree).filter((entry) =>
+    `${entry.item.label} ${entry.category}`
+      .toLocaleLowerCase("id-ID")
+      .includes(search.trim().toLocaleLowerCase("id-ID")),
+  );
+  const phoneVisible =
+    Boolean(identity?.contact_phone) && identity?.contact_phone_visible !== false;
+  const emailVisible =
+    Boolean(identity?.contact_email) && identity?.contact_email_visible !== false;
+  const ctaVisible =
+    Boolean(identity?.cta_label && identity?.cta_url) && identity?.cta_visible !== false;
 
   async function openContact(url: string) {
     if (url.startsWith("/") && !url.startsWith("//")) {
@@ -217,25 +369,73 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
 
   return (
     <div data-public-portal="" className="min-h-screen bg-background text-foreground">
-      <a href="#portal-content" className="portal-skip-link">Ke isi halaman</a>
+      <a href="#portal-content" className="portal-skip-link">
+        Ke isi halaman
+      </a>
       <div className="portal-gradient text-primary-foreground">
         <div className="flex flex-col gap-1 py-1 pl-6 pr-4 text-[11px] md:flex-row md:items-center md:justify-between lg:pl-[max(2rem,calc((100%_-_var(--container-portal,1200px))/2_+_2rem))]">
           <div className="hidden flex-wrap items-center gap-x-5 gap-y-1 sm:flex">
-            <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={campusMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" className="size-3.5" />{campusAddress}</a>
-            {phoneVisible && identity?.contact_phone && <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" className="size-3.5" />{identity.contact_phone}</a>}
-            {emailVisible && identity?.contact_email && <a className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground" href={`mailto:${identity.contact_email}`}><Mail aria-hidden="true" className="size-3.5" />{identity.contact_email}</a>}
+            <a
+              className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground"
+              href={campusMapUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <MapPin aria-hidden="true" className="size-3.5" />
+              {campusAddress}
+            </a>
+            {phoneVisible && identity?.contact_phone && (
+              <a
+                className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground"
+                href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}
+              >
+                <Phone aria-hidden="true" className="size-3.5" />
+                {identity.contact_phone}
+              </a>
+            )}
+            {emailVisible && identity?.contact_email && (
+              <a
+                className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground"
+                href={`mailto:${identity.contact_email}`}
+              >
+                <Mail aria-hidden="true" className="size-3.5" />
+                {identity.contact_email}
+              </a>
+            )}
           </div>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
             <div className="mr-1 flex [&_[data-language-slot]]:flex sm:[&_button]:min-h-[22px]">
               <LanguageSwitch />
             </div>
-            {socialLinks.map((social, socialIndex) => <a key={`${social.provider}-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-7 items-center justify-center rounded-full [&_svg]:size-4 text-primary-foreground/85 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground"><SocialMark provider={social.provider} /></a>)}
-            {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" className="ml-1 h-6 shrink-0 rounded-full bg-campus-gold px-3 text-[11px] font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
+            {socialLinks.map((social, socialIndex) => (
+              <a
+                key={`${social.provider}-${socialIndex}`}
+                href={social.url ?? undefined}
+                target="_blank"
+                rel="noreferrer"
+                title={social.label || socialProviderLabels[social.provider]}
+                aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`}
+                className="inline-flex size-7 items-center justify-center rounded-full [&_svg]:size-4 text-primary-foreground/85 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground"
+              >
+                <SocialMark provider={social.provider} />
+              </a>
+            ))}
+            {ctaVisible && identity?.cta_label && identity.cta_url && (
+              <Button
+                type="button"
+                size="sm"
+                className="ml-1 h-6 shrink-0 rounded-full bg-campus-gold px-3 text-[11px] font-bold text-campus-dark hover:bg-campus-gold/85"
+                onClick={() => void openContact(identity.cta_url ?? "")}
+              >
+                {identity.cta_label}
+              </Button>
+            )}
           </div>
         </div>
       </div>
 
-      <header className="portal-header-shadow sticky top-0 z-40 bg-background/95 backdrop-blur"
+      <header
+        className="portal-header-shadow sticky top-0 z-40 bg-background/95 backdrop-blur"
         ref={headerRef}
         onClick={(event) => {
           if (event.target instanceof Element && event.target.closest("a")) closeNavigation();
@@ -243,60 +443,131 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
         onKeyDown={(event) => {
           if (event.key !== "Escape" || !mobileOpen) return;
           closeNavigation();
-          headerRef.current?.querySelector<HTMLButtonElement>('[aria-controls="mobile-primary-navigation"]')?.focus();
+          headerRef.current
+            ?.querySelector<HTMLButtonElement>('[aria-controls="mobile-primary-navigation"]')
+            ?.focus();
         }}
       >
         <div className="mx-auto grid max-w-portal grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-3 sm:gap-3 sm:px-6 lg:flex lg:px-8">
-          <Link to="/" className="block w-full min-w-0 max-w-60 sm:max-w-80 lg:w-72 lg:shrink-0" aria-label={`${institutionName}, beranda`}>
+          <Link
+            to="/"
+            className="block w-full min-w-0 max-w-60 sm:max-w-80 lg:w-72 lg:shrink-0"
+            aria-label={`${institutionName}, beranda`}
+          >
             <PortalLogo />
           </Link>
 
-          <nav aria-label="Navigasi utama" className="hidden min-w-0 flex-wrap items-center justify-center gap-0.5 lg:flex">
-            {navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}
+          <nav
+            aria-label="Navigasi utama"
+            className="hidden min-w-0 flex-wrap items-center justify-center gap-0.5 lg:flex"
+          >
+            {navigationTree.map((node) => (
+              <NavigationBranch key={node.item.id} node={node} />
+            ))}
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
-            <Button variant="outline" size="icon" className="h-9 w-9 sm:h-10 sm:w-10" aria-label="Cari halaman" title="Cari halaman" onClick={() => { setSearch(""); setSearchOpen(true); }}><Search aria-hidden="true" /></Button>
-            <div className="hidden lg:block"><AccountActions /></div>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-9 w-9 sm:h-10 sm:w-10"
+              aria-label="Cari halaman"
+              title="Cari halaman"
+              onClick={() => {
+                setSearch("");
+                setSearchOpen(true);
+              }}
+            >
+              <Search aria-hidden="true" />
+            </Button>
+            <div className="hidden lg:block">
+              <AccountActions />
+            </div>
           </div>
           <div className="flex shrink-0 items-center lg:hidden">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <Button size="icon" variant="outline" className="h-9 w-9 sm:h-10 sm:w-10" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
-              <SheetContent id="mobile-primary-navigation" side="left" className="flex w-[min(88vw,22rem)] flex-col overflow-hidden px-4 pb-4 pt-6" aria-describedby={undefined}>
+              <Button
+                size="icon"
+                variant="outline"
+                className="h-9 w-9 sm:h-10 sm:w-10"
+                aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"}
+                aria-expanded={mobileOpen}
+                aria-controls="mobile-primary-navigation"
+                onClick={() => setMobileOpen((open) => !open)}
+              >
+                {mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+              </Button>
+              <SheetContent
+                id="mobile-primary-navigation"
+                side="left"
+                className="flex w-[min(88vw,22rem)] flex-col overflow-hidden px-4 pb-4 pt-6"
+                aria-describedby={undefined}
+              >
                 <SheetHeader className="shrink-0 border-b pb-4 pr-10 text-left">
                   <SheetTitle className="sr-only">Navigasi portal</SheetTitle>
                   <Link to="/" onClick={closeNavigation} className="block w-full min-w-0 text-left">
                     <PortalLogo />
                   </Link>
                 </SheetHeader>
-                <nav className="min-h-0 flex-1 overflow-y-auto" aria-label="Navigasi utama" onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) closeNavigation(); }}>
+                <nav
+                  className="min-h-0 flex-1 overflow-y-auto"
+                  aria-label="Navigasi utama"
+                  onClick={(event) => {
+                    if (event.target instanceof Element && event.target.closest("a"))
+                      closeNavigation();
+                  }}
+                >
                   <div className="flex flex-col gap-1">
-                    {navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}
+                    {navigationTree.map((node) => (
+                      <NavigationBranch key={node.item.id} node={node} />
+                    ))}
                   </div>
                 </nav>
                 <div className="mt-auto shrink-0 space-y-3 border-t pt-3">
                   <div className="flex flex-wrap items-center gap-2">
-                  {ctaVisible && identity?.cta_url ? (
-                    <Button type="button" size="sm" className="h-auto min-h-8 max-w-full whitespace-normal px-3 py-1.5 text-xs bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => { closeNavigation(); void openContact(identity.cta_url ?? ""); }}>
-                      {identity.cta_label || "Pendaftaran"}
-                    </Button>
-                  ) : (
-                    <Button asChild size="sm" className="h-8 px-3 text-xs bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85">
-                      <Link to="/auth" onClick={closeNavigation}>Pendaftaran</Link>
-                    </Button>
-                  )}
+                    {ctaVisible && identity?.cta_url ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-auto min-h-8 max-w-full whitespace-normal px-3 py-1.5 text-xs bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85"
+                        onClick={() => {
+                          closeNavigation();
+                          void openContact(identity.cta_url ?? "");
+                        }}
+                      >
+                        {identity.cta_label || "Pendaftaran"}
+                      </Button>
+                    ) : (
+                      <Button
+                        asChild
+                        size="sm"
+                        className="h-8 px-3 text-xs bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85"
+                      >
+                        <Link to="/auth" onClick={closeNavigation}>
+                          Pendaftaran
+                        </Link>
+                      </Button>
+                    )}
                     <AccountActions stacked />
                   </div>
-                {socialLinks.length > 0 && (
-                  <div aria-label="Media sosial" className="border-t pt-3">
-                    <div className="flex flex-wrap gap-2">
-                      {socialLinks.map((social, socialIndex) => (
-                        <a key={`${social.provider}-sidebar-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-8 items-center justify-center rounded-full border bg-muted/40 text-foreground/80 transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground [&_svg]:size-3.5">
-                          <SocialMark provider={social.provider} />
-                        </a>
-                      ))}
+                  {socialLinks.length > 0 && (
+                    <div aria-label="Media sosial" className="border-t pt-3">
+                      <div className="flex flex-wrap gap-2">
+                        {socialLinks.map((social, socialIndex) => (
+                          <a
+                            key={`${social.provider}-sidebar-${socialIndex}`}
+                            href={social.url ?? undefined}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={social.label || socialProviderLabels[social.provider]}
+                            aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`}
+                            className="inline-flex size-8 items-center justify-center rounded-full border bg-muted/40 text-foreground/80 transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground [&_svg]:size-3.5"
+                          >
+                            <SocialMark provider={social.provider} />
+                          </a>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
                 </div>
               </SheetContent>
             </Sheet>
@@ -307,40 +578,153 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
 
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Cari halaman</DialogTitle><DialogDescription>{shortName}</DialogDescription></DialogHeader>
-          <div className="relative"><Search aria-hidden="true" className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input autoFocus aria-label="Cari halaman portal" placeholder="Nama halaman atau layanan" className="h-10 pl-9" value={search} onChange={event => setSearch(event.target.value)} /></div>
-          <nav aria-label="Hasil pencarian halaman" className="max-h-[50dvh] overflow-y-auto space-y-1" onClick={event => { if (event.target instanceof Element && event.target.closest("a")) { setSearchOpen(false); setMobileOpen(false); } }}>
-            {menuEntries.map(({ item, category }) => <div key={item.id} className="border-b pb-2 last:border-0 [&_.nav-link]:min-h-10 [&_.nav-link]:font-medium"><div className="flex items-center justify-between gap-2"><div className="min-w-0 flex-1"><NavigationLink item={item} />{category && <p className="px-3 text-xs text-muted-foreground">{category}</p>}</div><ArrowUpRight aria-hidden="true" className="mr-2 size-4 shrink-0 text-muted-foreground" /></div></div>)}
-            {menuEntries.length === 0 && <p role="status" className="py-6 text-center text-sm text-muted-foreground">Halaman tidak ditemukan.</p>}
+          <DialogHeader>
+            <DialogTitle>Cari halaman</DialogTitle>
+            <DialogDescription>{shortName}</DialogDescription>
+          </DialogHeader>
+          <div className="relative">
+            <Search
+              aria-hidden="true"
+              className="absolute left-3 top-3 size-4 text-muted-foreground"
+            />
+            <Input
+              autoFocus
+              aria-label="Cari halaman portal"
+              placeholder="Nama halaman atau layanan"
+              className="h-10 pl-9"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+          <nav
+            aria-label="Hasil pencarian halaman"
+            className="max-h-[50dvh] overflow-y-auto space-y-1"
+            onClick={(event) => {
+              if (event.target instanceof Element && event.target.closest("a")) {
+                setSearchOpen(false);
+                setMobileOpen(false);
+              }
+            }}
+          >
+            {menuEntries.map(({ item, category }) => (
+              <div
+                key={item.id}
+                className="border-b pb-2 last:border-0 [&_.nav-link]:min-h-10 [&_.nav-link]:font-medium"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <NavigationLink item={item} />
+                    {category && <p className="px-3 text-xs text-muted-foreground">{category}</p>}
+                  </div>
+                  <ArrowUpRight
+                    aria-hidden="true"
+                    className="mr-2 size-4 shrink-0 text-muted-foreground"
+                  />
+                </div>
+              </div>
+            ))}
+            {menuEntries.length === 0 && (
+              <p role="status" className="py-6 text-center text-sm text-muted-foreground">
+                Halaman tidak ditemukan.
+              </p>
+            )}
           </nav>
         </DialogContent>
       </Dialog>
-      {portal.error && <div role="status" className="border-b bg-soft-red px-4 py-2 text-center text-sm text-accent-foreground">{portal.error}</div>}
-      <div id="portal-content" tabIndex={-1}>{children}</div>
+      {portal.error && (
+        <div
+          role="status"
+          className="border-b bg-soft-red px-4 py-2 text-center text-sm text-accent-foreground"
+        >
+          {portal.error}
+        </div>
+      )}
+      <div id="portal-content" tabIndex={-1}>
+        {children}
+      </div>
 
       <footer className="portal-footer campus-dark-section border-t-2 border-campus-gold text-campus-dark-foreground">
         <div className="mx-auto grid max-w-portal gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 sm:py-16 lg:px-8">
           <div>
-            <Link to="/" aria-label={`${institutionName}, beranda`} className="block w-full max-w-sm">
+            <Link
+              to="/"
+              aria-label={`${institutionName}, beranda`}
+              className="block w-full max-w-sm"
+            >
               <PortalLogo />
             </Link>
-            {socialLinks.length > 0 && <div className="mt-6 flex flex-wrap items-center gap-2">{socialLinks.map((social, socialIndex) => <a key={`${social.provider}-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-10 items-center justify-center rounded-full bg-campus-dark-foreground/5 text-campus-dark-foreground/70 transition-colors hover:bg-campus-red hover:text-campus-dark-foreground"><SocialMark provider={social.provider} /></a>)}</div>}
+            {socialLinks.length > 0 && (
+              <div className="mt-6 flex flex-wrap items-center gap-2">
+                {socialLinks.map((social, socialIndex) => (
+                  <a
+                    key={`${social.provider}-${socialIndex}`}
+                    href={social.url ?? undefined}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={social.label || socialProviderLabels[social.provider]}
+                    aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`}
+                    className="inline-flex size-10 items-center justify-center rounded-full bg-campus-dark-foreground/5 text-campus-dark-foreground/70 transition-colors hover:bg-campus-red hover:text-campus-dark-foreground"
+                  >
+                    <SocialMark provider={social.provider} />
+                  </a>
+                ))}
+              </div>
+            )}
           </div>
           <div className="md:pl-10">
-            <h2 className="border-b border-campus-dark-foreground/15 pb-3 text-sm font-bold text-campus-gold">Kontak</h2>
+            <h2 className="border-b border-campus-dark-foreground/15 pb-3 text-sm font-bold text-campus-gold">
+              Kontak
+            </h2>
             <div className="mt-5 grid gap-4 text-sm text-campus-dark-foreground/65">
-              <a className="flex items-start gap-3 hover:text-campus-dark-foreground" href={campusMapUrl} target="_blank" rel="noreferrer"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-campus-red" />{campusAddress}</a>
-              {phoneVisible && identity?.contact_phone && <a className="flex items-center gap-3 hover:text-campus-dark-foreground" href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}><Phone aria-hidden="true" className="size-4 shrink-0 text-campus-red" />{identity.contact_phone}</a>}
-              {emailVisible && identity?.contact_email && <a className="flex items-center gap-3 break-all hover:text-campus-dark-foreground" href={`mailto:${identity.contact_email}`}><Mail aria-hidden="true" className="size-4 shrink-0 text-campus-red" />{identity.contact_email}</a>}
+              <a
+                className="flex items-start gap-3 hover:text-campus-dark-foreground"
+                href={campusMapUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-campus-red" />
+                {campusAddress}
+              </a>
+              {phoneVisible && identity?.contact_phone && (
+                <a
+                  className="flex items-center gap-3 hover:text-campus-dark-foreground"
+                  href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}
+                >
+                  <Phone aria-hidden="true" className="size-4 shrink-0 text-campus-red" />
+                  {identity.contact_phone}
+                </a>
+              )}
+              {emailVisible && identity?.contact_email && (
+                <a
+                  className="flex items-center gap-3 break-all hover:text-campus-dark-foreground"
+                  href={`mailto:${identity.contact_email}`}
+                >
+                  <Mail aria-hidden="true" className="size-4 shrink-0 text-campus-red" />
+                  {identity.contact_email}
+                </a>
+              )}
             </div>
-            {ctaVisible && identity?.cta_label && identity.cta_url && <Button type="button" size="sm" className="mt-6 bg-campus-gold text-campus-dark hover:bg-campus-gold/85" onClick={() => void openContact(identity.cta_url ?? "")}>{identity.cta_label}</Button>}
+            {ctaVisible && identity?.cta_label && identity.cta_url && (
+              <Button
+                type="button"
+                size="sm"
+                className="mt-6 bg-campus-gold text-campus-dark hover:bg-campus-gold/85"
+                onClick={() => void openContact(identity.cta_url ?? "")}
+              >
+                {identity.cta_label}
+              </Button>
+            )}
           </div>
         </div>
-        <div className="mx-auto max-w-portal px-4 pb-6 sm:px-6 lg:px-8"><TrafficWidget /></div>
-        <div className="border-t border-campus-dark-foreground/10"><div className="mx-auto max-w-portal px-4 py-5 text-xs text-campus-dark-foreground/45 sm:px-6 lg:px-8">© {new Date().getFullYear()} Fakultas Hukum UM Kendari. Hak cipta dilindungi.</div></div>
+        <div className="mx-auto max-w-portal px-4 pb-6 sm:px-6 lg:px-8">
+          <TrafficWidget />
+        </div>
+        <div className="border-t border-campus-dark-foreground/10">
+          <div className="mx-auto max-w-portal px-4 py-5 text-xs text-campus-dark-foreground/45 sm:px-6 lg:px-8">
+            © {new Date().getFullYear()} Fakultas Hukum UM Kendari. Hak cipta dilindungi.
+          </div>
+        </div>
       </footer>
     </div>
   );
 }
-
-

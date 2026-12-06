@@ -4,7 +4,12 @@ import { cn } from "@/lib/utils";
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
-    <div className="portal-table-scroll relative w-full max-w-full overflow-auto rounded-md border" tabIndex={0} role="region" aria-label="Tabel data">
+    <div
+      className="portal-table-scroll relative w-full max-w-full overflow-auto rounded-md border"
+      tabIndex={0}
+      role="region"
+      aria-label="Tabel data"
+    >
       <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   ),

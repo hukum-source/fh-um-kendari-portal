@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canSetReviewStatus, entryDetails, isLecturerCategory, lecturerCategories } from "@/lib/lecturer";
+import {
+  canSetReviewStatus,
+  entryDetails,
+  isLecturerCategory,
+  lecturerCategories,
+} from "@/lib/lecturer";
 
 describe("direktori akademik dosen", () => {
   it("menyediakan tepat delapan tab akademik sesuai permintaan", () => {

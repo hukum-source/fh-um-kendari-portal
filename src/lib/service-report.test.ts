@@ -1,10 +1,5 @@
 import { expect, it } from "vitest";
-import {
-  groupReport,
-  printHtml,
-  reportCsv,
-  type ReportRow,
-} from "./service-report";
+import { groupReport, printHtml, reportCsv, type ReportRow } from "./service-report";
 import { workbook } from "./report-workbook";
 const row: ReportRow = {
   service: "judul_skripsi",
@@ -44,9 +39,7 @@ it("separates all three services and keeps their own columns", () => {
   expect(workbook(groups).slice(0, 2)).toEqual(new Uint8Array([80, 75]));
 });
 it("filters before grouping and handles more than one screen", () => {
-  expect(groupReport(sample, "p01").map((g) => g.name)).toEqual([
-    "Cek Plagiasi",
-  ]);
+  expect(groupReport(sample, "p01").map((g) => g.name)).toEqual(["Cek Plagiasi"]);
   expect(groupReport(Array(125).fill(row), "00123")[0]!.rows).toHaveLength(125);
   expect(groupReport(sample, "tidak ditemukan")).toEqual([]);
 });

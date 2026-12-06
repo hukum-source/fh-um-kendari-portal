@@ -1,19 +1,49 @@
 import { z } from "zod";
 import type { TemplateField } from "./letter-template";
 
-export const activeLetterSettingsSchema = z.object({
-  enabled: z.boolean(), template_id: z.string().uuid().nullable(),
-  number_prefix: z.string().trim().max(60).regex(/^[A-Za-z0-9/_.-]*$/),
-  signer_name: z.string().trim().max(200), signer_title: z.string().trim().max(200),
-}).superRefine((v, ctx) => {
-  if (v.template_id && (!v.number_prefix || !v.signer_name || !v.signer_title)) ctx.addIssue({ code: "custom", message: "Isi awalan nomor surat dan penandatangan untuk template hasil." });
-});
+export const activeLetterSettingsSchema = z
+  .object({
+    enabled: z.boolean(),
+    template_id: z.string().uuid().nullable(),
+    number_prefix: z
+      .string()
+      .trim()
+      .max(60)
+      .regex(/^[A-Za-z0-9/_.-]*$/),
+    signer_name: z.string().trim().max(200),
+    signer_title: z.string().trim().max(200),
+  })
+  .superRefine((v, ctx) => {
+    if (v.template_id && (!v.number_prefix || !v.signer_name || !v.signer_title))
+      ctx.addIssue({
+        code: "custom",
+        message: "Isi awalan nomor surat dan penandatangan untuk template hasil.",
+      });
+  });
 export type ActiveLetterSettings = z.infer<typeof activeLetterSettingsSchema>;
-export const emptyActiveLetterSettings: ActiveLetterSettings = { enabled: false, template_id: null, number_prefix: "", signer_name: "", signer_title: "" };
-export const activeLetterInputSchema = z.object({ request_id: z.string().uuid(), answers: z.record(z.string().max(60), z.string().trim().max(5000)).refine(v => Object.keys(v).length <= 80) }).strict();
+export const emptyActiveLetterSettings: ActiveLetterSettings = {
+  enabled: false,
+  template_id: null,
+  number_prefix: "",
+  signer_name: "",
+  signer_title: "",
+};
+export const activeLetterInputSchema = z
+  .object({
+    request_id: z.string().uuid(),
+    answers: z
+      .record(z.string().max(60), z.string().trim().max(5000))
+      .refine((v) => Object.keys(v).length <= 80),
+  })
+  .strict();
 export const identityKeys = ["nama_mahasiswa", "nama_lengkap", "nim", "program_studi"];
-export function studentLetterFields(fields: TemplateField[]) { return fields.filter(f => !identityKeys.includes(f.key)); }
-export function validateStudentLetterAnswers(fields: TemplateField[], answers: Record<string, string>) {
+export function studentLetterFields(fields: TemplateField[]) {
+  return fields.filter((f) => !identityKeys.includes(f.key));
+}
+export function validateStudentLetterAnswers(
+  fields: TemplateField[],
+  answers: Record<string, string>,
+) {
   const allowed = studentLetterFields(fields);
   const result: Record<string, string> = {};
   for (const field of allowed) {
@@ -24,10 +54,30 @@ export function validateStudentLetterAnswers(fields: TemplateField[], answers: R
   }
   return result;
 }
-export function buildStudentLetterData(answers: Record<string, string>, identity: { name: string; nim: string; program: string }, settings: ActiveLetterSettings, number: string, date: Date): Record<string, string> {
-  if (!identity.name.trim() || !identity.nim.trim() || !identity.program.trim()) throw new Error("Lengkapi nama, NIM, dan program studi pada profil akun terlebih dahulu.");
-  return { ...answers, nama_mahasiswa: identity.name, nama_lengkap: identity.name, nim: identity.nim, program_studi: identity.program, penerima: identity.name,
-    nomor_surat: number, perihal: "Surat Keterangan Aktif Kuliah", jenis_surat: "Surat Keterangan Aktif Kuliah",
-    tanggal: new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "Asia/Makassar" }).format(date),
-    penandatangan: settings.signer_name, jabatan_penandatangan: settings.signer_title };
+export function buildStudentLetterData(
+  answers: Record<string, string>,
+  identity: { name: string; nim: string; program: string },
+  settings: ActiveLetterSettings,
+  number: string,
+  date: Date,
+): Record<string, string> {
+  if (!identity.name.trim() || !identity.nim.trim() || !identity.program.trim())
+    throw new Error("Lengkapi nama, NIM, dan program studi pada profil akun terlebih dahulu.");
+  return {
+    ...answers,
+    nama_mahasiswa: identity.name,
+    nama_lengkap: identity.name,
+    nim: identity.nim,
+    program_studi: identity.program,
+    penerima: identity.name,
+    nomor_surat: number,
+    perihal: "Surat Keterangan Aktif Kuliah",
+    jenis_surat: "Surat Keterangan Aktif Kuliah",
+    tanggal: new Intl.DateTimeFormat("id-ID", {
+      dateStyle: "long",
+      timeZone: "Asia/Makassar",
+    }).format(date),
+    penandatangan: settings.signer_name,
+    jabatan_penandatangan: settings.signer_title,
+  };
 }

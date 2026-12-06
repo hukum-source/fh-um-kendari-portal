@@ -83,15 +83,30 @@ export function reportCsv(groups: Groups) {
 }
 export function printHtml(groups: Groups, caption: string, kop = "") {
   const head =
-    '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Rekap layanan mahasiswa</title><style>@page{size:A4 landscape;' + pageMarginCss + '}body{font:8.5pt/1.4 Arial,sans-serif;color:#222;margin:0}' + letterheadCss + 'section+section{break-before:page}h2{font-size:12pt;margin:4px 0;text-align:center;text-transform:uppercase}p.cap{text-align:center;margin:0 0 8px;font-size:8.5pt}table{border-collapse:collapse;width:100%}thead{display:table-header-group}th,td{border:1px solid #999;padding:4px;vertical-align:top;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#f5eeee}tr{break-inside:avoid}@media print{button{display:none}}button{margin:12px;padding:8px}</style></head><body><button onclick="window.print()">Cetak / Simpan PDF</button>';
+    '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Rekap layanan mahasiswa</title><style>@page{size:A4 landscape;' +
+    pageMarginCss +
+    "}body{font:8.5pt/1.4 Arial,sans-serif;color:#222;margin:0}" +
+    letterheadCss +
+    'section+section{break-before:page}h2{font-size:12pt;margin:4px 0;text-align:center;text-transform:uppercase}p.cap{text-align:center;margin:0 0 8px;font-size:8.5pt}table{border-collapse:collapse;width:100%}thead{display:table-header-group}th,td{border:1px solid #999;padding:4px;vertical-align:top;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#f5eeee}tr{break-inside:avoid}@media print{button{display:none}}button{margin:12px;padding:8px}</style></head><body><button onclick="window.print()">Cetak / Simpan PDF</button>';
   return (
-    head.replace('</style>', documentFooterCss + '</style>') +
+    head.replace("</style>", documentFooterCss + "</style>") +
     groups
       .map(
         (g) =>
-          "<section>" + kop + "<h2>Rekap " + esc(g.name) + "</h2><p class=\"cap\">" + g.rows.length + " pengajuan · " + esc(caption) +
-          "</p><table><thead><tr>" + g.headers.map((h) => "<th>" + esc(h) + "</th>").join("") + "</tr></thead><tbody>" +
-          g.rows.map((r) => "<tr>" + r.map((v) => "<td>" + esc(v) + "</td>").join("") + "</tr>").join("") +
+          "<section>" +
+          kop +
+          "<h2>Rekap " +
+          esc(g.name) +
+          '</h2><p class="cap">' +
+          g.rows.length +
+          " pengajuan · " +
+          esc(caption) +
+          "</p><table><thead><tr>" +
+          g.headers.map((h) => "<th>" + esc(h) + "</th>").join("") +
+          "</tr></thead><tbody>" +
+          g.rows
+            .map((r) => "<tr>" + r.map((v) => "<td>" + esc(v) + "</td>").join("") + "</tr>")
+            .join("") +
           "</tbody></table></section>",
       )
       .join("") +

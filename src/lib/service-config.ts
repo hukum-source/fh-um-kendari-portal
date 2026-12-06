@@ -1,18 +1,34 @@
 export const serviceKeys = ["judul_skripsi", "cek_plagiasi", "validasi_jurnal"] as const;
 export type ServiceKey = (typeof serviceKeys)[number];
-export const serviceStatuses = ["submitted", "in_review", "revision", "approved", "rejected"] as const;
+export const serviceStatuses = [
+  "submitted",
+  "in_review",
+  "revision",
+  "approved",
+  "rejected",
+] as const;
 export type ServiceStatus = (typeof serviceStatuses)[number];
 
-export type ServiceField = { key: string; label: string; type: "text" | "textarea" | "select" | "url" | "number"; options?: string[]; required?: boolean; max?: number };
-
-export const serviceConfig: Record<ServiceKey, {
+export type ServiceField = {
+  key: string;
   label: string;
-  titleLabel: string;
-  fileLabel: string;
-  fileRequired: boolean;
-  resultLabel: string;
-  fields: ServiceField[];
-}> = {
+  type: "text" | "textarea" | "select" | "url" | "number";
+  options?: string[];
+  required?: boolean;
+  max?: number;
+};
+
+export const serviceConfig: Record<
+  ServiceKey,
+  {
+    label: string;
+    titleLabel: string;
+    fileLabel: string;
+    fileRequired: boolean;
+    resultLabel: string;
+    fields: ServiceField[];
+  }
+> = {
   judul_skripsi: {
     label: "Pendaftaran Judul Tugas Akhir",
     titleLabel: "Judul 1",
@@ -22,9 +38,27 @@ export const serviceConfig: Record<ServiceKey, {
     fields: [
       { key: "nama_lengkap", label: "Nama lengkap", type: "text", required: true, max: 120 },
       { key: "nim", label: "NIM", type: "text", required: true, max: 32 },
-      { key: "program_studi", label: "Program studi", type: "select", required: true, options: ["Magister Hukum", "Magister Kenotariatan", "Ilmu Hukum"] },
-      { key: "konsentrasi", label: "Konsentrasi", type: "select", required: true, options: ["Pidana", "Perdata", "HTN"] },
-      { key: "jenis_tugas_akhir", label: "Jenis tugas akhir", type: "select", required: true, options: ["Tesis", "Skripsi", "Jurnal", "Legal Memorandum"] },
+      {
+        key: "program_studi",
+        label: "Program studi",
+        type: "select",
+        required: true,
+        options: ["Magister Hukum", "Magister Kenotariatan", "Ilmu Hukum"],
+      },
+      {
+        key: "konsentrasi",
+        label: "Konsentrasi",
+        type: "select",
+        required: true,
+        options: ["Pidana", "Perdata", "HTN"],
+      },
+      {
+        key: "jenis_tugas_akhir",
+        label: "Jenis tugas akhir",
+        type: "select",
+        required: true,
+        options: ["Tesis", "Skripsi", "Jurnal", "Legal Memorandum"],
+      },
       { key: "judul_1", label: "Judul 1", type: "textarea", required: true, max: 500 },
       { key: "judul_2", label: "Judul 2 (opsional)", type: "textarea", required: false, max: 500 },
       { key: "judul_3", label: "Judul 3 (opsional)", type: "textarea", required: false, max: 500 },
@@ -53,7 +87,22 @@ export const serviceConfig: Record<ServiceKey, {
       { key: "nama_jurnal", label: "Nama jurnal", type: "text", required: true, max: 300 },
       { key: "autor_correspondence", label: "Autor Correspondence", type: "text", max: 300 },
       { key: "bulan_tahun_terbit", label: "Bulan / Tahun Terbit", type: "text", max: 120 },
-      { key: "peringkat", label: "Peringkat jurnal", type: "select", required: true, options: ["SINTA 1", "SINTA 2", "SINTA 3", "SINTA 4", "SINTA 5", "SINTA 6", "Scopus", "Belum terakreditasi"] },
+      {
+        key: "peringkat",
+        label: "Peringkat jurnal",
+        type: "select",
+        required: true,
+        options: [
+          "SINTA 1",
+          "SINTA 2",
+          "SINTA 3",
+          "SINTA 4",
+          "SINTA 5",
+          "SINTA 6",
+          "Scopus",
+          "Belum terakreditasi",
+        ],
+      },
       { key: "issn", label: "ISSN / e-ISSN", type: "text", max: 40 },
       { key: "terbitan", label: "Volume, nomor, tahun terbit", type: "text", max: 120 },
       { key: "url_artikel", label: "Tautan artikel", type: "url", max: 2048 },
@@ -90,7 +139,13 @@ export function toCsv(rows: Array<Record<string, string | number | null>>) {
     const s = v === null ? "" : String(v);
     return /[";\n,]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  return "\uFEFF" + [headers.map(esc).join(";"), ...rows.map((r) => headers.map((h) => esc(r[h] ?? "")).join(";"))].join("\n");
+  return (
+    "\uFEFF" +
+    [
+      headers.map(esc).join(";"),
+      ...rows.map((r) => headers.map((h) => esc(r[h] ?? "")).join(";")),
+    ].join("\n")
+  );
 }
 
 export function isPlagiarismAttempt(value: string) {

@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePortalRole, type PortalRole } from "./access-rules";
-import { isPrivateProfilePhoto } from './profile-photo';
+import { isPrivateProfilePhoto } from "./profile-photo";
 
 export type { PortalRole } from "./access-rules";
 
@@ -19,8 +19,13 @@ export const getDashboardState = createServerFn({ method: "GET" })
       context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
     ]);
 
-    const { data: studyPrograms, error: programsError } = await context.supabase.from("study_programs").select("id,name,degree").eq("is_active", true).order("sort_order");
-    if (profileResult.error || rolesResult.error || programsError) throw new Error("Data akun belum dapat dimuat.");
+    const { data: studyPrograms, error: programsError } = await context.supabase
+      .from("study_programs")
+      .select("id,name,degree")
+      .eq("is_active", true)
+      .order("sort_order");
+    if (profileResult.error || rolesResult.error || programsError)
+      throw new Error("Data akun belum dapat dimuat.");
 
     const roles = (rolesResult.data ?? []).map((row) => row.role);
     const role = resolvePortalRole(roles);
@@ -41,15 +46,34 @@ export const updateMyProfile = createServerFn({ method: "POST" })
     z
       .object({
         display_name: z.string().trim().min(1).max(120),
-        username: z.string().trim().max(40).regex(/^[a-zA-Z0-9._-]*$/).nullable(),
+        username: z
+          .string()
+          .trim()
+          .max(40)
+          .regex(/^[a-zA-Z0-9._-]*$/)
+          .nullable(),
         bio: z.string().max(500),
         study_program_id: z.string().uuid().nullable(),
-        photo_url: z.string().max(1000).nullable().refine(value => !value || value.startsWith('https://') || /^\/(?:api\/public\/)?media\/(?:home|news|pages|banners|inline)\/[a-f0-9-]{36}\.(?:png|jpe?g|webp|gif)$/i.test(value) || isPrivateProfilePhoto(value), 'Foto tidak valid.'),
+        photo_url: z
+          .string()
+          .max(1000)
+          .nullable()
+          .refine(
+            (value) =>
+              !value ||
+              value.startsWith("https://") ||
+              /^\/(?:api\/public\/)?media\/(?:home|news|pages|banners|inline)\/[a-f0-9-]{36}\.(?:png|jpe?g|webp|gif)$/i.test(
+                value,
+              ) ||
+              isPrivateProfilePhoto(value),
+            "Foto tidak valid.",
+          ),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    if (isPrivateProfilePhoto(data.photo_url) && !data.photo_url.startsWith(`${context.userId}/`)) throw new Error('Foto tidak sesuai dengan pemilik akun.');
+    if (isPrivateProfilePhoto(data.photo_url) && !data.photo_url.startsWith(`${context.userId}/`))
+      throw new Error("Foto tidak sesuai dengan pemilik akun.");
     const { error } = await context.supabase
       .from("profiles")
       .update({
@@ -73,25 +97,47 @@ export const getPortalOverviewStats = createServerFn({ method: "GET" })
       context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
       context.supabase.rpc("has_role", { _user_id: context.userId, _role: "super_admin" }),
     ]);
-    if (adminRole.error || superAdminRole.error) throw new Error("Izin statistik belum dapat diverifikasi.");
+    if (adminRole.error || superAdminRole.error)
+      throw new Error("Izin statistik belum dapat diverifikasi.");
     if (!adminRole.data && !superAdminRole.data) throw new Error("Akses ditolak.");
 
     const serviceKeys = ["judul_skripsi", "cek_plagiasi", "validasi_jurnal"] as const;
     const serviceStatuses = ["submitted", "in_review", "revision", "approved", "rejected"] as const;
     const [lecturers, students, serviceTotals, statusTotals] = await Promise.all([
-      context.supabase.from("user_roles").select("user_id", { count: "exact", head: true }).eq("role", "lecturer"),
-      context.supabase.from("user_roles").select("user_id", { count: "exact", head: true }).eq("role", "student"),
-      Promise.all(serviceKeys.map(async (service) => {
-        const result = await context.supabase.from("service_requests").select("id", { count: "exact", head: true }).eq("service", service);
-        return { service, total: result.count ?? 0, error: result.error };
-      })),
-      Promise.all(serviceStatuses.map(async (status) => {
-        const result = await context.supabase.from("service_requests").select("id", { count: "exact", head: true }).eq("status", status);
-        return { status, total: result.count ?? 0, error: result.error };
-      })),
+      context.supabase
+        .from("user_roles")
+        .select("user_id", { count: "exact", head: true })
+        .eq("role", "lecturer"),
+      context.supabase
+        .from("user_roles")
+        .select("user_id", { count: "exact", head: true })
+        .eq("role", "student"),
+      Promise.all(
+        serviceKeys.map(async (service) => {
+          const result = await context.supabase
+            .from("service_requests")
+            .select("id", { count: "exact", head: true })
+            .eq("service", service);
+          return { service, total: result.count ?? 0, error: result.error };
+        }),
+      ),
+      Promise.all(
+        serviceStatuses.map(async (status) => {
+          const result = await context.supabase
+            .from("service_requests")
+            .select("id", { count: "exact", head: true })
+            .eq("status", status);
+          return { status, total: result.count ?? 0, error: result.error };
+        }),
+      ),
     ]);
 
-    if (lecturers.error || students.error || serviceTotals.some((item) => item.error) || statusTotals.some((item) => item.error)) {
+    if (
+      lecturers.error ||
+      students.error ||
+      serviceTotals.some((item) => item.error) ||
+      statusTotals.some((item) => item.error)
+    ) {
       throw new Error("Statistik portal belum dapat dimuat.");
     }
     return {

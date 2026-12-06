@@ -7,7 +7,9 @@ export function RichContent({ body, empty }: { body: string; empty: React.ReactN
   return (
     <>
       {body.split(/\n{2,}/).map((paragraph, index) => (
-        <p key={`${index}-${paragraph.slice(0, 20)}`} className="mb-5 whitespace-pre-wrap">{paragraph}</p>
+        <p key={`${index}-${paragraph.slice(0, 20)}`} className="mb-5 whitespace-pre-wrap">
+          {paragraph}
+        </p>
       ))}
     </>
   );

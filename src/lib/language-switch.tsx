@@ -1,11 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { translatePage } from "./portal-translation";
 import { translatePublic } from "./translation.functions";
 import { createBatchTranslator } from "./translation-client";
@@ -60,11 +53,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         <button
           key={code}
           type="button"
-          title={
-            code === "ID"
-              ? "Bahasa Indonesia"
-              : "English · Translate the whole site"
-          }
+          title={code === "ID" ? "Bahasa Indonesia" : "English · Translate the whole site"}
           aria-pressed={english === (code === "EN")}
           className="min-h-6 min-w-7 rounded-full px-1 aria-pressed:bg-primary aria-pressed:text-primary-foreground focus-visible:outline-2"
           onClick={() => select(code === "EN")}
@@ -88,8 +77,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
           role="status"
           className="fixed bottom-16 right-4 z-[100] w-80 max-w-[calc(100vw-2rem)] rounded-xl border bg-background p-4 text-sm text-foreground shadow-lg"
         >
-          Some text could not be translated. The original Indonesian remains
-          visible.
+          Some text could not be translated. The original Indonesian remains visible.
           <div className="mt-3 flex gap-3 font-semibold">
             <button type="button" onClick={() => select(true)}>
               Retry

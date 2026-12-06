@@ -3,7 +3,17 @@ import { downloadPrivateFile } from "@/lib/private-files.functions";
 import { payloadBlob } from "@/lib/file-payload";
 import { deliverFile } from "@/lib/file-download";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Download, File, Folder, FolderPlus, Pencil, Search, Trash2, Upload } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  File,
+  Folder,
+  FolderPlus,
+  Pencil,
+  Search,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ActionMenu } from "@/components/action-menu";
@@ -14,7 +24,12 @@ type Entry = { name: string; id: string | null; metadata?: { size?: number } | n
 const bucket = "portal-files";
 const marker = ".folder";
 const join = (...parts: string[]) => parts.filter(Boolean).join("/");
-const safeName = (value: string) => value.trim().replace(/[\\/]+/g, "-").replace(/^\.+|\.+$/g, "").slice(0, 100);
+const safeName = (value: string) =>
+  value
+    .trim()
+    .replace(/[\\/]+/g, "-")
+    .replace(/^\.+|\.+$/g, "")
+    .slice(0, 100);
 
 export function FileManager({ userId }: { userId: string }) {
   const getFile = useServerFn(downloadPrivateFile);
@@ -28,7 +43,9 @@ export function FileManager({ userId }: { userId: string }) {
 
   const refresh = useCallback(async () => {
     setBusy(true);
-    const { data, error } = await supabase.storage.from(bucket).list(current, { limit: 1000, sortBy: { column: "name", order: "asc" } });
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .list(current, { limit: 1000, sortBy: { column: "name", order: "asc" } });
     if (error) setNotice("Penyimpanan belum tersedia. Pastikan migrasi 0024 telah diterapkan.");
     else {
       const rows = (data ?? []).filter((item) => item.name !== marker) as Entry[];
@@ -38,7 +55,9 @@ export function FileManager({ userId }: { userId: string }) {
     setBusy(false);
   }, [current]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   async function createFolder() {
     const input = await promptInput("Buat folder baru", {
@@ -56,8 +75,17 @@ export function FileManager({ userId }: { userId: string }) {
       return;
     }
     setBusy(true);
-    const { error } = await supabase.storage.from(bucket).upload(join(current, name, marker), new Blob(["folder"]), { contentType: "text/plain", upsert: false });
-    setNotice(error ? "Folder belum dapat dibuat. Periksa nama folder atau izin penyimpanan." : `Folder "${name}" berhasil dibuat.`);
+    const { error } = await supabase.storage
+      .from(bucket)
+      .upload(join(current, name, marker), new Blob(["folder"]), {
+        contentType: "text/plain",
+        upsert: false,
+      });
+    setNotice(
+      error
+        ? "Folder belum dapat dibuat. Periksa nama folder atau izin penyimpanan."
+        : `Folder "${name}" berhasil dibuat.`,
+    );
     await refresh();
   }
 
@@ -90,7 +118,11 @@ export function FileManager({ userId }: { userId: string }) {
   }
 
   async function rename(entry: Entry, folder: boolean) {
-    const input = await promptInput(`Ubah nama ${folder ? "folder" : "berkas"}`, { description: "Masukkan nama baru untuk item ini.", defaultValue: entry.name, placeholder: "Nama baru" });
+    const input = await promptInput(`Ubah nama ${folder ? "folder" : "berkas"}`, {
+      description: "Masukkan nama baru untuk item ini.",
+      defaultValue: entry.name,
+      placeholder: "Nama baru",
+    });
     if (input === null) return;
     const name = safeName(input);
     if (!name || name === entry.name) return;
@@ -104,17 +136,27 @@ export function FileManager({ userId }: { userId: string }) {
       }
       setNotice("Nama berhasil diubah.");
       await refresh();
-    } catch { setNotice("Nama belum dapat diubah."); }
+    } catch {
+      setNotice("Nama belum dapat diubah.");
+    }
   }
 
   async function move(entry: Entry, folder: boolean) {
-    const destination = await promptInput("Pindahkan item", { description: "Masukkan path folder tujuan relatif dari penyimpanan Anda. Kosongkan untuk memindahkan ke folder utama.", defaultValue: path, placeholder: "Contoh: Dokumen/Kuliah" });
+    const destination = await promptInput("Pindahkan item", {
+      description:
+        "Masukkan path folder tujuan relatif dari penyimpanan Anda. Kosongkan untuk memindahkan ke folder utama.",
+      defaultValue: path,
+      placeholder: "Contoh: Dokumen/Kuliah",
+    });
     if (destination === null) return;
     const parts = destination.split("/").map(safeName).filter(Boolean);
     const targetFolder = join(userId, ...parts);
     const from = join(current, entry.name);
     const to = join(targetFolder, entry.name);
-    if (to === from || to.startsWith(from + "/")) { setNotice("Folder tidak dapat dipindahkan ke dalam dirinya sendiri."); return; }
+    if (to === from || to.startsWith(from + "/")) {
+      setNotice("Folder tidak dapat dipindahkan ke dalam dirinya sendiri.");
+      return;
+    }
     try {
       if (folder) await moveTree(from, to);
       else {
@@ -123,11 +165,19 @@ export function FileManager({ userId }: { userId: string }) {
       }
       setNotice("Item berhasil dipindahkan.");
       await refresh();
-    } catch { setNotice("Pemindahan gagal. Pastikan folder tujuan sudah tersedia."); }
+    } catch {
+      setNotice("Pemindahan gagal. Pastikan folder tujuan sudah tersedia.");
+    }
   }
 
   async function remove(entry: Entry, folder: boolean) {
-    if (!(await confirmAction(`Hapus ${folder ? "folder beserta seluruh isinya" : "berkas"} "${entry.name}"?`, { description: "Penghapusan bersifat permanen." }))) return;
+    if (
+      !(await confirmAction(
+        `Hapus ${folder ? "folder beserta seluruh isinya" : "berkas"} "${entry.name}"?`,
+        { description: "Penghapusan bersifat permanen." },
+      ))
+    )
+      return;
     try {
       const target = join(current, entry.name);
       if (folder) await removeTree(target);
@@ -137,16 +187,30 @@ export function FileManager({ userId }: { userId: string }) {
       }
       setNotice("Item berhasil dihapus.");
       await refresh();
-    } catch { setNotice("Item belum dapat dihapus."); }
+    } catch {
+      setNotice("Item belum dapat dihapus.");
+    }
   }
 
   async function upload(list: FileList | null) {
     if (!list?.length) return;
     setBusy(true);
     for (const file of Array.from(list)) {
-      if (file.size > 50 * 1024 * 1024) { setNotice("Ukuran maksimal setiap berkas adalah 50 MB."); setBusy(false); return; }
-      const { error } = await supabase.storage.from(bucket).upload(join(current, safeName(file.name)), file, { contentType: file.type || "application/octet-stream" });
-      if (error) { setNotice(`Gagal mengunggah ${file.name}. Periksa nama berkas atau kapasitas penyimpanan.`); setBusy(false); return; }
+      if (file.size > 50 * 1024 * 1024) {
+        setNotice("Ukuran maksimal setiap berkas adalah 50 MB.");
+        setBusy(false);
+        return;
+      }
+      const { error } = await supabase.storage
+        .from(bucket)
+        .upload(join(current, safeName(file.name)), file, {
+          contentType: file.type || "application/octet-stream",
+        });
+      if (error) {
+        setNotice(`Gagal mengunggah ${file.name}. Periksa nama berkas atau kapasitas penyimpanan.`);
+        setBusy(false);
+        return;
+      }
     }
     setNotice("Berkas berhasil diunggah.");
     await refresh();
@@ -157,30 +221,134 @@ export function FileManager({ userId }: { userId: string }) {
     try {
       const data = await getFile({ data: { bucket, path: join(current, entry.name) } });
       await deliverFile(payloadBlob(data), entry.name);
-    } catch { setNotice("Berkas tidak tersedia atau akses ditolak."); }
+    } catch {
+      setNotice("Berkas tidak tersedia atau akses ditolak.");
+    }
   }
 
-  const foldersShown = folders.filter((item) => item.name.toLowerCase().includes(search.toLowerCase()));
+  const foldersShown = folders.filter((item) =>
+    item.name.toLowerCase().includes(search.toLowerCase()),
+  );
   const filesShown = files.filter((item) => item.name.toLowerCase().includes(search.toLowerCase()));
   const crumbs = path ? path.split("/") : [];
 
-  return <section className="space-y-5">
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 className="text-lg font-bold">Penyimpanan Berkas</h2><p className="text-sm text-muted-foreground">Folder bertingkat dan pengelolaan berkas pribadi. Maksimal 50 MB per berkas.</p></div>
-      <div className="flex gap-2">
-        <Button type="button" variant="outline" onClick={() => void createFolder()}><FolderPlus /> Folder baru</Button>
-        <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"><Upload className="size-4" /> Unggah<input type="file" multiple className="sr-only" onChange={(e) => { void upload(e.target.files); e.currentTarget.value = ""; }} /></label>
+  return (
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold">Penyimpanan Berkas</h2>
+          <p className="text-sm text-muted-foreground">
+            Folder bertingkat dan pengelolaan berkas pribadi. Maksimal 50 MB per berkas.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" onClick={() => void createFolder()}>
+            <FolderPlus /> Folder baru
+          </Button>
+          <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
+            <Upload className="size-4" /> Unggah
+            <input
+              type="file"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                void upload(e.target.files);
+                e.currentTarget.value = "";
+              }}
+            />
+          </label>
+        </div>
       </div>
-    </div>
-    <div className="flex flex-wrap items-center gap-2 text-sm"><button type="button" className="font-semibold text-primary" onClick={() => setPath("")}>Penyimpanan saya</button>{crumbs.map((crumb, index) => <span key={index} className="text-muted-foreground">/ <button type="button" className="text-primary" onClick={() => setPath(crumbs.slice(0, index + 1).join("/"))}>{crumb}</button></span>)}</div>
-    <div className="relative max-w-sm"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari dalam folder ini" className="pl-9" /></div>
-    {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
-    <div className="overflow-hidden rounded-2xl border bg-card divide-y">
-      {busy && <p className="p-3 text-sm text-muted-foreground">Memproses…</p>}
-      {foldersShown.map((entry) => <div key={entry.name} className="flex items-center gap-3 p-3"><Folder className="size-5 text-campus-gold" /><button type="button" className="min-w-0 flex-1 truncate text-left text-sm font-medium" onClick={() => setPath(join(path, entry.name))}>{entry.name}</button><ActionMenu label={entry.name} items={[{label:"Buka",icon:Folder,onSelect:()=>setPath(join(path,entry.name))},{label:"Rename",icon:Pencil,onSelect:()=>void rename(entry,true)},{label:"Pindahkan",icon:ArrowLeft,onSelect:()=>void move(entry,true)},{label:"Hapus folder & isi",icon:Trash2,destructive:true,onSelect:()=>void remove(entry,true)}]} /></div>)}
-      {filesShown.map((entry) => <div key={entry.name} className="flex items-center gap-3 p-3"><File className="size-5 text-muted-foreground" /><span className="min-w-0 flex-1 truncate text-sm">{entry.name}</span><span className="hidden text-xs text-muted-foreground sm:block">{entry.metadata?.size ? `${(entry.metadata.size / 1048576).toFixed(2)} MB` : ""}</span><ActionMenu label={entry.name} items={[{label:"Unduh",icon:Download,onSelect:()=>void download(entry)},{label:"Rename",icon:Pencil,onSelect:()=>void rename(entry,false)},{label:"Pindahkan",icon:ArrowLeft,onSelect:()=>void move(entry,false)},{label:"Hapus",icon:Trash2,destructive:true,onSelect:()=>void remove(entry,false)}]} /></div>)}
-      {!busy && foldersShown.length === 0 && filesShown.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">Folder ini masih kosong.</p>}
-    </div>
-    <p className="text-xs text-muted-foreground">Folder dan berkas hanya dapat diakses oleh akun pemilik. Folder dapat dipindahkan atau dihapus bersama seluruh subfolder dan isinya.</p>
-  </section>;
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <button type="button" className="font-semibold text-primary" onClick={() => setPath("")}>
+          Penyimpanan saya
+        </button>
+        {crumbs.map((crumb, index) => (
+          <span key={index} className="text-muted-foreground">
+            /{" "}
+            <button
+              type="button"
+              className="text-primary"
+              onClick={() => setPath(crumbs.slice(0, index + 1).join("/"))}
+            >
+              {crumb}
+            </button>
+          </span>
+        ))}
+      </div>
+      <div className="relative max-w-sm">
+        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Cari dalam folder ini"
+          className="pl-9"
+        />
+      </div>
+      {notice && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {notice}
+        </p>
+      )}
+      <div className="overflow-hidden rounded-2xl border bg-card divide-y">
+        {busy && <p className="p-3 text-sm text-muted-foreground">Memproses…</p>}
+        {foldersShown.map((entry) => (
+          <div key={entry.name} className="flex items-center gap-3 p-3">
+            <Folder className="size-5 text-campus-gold" />
+            <button
+              type="button"
+              className="min-w-0 flex-1 truncate text-left text-sm font-medium"
+              onClick={() => setPath(join(path, entry.name))}
+            >
+              {entry.name}
+            </button>
+            <ActionMenu
+              label={entry.name}
+              items={[
+                { label: "Buka", icon: Folder, onSelect: () => setPath(join(path, entry.name)) },
+                { label: "Rename", icon: Pencil, onSelect: () => void rename(entry, true) },
+                { label: "Pindahkan", icon: ArrowLeft, onSelect: () => void move(entry, true) },
+                {
+                  label: "Hapus folder & isi",
+                  icon: Trash2,
+                  destructive: true,
+                  onSelect: () => void remove(entry, true),
+                },
+              ]}
+            />
+          </div>
+        ))}
+        {filesShown.map((entry) => (
+          <div key={entry.name} className="flex items-center gap-3 p-3">
+            <File className="size-5 text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate text-sm">{entry.name}</span>
+            <span className="hidden text-xs text-muted-foreground sm:block">
+              {entry.metadata?.size ? `${(entry.metadata.size / 1048576).toFixed(2)} MB` : ""}
+            </span>
+            <ActionMenu
+              label={entry.name}
+              items={[
+                { label: "Unduh", icon: Download, onSelect: () => void download(entry) },
+                { label: "Rename", icon: Pencil, onSelect: () => void rename(entry, false) },
+                { label: "Pindahkan", icon: ArrowLeft, onSelect: () => void move(entry, false) },
+                {
+                  label: "Hapus",
+                  icon: Trash2,
+                  destructive: true,
+                  onSelect: () => void remove(entry, false),
+                },
+              ]}
+            />
+          </div>
+        ))}
+        {!busy && foldersShown.length === 0 && filesShown.length === 0 && (
+          <p className="p-8 text-center text-sm text-muted-foreground">Folder ini masih kosong.</p>
+        )}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Folder dan berkas hanya dapat diakses oleh akun pemilik. Folder dapat dipindahkan atau
+        dihapus bersama seluruh subfolder dan isinya.
+      </p>
+    </section>
+  );
 }

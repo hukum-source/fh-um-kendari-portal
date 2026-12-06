@@ -6,14 +6,15 @@ import { cleanBody } from "./rich-text.server";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import type { PortalIdentity } from "./portal.functions";
-import { brandVisibility } from './portal-brand';
+import { brandVisibility } from "./portal-brand";
 
 async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: string) {
   const [adminResult, superAdminResult] = await Promise.all([
     supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     supabase.rpc("has_role", { _user_id: userId, _role: "super_admin" }),
   ]);
-  if (adminResult.error || superAdminResult.error) throw new Error("Izin akun belum dapat diverifikasi.");
+  if (adminResult.error || superAdminResult.error)
+    throw new Error("Izin akun belum dapat diverifikasi.");
   if (!adminResult.data && !superAdminResult.data) throw new Error("Akses ditolak.");
 }
 
@@ -30,17 +31,60 @@ export const getCmsWorkspace = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
     await assertContentAdmin(context.supabase, context.userId);
-    const [pagesResult, navigationResult, identityResult, newsResult, agendaResult, homeResult, bannerResult] = await Promise.all([
-      context.supabase.from("cms_pages").select("*").order("updated_at", { ascending: false }).limit(200),
-      context.supabase.from("navigation_items").select("*").order("sort_order").order("label").limit(500),
+    const [
+      pagesResult,
+      navigationResult,
+      identityResult,
+      newsResult,
+      agendaResult,
+      homeResult,
+      bannerResult,
+    ] = await Promise.all([
+      context.supabase
+        .from("cms_pages")
+        .select("*")
+        .order("updated_at", { ascending: false })
+        .limit(200),
+      context.supabase
+        .from("navigation_items")
+        .select("*")
+        .order("sort_order")
+        .order("label")
+        .limit(500),
       context.supabase.from("portal_settings").select("value").eq("key", "identity").maybeSingle(),
-      context.supabase.from("news_posts").select("*").order("updated_at", { ascending: false }).limit(200),
-      context.supabase.from("agendas").select("*").order("starts_at", { ascending: false }).limit(200),
-      context.supabase.from("home_content_items").select("*").order("sort_order").order("updated_at", { ascending: false }).limit(300),
-      context.supabase.from("banners").select("*").order("priority", { ascending: false }).order("updated_at", { ascending: false }).limit(200),
+      context.supabase
+        .from("news_posts")
+        .select("*")
+        .order("updated_at", { ascending: false })
+        .limit(200),
+      context.supabase
+        .from("agendas")
+        .select("*")
+        .order("starts_at", { ascending: false })
+        .limit(200),
+      context.supabase
+        .from("home_content_items")
+        .select("*")
+        .order("sort_order")
+        .order("updated_at", { ascending: false })
+        .limit(300),
+      context.supabase
+        .from("banners")
+        .select("*")
+        .order("priority", { ascending: false })
+        .order("updated_at", { ascending: false })
+        .limit(200),
     ]);
 
-    if (pagesResult.error || navigationResult.error || identityResult.error || newsResult.error || agendaResult.error || homeResult.error || bannerResult.error) {
+    if (
+      pagesResult.error ||
+      navigationResult.error ||
+      identityResult.error ||
+      newsResult.error ||
+      agendaResult.error ||
+      homeResult.error ||
+      bannerResult.error
+    ) {
       throw new Error("Ruang pengelolaan belum dapat dimuat.");
     }
 
@@ -58,9 +102,17 @@ export const getCmsWorkspace = createServerFn({ method: "GET" })
 const pageInputSchema = z.object({
   id: z.string().uuid().optional(),
   title: z.string().trim().min(1).max(200),
-  slug: z.string().trim().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  slug: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   summary: z.string().max(800),
-  cover_image_url: z.string().nullable().transform((v) => normalizeLink(v)),
+  cover_image_url: z
+    .string()
+    .nullable()
+    .transform((v) => normalizeLink(v)),
   body: z.string().max(200000),
   status: z.enum(["draft", "published"]),
 });
@@ -92,7 +144,8 @@ export const saveCmsPage = createServerFn({ method: "POST" })
         .eq("id", data.id)
         .select("*")
         .single();
-      if (error) throw new Error("Laman belum dapat disimpan. Pastikan URL unik dan isinya lengkap.");
+      if (error)
+        throw new Error("Laman belum dapat disimpan. Pastikan URL unik dan isinya lengkap.");
       return page;
     }
 
@@ -175,7 +228,10 @@ export const saveNavigationItem = createServerFn({ method: "POST" })
         .eq("id", data.id)
         .select("*")
         .single();
-      if (error) throw new Error("Menu belum dapat disimpan. Pastikan induk tidak menjadi turunannya sendiri.");
+      if (error)
+        throw new Error(
+          "Menu belum dapat disimpan. Pastikan induk tidak menjadi turunannya sendiri.",
+        );
       return item;
     }
 
@@ -184,7 +240,10 @@ export const saveNavigationItem = createServerFn({ method: "POST" })
       .insert(values)
       .select("*")
       .single();
-    if (error) throw new Error("Menu belum dapat disimpan. Pastikan induk tidak menjadi turunannya sendiri.");
+    if (error)
+      throw new Error(
+        "Menu belum dapat disimpan. Pastikan induk tidak menjadi turunannya sendiri.",
+      );
     return item;
   });
 
@@ -199,7 +258,8 @@ export const deleteNavigationItem = createServerFn({ method: "POST" })
       .eq("parent_id", data.id)
       .limit(1);
     if (children.error) throw new Error("Menu belum dapat diperiksa.");
-    if (children.data.length > 0) throw new Error("Pindahkan submenu sebelum menghapus menu induk.");
+    if (children.data.length > 0)
+      throw new Error("Pindahkan submenu sebelum menghapus menu induk.");
 
     const { data: deleted, error } = await context.supabase
       .from("navigation_items")
@@ -213,7 +273,9 @@ export const deleteNavigationItem = createServerFn({ method: "POST" })
 
 export const reorderNavigationItem = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((input) => z.object({ id: z.string().uuid(), direction: z.enum(["up", "down"]) }).parse(input))
+  .inputValidator((input) =>
+    z.object({ id: z.string().uuid(), direction: z.enum(["up", "down"]) }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
     const { data: current, error: currentError } = await context.supabase
@@ -246,12 +308,19 @@ export const reorderNavigationItem = createServerFn({ method: "POST" })
         .update({ sort_order: currentItem.sort_order, updated_at: new Date().toISOString() })
         .eq("id", adjacentItem.id),
     ]);
-    if (firstUpdate.error || secondUpdate.error) throw new Error("Urutan menu belum dapat diperbarui.");
+    if (firstUpdate.error || secondUpdate.error)
+      throw new Error("Urutan menu belum dapat diperbarui.");
     return { moved: true };
   });
 
 const identityInputSchema = z.object({
-  logo_url: z.string().trim().max(2048).nullable().optional().transform((value) => value === undefined ? undefined : normalizeLink(value)),
+  logo_url: z
+    .string()
+    .trim()
+    .max(2048)
+    .nullable()
+    .optional()
+    .transform((value) => (value === undefined ? undefined : normalizeLink(value))),
   name: z.string().trim().min(1).max(160),
   short_name: z.string().trim().min(1).max(80),
   description: z.string().max(500),
@@ -264,15 +333,27 @@ const identityInputSchema = z.object({
   cta_label: z.string().trim().max(80).nullable(),
   cta_url: z.string().trim().max(2048).nullable(),
   cta_visible: z.boolean(),
-  social_links: z.array(
-    z.object({
-      provider: z.enum(["facebook", "instagram", "tiktok", "youtube", "x", "linkedin", "whatsapp", "threads", "custom"]),
-      label: z.string().trim().max(40).default(""),
-      url: z.string().trim().max(2048).nullable(),
-      is_visible: z.boolean(),
-      sort_order: z.number().int().min(0).max(99),
-    }),
-  ).max(20),
+  social_links: z
+    .array(
+      z.object({
+        provider: z.enum([
+          "facebook",
+          "instagram",
+          "tiktok",
+          "youtube",
+          "x",
+          "linkedin",
+          "whatsapp",
+          "threads",
+          "custom",
+        ]),
+        label: z.string().trim().max(40).default(""),
+        url: z.string().trim().max(2048).nullable(),
+        is_visible: z.boolean(),
+        sort_order: z.number().int().min(0).max(99),
+      }),
+    )
+    .max(20),
 });
 
 export const updatePortalIdentity = createServerFn({ method: "POST" })
@@ -280,18 +361,40 @@ export const updatePortalIdentity = createServerFn({ method: "POST" })
   .inputValidator((input) => identityInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
-    if (data.logo_url && !/^\/api\/public\/media\/(home|news|pages|banners|inline)\/[0-9a-f-]{36}\.(png|jpe?g|webp|gif)$/i.test(data.logo_url)) {
+    if (
+      data.logo_url &&
+      !/^\/api\/public\/media\/(home|news|pages|banners|inline)\/[0-9a-f-]{36}\.(png|jpe?g|webp|gif)$/i.test(
+        data.logo_url,
+      )
+    ) {
       throw new Error("Gunakan gambar unggahan untuk logo portal.");
     }
     data.cta_url = normalizeLink(data.cta_url);
     safeHttpsUrl(data.cta_url?.startsWith("/") ? null : data.cta_url);
-    const socialNames: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", x: "X", linkedin: "LinkedIn", whatsapp: "WhatsApp", threads: "Threads", custom: "media sosial" };
-    data.social_links = data.social_links.map((link) => ({ ...link, url: normalizeLink(link.url) })).filter((link) => link.url || ["facebook", "instagram", "tiktok", "youtube"].includes(link.provider));
+    const socialNames: Record<string, string> = {
+      facebook: "Facebook",
+      instagram: "Instagram",
+      tiktok: "TikTok",
+      youtube: "YouTube",
+      x: "X",
+      linkedin: "LinkedIn",
+      whatsapp: "WhatsApp",
+      threads: "Threads",
+      custom: "media sosial",
+    };
+    data.social_links = data.social_links
+      .map((link) => ({ ...link, url: normalizeLink(link.url) }))
+      .filter(
+        (link) =>
+          link.url || ["facebook", "instagram", "tiktok", "youtube"].includes(link.provider),
+      );
     for (const socialLink of data.social_links) {
       try {
         safeHttpsUrl(socialLink.url);
       } catch {
-        throw new Error(`Tautan ${socialLink.label || socialNames[socialLink.provider]} belum valid. Contoh: https://alamat-media-sosial.com/akun-anda`);
+        throw new Error(
+          `Tautan ${socialLink.label || socialNames[socialLink.provider]} belum valid. Contoh: https://alamat-media-sosial.com/akun-anda`,
+        );
       }
     }
     if (data.contact_email && data.contact_email.length > 0 && !data.contact_email.includes("@")) {
@@ -310,7 +413,7 @@ export const updatePortalIdentity = createServerFn({ method: "POST" })
       name: data.name,
       short_name: data.short_name,
       description: data.description,
-      logo_url: data.logo_url === undefined ? prior.logo_url ?? null : data.logo_url,
+      logo_url: data.logo_url === undefined ? (prior.logo_url ?? null) : data.logo_url,
       contact_phone: data.contact_phone || null,
       contact_phone_visible: data.contact_phone_visible,
       contact_email: data.contact_email || null,

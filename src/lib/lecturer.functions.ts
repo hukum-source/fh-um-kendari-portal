@@ -17,25 +17,43 @@ async function assertReviewer(supabase: SupabaseClient<Database>) {
   if (!(await isReviewer(supabase))) throw new Error("Akses ditolak.");
 }
 
-const optionalUrl = z.string().trim().max(2048).nullable().transform((v) => normalizeLink(v)).refine((value) => {
-  if (!value) return true;
-  try {
-    return new URL(value).protocol === "https:";
-  } catch {
-    return false;
-  }
-}, "Gunakan alamat HTTPS yang valid.");
-const slugSchema = z.string().trim().min(1).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-const detailsSchema = z.record(z.string(), z.string().max(2000)).refine((value) => Object.keys(value).length <= 20);
+const optionalUrl = z
+  .string()
+  .trim()
+  .max(2048)
+  .nullable()
+  .transform((v) => normalizeLink(v))
+  .refine((value) => {
+    if (!value) return true;
+    try {
+      return new URL(value).protocol === "https:";
+    } catch {
+      return false;
+    }
+  }, "Gunakan alamat HTTPS yang valid.");
+const slugSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const detailsSchema = z
+  .record(z.string(), z.string().max(2000))
+  .refine((value) => Object.keys(value).length <= 20);
 
 export const getLecturerWorkspace = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
     const [rolesResult, programsResult] = await Promise.all([
       context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
-      context.supabase.from("study_programs").select("id,name,degree,is_active").eq("is_active", true).order("sort_order"),
+      context.supabase
+        .from("study_programs")
+        .select("id,name,degree,is_active")
+        .eq("is_active", true)
+        .order("sort_order"),
     ]);
-    if (rolesResult.error || programsResult.error) throw new Error("Ruang dosen belum dapat dimuat.");
+    if (rolesResult.error || programsResult.error)
+      throw new Error("Ruang dosen belum dapat dimuat.");
     const role = resolvePortalRole((rolesResult.data ?? []).map((row) => row.role));
     const reviewer = roleCanManageContent(role);
     if (!reviewer && role !== "lecturer") throw new Error("Akses ditolak.");
@@ -47,27 +65,42 @@ export const getLecturerWorkspace = createServerFn({ method: "GET" })
     const profiles = profilesResult.data ?? [];
     const profileIds = profiles.map((profile) => profile.id);
     const entriesResult = profileIds.length
-      ? await context.supabase.from("lecturer_academic_entries").select("*").in("lecturer_id", profileIds).order("updated_at", { ascending: false })
+      ? await context.supabase
+          .from("lecturer_academic_entries")
+          .select("*")
+          .in("lecturer_id", profileIds)
+          .order("updated_at", { ascending: false })
       : { data: [], error: null };
 
     let accounts: Array<{ user_id: string; display_name: string; nidn: string | null }> = [];
     if (reviewer) {
-      const lecturerRoles = await context.supabase.from("user_roles").select("user_id").eq("role", "lecturer");
+      const lecturerRoles = await context.supabase
+        .from("user_roles")
+        .select("user_id")
+        .eq("role", "lecturer");
       if (lecturerRoles.error) throw new Error("Akun dosen belum dapat dimuat.");
       const userIds = (lecturerRoles.data ?? []).map((row) => row.user_id);
       if (userIds.length) {
-        const accountProfiles = await context.supabase.from("profiles").select("user_id,display_name,nidn").in("user_id", userIds).order("display_name");
+        const accountProfiles = await context.supabase
+          .from("profiles")
+          .select("user_id,display_name,nidn")
+          .in("user_id", userIds)
+          .order("display_name");
         if (accountProfiles.error) throw new Error("Akun dosen belum dapat dimuat.");
         accounts = accountProfiles.data ?? [];
       }
     } else {
-      const ownProfile = await context.supabase.from("profiles").select("user_id,display_name,nidn").eq("user_id", context.userId).single();
+      const ownProfile = await context.supabase
+        .from("profiles")
+        .select("user_id,display_name,nidn")
+        .eq("user_id", context.userId)
+        .single();
       if (ownProfile.error) throw new Error("Profil akun belum dapat dimuat.");
       accounts = [ownProfile.data];
     }
     if (entriesResult.error) throw new Error("Entri akademik belum dapat dimuat.");
     return {
-      mode: reviewer ? "reviewer" as const : "owner" as const,
+      mode: reviewer ? ("reviewer" as const) : ("owner" as const),
       currentUserId: context.userId,
       profiles,
       entries: entriesResult.data ?? [],
@@ -102,22 +135,46 @@ export const saveLecturerProfile = createServerFn({ method: "POST" })
     const reviewer = await isReviewer(context.supabase);
     const userId = reviewer ? data.user_id : context.userId;
     if (!reviewer) {
-      const roleResult = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId).eq("role", "lecturer").maybeSingle();
+      const roleResult = await context.supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", context.userId)
+        .eq("role", "lecturer")
+        .maybeSingle();
       if (roleResult.error || !roleResult.data) throw new Error("Akses ditolak.");
     }
     let existingUserId: string | null = null;
     if (data.id) {
-      const current = await context.supabase.from("lecturer_profiles").select("user_id").eq("id", data.id).single();
-      if (current.error || (!reviewer && current.data.user_id !== context.userId)) throw new Error("Profil dosen tidak ditemukan atau akses ditolak.");
+      const current = await context.supabase
+        .from("lecturer_profiles")
+        .select("user_id")
+        .eq("id", data.id)
+        .single();
+      if (current.error || (!reviewer && current.data.user_id !== context.userId))
+        throw new Error("Profil dosen tidak ditemukan atau akses ditolak.");
       existingUserId = current.data.user_id;
     }
     if (reviewer && (!data.id || existingUserId !== userId)) {
-      const targetRole = await context.supabase.from("user_roles").select("role").eq("user_id", userId).eq("role", "lecturer").maybeSingle();
-      if (targetRole.error || !targetRole.data) throw new Error("Akun yang dipilih bukan akun dosen.");
+      const targetRole = await context.supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", userId)
+        .eq("role", "lecturer")
+        .maybeSingle();
+      if (targetRole.error || !targetRole.data)
+        throw new Error("Akun yang dipilih bukan akun dosen.");
     }
-    if (data.photo_url && (!data.photo_url.startsWith(`${userId}/`) || data.photo_url.includes(".."))) {
-      const accountPhoto = await context.supabase.from('profiles').select('photo_url').eq('user_id', userId).single();
-      if (accountPhoto.error || accountPhoto.data.photo_url !== data.photo_url) throw new Error("Foto profil tidak sesuai dengan akun dosen.");
+    if (
+      data.photo_url &&
+      (!data.photo_url.startsWith(`${userId}/`) || data.photo_url.includes(".."))
+    ) {
+      const accountPhoto = await context.supabase
+        .from("profiles")
+        .select("photo_url")
+        .eq("user_id", userId)
+        .single();
+      if (accountPhoto.error || accountPhoto.data.photo_url !== data.photo_url)
+        throw new Error("Foto profil tidak sesuai dengan akun dosen.");
     }
     const now = new Date().toISOString();
     const values = {
@@ -143,27 +200,46 @@ export const saveLecturerProfile = createServerFn({ method: "POST" })
       updated_at: now,
     };
     const result = data.id
-      ? await context.supabase.from("lecturer_profiles").update(values).eq("id", data.id).select("*").single()
+      ? await context.supabase
+          .from("lecturer_profiles")
+          .update(values)
+          .eq("id", data.id)
+          .select("*")
+          .single()
       : await context.supabase.from("lecturer_profiles").insert(values).select("*").single();
-    if (result.error) throw new Error("Profil belum dapat disimpan. Pastikan alamat profil belum digunakan.");
+    if (result.error)
+      throw new Error("Profil belum dapat disimpan. Pastikan alamat profil belum digunakan.");
     return result.data;
   });
 
 export const reviewLecturerProfile = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((input) => z.object({ id: z.string().uuid(), action: z.enum(["publish", "revise"]), note: z.string().trim().max(2000) }).parse(input))
+  .inputValidator((input) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        action: z.enum(["publish", "revise"]),
+        note: z.string().trim().max(2000),
+      })
+      .parse(input),
+  )
   .handler(async ({ data, context }) => {
     await assertReviewer(context.supabase);
     if (data.action === "revise" && !data.note) throw new Error("Catatan revisi wajib diisi.");
     const now = new Date().toISOString();
-    const result = await context.supabase.from("lecturer_profiles").update({
-      status: data.action === "publish" ? "published" : "needs_revision",
-      review_note: data.note,
-      reviewed_by: context.userId,
-      reviewed_at: now,
-      published_at: data.action === "publish" ? now : null,
-      updated_at: now,
-    }).eq("id", data.id).select("*").single();
+    const result = await context.supabase
+      .from("lecturer_profiles")
+      .update({
+        status: data.action === "publish" ? "published" : "needs_revision",
+        review_note: data.note,
+        reviewed_by: context.userId,
+        reviewed_at: now,
+        published_at: data.action === "publish" ? now : null,
+        updated_at: now,
+      })
+      .eq("id", data.id)
+      .select("*")
+      .single();
     if (result.error) throw new Error("Hasil peninjauan belum dapat disimpan.");
     return result.data;
   });
@@ -173,7 +249,12 @@ export const deleteLecturerProfile = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await assertReviewer(context.supabase);
-    const result = await context.supabase.from("lecturer_profiles").delete().eq("id", data.id).select("id").maybeSingle();
+    const result = await context.supabase
+      .from("lecturer_profiles")
+      .delete()
+      .eq("id", data.id)
+      .select("id")
+      .maybeSingle();
     if (result.error || !result.data) throw new Error("Profil dosen belum dapat dihapus.");
     return { deleted: true };
   });
@@ -195,9 +276,18 @@ export const saveAcademicEntry = createServerFn({ method: "POST" })
   .inputValidator((input) => entryInput.parse(input))
   .handler(async ({ data, context }) => {
     const reviewer = await isReviewer(context.supabase);
-    const profile = await context.supabase.from("lecturer_profiles").select("user_id").eq("id", data.lecturer_id).single();
-    if (profile.error || (!reviewer && profile.data.user_id !== context.userId)) throw new Error("Profil dosen tidak ditemukan atau akses ditolak.");
-    if (data.evidence_path && (!data.evidence_path.startsWith(`${profile.data.user_id}/`) || data.evidence_path.includes(".."))) {
+    const profile = await context.supabase
+      .from("lecturer_profiles")
+      .select("user_id")
+      .eq("id", data.lecturer_id)
+      .single();
+    if (profile.error || (!reviewer && profile.data.user_id !== context.userId))
+      throw new Error("Profil dosen tidak ditemukan atau akses ditolak.");
+    if (
+      data.evidence_path &&
+      (!data.evidence_path.startsWith(`${profile.data.user_id}/`) ||
+        data.evidence_path.includes(".."))
+    ) {
       throw new Error("Berkas bukti tidak sesuai dengan pemilik profil.");
     }
     const now = new Date().toISOString();
@@ -218,27 +308,50 @@ export const saveAcademicEntry = createServerFn({ method: "POST" })
       updated_at: now,
     };
     const result = data.id
-      ? await context.supabase.from("lecturer_academic_entries").update(values).eq("id", data.id).eq("lecturer_id", data.lecturer_id).select("*").single()
-      : await context.supabase.from("lecturer_academic_entries").insert(values).select("*").single();
+      ? await context.supabase
+          .from("lecturer_academic_entries")
+          .update(values)
+          .eq("id", data.id)
+          .eq("lecturer_id", data.lecturer_id)
+          .select("*")
+          .single()
+      : await context.supabase
+          .from("lecturer_academic_entries")
+          .insert(values)
+          .select("*")
+          .single();
     if (result.error) throw new Error("Entri akademik belum dapat disimpan.");
     return result.data;
   });
 
 export const reviewAcademicEntry = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((input) => z.object({ id: z.string().uuid(), action: z.enum(["publish", "revise"]), note: z.string().trim().max(2000) }).parse(input))
+  .inputValidator((input) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        action: z.enum(["publish", "revise"]),
+        note: z.string().trim().max(2000),
+      })
+      .parse(input),
+  )
   .handler(async ({ data, context }) => {
     await assertReviewer(context.supabase);
     if (data.action === "revise" && !data.note) throw new Error("Catatan revisi wajib diisi.");
     const now = new Date().toISOString();
-    const result = await context.supabase.from("lecturer_academic_entries").update({
-      status: data.action === "publish" ? "published" : "needs_revision",
-      review_note: data.note,
-      reviewed_by: context.userId,
-      reviewed_at: now,
-      published_at: data.action === "publish" ? now : null,
-      updated_at: now,
-    }).eq("id", data.id).select("*").single();
+    const result = await context.supabase
+      .from("lecturer_academic_entries")
+      .update({
+        status: data.action === "publish" ? "published" : "needs_revision",
+        review_note: data.note,
+        reviewed_by: context.userId,
+        reviewed_at: now,
+        published_at: data.action === "publish" ? now : null,
+        updated_at: now,
+      })
+      .eq("id", data.id)
+      .select("*")
+      .single();
     if (result.error) throw new Error("Hasil peninjauan belum dapat disimpan.");
     return result.data;
   });
@@ -247,7 +360,13 @@ export const deleteAcademicEntry = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const result = await context.supabase.from("lecturer_academic_entries").delete().eq("id", data.id).select("id").maybeSingle();
-    if (result.error || !result.data) throw new Error("Entri akademik belum dapat dihapus atau akses ditolak.");
+    const result = await context.supabase
+      .from("lecturer_academic_entries")
+      .delete()
+      .eq("id", data.id)
+      .select("id")
+      .maybeSingle();
+    if (result.error || !result.data)
+      throw new Error("Entri akademik belum dapat dihapus atau akses ditolak.");
     return { deleted: true };
   });

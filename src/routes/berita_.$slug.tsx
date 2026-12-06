@@ -17,12 +17,19 @@ function absoluteHttpsImage(value: string | null | undefined) {
 
 export const Route = createFileRoute("/berita_/$slug")({
   loader: async ({ params }) => {
-    const [portal, result] = await Promise.all([getPublicPortal(), getPublishedNews({ data: { slug: params.slug } })]);
+    const [portal, result] = await Promise.all([
+      getPublicPortal(),
+      getPublishedNews({ data: { slug: params.slug } }),
+    ]);
     return { portal, ...result };
   },
   head: ({ loaderData, params }) => {
-    const title = loaderData?.news?.title ? `${loaderData.news.title} | FH UM Kendari` : "Berita Tidak Tersedia | FH UM Kendari";
-    const description = loaderData?.news?.summary || `Informasi berita ${params.slug} dari Fakultas Hukum UM Kendari.`;
+    const title = loaderData?.news?.title
+      ? `${loaderData.news.title} | FH UM Kendari`
+      : "Berita Tidak Tersedia | FH UM Kendari";
+    const description =
+      loaderData?.news?.summary ||
+      `Informasi berita ${params.slug} dari Fakultas Hukum UM Kendari.`;
     const image = absoluteHttpsImage(loaderData?.news?.cover_image_url);
     return {
       meta: [
@@ -32,7 +39,12 @@ export const Route = createFileRoute("/berita_/$slug")({
         { property: "og:description", content: description },
         { property: "og:type", content: "article" },
         { name: "twitter:card", content: image ? "summary_large_image" : "summary" },
-        ...(image ? [{ property: "og:image", content: image }, { name: "twitter:image", content: image }] : []),
+        ...(image
+          ? [
+              { property: "og:image", content: image },
+              { name: "twitter:image", content: image },
+            ]
+          : []),
       ],
     };
   },
@@ -44,16 +56,27 @@ function NewsDetailPage() {
   return (
     <PortalShell portal={portal}>
       <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-14">
-        <Button asChild variant="ghost" className="mb-8 px-0"><Link to="/berita"><ArrowLeft aria-hidden="true" /> Arsip berita</Link></Button>
+        <Button asChild variant="ghost" className="mb-8 px-0">
+          <Link to="/berita">
+            <ArrowLeft aria-hidden="true" /> Arsip berita
+          </Link>
+        </Button>
         {error ? (
-          <div role="alert" className="border-l-2 border-destructive bg-muted px-5 py-5 text-sm text-muted-foreground">{error}</div>
+          <div
+            role="alert"
+            className="border-l-2 border-destructive bg-muted px-5 py-5 text-sm text-muted-foreground"
+          >
+            {error}
+          </div>
         ) : news ? (
           <NewsArticle news={news} emptyBody="Isi berita belum ditambahkan." />
         ) : (
           <div className="border-l-2 border-primary/30 bg-muted/50 px-5 py-6">
             <Newspaper aria-hidden="true" className="size-6 text-primary" />
             <h1 className="mt-3 text-2xl font-bold text-foreground">Berita belum tersedia</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Berita ini belum diterbitkan atau alamatnya tidak ditemukan.</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Berita ini belum diterbitkan atau alamatnya tidak ditemukan.
+            </p>
           </div>
         )}
       </main>

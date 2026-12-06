@@ -17,16 +17,16 @@ Tanggal: 6 Desember 2026. Audit berdasarkan kode portal dan pembacaan struktur L
 
 ## 2. Bagian yang dapat digunakan kembali
 
-| Bagian | Pemakaian dalam E-Bimbingan |
-| --- | --- |
-| Akun, login, profil dan foto | Mahasiswa dan dosen memakai akun lama, tanpa registrasi ulang |
-| Program studi | Referensi program studi mahasiswa, bukan duplikasi tabel |
-| Menu dashboard dan komponen UI | Satu menu E-Bimbingan dengan tab sesuai kewenangan |
-| Pemeriksaan login/dua faktor | Semua operasi privat memakai pemeriksaan yang sama |
-| Notifikasi dan ikon lonceng | Pesan, revisi, validasi dan pergantian pembimbing |
-| Kop/footer dan pengaturan ekspor | Laporan dan surat mengikuti identitas serta margin portal |
-| Pola verifikasi QR publik | Halaman baru dengan informasi terbatas, bukan akses dokumen akademik |
-| Audit log dan pengujian PGlite/Vitest | Aktivitas baru dicatat; aturan tahapan dan akses diuji terpisah |
+| Bagian                                | Pemakaian dalam E-Bimbingan                                          |
+| ------------------------------------- | -------------------------------------------------------------------- |
+| Akun, login, profil dan foto          | Mahasiswa dan dosen memakai akun lama, tanpa registrasi ulang        |
+| Program studi                         | Referensi program studi mahasiswa, bukan duplikasi tabel             |
+| Menu dashboard dan komponen UI        | Satu menu E-Bimbingan dengan tab sesuai kewenangan                   |
+| Pemeriksaan login/dua faktor          | Semua operasi privat memakai pemeriksaan yang sama                   |
+| Notifikasi dan ikon lonceng           | Pesan, revisi, validasi dan pergantian pembimbing                    |
+| Kop/footer dan pengaturan ekspor      | Laporan dan surat mengikuti identitas serta margin portal            |
+| Pola verifikasi QR publik             | Halaman baru dengan informasi terbatas, bukan akses dokumen akademik |
+| Audit log dan pengujian PGlite/Vitest | Aktivitas baru dicatat; aturan tahapan dan akses diuji terpisah      |
 
 ## 3. Penambahan yang diperlukan
 

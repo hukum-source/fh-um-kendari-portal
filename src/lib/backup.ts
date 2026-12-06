@@ -27,4 +27,9 @@ export const BACKUP_TABLES = [
   { name: "page_views", key: "id" },
 ] as const;
 
-export type BackupFile = { app: "portal-fh-umk"; version: 1; created_at: string; tables: Record<string, Array<Record<string, unknown>>> };
+export type BackupFile = {
+  app: "portal-fh-umk";
+  version: 1;
+  created_at: string;
+  tables: Record<string, Array<Record<string, unknown>>>;
+};

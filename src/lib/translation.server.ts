@@ -19,12 +19,9 @@ async function request(text: string) {
     });
     if (!response.ok) throw Error("Translation unavailable");
     const payload: unknown = await response.json();
-    if (!Array.isArray(payload) || !Array.isArray(payload[0]))
-      throw Error("Invalid translation");
+    if (!Array.isArray(payload) || !Array.isArray(payload[0])) throw Error("Invalid translation");
     const result = payload[0]
-      .map((row: unknown) =>
-        Array.isArray(row) && typeof row[0] === "string" ? row[0] : "",
-      )
+      .map((row: unknown) => (Array.isArray(row) && typeof row[0] === "string" ? row[0] : ""))
       .join("")
       .trim();
     if (!result) throw Error("Empty translation");
@@ -63,7 +60,7 @@ async function aiTranslate(lines: string[]): Promise<string[]> {
   const parsed: unknown = JSON.parse(text);
   const items = (parsed as { items?: unknown }).items;
   if (!Array.isArray(items) || items.length !== lines.length) throw Error("Invalid translation");
-  return items.map((v, i) => (typeof v === "string" && v.trim() ? v.trim() : lines[i] ?? ""));
+  return items.map((v, i) => (typeof v === "string" && v.trim() ? v.trim() : (lines[i] ?? "")));
 }
 
 // AI fallback: on a bad answer, split the batch; single lines try Google alone.

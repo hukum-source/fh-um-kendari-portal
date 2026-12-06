@@ -5,12 +5,16 @@ const migration = readFileSync("drizzle/migrations/0040_fix_broadcast_delivery_o
 
 describe("broadcast delivery regression", () => {
   it("delivers after the announcement exists so the notification foreign key succeeds", () => {
-    expect(migration).toMatch(/CREATE TRIGGER announcements_deliver_notifications AFTER INSERT OR UPDATE ON public\.announcements/);
+    expect(migration).toMatch(
+      /CREATE TRIGGER announcements_deliver_notifications AFTER INSERT OR UPDATE ON public\.announcements/,
+    );
     expect(migration).not.toMatch(/announcements_deliver_notifications BEFORE/);
   });
 
   it("does not notify recipients when a draft is saved", () => {
-    const delivery = migration.split("CREATE OR REPLACE FUNCTION public.deliver_announcement_notifications()")[1];
+    const delivery = migration.split(
+      "CREATE OR REPLACE FUNCTION public.deliver_announcement_notifications()",
+    )[1];
     expect(delivery).toBeDefined();
     expect(delivery).toMatch(/IF NEW\.status = 'published' AND/);
   });

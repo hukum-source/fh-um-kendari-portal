@@ -2,9 +2,7 @@
 // prevent spreadsheet programs from interpreting submitted text as formulas.
 export function escapeText(s: string) {
   return Array.from(s)
-    .filter(
-      (c) => c === "\n" || c === "\r" || c === "\t" || c.charCodeAt(0) >= 32,
-    )
+    .filter((c) => c === "\n" || c === "\r" || c === "\t" || c.charCodeAt(0) >= 32)
     .join("")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -98,13 +96,10 @@ function zip(files: Record<string, string>) {
   return result;
 }
 const ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-const rel =
-  "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const pkg = "http://schemas.openxmlformats.org/package/2006/relationships";
 const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
-export function workbook(
-  groups: { name: string; headers: string[]; rows: string[][] }[],
-) {
+export function workbook(groups: { name: string; headers: string[]; rows: string[][] }[]) {
   const files: Record<string, string> = {};
   let sheets = "",
     links = "",
@@ -120,20 +115,8 @@ export function workbook(
       '" r:id="r' +
       id +
       '"/>';
-    links +=
-      '<Relationship Id="r' +
-      id +
-      '" Type="' +
-      rel +
-      '/worksheet" Target="' +
-      path +
-      '"/>';
-    types +=
-      '<Override PartName="/xl/' +
-      path +
-      '" ContentType="' +
-      mime +
-      'worksheet+xml"/>';
+    links += '<Relationship Id="r' + id + '" Type="' + rel + '/worksheet" Target="' + path + '"/>';
+    types += '<Override PartName="/xl/' + path + '" ContentType="' + mime + 'worksheet+xml"/>';
     const cols = g.headers
       .map(
         (_, j) =>
@@ -184,13 +167,7 @@ export function workbook(
     rel +
     '/officeDocument" Target="xl/workbook.xml"/></Relationships>';
   files["xl/workbook.xml"] =
-    '<workbook xmlns="' +
-    ns +
-    '" xmlns:r="' +
-    rel +
-    '"><sheets>' +
-    sheets +
-    "</sheets></workbook>";
+    '<workbook xmlns="' + ns + '" xmlns:r="' + rel + '"><sheets>' + sheets + "</sheets></workbook>";
   files["xl/_rels/workbook.xml.rels"] =
     '<Relationships xmlns="' +
     pkg +

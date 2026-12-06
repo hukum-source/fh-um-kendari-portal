@@ -23,44 +23,58 @@ export const signInWithIdentifier = createServerFn({ method: "POST" })
     const normalized = data.identifier.trim().toLowerCase();
 
     try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      // Throttle per identifier *and* caller IP, so a stranger cannot lock someone else out.
-      const { getRequestIP } = await import("@tanstack/react-start/server");
-      const identifierHash = await hashIdentifier(`${normalized}|${getRequestIP({ xForwardedFor: true }) ?? ""}`);
-      const { data: allowed, error: rateLimitError } = await supabaseAdmin.rpc("allow_login_attempt", {
-        _identifier_hash: identifierHash,
-      });
-      if (rateLimitError || !allowed) return { session: null, error: genericLoginError };
-
+      const { getSupabaseAdmin } = await import("@/lib/supabase-admin.server");
+      const supabaseAdmin = await getSupabaseAdmin();
       let email: string | null = normalized.includes("@") ? normalized : null;
-      if (!email) {
-        const { data: usernameProfile, error: usernameError } = await supabaseAdmin
-          .from("profiles")
-          .select("user_id")
-          .eq("username", normalized)
-          .maybeSingle();
-        if (usernameError) return { session: null, error: genericLoginError };
 
-        const { data: nimProfile, error: nimError } = await supabaseAdmin
-          .from("profiles")
-          .select("user_id")
-          .eq("nim", normalized.toUpperCase())
-          .maybeSingle();
-        if (nimError) return { session: null, error: genericLoginError };
+      if (supabaseAdmin) {
+        // Throttle per identifier *and* caller IP, so a stranger cannot lock someone else out.
+        const { getRequestIP } = await import("@tanstack/react-start/server");
+        const identifierHash = await hashIdentifier(
+          `${normalized}|${getRequestIP({ xForwardedFor: true }) ?? ""}`,
+        );
+        const { data: allowed, error: rateLimitError } = await supabaseAdmin.rpc(
+          "allow_login_attempt",
+          {
+            _identifier_hash: identifierHash,
+          },
+        );
+        if (rateLimitError || !allowed) return { session: null, error: genericLoginError };
 
-        const { data: nidnProfile, error: nidnError } = await supabaseAdmin
-          .from("profiles")
-          .select("user_id")
-          .eq("nidn", normalized.toUpperCase())
-          .maybeSingle();
-        if (nidnError) return { session: null, error: genericLoginError };
+        if (!email) {
+          const { data: usernameProfile, error: usernameError } = await supabaseAdmin
+            .from("profiles")
+            .select("user_id")
+            .eq("username", normalized)
+            .maybeSingle();
+          if (usernameError) return { session: null, error: genericLoginError };
 
-        const profile = usernameProfile ?? nimProfile ?? nidnProfile;
-        if (!profile) return { session: null, error: genericLoginError };
+          const { data: nimProfile, error: nimError } = await supabaseAdmin
+            .from("profiles")
+            .select("user_id")
+            .eq("nim", normalized.toUpperCase())
+            .maybeSingle();
+          if (nimError) return { session: null, error: genericLoginError };
 
-        const { data: account, error: accountError } = await supabaseAdmin.auth.admin.getUserById(profile.user_id);
-        if (accountError || !account.user?.email) return { session: null, error: genericLoginError };
-        email = account.user.email;
+          const { data: nidnProfile, error: nidnError } = await supabaseAdmin
+            .from("profiles")
+            .select("user_id")
+            .eq("nidn", normalized.toUpperCase())
+            .maybeSingle();
+          if (nidnError) return { session: null, error: genericLoginError };
+
+          const profile = usernameProfile ?? nimProfile ?? nidnProfile;
+          if (!profile) return { session: null, error: genericLoginError };
+
+          const { data: account, error: accountError } = await supabaseAdmin.auth.admin.getUserById(
+            profile.user_id,
+          );
+          if (accountError || !account.user?.email)
+            return { session: null, error: genericLoginError };
+          email = account.user.email;
+        }
+      } else if (!email) {
+        return { session: null, error: genericLoginError };
       }
 
       const url = process.env["SUPABASE_URL"];

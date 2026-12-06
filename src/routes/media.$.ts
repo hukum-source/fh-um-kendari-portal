@@ -8,10 +8,13 @@ export const Route = createFileRoute("/media/$")({
       GET: async ({ params }) => {
         const path = params._splat ?? "";
         if (!pathPattern.test(path)) return new Response("Not found", { status: 404 });
-        const { publishedMedia } = await import('@/lib/media-access.server');
+        const { publishedMedia } = await import("@/lib/media-access.server");
         if (!(await publishedMedia(path))) return new Response("Not found", { status: 404 });
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data, error } = await supabaseAdmin.storage.from("content-media").download(path);
+        const { getSupabaseAdmin } = await import("@/lib/supabase-admin.server");
+        const { createPublicPortalClient } = await import("@/lib/portal-data.server");
+        const client = (await getSupabaseAdmin()) ?? createPublicPortalClient();
+        if (!client) return new Response("Not found", { status: 404 });
+        const { data, error } = await client.storage.from("content-media").download(path);
         if (error || !data) return new Response("Not found", { status: 404 });
         return new Response(data, {
           headers: {

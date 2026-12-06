@@ -27,7 +27,6 @@ describe("App routing", () => {
     expect(matches.at(-1)?.routeId).toBe("/agenda_/$slug");
   });
 
-
   it("opens a student service information page", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     const matches = router.matchRoutes("/layanan/cek-plagiasi");

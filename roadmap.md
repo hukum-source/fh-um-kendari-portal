@@ -1,4 +1,5 @@
 # Roadmap
+
 - [x] Audit integrasi E-Bimbingan: akun/peran, menu, tabel induk, notifikasi, arsip surat, penyimpanan privat dan batas akses diperiksa tanpa mengubah aplikasi atau data.
 - [x] Susun rancangan E-Bimbingan, menu per kewenangan, penambahan tabel dan rencana migrasi aman untuk persetujuan.
 - [ ] Implementasikan dan uji E-Bimbingan setelah rancangan disetujui; aktivasi kewenangan Dekan menunggu penentuan akun oleh pemilik.

@@ -4,19 +4,11 @@
 
 # PORTAL FAKULTAS HUKUM UNIVERSITAS MUHAMMADIYAH KENDARI
 
-
-
 Bangun portal CMS Fakultas Hukum Universitas Muhammadiyah Kendari (FH UM Kendari) yang responsif, menggunakan basis data persisten, dan siap dikembangkan untuk operasional fakultas. Bahasa antarmuka adalah Bahasa Indonesia. Gunakan zona waktu Asia/Makassar (WITA) untuk jadwal tayang, tanggal layanan, dan statistik harian.
-
-
 
 Bangun laman publik dan dashboard terpisah untuk Super Admin, Admin, Dosen, dan Mahasiswa. Implementasikan navigasi, formulir, penyimpanan, izin akses, penerbitan konten, dan alur layanan secara fungsional.
 
-
-
 ## 1. TEKNOLOGI DAN ARSITEKTUR
-
-
 
 - Gunakan React, TypeScript, Tailwind CSS, dan komponen shadcn/ui. Ikuti struktur dan dependensi proyek yang sudah tersedia jika proyek telah dibuat.
 
@@ -34,19 +26,11 @@ Bangun laman publik dan dashboard terpisah untuk Super Admin, Admin, Dosen, dan 
 
 - Pertahankan fungsi yang sudah berhasil pada setiap tahap. Lakukan perubahan skema melalui migrasi yang menjaga data yang ada.
 
-
-
 ## 2. IDENTITAS VISUAL, HEADER, DAN NAVIGASI
-
-
 
 Gunakan dasar putih, gradien merah marun #8B0000 ke merah terang #D62828, dan font Roboto. Gunakan gradien secara terukur pada tombol utama, aksen navigasi, dan banner. Buat antarmuka institusional, rapi, mudah dibaca, serta nyaman di desktop dan ponsel.
 
-
-
 ### Header kecil
-
-
 
 - Tampilkan nomor kontak dan email di kiri pada desktop.
 
@@ -60,11 +44,7 @@ Gunakan dasar putih, gradien merah marun #8B0000 ke merah terang #D62828, dan fo
 
 - Tampilkan ikon hanya jika diaktifkan dan mempunyai URL yang valid.
 
-
-
 ### Header utama
-
-
 
 - Tampilkan logo, nama Fakultas Hukum Universitas Muhammadiyah Kendari, dan deskripsi singkat.
 
@@ -74,11 +54,7 @@ Gunakan dasar putih, gradien merah marun #8B0000 ke merah terang #D62828, dan fo
 
 - Pastikan menu dapat dibuka dengan sentuhan dan keyboard serta memiliki indikator fokus yang jelas.
 
-
-
 ### Pita broadcast
-
-
 
 - Tempatkan di bawah header.
 
@@ -88,15 +64,9 @@ Gunakan dasar putih, gradien merah marun #8B0000 ke merah terang #D62828, dan fo
 
 - Broadcast publik dan notifikasi akun dikelola dari dashboard. Notifikasi akun mencakup perubahan status layanan, permintaan revisi, dan penerbitan hasil.
 
-
-
 ## 3. URUTAN BERANDA
 
-
-
 Bangun beranda dengan urutan berikut setelah header dan pita broadcast.
-
-
 
 1. Slider Kegiatan. Setiap slide memiliki foto, judul, deskripsi, dan tautan opsional. Sumber slide dapat berasal dari input manual atau berita yang sudah terbit. Kelola urutan dan status tayang.
 
@@ -124,27 +94,15 @@ Bangun beranda dengan urutan berikut setelah header dan pita broadcast.
 
 13. Footer. Tampilkan statistik kunjungan real-time dan negara pengunjung di atas baris hak cipta.
 
-
-
 Popup Banner muncul sebagai dialog saat beranda dibuka, secara terpisah dari urutan konten di atas. Pengelola dapat mengatur visibilitas setiap bagian beranda.
-
-
 
 ## 4. MANAJEMEN BANNER
 
-
-
 Buat Dashboard → Konten Publik → Manajemen Banner. Admin dan Super Admin yang berwenang dapat menambah, mengubah, menghapus, menjadwalkan, dan melihat pratinjau banner versi desktop dan ponsel.
-
-
 
 Buat dua jenis penempatan.
 
-
-
 ### Banner Beranda
-
-
 
 - Banner horizontal di beranda. Penempatan awal setelah Akses Cepat.
 
@@ -152,11 +110,7 @@ Buat dua jenis penempatan.
 
 - Kelola urutan ketika ada beberapa banner horizontal aktif.
 
-
-
 ### Popup Beranda
-
-
 
 - Dialog persegi dengan rasio 1:1, muncul di tengah layar saat pengguna membuka beranda.
 
@@ -168,19 +122,11 @@ Buat dua jenis penempatan.
 
 - Sediakan pilihan sekali per sesi, sekali per hari, atau setiap kali beranda dibuka. Default sekali per sesi. Simpan preferensi penayangan berdasarkan banner pada peramban.
 
-
-
 Setiap banner menyimpan nama pengelolaan, jenis, gambar, teks alternatif, judul dan deskripsi opsional, label serta tujuan tombol opsional, status, jadwal mulai dan selesai dalam WITA, urutan, dan prioritas bila relevan. Tujuan dapat berupa laman portal, berita, formulir layanan, atau tautan eksternal. Evaluasi jadwal tayang dari waktu server.
-
-
 
 ## 5. CMS, MANAJEMEN MENU, DAN LAMAN
 
-
-
 Sediakan menu awal yang sepenuhnya dapat diubah.
-
-
 
 - Beranda
 
@@ -196,11 +142,7 @@ Sediakan menu awal yang sepenuhnya dapat diubah.
 
 - Layanan → Pengajuan Judul Skripsi, Pengajuan Cek Plagiasi, Validasi Jurnal, Validasi Dokumen QR
 
-
-
 ### Manajemen Menu
-
-
 
 - Sajikan menu dalam bentuk pohon induk, submenu, dan turunan. Sediakan perubahan posisi dan urutan yang juga dapat dilakukan tanpa drag-and-drop.
 
@@ -214,11 +156,7 @@ Sediakan menu awal yang sepenuhnya dapat diubah.
 
 - Beri opsi pemindahan submenu saat menu induk dihapus. Tampilkan dampak tindakan sebelum menyimpan.
 
-
-
 ### Manajemen Laman dan konten
-
-
 
 - Setiap laman memiliki judul, slug atau URL unik, sampul, konten, status Draf atau Terbit, dan pratinjau.
 
@@ -230,23 +168,13 @@ Sediakan menu awal yang sepenuhnya dapat diubah.
 
 - Berita memiliki judul, slug, gambar, ringkasan, isi, tanggal, dan status. Agenda memiliki judul, deskripsi, waktu, lokasi, dan status publikasi.
 
-
-
 ## 6. DIREKTORI DOSEN, TENAGA KEPENDIDIKAN, DAN MITRA
-
-
 
 ### Detail Dosen
 
-
-
 Tampilkan foto, nama dan gelar, program studi, jabatan akademik, keahlian, NIDN, biografi singkat, serta ID atau tautan Scopus, Google Scholar, SINTA, dan ORCID jika tersedia.
 
-
-
 Buat delapan tab terpisah, masing-masing dengan tabel publik dan formulir pengelolaan yang sesuai.
-
-
 
 1. Penelitian. Kolom judul, tahun, peran dosen, skema atau sumber pendanaan, status, dan tautan hasil.
 
@@ -264,27 +192,15 @@ Buat delapan tab terpisah, masing-masing dengan tabel publik dan formulir pengel
 
 8. Pendidikan Eksternal. Kolom nama program, jenis kegiatan, institusi penyelenggara, bidang, lokasi atau negara, periode, dan status penyelesaian. Dukung kursus, pelatihan, short course, pertukaran akademik, dan fellowship.
 
-
-
 Tampilkan entri terbaru lebih dahulu. Sediakan pencarian dan filter tahun pada tabel. Deretan tab dapat digeser di ponsel. Tampilkan kolom opsional sesuai data yang tersedia.
-
-
 
 Pada Dashboard Dosen → Profil Akademik, dosen dapat menambah, mengubah, dan menghapus entri miliknya serta melampirkan bukti seperti sampul buku, sertifikat, dan bukti pencatatan HKI. Terapkan alur Draf → Diajukan untuk Ditinjau → Terbit atau Perlu Revisi. Pengelola yang berwenang dapat memberi catatan. Laman publik menampilkan versi terbit. Bukti internal hanya diakses oleh pemilik dan peninjau yang berwenang.
 
-
-
 ### Detail Tenaga Kependidikan
-
-
 
 Tampilkan foto, nama, jabatan, unit kerja, nomor karyawan, kontak kerja, tanggal bergabung, tabel riwayat pendidikan, dan tabel sertifikasi. Sediakan pengaturan visibilitas publik pada nomor karyawan, kontak, dan informasi profil lainnya.
 
-
-
 ### Kemitraan
-
-
 
 - Buat tabel seluruh mitra dengan nama, kategori, lokasi, bidang kerja sama, periode, dan status. Sediakan pencarian dan filter.
 
@@ -292,11 +208,7 @@ Tampilkan foto, nama, jabatan, unit kerja, nomor karyawan, kontak kerja, tanggal
 
 - Satu mitra dapat memiliki beberapa perjanjian. Simpan periode dan status per perjanjian agar kartu Kerja Sama dapat menghitung jumlah perjanjian aktif.
 
-
-
 ## 7. AUTENTIKASI, AKUN, DAN HAK AKSES
-
-
 
 - Halaman Masuk menggunakan satu kolom identitas untuk username, NIM, atau email. Sediakan tombol tampilkan/sembunyikan kata sandi.
 
@@ -308,11 +220,7 @@ Tampilkan foto, nama, jabatan, unit kerja, nomor karyawan, kontak kerja, tanggal
 
 - Hubungkan akun dengan profil orang yang bersangkutan. Kelola Akun Mahasiswa, Akun Dosen, dan Akun Admin dalam submenu terpisah.
 
-
-
 ### Hak akses
-
-
 
 - Super Admin. Dashboard terpisah dengan pengelolaan akun Admin, peran dan izin, pengaturan portal, identitas visual, pengaturan dokumen, audit, dan akses operasional.
 
@@ -322,33 +230,19 @@ Tampilkan foto, nama, jabatan, unit kerja, nomor karyawan, kontak kerja, tanggal
 
 - Mahasiswa. Kelola profil, kirim pengajuan, perbaiki revisi, lihat status dan riwayat, serta unduh hasil miliknya.
 
-
-
 Terapkan isolasi pada rute, API, basis data, ekspor, dan berkas. Uji akses langsung menggunakan URL dan ID objek, termasuk percobaan lintas akun.
-
-
 
 ## 8. TIGA LAYANAN MAHASISWA
 
-
-
 Setiap layanan memiliki laman persyaratan publik, formulir, tabel pengajuan, dan halaman detail pengelolaan sendiri. Pengunjung dapat membaca persyaratan. Mahasiswa wajib masuk untuk mengirim dan melacak pengajuan. Isi identitas dari profil akun jika tersedia.
 
-
-
 ### Pengajuan Judul Skripsi
-
-
 
 - Formulir: identitas mahasiswa, usulan judul, ringkasan masalah, dan lampiran pendukung.
 
 - Hasil: catatan pemeriksaan, permintaan revisi, keputusan atas judul, dan dokumen hasil jika diterbitkan.
 
-
-
 ### Pengajuan Cek Plagiasi
-
-
 
 - Formulir: identitas mahasiswa, judul naskah, jenis dokumen, dan unggahan naskah.
 
@@ -356,21 +250,13 @@ Setiap layanan memiliki laman persyaratan publik, formulir, tabel pengajuan, dan
 
 - Petugas dapat memasukkan persentase dan mengunggah laporan. Pemeriksaan otomatis hanya diaktifkan jika penyedia pemeriksaan sudah terintegrasi dan memberi hasil nyata.
 
-
-
 ### Validasi Jurnal
-
-
 
 - Formulir: identitas mahasiswa, judul artikel, nama jurnal, DOI atau tautan artikel jika ada, dan bukti publikasi.
 
 - Hasil: catatan verifikasi, keputusan, dan surat atau dokumen hasil jika diterbitkan.
 
-
-
 ### Pengelolaan pengajuan
-
-
 
 - Status: Diajukan, Diperiksa, Perlu Revisi, Diproses, Selesai, dan Ditolak. Catat status, waktu, petugas, dan alasan pada setiap perubahan. Setelah mahasiswa mengirim revisi, pengajuan masuk kembali ke pemeriksaan.
 
@@ -384,11 +270,7 @@ Setiap layanan memiliki laman persyaratan publik, formulir, tabel pengajuan, dan
 
 - Ekspor menghasilkan berkas PDF dan Excel yang dapat diunduh. Cetak menggunakan tata letak siap cetak dan kop yang telah dipilih. Hormati filter, pilihan baris, dan izin pengguna.
 
-
-
 ## 9. PERSURATAN, KOP DOKUMEN, DAN VALIDASI QR
-
-
 
 - Buat modul Surat Masuk, Surat Keluar, Surat Hasil Layanan, Arsip, Template dan Kop Dokumen, serta Pengaturan Validasi QR.
 
@@ -406,23 +288,15 @@ Setiap layanan memiliki laman persyaratan publik, formulir, tabel pengajuan, dan
 
 - Simpan salinan dokumen terbit dan pengaturan kop yang dipakai untuk penerbitannya agar perubahan template berikutnya tidak mengubah arsip.
 
-
-
 ## 10. TRAFIK REAL-TIME, NEGARA PENGUNJUNG, DAN AUDIT
 
-
-
 Tambahkan tiga kartu statistik publik di footer.
-
-
 
 1. Online Sekarang: jumlah pengunjung unik yang aktif pada laman publik dalam lima menit terakhir.
 
 2. Tayangan Halaman Hari Ini: jumlah pembukaan atau navigasi halaman publik sejak pukul 00.00 WITA. Tiga halaman yang dibuka satu pengunjung dihitung sebagai tiga tayangan.
 
 3. Pengunjung Hari Ini: jumlah pengunjung unik berdasarkan pengenal peramban anonim sejak pukul 00.00 WITA. Kunjungan berulang dari peramban yang sama dihitung sekali per hari.
-
-
 
 - Gunakan pencatatan navigasi halaman dan heartbeat berkala untuk kehadiran pengunjung. Cegah hitungan ganda akibat retry atau pendaftaran event ganda.
 
@@ -442,15 +316,9 @@ Tambahkan tiga kartu statistik publik di footer.
 
 - Pengaturan Portal → Footer menyediakan visibilitas kartu, daftar negara, dan jumlah negara yang ditampilkan.
 
-
-
 ## 11. SUSUNAN DASHBOARD DAN PENGATURAN PORTAL
 
-
-
 Susun grup menu Admin dan Super Admin sesuai hak akses.
-
-
 
 - Ringkasan: pengajuan masuk, antrean pemeriksaan, surat menunggu persetujuan, konten terjadwal, dan trafik 24 jam.
 
@@ -470,19 +338,11 @@ Susun grup menu Admin dan Super Admin sesuai hak akses.
 
 - Trafik & Audit: statistik real-time, grafik, negara pengunjung, dan aktivitas internal.
 
-
-
 ## 12. STRUKTUR DATA DAN IMPLEMENTASI BERTAHAP
-
-
 
 Siapkan skema untuk akun, profil, peran dan izin, prodi, direktori dosen dan tendik, delapan kelompok data akademik dosen, peninjauan publikasi, mitra dan perjanjian, menu pohon, laman, berita, agenda, slider, statistik fakultas, akses cepat, video, broadcast, notifikasi, banner, pengaturan portal, tiga jenis pengajuan layanan, riwayat status, lampiran, surat, template, validasi QR, audit, dan agregat trafik. Gunakan relasi yang mencerminkan kepemilikan dan alur persetujuan.
 
-
-
 Kerjakan berurutan dan verifikasi setiap tahap sebelum melanjutkan.
-
-
 
 1. Fondasi. Skema, autentikasi, peran dan izin, dashboard, tata letak publik, pengaturan identitas, CMS laman, dan menu bertingkat.
 
@@ -492,19 +352,11 @@ Kerjakan berurutan dan verifikasi setiap tahap sebelum melanjutkan.
 
 4. Dokumen dan pemantauan. Persuratan, kop, persetujuan, penerbitan PDF, validasi QR, trafik real-time, GeoIP, dan audit.
 
-
-
 Jika satu siklus Lovable hanya cukup untuk sebagian pekerjaan, tuntaskan satu alur yang dapat diuji dari awal hingga akhir. Laporkan hasil aktual, migrasi yang diterapkan, integrasi yang memerlukan kredensial atau URL resmi, dan tahap yang masih terbuka. Jangan mengganti fungsi backend yang belum tersedia dengan keberhasilan palsu.
-
-
 
 ## 13. KRITERIA PENERIMAAN
 
-
-
 Verifikasi dengan akun dan data pengujian yang jelas.
-
-
 
 - Menu bertingkat dapat dibuat dari dashboard. Laman dapat dibuat atau diedit dari menu, dipratinjau, dan diterbitkan. Navigasi desktop dan ponsel mengikuti perubahan.
 
@@ -525,8 +377,6 @@ Verifikasi dengan akun dan data pengujian yang jelas.
 - Kartu footer diperbarui tanpa reload, pengunjung unik dan tayangan dihitung sesuai definisi, negara menampilkan ikon yang benar, dan batas hari mengikuti WITA.
 
 - Status kosong, kesalahan, dan pembatasan izin tampil jelas. Tidak ada tombol utama yang berhenti pada tampilan tanpa fungsi.
-
-
 
 Mulai dengan menganalisis proyek yang sedang terbuka di Lovable. Jika proyek kosong, buat fondasi dan struktur database. Setelah itu, langsung implementasikan tahap pertama dan lanjutkan tahap berikutnya berdasarkan hasil pengujian.
 

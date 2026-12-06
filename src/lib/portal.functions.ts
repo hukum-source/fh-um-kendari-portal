@@ -3,11 +3,28 @@ import { z } from "zod";
 import type { Json, Tables } from "@/integrations/supabase/types";
 import { createPublicPortalClient } from "./portal-data.server";
 
-export const socialProviders = ["facebook", "instagram", "tiktok", "youtube", "x", "linkedin", "whatsapp", "threads", "custom"] as const;
+export const socialProviders = [
+  "facebook",
+  "instagram",
+  "tiktok",
+  "youtube",
+  "x",
+  "linkedin",
+  "whatsapp",
+  "threads",
+  "custom",
+] as const;
 export type SocialProvider = (typeof socialProviders)[number];
 export const socialProviderLabels: Record<SocialProvider, string> = {
-  facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", x: "X (Twitter)",
-  linkedin: "LinkedIn", whatsapp: "WhatsApp", threads: "Threads", custom: "Lainnya",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  tiktok: "TikTok",
+  youtube: "YouTube",
+  x: "X (Twitter)",
+  linkedin: "LinkedIn",
+  whatsapp: "WhatsApp",
+  threads: "Threads",
+  custom: "Lainnya",
 };
 
 export type PortalIdentity = {
@@ -53,7 +70,12 @@ export const getPublicPortal = createServerFn({ method: "GET" }).handler(async (
   }
 
   const [identityResult, navigationResult] = await Promise.all([
-    client.from("portal_settings").select("value").eq("key", "identity").eq("is_public", true).maybeSingle(),
+    client
+      .from("portal_settings")
+      .select("value")
+      .eq("key", "identity")
+      .eq("is_public", true)
+      .maybeSingle(),
     client
       .from("navigation_items")
       .select("id,parent_id,label,target_type,target_url,page_slug,sort_order")
@@ -66,12 +88,17 @@ export const getPublicPortal = createServerFn({ method: "GET" }).handler(async (
   return {
     identity: (identityResult.data?.value as unknown as PortalIdentity | undefined) ?? null,
     navigation: navigationResult.data ?? [],
-    error: identityResult.error || navigationResult.error ? "Informasi portal belum dapat dimuat." : null,
+    error:
+      identityResult.error || navigationResult.error
+        ? "Informasi portal belum dapat dimuat."
+        : null,
   };
 });
 
 export const getPublishedPage = createServerFn({ method: "GET" })
-  .inputValidator((input: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(input))
+  .inputValidator((input: { slug: string }) =>
+    z.object({ slug: z.string().min(1).max(120) }).parse(input),
+  )
   .handler(async ({ data }) => {
     const client = createPublicPortalClient();
     if (!client) return { page: null, error: "Laman belum dapat dimuat." };
