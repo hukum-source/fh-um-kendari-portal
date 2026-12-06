@@ -72,7 +72,15 @@ function NewsDetailPage() {
     setError(next.error);
   }, [fetchNewsDetail, slug]);
 
+  const [origin, setOrigin] = useState("");
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
+
   useRealtimeNews(refreshDetail, { pollIntervalMs: 15_000 });
+
+  const shareUrl = news ? `${origin}/berita/${news.slug}` : `${origin}/berita/${slug}`;
 
   return (
     <PortalShell portal={portal}>
@@ -90,7 +98,7 @@ function NewsDetailPage() {
             {error}
           </div>
         ) : news ? (
-          <NewsArticle news={news} emptyBody="Isi berita belum ditambahkan." />
+          <NewsArticle news={news} shareUrl={shareUrl} emptyBody="Isi berita belum ditambahkan." />
         ) : (
           <div className="border-l-2 border-primary/30 bg-muted/50 px-5 py-6">
             <Newspaper aria-hidden="true" className="size-6 text-primary" />

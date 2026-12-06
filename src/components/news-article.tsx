@@ -1,5 +1,19 @@
-import { CalendarDays, FolderOpen, Tag, UserRound } from "lucide-react";
+import { useState } from "react";
+import {
+  CalendarDays,
+  Check,
+  Facebook,
+  FolderOpen,
+  Link2,
+  Share2,
+  Tag,
+  Twitter,
+  UserRound,
+} from "lucide-react";
+import { copyText } from "@/components/action-menu";
+import { WhatsAppIcon } from "@/components/portal-floating-tools";
 import { RichContent } from "@/components/rich-content";
+import { Button } from "@/components/ui/button";
 import { formatWitaDate } from "@/lib/portal-dates";
 
 export type ArticleData = {
@@ -14,15 +28,105 @@ export type ArticleData = {
   cover_caption?: string;
 };
 
+function resolveAbsoluteShareUrl(url: string) {
+  if (url.startsWith("http://") || url.startsWith("https://")) return url;
+  if (typeof window !== "undefined") {
+    try {
+      return new URL(url, window.location.origin).toString();
+    } catch {
+      return url;
+    }
+  }
+  return url;
+}
+
+function NewsShareBar({ title, shareUrl }: { title: string; shareUrl: string }) {
+  const [copied, setCopied] = useState(false);
+  const fullUrl = resolveAbsoluteShareUrl(shareUrl);
+  const encodedUrl = encodeURIComponent(fullUrl);
+  const encodedTitle = encodeURIComponent(title);
+  const encodedWaText = encodeURIComponent(title ? `${title} — ${fullUrl}` : fullUrl);
+
+  async function handleCopy() {
+    const ok = await copyText(resolveAbsoluteShareUrl(shareUrl));
+    if (!ok) return;
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <div
+      aria-label="Bagikan berita"
+      className="mt-5 flex flex-wrap items-center gap-2 border-y py-3"
+    >
+      <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+        <Share2 aria-hidden="true" className="size-3.5 text-primary" /> Bagikan:
+      </span>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-8 gap-1.5 rounded-full text-xs"
+        onClick={() => void handleCopy()}
+      >
+        {copied ? (
+          <Check aria-hidden="true" className="size-3.5 text-emerald-600" />
+        ) : (
+          <Link2 aria-hidden="true" className="size-3.5" />
+        )}
+        {copied ? "Tautan disalin" : "Salin link"}
+      </Button>
+      <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-full text-xs">
+        <a
+          href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Bagikan ke Facebook"
+        >
+          <Facebook aria-hidden="true" className="size-3.5 text-[#1877F2]" />
+          Facebook
+        </a>
+      </Button>
+      <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-full text-xs">
+        <a
+          href={`https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Bagikan ke Twitter"
+        >
+          <Twitter aria-hidden="true" className="size-3.5 text-[#1DA1F2]" />
+          Twitter
+        </a>
+      </Button>
+      <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-full text-xs">
+        <a
+          href={`https://wa.me/?text=${encodedWaText}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Bagikan ke WhatsApp"
+        >
+          <WhatsAppIcon className="size-3.5 text-[#25D366]" />
+          WhatsApp
+        </a>
+      </Button>
+      <span role="status" className="sr-only">
+        {copied ? "Tautan berita berhasil disalin." : ""}
+      </span>
+    </div>
+  );
+}
+
 /** Public article layout, shared by the news page and the editor's live preview. */
 export function NewsArticle({
   news,
   eyebrow = "Berita Fakultas",
   emptyBody,
+  shareUrl,
 }: {
   news: ArticleData;
   eyebrow?: string;
   emptyBody: string;
+  shareUrl?: string;
 }) {
   const tags = news.tags ?? [];
   return (
@@ -49,6 +153,7 @@ export function NewsArticle({
           </span>
         )}
       </div>
+      {shareUrl && <NewsShareBar title={news.title} shareUrl={shareUrl} />}
       {news.cover_image_url && (
         <figure className="mt-8">
           <img
