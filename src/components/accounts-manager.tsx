@@ -121,7 +121,7 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
           <p className="text-sm text-muted-foreground">Akun dikelompokkan per peran. Pemberian peran hanya untuk Super Admin.</p>
         </div>
         <div className="ml-auto"><AccountCreateDialog onCreated={({ account, confirmationSent }) => {
-          setAccounts((current) => [...current, account]);
+          setAccounts((current) => [account, ...current]);
           setTab(account.roles[0] ?? 'none'); setQuery(''); pager.setPage(1);
           setMessage(confirmationSent ? 'Akun dibuat. Email konfirmasi dikirim; kata sandi awal dapat diganti nanti.' : 'Akun dibuat, tetapi email konfirmasi belum terkirim. Pengguna dapat meminta kirim ulang pada laman masuk.');
         }} /></div>

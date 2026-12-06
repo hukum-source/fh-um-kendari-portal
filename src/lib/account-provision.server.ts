@@ -6,11 +6,13 @@ import type { CreateAccountInput } from './account-create-schema';
 export async function provisionAccount(admin: SupabaseClient<Database>, data: CreateAccountInput, origin: string) {
   const { data: created, error } = await admin.auth.admin.createUser({
     email: data.email, password: data.password, email_confirm: false,
-    user_metadata: { display_name: data.displayName },
+    user_metadata: { display_name: data.displayName, nim: data.nim },
   });
   const user = created.user;
   if (error || !user) throw new Error('Akun belum dapat dibuat. Pastikan email belum dipakai dan kata sandi cukup kuat.');
   try {
+    const { error: profileError } = await admin.from('profiles').update({ nim: data.nim, nidn: data.nidn }).eq('user_id', user.id).select('user_id').single();
+    if (profileError) throw profileError;
     const { error: roleError } = await admin.from('user_roles').upsert(data.roles.map((role) => ({ user_id: user.id, role })), { onConflict: 'user_id,role', ignoreDuplicates: true });
     if (roleError) throw roleError;
     if (!data.roles.includes('student')) {
@@ -19,11 +21,12 @@ export async function provisionAccount(admin: SupabaseClient<Database>, data: Cr
     }
   } catch {
     // A Tendik role can create a CMS profile; remove that new profile on rollback too.
-    await admin.from('tendik_profiles').delete().eq('user_id', user.id);
+    const { error: profileCleanupError } = await admin.from('tendik_profiles').delete().eq('user_id', user.id);
+    if (profileCleanupError) throw new Error('Akun dibuat tetapi peran belum lengkap. Periksa akun tersebut sebelum mencoba lagi.');
     const { error: rollbackError } = await admin.auth.admin.deleteUser(user.id);
     if (rollbackError) throw new Error('Akun dibuat tetapi peran belum lengkap. Periksa akun tersebut sebelum mencoba lagi.');
-    throw new Error('Peran belum dapat disimpan; pembuatan akun dibatalkan.');
+    throw new Error('Profil atau peran belum dapat disimpan; pembuatan akun dibatalkan. Pastikan NIM/NIDN belum dipakai.');
   }
   const { error: emailError } = await admin.auth.resend({ type: 'signup', email: data.email, options: { emailRedirectTo: origin } });
-  return { account: { id: user.id, email: data.email, displayName: data.displayName, nim: null, nidn: null, emailConfirmed: false, roles: data.roles }, confirmationSent: !emailError };
+  return { account: { id: user.id, email: data.email, displayName: data.displayName, nim: data.nim, nidn: data.nidn, emailConfirmed: false, roles: data.roles }, confirmationSent: !emailError };
 }
