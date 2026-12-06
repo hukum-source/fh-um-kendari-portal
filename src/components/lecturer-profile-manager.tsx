@@ -1,6 +1,6 @@
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Check, LoaderCircle, Pencil, Plus, Send, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -123,6 +123,14 @@ export function LecturerProfileManager({
   const save = useSavingServerFn(saveLecturerProfile);
   const review = useSavingServerFn(reviewLecturerProfile);
   const remove = useSavingServerFn(deleteLecturerProfile);
+
+  useEffect(() => {
+    if (selected?.google_scholar_url && draft?.id === selected.id && !draft.google_scholar_url) {
+      setDraft((current) =>
+        current ? { ...current, google_scholar_url: selected.google_scholar_url ?? "" } : current,
+      );
+    }
+  }, [selected?.id, selected?.google_scholar_url, draft?.id, draft?.google_scholar_url]);
 
   function selectProfile(profile: Profile) {
     onSelect(profile.id);

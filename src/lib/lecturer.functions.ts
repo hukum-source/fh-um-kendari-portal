@@ -7,6 +7,34 @@ import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePortalRole, roleCanManageContent } from "./access-rules";
 import { getLecturerCategory, isLecturerCategory, sortLecturersAlphabetically } from "./lecturer";
 import { getSupabaseAdmin } from "./supabase-admin.server";
+import type { ScholarSyncInfo } from "./google-scholar.server";
+
+export type { ScholarSyncInfo };
+
+function parseSyncMetric(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return Math.max(0, Math.round(value));
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) return Number(value.trim());
+  return null;
+}
+
+function parseScholarSyncInfo(raw: unknown): ScholarSyncInfo | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  const lastSynced =
+    typeof record["last_synced_at"] === "string" && record["last_synced_at"].trim()
+      ? record["last_synced_at"].trim()
+      : null;
+  const citations = parseSyncMetric(record["citations"]);
+  const hIndex = parseSyncMetric(record["h_index"]);
+  const i10Index = parseSyncMetric(record["i10_index"]);
+  if (!lastSynced && citations === null && hIndex === null && i10Index === null) return null;
+  return {
+    last_synced_at: lastSynced,
+    citations,
+    h_index: hIndex,
+    i10_index: i10Index,
+  };
+}
 
 async function isReviewer(supabase: SupabaseClient<Database>) {
   const { data, error } = await supabase.rpc("can_review_lecturers");
@@ -100,13 +128,61 @@ export const getLecturerWorkspace = createServerFn({ method: "GET" })
       accounts = [ownProfile.data];
     }
     if (entriesResult.error) throw new Error("Entri akademik belum dapat dimuat.");
+    const entries = entriesResult.data ?? [];
+    const scholarSyncByLecturerId: Record<string, ScholarSyncInfo> = {};
+
+    if (profileIds.length > 0) {
+      const adminClient = await getSupabaseAdmin();
+      const settingsReader = adminClient ?? (reviewer ? context.supabase : null);
+      if (settingsReader) {
+        const keys = profileIds.map((id) => `google_scholar_sync:${id}`);
+        const settingsResult = await settingsReader
+          .from("portal_settings")
+          .select("key,value")
+          .in("key", keys);
+        if (!settingsResult.error && settingsResult.data) {
+          for (const row of settingsResult.data) {
+            const lecturerId = row.key.replace(/^google_scholar_sync:/, "");
+            const parsed = parseScholarSyncInfo(row.value);
+            if (lecturerId && parsed) {
+              scholarSyncByLecturerId[lecturerId] = parsed;
+            }
+          }
+        }
+      }
+
+      for (const entry of entries) {
+        if (entry.category !== "journals") continue;
+        if (!entry.details || typeof entry.details !== "object" || Array.isArray(entry.details)) {
+          continue;
+        }
+        const syncedAt = (entry.details as Record<string, unknown>)["scholar_synced_at"];
+        if (typeof syncedAt !== "string" || !syncedAt.trim()) continue;
+        const existing = scholarSyncByLecturerId[entry.lecturer_id];
+        if (!existing) {
+          scholarSyncByLecturerId[entry.lecturer_id] = {
+            last_synced_at: syncedAt,
+            citations: null,
+            h_index: null,
+            i10_index: null,
+          };
+        } else if (!existing.last_synced_at || syncedAt > existing.last_synced_at) {
+          scholarSyncByLecturerId[entry.lecturer_id] = {
+            ...existing,
+            last_synced_at: syncedAt,
+          };
+        }
+      }
+    }
+
     return {
       mode: reviewer ? ("reviewer" as const) : ("owner" as const),
       currentUserId: context.userId,
       profiles,
-      entries: entriesResult.data ?? [],
+      entries,
       programs: programsResult.data ?? [],
       accounts,
+      scholarSyncByLecturerId,
     };
   });
 
@@ -494,4 +570,183 @@ export const deleteAcademicEntry = createServerFn({ method: "POST" })
     if (result.error || !result.data)
       throw new Error("Entri akademik belum dapat dihapus atau akses ditolak.");
     return { deleted: true };
+  });
+
+const syncGoogleScholarInput = z.object({
+  lecturer_id: z.string().uuid(),
+  google_scholar_url: z.string().trim().max(2048).optional(),
+});
+
+export const syncGoogleScholar = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) => syncGoogleScholarInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const reviewer = await isReviewer(context.supabase);
+    if (!reviewer) {
+      const roleResult = await context.supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", context.userId)
+        .eq("role", "lecturer")
+        .maybeSingle();
+      if (roleResult.error || !roleResult.data) throw new Error("Akses ditolak.");
+    }
+
+    const profileResult = await context.supabase
+      .from("lecturer_profiles")
+      .select("id,user_id,google_scholar_url,status")
+      .eq("id", data.lecturer_id)
+      .single();
+    if (profileResult.error || (!reviewer && profileResult.data.user_id !== context.userId)) {
+      throw new Error("Profil dosen tidak ditemukan atau akses ditolak.");
+    }
+
+    const existingUrl = profileResult.data.google_scholar_url?.trim() || "";
+    const effectiveRawUrl = existingUrl || data.google_scholar_url?.trim() || "";
+
+    const {
+      extractGoogleScholarAuthorId,
+      fetchGoogleScholarAuthor,
+      reconcileScholarJournalEntries,
+    } = await import("./google-scholar.server");
+
+    const { normalizedUrl, authorId } = extractGoogleScholarAuthorId(effectiveRawUrl);
+    const fetched = await fetchGoogleScholarAuthor(authorId);
+    const now = new Date().toISOString();
+
+    const adminClient = await getSupabaseAdmin();
+    const writer = adminClient ?? context.supabase;
+
+    if (!existingUrl) {
+      const urlUpdate = await writer
+        .from("lecturer_profiles")
+        .update({ google_scholar_url: normalizedUrl, updated_at: now })
+        .eq("id", data.lecturer_id)
+        .select("id")
+        .single();
+      if (urlUpdate.error) {
+        if (
+          urlUpdate.error.code === "42501" ||
+          urlUpdate.error.message.toLowerCase().includes("row-level security")
+        ) {
+          throw new Error(
+            "Kebijakan database belum mengizinkan penyimpanan URL langsung. Jalankan /sql/lecturer-direct-publish.sql di Supabase SQL Editor atau aktifkan SUPABASE_SERVICE_ROLE_KEY.",
+          );
+        }
+        throw new Error("URL Google Scholar belum dapat disimpan.");
+      }
+    }
+
+    const existingEntriesResult = await writer
+      .from("lecturer_academic_entries")
+      .select("id,title,year,details,public_url,status")
+      .eq("lecturer_id", data.lecturer_id)
+      .eq("category", "journals");
+    if (existingEntriesResult.error) {
+      throw new Error("Daftar publikasi jurnal belum dapat dimuat.");
+    }
+
+    const plan = reconcileScholarJournalEntries(
+      existingEntriesResult.data ?? [],
+      fetched.articles,
+      now,
+    );
+
+    let insertedRows: Array<Database["public"]["Tables"]["lecturer_academic_entries"]["Row"]> = [];
+    if (plan.toInsert.length > 0) {
+      const insertPayload = plan.toInsert.map((item) => ({
+        lecturer_id: data.lecturer_id,
+        category: "journals",
+        title: item.title,
+        year: item.year,
+        details: item.details,
+        public_url: item.public_url,
+        evidence_path: null,
+        status: "published",
+        review_note: "",
+        submitted_at: now,
+        reviewed_by: null,
+        reviewed_at: null,
+        published_at: now,
+        updated_at: now,
+      }));
+      const insertResult = await writer
+        .from("lecturer_academic_entries")
+        .insert(insertPayload)
+        .select("*");
+      if (insertResult.error) {
+        if (
+          insertResult.error.code === "42501" ||
+          insertResult.error.message.toLowerCase().includes("row-level security")
+        ) {
+          throw new Error(
+            "Kebijakan database belum mengizinkan terbit langsung. Jalankan /sql/lecturer-direct-publish.sql di Supabase SQL Editor atau aktifkan SUPABASE_SERVICE_ROLE_KEY.",
+          );
+        }
+        throw new Error("Publikasi baru dari Google Scholar belum dapat disimpan.");
+      }
+      insertedRows = insertResult.data ?? [];
+    }
+
+    const updatedRows: Array<Database["public"]["Tables"]["lecturer_academic_entries"]["Row"]> = [];
+    for (let i = 0; i < plan.toUpdate.length; i += 10) {
+      const chunk = plan.toUpdate.slice(i, i + 10);
+      const results = await Promise.all(
+        chunk.map((item) =>
+          writer
+            .from("lecturer_academic_entries")
+            .update({
+              title: item.title,
+              year: item.year,
+              details: item.details,
+              public_url: item.public_url,
+              updated_at: now,
+            })
+            .eq("id", item.id)
+            .eq("lecturer_id", data.lecturer_id)
+            .select("*")
+            .single(),
+        ),
+      );
+      for (const res of results) {
+        if (res.error) {
+          throw new Error("Pembaruan publikasi Google Scholar belum dapat disimpan.");
+        }
+        if (res.data) updatedRows.push(res.data);
+      }
+    }
+
+    const syncInfo: ScholarSyncInfo = {
+      last_synced_at: now,
+      citations: fetched.metrics.citations,
+      h_index: fetched.metrics.h_index,
+      i10_index: fetched.metrics.i10_index,
+    };
+
+    const settingsWriter = adminClient ?? (reviewer ? context.supabase : null);
+    if (settingsWriter) {
+      await settingsWriter
+        .from("portal_settings")
+        .upsert({
+          key: `google_scholar_sync:${data.lecturer_id}`,
+          value: syncInfo,
+          is_public: false,
+          updated_by: context.userId,
+          updated_at: now,
+        })
+        .then(
+          () => undefined,
+          () => undefined,
+        );
+    }
+
+    return {
+      google_scholar_url: existingUrl || normalizedUrl,
+      syncInfo,
+      inserted: insertedRows,
+      updated: updatedRows,
+      insertedCount: insertedRows.length,
+      updatedCount: updatedRows.length,
+      skippedManualCount: plan.skippedManualCount,
+    };
   });

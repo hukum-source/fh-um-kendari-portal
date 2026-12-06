@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { getLecturerWorkspace } from "@/lib/lecturer.functions";
+import type { getLecturerWorkspace, ScholarSyncInfo } from "@/lib/lecturer.functions";
 import { LecturerProfileManager } from "@/components/lecturer-profile-manager";
 import { AcademicEntryManager } from "@/components/academic-entry-manager";
 
@@ -8,6 +8,9 @@ type Workspace = Awaited<ReturnType<typeof getLecturerWorkspace>>;
 export function LecturerWorkspace({ initialData }: { initialData: Workspace }) {
   const [profiles, setProfiles] = useState(initialData.profiles);
   const [entries, setEntries] = useState(initialData.entries);
+  const [scholarSyncMap, setScholarSyncMap] = useState<Record<string, ScholarSyncInfo>>(
+    initialData.scholarSyncByLecturerId,
+  );
   const [selectedId, setSelectedId] = useState<string | null>(initialData.profiles[0]?.id ?? null);
   const selected = profiles.find((profile) => profile.id === selectedId) ?? null;
   const profileEntries = selected
@@ -17,6 +20,20 @@ export function LecturerWorkspace({ initialData }: { initialData: Workspace }) {
   function updateProfileEntries(nextEntries: typeof profileEntries) {
     if (!selected) return;
     setEntries([...entries.filter((entry) => entry.lecturer_id !== selected.id), ...nextEntries]);
+  }
+
+  function handleScholarSynced(result: { googleScholarUrl: string; syncInfo: ScholarSyncInfo }) {
+    if (!selected) return;
+    setScholarSyncMap((current) => ({ ...current, [selected.id]: result.syncInfo }));
+    if (result.googleScholarUrl && selected.google_scholar_url !== result.googleScholarUrl) {
+      setProfiles((current) =>
+        current.map((profile) =>
+          profile.id === selected.id
+            ? { ...profile, google_scholar_url: result.googleScholarUrl }
+            : profile,
+        ),
+      );
+    }
   }
 
   return (
@@ -35,7 +52,7 @@ export function LecturerWorkspace({ initialData }: { initialData: Workspace }) {
         </p>
       </div>
       <LecturerProfileManager
-        workspace={{ ...initialData, profiles, entries }}
+        workspace={{ ...initialData, profiles, entries, scholarSyncByLecturerId: scholarSyncMap }}
         profiles={profiles}
         selectedId={selectedId}
         onSelect={setSelectedId}
@@ -47,7 +64,9 @@ export function LecturerWorkspace({ initialData }: { initialData: Workspace }) {
           entries={profileEntries}
           reviewer={initialData.mode === "reviewer"}
           currentUserId={initialData.currentUserId}
+          scholarSync={scholarSyncMap[selected.id] ?? null}
           onEntriesChange={updateProfileEntries}
+          onScholarSynced={handleScholarSynced}
         />
       )}
     </div>
