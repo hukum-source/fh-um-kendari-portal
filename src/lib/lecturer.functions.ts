@@ -116,7 +116,8 @@ export const saveLecturerProfile = createServerFn({ method: "POST" })
       if (targetRole.error || !targetRole.data) throw new Error("Akun yang dipilih bukan akun dosen.");
     }
     if (data.photo_url && (!data.photo_url.startsWith(`${userId}/`) || data.photo_url.includes(".."))) {
-      throw new Error("Foto profil tidak sesuai dengan akun dosen.");
+      const accountPhoto = await context.supabase.from('profiles').select('photo_url').eq('user_id', userId).single();
+      if (accountPhoto.error || accountPhoto.data.photo_url !== data.photo_url) throw new Error("Foto profil tidak sesuai dengan akun dosen.");
     }
     const now = new Date().toISOString();
     const values = {

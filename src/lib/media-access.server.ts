@@ -51,3 +51,12 @@ export async function publishedLecturerPhoto(id: string) {
   if (result.error || !profile || !ownsLecturerPhoto(profile.photo_url, profile.user_id)) return null;
   return profile.photo_url;
 }
+
+export async function publishedTendikPhoto(id: string) {
+  const client = createPublicPortalClient();
+  if (!client) return null;
+  const result = await client.from('tendik_profiles').select('user_id,photo_url').eq('id', id).eq('is_published', true).maybeSingle();
+  const profile = result.data;
+  if (result.error || !profile?.user_id || !ownsLecturerPhoto(profile.photo_url, profile.user_id)) return null;
+  return profile.photo_url;
+}

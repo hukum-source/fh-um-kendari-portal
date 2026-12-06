@@ -65,6 +65,7 @@ import { AdminServiceTabs } from "@/components/admin-service-tabs";
 import { roleCanManageAccounts, roleCanManageContent } from "@/lib/access-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalLogo } from '@/components/portal-logo';
+import { ProfilePhoto } from '@/components/profile-photo';
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: parseDashboardSearch,
@@ -145,7 +146,7 @@ function DashboardPage() {
   const sidebarAccount = (icons = false) => (
     <div className={`mt-4 flex items-center gap-3 border-t pt-4 ${icons ? "justify-center" : ""}`}>
       <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-campus-gold/60 bg-muted">
-        {state.profile?.photo_url ? <img src={state.profile.photo_url} alt={`Foto ${state.profile.display_name || "akun"}`} className="size-full object-cover" /> : <UserRoundIcon aria-hidden="true" className="size-5 text-muted-foreground" />}
+        <ProfilePhoto src={state.profile?.photo_url} alt={`Foto ${state.profile?.display_name || "akun"}`} className="size-full object-cover" />
       </span>
       {!icons && <span className="min-w-0"><span className="block truncate text-sm font-semibold">{state.profile?.display_name || "Akun"}</span><span className="block truncate text-xs text-muted-foreground">{roleLabel}</span></span>}
     </div>

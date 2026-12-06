@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Sinkronkan foto akun dengan profil Dosen/Tendik dan tampilan Mahasiswa tanpa mengubah penerbitan atau hak akses; uji penyimpanan dan penghapusan foto.
 - [x] Pastikan logo unggahan memakai alamat situs aktif di seluruh identitas portal; 15 tes lulus, logo publik/masuk serta dashboard dan sidebar ponsel diuji dengan sesi akun nyata.
 - [x] Sesuaikan identitas Tambah akun dengan peran: NIDN Dosen, NIM Mahasiswa, username Admin/Super Admin; 9 tes lulus, tampilan ponsel/komputer dan penyimpanan username ke profil diuji; akun contoh dan peran uji dibersihkan.
 - [x] Tambahkan tombol aktif terpisah untuk nama web dan deskripsi pada Identitas Portal; tiga pengujian aturan tampil/sembunyi lulus, bawaan tetap tersembunyi.

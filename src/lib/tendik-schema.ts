@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Tables } from '@/integrations/supabase/types';
+import { isPrivateProfilePhoto } from './profile-photo';
 export type TendikProfile = Tables<'tendik_profiles'>;
 export const tendikCategories = [
   { key: 'certification', label: 'Sertifikasi' },
@@ -27,7 +28,7 @@ export const tendikSchema = z.object({
   full_name: z.string().trim().min(1).max(200),
   position: z.string().trim().max(200), unit: z.string().trim().max(200),
   education: z.string().trim().max(300), bio: z.string().max(10000),
-  photo_url: z.string().max(2000).nullable().refine(v => !v || /^https:\/\//.test(v) || /^\/media\//.test(v), 'Alamat foto tidak valid.'),
+  photo_url: z.string().max(2000).nullable().refine(v => !v || /^https:\/\//.test(v) || /^\/(?:api\/public\/)?media\//.test(v) || isPrivateProfilePhoto(v), 'Alamat foto tidak valid.'),
   is_published: z.boolean(),
   career_records: z.array(tendikRecordSchema).default([]),
 });

@@ -1,9 +1,7 @@
-import { downloadPrivateFile } from "@/lib/private-files.functions";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { Check, LoaderCircle, Pencil, Plus, Send, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +13,8 @@ import type { getLecturerWorkspace } from "@/lib/lecturer.functions";
 import { deleteLecturerProfile, reviewLecturerProfile, saveLecturerProfile } from "@/lib/lecturer.functions";
 import { reviewStatusLabels, type ReviewStatus } from "@/lib/lecturer";
 import { PaginationBar, usePagination } from "@/components/paged-list";
+import { ProfilePhoto } from '@/components/profile-photo';
+import { ownsLecturerPhoto } from '@/lib/lecturer-photo-path';
 
 type Workspace = Awaited<ReturnType<typeof getLecturerWorkspace>>;
 type Profile = Workspace["profiles"][number];
@@ -63,23 +63,6 @@ function toDraft(profile: Profile): ProfileDraft {
     orcid_url: profile.orcid_url ?? "",
     is_active: profile.is_active,
   };
-}
-
-function PhotoPreview({ path }: { path: string }) {
-  const getFile = useServerFn(downloadPrivateFile);
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    if (path.startsWith("https://")) {
-      setUrl(path);
-      return;
-    }
-    void getFile({ data: { bucket: "lecturer-photos", path } }).then(data => {
-      if (active) setUrl(`data:${data.mime};base64,${data.base64}`);
-    }).catch(() => { if (active) setUrl(null); });
-    return () => { active = false; };
-  }, [path, getFile]);
-  return url ? <img src={url} alt="Pratinjau foto profil" className="size-28 rounded-md border object-cover" /> : null;
 }
 
 function blankDraft(account: Workspace["accounts"][number] | undefined): ProfileDraft {
@@ -188,7 +171,7 @@ export function LecturerProfileManager({
           action,
         },
       });
-      if (previousPath && (uploadedPath || removePhoto) && previousPath !== uploadedPath) await supabase.storage.from("lecturer-photos").remove([previousPath]);
+      if (previousPath && ownsLecturerPhoto(previousPath, draft.user_id) && (uploadedPath || removePhoto) && previousPath !== uploadedPath) await supabase.storage.from("lecturer-photos").remove([previousPath]);
       onProfilesChange([saved, ...profiles.filter((profile) => profile.id !== saved.id)]);
       onSelect(saved.id);
       setDraft(toDraft(saved));
@@ -327,8 +310,8 @@ export function LecturerProfileManager({
               </div>
             </div>
             {draft.photo_url && !removePhoto && (
-              <div className="flex flex-wrap items-center gap-3">
-                <PhotoPreview path={draft.photo_url} />
+            <div className="flex flex-wrap items-center gap-3">
+                <ProfilePhoto src={draft.photo_url} alt="Pratinjau foto profil" className="size-28 rounded-md border object-cover" />
                 <Button type="button" size="sm" variant="outline" onClick={() => { setRemovePhoto(true); setPhotoFile(null); }}><Trash2 aria-hidden="true" /> Hapus foto</Button>
               </div>
             )}

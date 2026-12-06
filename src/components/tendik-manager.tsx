@@ -15,6 +15,7 @@ import { saveTendik, deleteTendik } from '@/lib/tendik.functions';
 import { uploadContentImage } from '@/lib/content-media';
 import { readTendikRecords, type TendikDraft, type TendikProfile } from '@/lib/tendik-schema';
 import { TendikRecordTabs } from './tendik-record-tabs';
+import { ProfilePhoto } from './profile-photo';
 const blank = (): TendikDraft => ({ slug: '', full_name: '', position: '', unit: '', education: '', bio: '', photo_url: null, is_published: false, career_records: [] });
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120);
 export function TendikManager({ profiles }: { profiles: TendikProfile[] }) {
@@ -43,7 +44,7 @@ export function TendikManager({ profiles }: { profiles: TendikProfile[] }) {
           {(['position', 'unit', 'education'] as const).map((key) => <div key={key} className="space-y-2"><Label htmlFor={`tendik-${key}`}>{({ position: 'Jabatan', unit: 'Unit kerja', education: 'Pendidikan' })[key]}</Label><Input id={`tendik-${key}`} value={draft[key]} onChange={e => patch({ [key]: e.target.value })} /></div>)}
           <div className="space-y-2 sm:col-span-2"><Label htmlFor="tendik-bio">Biodata</Label><Textarea id="tendik-bio" rows={6} maxLength={10000} value={draft.bio} onChange={e => patch({ bio: e.target.value })} /></div>
         </div>
-        <div className="space-y-3"><Label>Foto tendik</Label>{draft.photo_url ? <img src={draft.photo_url} alt="Foto tendik" className="aspect-[4/5] max-h-64 w-full rounded-lg bg-muted object-contain" /> : <div className="flex aspect-[4/5] max-h-64 items-center justify-center rounded-lg bg-muted"><UserRound className="size-16 text-muted-foreground" /></div>}
+        <div className="space-y-3"><Label>Foto tendik</Label><ProfilePhoto src={draft.photo_url} alt="Foto tendik" className="block aspect-[4/5] max-h-64 w-full rounded-lg bg-muted object-contain" />
           <Label htmlFor="tendik-photo" className="flex cursor-pointer items-center gap-2 text-sm text-primary"><ImagePlus className="size-4" />{uploading ? 'Mengunggah…' : 'Unggah foto'}</Label>
           <Input id="tendik-photo" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading || busy} onChange={async e => { const file = e.target.files?.[0]; if (!file) return; setUploading(true); setError(''); try { patch({ photo_url: await uploadContentImage(file, 'home') }); } catch (err) { setError(err instanceof Error ? err.message : 'Foto belum dapat diunggah.'); } finally { setUploading(false); } }} />
           {draft.photo_url && <Button type="button" variant="ghost" size="sm" disabled={uploading} onClick={() => patch({ photo_url: null })}><Trash2 />Hapus foto</Button>}

@@ -27,13 +27,23 @@ vi.mock('./portal-data.server', () => ({ createPublicPortalClient: () => ({ from
   };
   return query;
 } }) }));
-import { publishedMedia, publishedLecturerPhoto } from './media-access.server';
+import { publishedMedia, publishedLecturerPhoto, publishedTendikPhoto } from './media-access.server';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const owner = '00000000-0000-4000-8000-000000000002';
 const path = `news/${id}.jpg`;
 beforeEach(() => { state.tables = {}; });
 describe('Media publik mengikuti izin publikasi terbaru', () => {
+  it('foto tendik privat hanya terbuka saat terbit dan milik akun yang terhubung', async () => {
+    const photo = `${owner}/${id}.jpg`;
+    const row = { id, user_id: owner, photo_url: photo, is_published: false };
+    state.tables['tendik_profiles'] = [row];
+    expect(await publishedTendikPhoto(id)).toBeNull();
+    row.is_published = true;
+    expect(await publishedTendikPhoto(id)).toBe(photo);
+    row.user_id = id;
+    expect(await publishedTendikPhoto(id)).toBeNull();
+  });
   it('membuka logo identitas tersimpan dan menutup logo yang telah diganti', async () => {
     const logoPath = `home/${id}.png`;
     const identity = { logo_url: `/api/public/media/${logoPath}` };

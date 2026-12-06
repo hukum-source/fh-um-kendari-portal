@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePortalRole, type PortalRole } from "./access-rules";
+import { isPrivateProfilePhoto } from './profile-photo';
 
 export type { PortalRole } from "./access-rules";
 
@@ -43,11 +44,12 @@ export const updateMyProfile = createServerFn({ method: "POST" })
         username: z.string().trim().max(40).regex(/^[a-zA-Z0-9._-]*$/).nullable(),
         bio: z.string().max(500),
         study_program_id: z.string().uuid().nullable(),
-        photo_url: z.string().url().max(1000).nullable(),
+        photo_url: z.string().max(1000).nullable().refine(value => !value || value.startsWith('https://') || /^\/(?:api\/public\/)?media\/(?:home|news|pages|banners|inline)\/[a-f0-9-]{36}\.(?:png|jpe?g|webp|gif)$/i.test(value) || isPrivateProfilePhoto(value), 'Foto tidak valid.'),
       })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    if (isPrivateProfilePhoto(data.photo_url) && !data.photo_url.startsWith(`${context.userId}/`)) throw new Error('Foto tidak sesuai dengan pemilik akun.');
     const { error } = await context.supabase
       .from("profiles")
       .update({

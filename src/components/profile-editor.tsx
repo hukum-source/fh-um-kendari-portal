@@ -10,6 +10,7 @@ import { deleteMyAccount } from "@/lib/accounts.functions";
 import { confirmAction, promptInput } from "@/components/confirm-dialog";
 import { useServerFn } from "@tanstack/react-start";
 import { AccountSecurity } from "@/components/account-security";
+import { ProfilePhoto } from '@/components/profile-photo';
 import { supabase } from "@/integrations/supabase/client";
 import type { getDashboardState } from "@/lib/dashboard.functions";
 
@@ -108,7 +109,7 @@ export function ProfileEditor({ profile, userId, studyPrograms }: {
 
       <form className="grid max-w-2xl gap-5" onSubmit={(event) => void handleSubmit(event)}>
         <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-muted/30 p-4">
-          {photoUrl ? <img src={photoUrl} alt="Foto profil" className="size-20 rounded-full border object-cover" /> : <span className="flex size-20 items-center justify-center rounded-full bg-muted text-muted-foreground"><UserRound className="size-8" /></span>}
+          <ProfilePhoto src={photoUrl} alt="Foto profil" className="size-20 rounded-full border object-cover" />
           <div className="grid min-w-0 flex-1 gap-2">
             <Label htmlFor="profile-photo">Foto profil</Label>
             <Input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)} />
