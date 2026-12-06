@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { BriefcaseBusiness } from "lucide-react";
+import { BriefcaseBusiness, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { PersonProfileCard } from "@/components/person-profile-card";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { getPublicPortal } from "@/lib/portal.functions";
@@ -32,7 +34,18 @@ export const Route = createFileRoute("/tendik")({
 
 function TendikDirectoryPage() {
   const { portal, tendik, error } = Route.useLoaderData();
-  const pager = usePagination(tendik, 12);
+  const [search, setSearch] = useState("");
+  const [unitFilter, setUnitFilter] = useState("");
+  const units = Array.from(
+    new Set(tendik.map((item) => item.unit?.trim()).filter((u): u is string => Boolean(u))),
+  );
+  const query = search.trim().toLowerCase();
+  const filtered = tendik.filter((item) => {
+    const matchesQuery =
+      !query || `${item.full_name} ${item.position} ${item.unit}`.toLowerCase().includes(query);
+    return matchesQuery && (!unitFilter || item.unit?.trim() === unitFilter);
+  });
+  const pager = usePagination(filtered, 9);
 
   return (
     <PublicPageShell
@@ -51,12 +64,60 @@ function TendikDirectoryPage() {
             {error}
           </div>
         )}
+        {tendik.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card/90 p-3.5 shadow-xs">
+            <div className="flex flex-1 flex-wrap items-center gap-3">
+              <div className="relative min-w-[14rem] flex-1 sm:max-w-sm">
+                <Search
+                  aria-hidden="true"
+                  className="absolute left-3 top-2.5 size-4 text-muted-foreground"
+                />
+                <Input
+                  aria-label="Cari tenaga kependidikan"
+                  className="h-9 pl-9 text-sm"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    pager.setPage(1);
+                  }}
+                  placeholder="Cari nama, jabatan, atau unit kerja…"
+                />
+              </div>
+              {units.length > 0 && (
+                <select
+                  aria-label="Filter unit kerja"
+                  className="h-9 rounded-md border border-input bg-background px-3 text-sm sm:w-56"
+                  value={unitFilter}
+                  onChange={(event) => {
+                    setUnitFilter(event.target.value);
+                    pager.setPage(1);
+                  }}
+                >
+                  <option value="">Semua unit kerja</option>
+                  {units.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Menampilkan {pager.pageItems.length} dari {filtered.length} tenaga kependidikan
+            </p>
+          </div>
+        )}
         {!error && tendik.length === 0 && (
           <div className="rounded-2xl border bg-card px-6 py-10 text-center text-muted-foreground shadow-sm">
             Belum ada profil tenaga kependidikan yang diterbitkan.
           </div>
         )}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {!error && tendik.length > 0 && filtered.length === 0 && (
+          <p className="rounded-2xl border bg-card px-6 py-8 text-center text-muted-foreground shadow-sm">
+            Tidak ada tenaga kependidikan yang sesuai dengan pencarian atau filter.
+          </p>
+        )}
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {pager.pageItems.map((person) => (
             <PersonProfileCard
               key={person.id}

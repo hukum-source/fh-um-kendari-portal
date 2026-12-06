@@ -298,15 +298,15 @@ function DashboardPage() {
 
   function SidebarNav({ icons = false }: { icons?: boolean }) {
     return (
-      <nav aria-label="Menu dashboard" className="flex flex-col gap-1">
+      <nav aria-label="Menu dashboard" className="flex flex-col gap-0.5">
         {menuGroups.map(({ key, label, icon: Icon, group, sections }, index) => (
           <div key={key}>
             {index === 0 || menuGroups[index - 1]?.group !== group ? (
               icons ? (
-                <div aria-hidden="true" className="mx-2 my-2 border-t" />
+                <div aria-hidden="true" className="mx-2 my-1.5 border-t" />
               ) : (
                 <p
-                  className={`px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/75 ${index === 0 ? "pt-2" : ""}`}
+                  className={`px-2.5 pb-1 pt-3 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground/75 ${index === 0 ? "pt-1" : ""}`}
                 >
                   {group}
                 </p>
@@ -320,7 +320,7 @@ function DashboardPage() {
               onClick={() =>
                 openSection(sections.some((section) => section.key === active) ? active : key)
               }
-              className={`group relative flex h-auto min-h-11 w-full items-center justify-start gap-3 rounded-md px-3 py-2 text-left text-[13px] font-medium transition-colors ${icons ? "justify-center px-1" : ""} ${
+              className={`group relative flex h-auto min-h-9.5 w-full items-center justify-start gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors ${icons ? "justify-center px-1" : ""} ${
                 activeGroup?.key === key
                   ? "portal-gradient text-primary-foreground shadow-sm hover:bg-primary hover:text-primary-foreground"
                   : "text-muted-foreground hover:bg-primary/5 hover:text-primary"
@@ -329,19 +329,19 @@ function DashboardPage() {
               {activeGroup?.key === key ? (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-campus-gold"
+                  className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-campus-gold"
                 />
               ) : null}
               <span
-                className={`flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                className={`flex size-7 shrink-0 items-center justify-center rounded-md transition-colors ${
                   activeGroup?.key === key
                     ? "bg-primary-foreground/15 text-campus-gold"
                     : "bg-muted/80 text-primary group-hover:bg-campus-gold/20"
                 }`}
               >
-                <Icon aria-hidden="true" className="size-4" />
+                <Icon aria-hidden="true" className="size-3.5" />
               </span>
-              <span className={icons ? "sr-only" : "min-w-0 flex-1 whitespace-normal leading-5"}>
+              <span className={icons ? "sr-only" : "min-w-0 flex-1 whitespace-normal leading-snug"}>
                 {label}
               </span>
               {!icons && sections.length > 1 && (

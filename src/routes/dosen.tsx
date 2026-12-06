@@ -49,7 +49,7 @@ function LecturerDirectoryPage() {
       `${item.full_name} ${item.expertise} ${item.nidn ?? ""}`.toLowerCase().includes(query);
     return matchesQuery && (!program || item.program?.id === program);
   });
-  const pager = usePagination(filtered, 12);
+  const pager = usePagination(filtered, 9);
 
   return (
     <PublicPageShell
@@ -69,36 +69,47 @@ function LecturerDirectoryPage() {
           </div>
         )}
         {lecturers.length > 0 && (
-          <div className="grid gap-4 rounded-2xl border bg-card p-4 shadow-sm sm:grid-cols-[minmax(0,1fr)_16rem]">
-            <div className="relative">
-              <Search
-                aria-hidden="true"
-                className="absolute left-3 top-3 size-4 text-muted-foreground"
-              />
-              <Input
-                aria-label="Cari dosen"
-                className="pl-9"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Cari nama, NIDN, atau keahlian"
-              />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card/90 p-3.5 shadow-xs">
+            <div className="flex flex-1 flex-wrap items-center gap-3">
+              <div className="relative min-w-[14rem] flex-1 sm:max-w-sm">
+                <Search
+                  aria-hidden="true"
+                  className="absolute left-3 top-2.5 size-4 text-muted-foreground"
+                />
+                <Input
+                  aria-label="Cari dosen"
+                  className="h-9 pl-9 text-sm"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    pager.setPage(1);
+                  }}
+                  placeholder="Cari nama, NIDN, atau keahlian…"
+                />
+              </div>
+              <select
+                aria-label="Filter program studi"
+                className="h-9 rounded-md border border-input bg-background px-3 text-sm sm:w-56"
+                value={program}
+                onChange={(event) => {
+                  setProgram(event.target.value);
+                  pager.setPage(1);
+                }}
+              >
+                <option value="">Semua program studi</option>
+                {programs.map(
+                  (item) =>
+                    item && (
+                      <option key={item.id} value={item.id}>
+                        {item.degree} {item.name}
+                      </option>
+                    ),
+                )}
+              </select>
             </div>
-            <select
-              aria-label="Filter program studi"
-              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-              value={program}
-              onChange={(event) => setProgram(event.target.value)}
-            >
-              <option value="">Semua program studi</option>
-              {programs.map(
-                (item) =>
-                  item && (
-                    <option key={item.id} value={item.id}>
-                      {item.degree} {item.name}
-                    </option>
-                  ),
-              )}
-            </select>
+            <p className="text-xs text-muted-foreground">
+              Menampilkan {pager.pageItems.length} dari {filtered.length} dosen
+            </p>
           </div>
         )}
         {!error && lecturers.length === 0 && (
@@ -111,7 +122,7 @@ function LecturerDirectoryPage() {
             Tidak ada dosen yang sesuai dengan pencarian atau filter.
           </p>
         )}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {pager.pageItems.map((lecturer) => (
             <PersonProfileCard
               key={lecturer.id}

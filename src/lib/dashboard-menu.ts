@@ -86,47 +86,52 @@ export function dashboardMenu(
   }
   add("Utama", "Ringkasan", LayoutTemplate, [["overview", "Ringkasan", LayoutTemplate]]);
   if (roleCanManageContent(role)) {
-    add("Akademik & Administrasi", "Layanan Mahasiswa", ClipboardList, [
+    add("Operasional Harian", "Layanan Mahasiswa", ClipboardList, [
       ["services", "Pengajuan Mahasiswa", ClipboardList],
       ["service-catalog", "Form & Template Layanan", Settings],
     ]);
-    add("Akademik & Administrasi", "Dosen & Tendik", GraduationCap, [
-      ["lecturers", "Dosen", GraduationCap],
-      ["tendik", "Tenaga Kependidikan", Users],
-    ]);
-    add("Akademik & Administrasi", "Data Mahasiswa", GraduationCap, [
-      ["students", "Data Mahasiswa", GraduationCap],
-    ]);
-    add("Akademik & Administrasi", "Persuratan", Mail, [
+    if (available.ebimbingan) {
+      add("Operasional Harian", "E-Bimbingan Tugas Akhir", BookOpenCheck, [
+        ["ebimbingan", "E-Bimbingan Tugas Akhir", BookOpenCheck],
+      ]);
+    }
+    add("Operasional Harian", "Persuratan", Mail, [
       ["letters", "Surat Internal", Mail],
       ["letterhead", "Kop Surat & Ekspor", FileText],
     ]);
-    add("Akademik & Administrasi", "Berkas", FileText, [["files", "Penyimpanan Berkas", FileText]]);
-    add("Informasi & Portal", "Pengumuman & Broadcast", Megaphone, [
+    add("Operasional Harian", "Pengumuman & Broadcast", Megaphone, [
       ["announcements", "Pengumuman & Broadcast", Megaphone],
     ]);
-    add("Informasi & Portal", "Konten Publik", Newspaper, [
+    add("Konten & Direktori", "Konten Publik", Newspaper, [
       ["news", "Berita", Newspaper],
       ["agendas", "Agenda", CalendarDays],
       ["pages", "Laman", FileText],
     ]);
-    add("Informasi & Portal", "Tampilan & Identitas", Globe, [
+    add("Konten & Direktori", "Mitra Kerja Sama", Handshake, [
+      ["partners", "Mitra Kerja Sama", Handshake],
+    ]);
+    add("Konten & Direktori", "Dosen & Tendik", GraduationCap, [
+      ["lecturers", "Dosen", GraduationCap],
+      ["tendik", "Tenaga Kependidikan", Users],
+    ]);
+    add("Konten & Direktori", "Data Mahasiswa", GraduationCap, [
+      ["students", "Data Mahasiswa", GraduationCap],
+    ]);
+    add("Konten & Direktori", "Berkas", FileText, [["files", "Penyimpanan Berkas", FileText]]);
+    add("Pengaturan Portal", "Tampilan & Identitas", Globe, [
       ["home", "Isi Beranda", LayoutTemplate],
       ["banners", "Banner", Image],
       ["navigation", "Menu Navigasi", LayoutList],
       ["identity", "Identitas Portal", Info],
     ]);
-    add("Informasi & Portal", "Mitra Kerja Sama", Handshake, [
-      ["partners", "Mitra Kerja Sama", Handshake],
-    ]);
     if (role === "super_admin") {
       if (available.accounts)
-        add("Pengelolaan Sistem", "Akun & Peran", Users, [["accounts", "Akun & Peran", Users]]);
-      add("Pengelolaan Sistem", "Pemantauan", Activity, [
+        add("Sistem", "Akun & Peran", Users, [["accounts", "Akun & Peran", Users]]);
+      add("Sistem", "Pemantauan", Activity, [
         ["traffic", "Statistik Pengunjung", Activity],
         ["audit", "Log Aktivitas", History],
       ]);
-      add("Pengelolaan Sistem", "Cadangan & Pemulihan", DatabaseBackup, [
+      add("Sistem", "Cadangan & Pemulihan", DatabaseBackup, [
         ["backup", "Cadangan & Pemulihan", DatabaseBackup],
       ]);
     }
@@ -148,7 +153,7 @@ export function dashboardMenu(
       ]);
     add("Akademik", "Berkas Saya", FileText, [["files", "Berkas Saya", FileText]]);
   }
-  if (available.ebimbingan) {
+  if (!roleCanManageContent(role) && available.ebimbingan) {
     add("Akademik & E-Bimbingan", "E-Bimbingan Tugas Akhir", BookOpenCheck, [
       ["ebimbingan", "E-Bimbingan Tugas Akhir", BookOpenCheck],
     ]);

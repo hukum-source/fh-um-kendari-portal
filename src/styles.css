@@ -148,8 +148,7 @@
 }
 
 .person-directory-card::before {
-  opacity: 1;
-  height: 4px;
+  height: 3px;
 }
 .person-directory-card.portal-reveal {
   animation-name: person-card-enter;
@@ -162,23 +161,14 @@
     opacity: 1;
   }
 }
-.person-directory-portrait {
-  background: var(--muted);
-  border-bottom: 1px solid var(--border);
-}
-.person-directory-portrait .profile-portrait {
-  width: 128px;
+.person-directory-card .profile-portrait {
+  width: 84px;
   padding: 4px;
 }
-.person-directory-portrait::after {
-  position: absolute;
-  inset: auto 0 0;
-  height: 28px;
-  background: var(--card);
-  content: "";
-}
-.person-directory-portrait .profile-portrait {
-  z-index: 1;
+@media (min-width: 640px) {
+  .person-directory-card .profile-portrait {
+    width: 96px;
+  }
 }
 .person-directory-heading {
   border-bottom: 1px solid var(--border);

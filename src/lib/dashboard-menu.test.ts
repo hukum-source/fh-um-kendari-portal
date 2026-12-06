@@ -54,6 +54,27 @@ describe("susunan dashboard sesuai peran", () => {
     );
     expect(new Set(keys).size).toBe(23);
     expect(keys.length).toBe(23);
+
+    const withEbimbingan = dashboardMenu("super_admin", { ...available, ebimbingan: true }).map(
+      (item) => item.key,
+    );
+    expect(withEbimbingan).toEqual([
+      "overview",
+      "services",
+      "ebimbingan",
+      "letters",
+      "announcements",
+      "news",
+      "partners",
+      "lecturers",
+      "students",
+      "files",
+      "home",
+      "accounts",
+      "traffic",
+      "backup",
+      "profile",
+    ]);
   });
   it("tidak menambah modul pada akun tanpa peran", () => {
     expect(dashboardMenu(null, available).map((item) => item.key)).toEqual(["overview"]);
