@@ -42,12 +42,12 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
   const updateAccount = useSavingServerFn(updatePortalAccount);
   const resetPassword = useSavingServerFn(resetPortalAccountPassword);
   const removeAccount = useSavingServerFn(deletePortalAccount);
-  const [dialog, setDialog] = useState<{ type: "edit" | "password" | "delete"; account: Account } | null>(null);
+  const [dialog, setDialog] = useState<{ type: "edit" | "password" | "delete" | "roles"; account: Account } | null>(null);
   const [form, setForm] = useState({ displayName: "", email: "", nim: "", nidn: "", password: "" });
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  function openDialog(type: "edit" | "password" | "delete", account: Account) {
+  function openDialog(type: "edit" | "password" | "delete" | "roles", account: Account) {
     setForm({ displayName: account.displayName, email: account.email, nim: account.nim ?? "", nidn: account.nidn ?? "", password: "" });
     setDialogError(null);
     setDialog({ type, account });
@@ -171,19 +171,14 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
                   </span>
                 </TableCell>
                 <TableCell>
-                  <div className="grid min-w-[16rem] grid-cols-2 gap-2">
-                    {roles.map((role) => (
-                      <label key={role} className="flex items-center gap-2 text-xs text-foreground">
-                        <Switch checked={account.roles.includes(role)} disabled={savingUserId === account.id}
-                          aria-label={`${roleLabels[role]} untuk ${account.displayName || account.email}`}
-                          onCheckedChange={(checked) => void changeRole(account.id, role, checked)} />
-                        {roleLabels[role]}
-                      </label>
-                    ))}
+                  <div className="flex max-w-56 flex-wrap gap-1.5">
+                    {account.roles.map((role) => <span key={role} className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">{roleLabels[role]}</span>)}
+                    {account.roles.length === 0 && <span className="text-xs text-muted-foreground">Tanpa peran</span>}
                   </div>
                 </TableCell>
                 <TableCell>
-                  <ActionMenu label={account.displayName || account.email} disabled={busy} items={[
+                  <ActionMenu label={account.displayName || account.email} disabled={busy || savingUserId !== null} items={[
+                    { label: "Atur peran", icon: ShieldCheck, onSelect: () => openDialog("roles", account) },
                     { label: "Edit akun", icon: Pencil, onSelect: () => openDialog("edit", account) },
                     { label: "Reset kata sandi", icon: KeyRound, onSelect: () => openDialog("password", account) },
                     { label: "Hapus akun", icon: Trash2, destructive: true, hidden: account.id === initialData.currentUserId, onSelect: () => openDialog("delete", account) },
@@ -201,8 +196,28 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
           <LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Menyimpan perubahan…
         </p>
       )}
-      <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open && !busy) setDialog(null); }}>
+      <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open && !busy && !savingUserId) setDialog(null); }}>
         <DialogContent className="sm:max-w-md">
+          {dialog?.type === "roles" && (
+            <div className="space-y-4">
+              <DialogHeader>
+                <DialogTitle>Atur peran</DialogTitle>
+                <DialogDescription>{dialog.account.displayName || dialog.account.email}</DialogDescription>
+              </DialogHeader>
+              <div className="divide-y">
+                {roles.map((role) => (
+                  <label key={role} className="flex items-center justify-between gap-4 py-3 text-sm font-medium">
+                    {roleLabels[role]}
+                    <Switch checked={(accounts.find((account) => account.id === dialog.account.id) ?? dialog.account).roles.includes(role)} disabled={savingUserId !== null}
+                      aria-label={`${roleLabels[role]} untuk ${dialog.account.displayName || dialog.account.email}`}
+                      onCheckedChange={(checked) => void changeRole(dialog.account.id, role, checked)} />
+                  </label>
+                ))}
+              </div>
+              {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+              <DialogFooter><Button type="button" disabled={savingUserId !== null} onClick={() => setDialog(null)}>{savingUserId ? <LoaderCircle className="animate-spin" /> : null} Selesai</Button></DialogFooter>
+            </div>
+          )}
           {dialog?.type === "edit" && (
             <form onSubmit={(e) => { e.preventDefault(); void saveEdit(dialog.account); }} className="space-y-4">
               <DialogHeader>
