@@ -7,6 +7,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import type { PortalIdentity } from "./portal.functions";
 import { brandVisibility } from "./portal-brand";
+import { isValidWaPhone } from "./whatsapp";
 
 async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: string) {
   const [adminResult, superAdminResult] = await Promise.all([
@@ -330,6 +331,9 @@ const identityInputSchema = z.object({
   contact_phone_visible: z.boolean(),
   contact_email: z.string().trim().email().nullable().or(z.literal("")),
   contact_email_visible: z.boolean(),
+  whatsapp_number: z.string().trim().max(30).nullable().optional(),
+  whatsapp_visible: z.boolean().optional(),
+  whatsapp_message: z.string().trim().max(300).nullable().optional(),
   cta_label: z.string().trim().max(80).nullable(),
   cta_url: z.string().trim().max(2048).nullable(),
   cta_visible: z.boolean(),
@@ -400,6 +404,12 @@ export const updatePortalIdentity = createServerFn({ method: "POST" })
     if (data.contact_email && data.contact_email.length > 0 && !data.contact_email.includes("@")) {
       throw new Error("Alamat email belum valid.");
     }
+    const cleanWhatsappNumber = data.whatsapp_number?.trim() || null;
+    if (cleanWhatsappNumber && !isValidWaPhone(cleanWhatsappNumber)) {
+      throw new Error(
+        "Nomor WhatsApp (wa.me) tidak valid. Gunakan angka seperti 081234567890 atau 6281234567890.",
+      );
+    }
 
     const { data: current, error: currentError } = await context.supabase
       .from("portal_settings")
@@ -418,6 +428,9 @@ export const updatePortalIdentity = createServerFn({ method: "POST" })
       contact_phone_visible: data.contact_phone_visible,
       contact_email: data.contact_email || null,
       contact_email_visible: data.contact_email_visible,
+      whatsapp_number: cleanWhatsappNumber,
+      whatsapp_visible: data.whatsapp_visible ?? prior.whatsapp_visible ?? true,
+      whatsapp_message: data.whatsapp_message?.trim() || null,
       cta_label: data.cta_label || null,
       cta_url: data.cta_url || null,
       cta_visible: data.cta_visible,

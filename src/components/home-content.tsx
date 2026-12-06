@@ -36,6 +36,7 @@ import {
   type HomeSection,
 } from "@/lib/home-content";
 import type { getPublicHomeContent } from "@/lib/public-content.functions";
+import { ServiceWhatsAppButton } from "@/components/portal-floating-tools";
 
 type HomeContentData = Awaited<ReturnType<typeof getPublicHomeContent>>;
 type HomeItem = HomeContentData["home"][HomeSection][number];
@@ -433,6 +434,134 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
   );
 }
 
+function ProgramLeaderSlider({ items }: { items: HomeItem[] }) {
+  const track = useRef<HTMLDivElement>(null);
+
+  const slideBy = (direction: -1 | 1) => {
+    const el = track.current;
+    if (!el) return;
+    const firstCard = el.firstElementChild as HTMLElement | null;
+    const stepWidth = firstCard ? firstCard.offsetWidth + 16 : Math.max(240, el.clientWidth * 0.78);
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    if (direction > 0 && el.scrollLeft >= maxScroll - 8) {
+      el.scrollTo({ left: 0, behavior: "smooth" });
+    } else if (direction < 0 && el.scrollLeft <= 8) {
+      el.scrollTo({ left: maxScroll, behavior: "smooth" });
+    } else {
+      el.scrollBy({ left: direction * stepWidth, behavior: "smooth" });
+    }
+  };
+
+  if (items.length === 0) {
+    return <EmptyState dark>Profil pimpinan fakultas dan program studi belum tersedia.</EmptyState>;
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <div
+        ref={track}
+        aria-label="Daftar Pimpinan Fakultas"
+        className="program-leaders-track flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:justify-center sm:gap-6 sm:overflow-visible sm:pb-0"
+      >
+        {items.map((item) => (
+          <article
+            key={item.id}
+            className="leader-card w-[74vw] max-w-[15rem] shrink-0 snap-center overflow-hidden rounded-2xl bg-campus-dark-foreground/5 text-center sm:w-full sm:flex-[0_1_15rem]"
+          >
+            {item.media_url ? (
+              <div className="aspect-[4/5] w-full overflow-hidden bg-campus-dark-foreground/5">
+                {item.lecturer_slug ? (
+                  <Link
+                    to="/dosen/$slug"
+                    params={{ slug: item.lecturer_slug }}
+                    aria-label={`Lihat profil ${item.title}`}
+                  >
+                    <img
+                      src={item.media_url}
+                      alt={`Foto ${item.title}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover object-center transition-opacity hover:opacity-90"
+                    />
+                  </Link>
+                ) : (
+                  <img
+                    src={item.media_url}
+                    alt={`Foto ${item.title}`}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover object-center"
+                  />
+                )}
+              </div>
+            ) : (
+              <div className="flex aspect-[4/5] w-full items-center justify-center bg-campus-dark-foreground/5">
+                <UserRound aria-hidden="true" className="size-14 text-campus-dark-foreground/30" />
+              </div>
+            )}
+            {item.lecturer_slug ? (
+              <Link
+                to="/dosen/$slug"
+                params={{ slug: item.lecturer_slug }}
+                className="block h-full transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-campus-gold"
+              >
+                <div className="p-4">
+                  <h3 className="text-sm font-bold text-campus-dark-foreground">{item.title}</h3>
+                  {item.subtitle && (
+                    <p className="mt-2 text-sm text-campus-gold">{item.subtitle}</p>
+                  )}
+                  {item.body && (
+                    <p className="mt-3 text-sm leading-6 text-campus-dark-foreground/60">
+                      {item.body}
+                    </p>
+                  )}
+                </div>
+              </Link>
+            ) : (
+              <div className="p-4">
+                <h3 className="text-sm font-bold text-campus-dark-foreground">{item.title}</h3>
+                {item.subtitle && <p className="mt-2 text-sm text-campus-gold">{item.subtitle}</p>}
+                {item.body && (
+                  <p className="mt-3 text-sm leading-6 text-campus-dark-foreground/60">
+                    {item.body}
+                  </p>
+                )}
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+      {items.length > 1 && (
+        <div className="mt-4 flex items-center justify-center gap-3 sm:hidden">
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            aria-label="Geser pimpinan ke kiri"
+            onClick={() => slideBy(-1)}
+            className="size-11 rounded-full border-campus-dark-foreground/25 bg-campus-dark-foreground/10 text-campus-dark-foreground hover:bg-campus-dark-foreground/20 hover:text-campus-dark-foreground"
+          >
+            <ChevronLeft aria-hidden="true" />
+          </Button>
+          <span className="text-xs font-medium text-campus-dark-foreground/70">
+            Geser kiri atau kanan
+          </span>
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            aria-label="Geser pimpinan ke kanan"
+            onClick={() => slideBy(1)}
+            className="size-11 rounded-full border-campus-dark-foreground/25 bg-campus-dark-foreground/10 text-campus-dark-foreground hover:bg-campus-dark-foreground/20 hover:text-campus-dark-foreground"
+          >
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PopupBanner({ banner }: { banner: Banner }) {
   const storageKey = `fh-banner-${banner.id}`;
   const [dismissed, setDismissed] = useState(true);
@@ -531,6 +660,9 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 </Link>
               );
             })}
+          </div>
+          <div className="mt-6 flex justify-center">
+            <ServiceWhatsAppButton />
           </div>
         </div>
       </section>
@@ -642,88 +774,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         center
         dark
       >
-        {home.program_leaders.length === 0 ? (
-          <EmptyState dark>Profil pimpinan fakultas dan program studi belum tersedia.</EmptyState>
-        ) : (
-          <div className="mx-auto flex max-w-5xl flex-wrap justify-center gap-4 sm:gap-6">
-            {home.program_leaders.map((item) => (
-              <article
-                key={item.id}
-                className="leader-card w-full max-w-[15rem] flex-[1_1_9rem] overflow-hidden rounded-2xl bg-campus-dark-foreground/5 text-center sm:flex-[0_1_15rem]"
-              >
-                {item.media_url ? (
-                  <div className="aspect-[4/5] w-full overflow-hidden bg-campus-dark-foreground/5">
-                    {item.lecturer_slug ? (
-                      <Link
-                        to="/dosen/$slug"
-                        params={{ slug: item.lecturer_slug }}
-                        aria-label={`Lihat profil ${item.title}`}
-                      >
-                        <img
-                          src={item.media_url}
-                          alt={`Foto ${item.title}`}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-full w-full object-cover object-center transition-opacity hover:opacity-90"
-                        />
-                      </Link>
-                    ) : (
-                      <img
-                        src={item.media_url}
-                        alt={`Foto ${item.title}`}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover object-center"
-                      />
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex aspect-[4/5] w-full items-center justify-center bg-campus-dark-foreground/5">
-                    <UserRound
-                      aria-hidden="true"
-                      className="size-14 text-campus-dark-foreground/30"
-                    />
-                  </div>
-                )}
-                {item.lecturer_slug ? (
-                  <Link
-                    to="/dosen/$slug"
-                    params={{ slug: item.lecturer_slug }}
-                    className="block h-full transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-campus-gold"
-                  >
-                    {
-                      <div className="p-4">
-                        <h3 className="text-sm font-bold text-campus-dark-foreground">
-                          {item.title}
-                        </h3>
-                        {item.subtitle && (
-                          <p className="mt-2 text-sm text-campus-gold">{item.subtitle}</p>
-                        )}
-                        {item.body && (
-                          <p className="mt-3 text-sm leading-6 text-campus-dark-foreground/60">
-                            {item.body}
-                          </p>
-                        )}
-                      </div>
-                    }
-                  </Link>
-                ) : (
-                  <div className="p-4">
-                    <h3 className="text-sm font-bold text-campus-dark-foreground">{item.title}</h3>
-                    {item.subtitle && (
-                      <p className="mt-2 text-sm text-campus-gold">{item.subtitle}</p>
-                    )}
-                    {item.body && (
-                      <p className="mt-3 text-sm leading-6 text-campus-dark-foreground/60">
-                        {item.body}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </article>
-            ))}
-          </div>
-        )}
+        <ProgramLeaderSlider items={home.program_leaders} />
       </Section>
 
       <Section id="tentang" title="Tentang Fakultas" muted>

@@ -62,6 +62,9 @@ type PortalData = {
     contact_phone_visible?: boolean;
     contact_email: string | null;
     contact_email_visible?: boolean;
+    whatsapp_number?: string | null;
+    whatsapp_visible?: boolean;
+    whatsapp_message?: string | null;
     cta_label: string | null;
     cta_url: string | null;
     cta_visible?: boolean;

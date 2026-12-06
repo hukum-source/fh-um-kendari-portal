@@ -13,6 +13,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, BookOpenCheck, FileCheck2, FileText, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PortalShell } from "@/components/portal-shell";
+import { ServiceWhatsAppButton } from "@/components/portal-floating-tools";
 import { PortalLoader } from "@/components/portal-loader";
 import { getPublicPortal } from "@/lib/portal.functions";
 
@@ -138,10 +139,11 @@ function ServicePage() {
               Pendaftaran ujian belum tersedia secara daring.
             </p>
           )}
-          <div className="mt-8">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <Button asChild variant="outline">
               <Link to="/dashboard">Buka dashboard</Link>
             </Button>
+            <ServiceWhatsAppButton serviceTitle={service.title} />
           </div>
         </div>
       </main>

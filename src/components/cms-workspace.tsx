@@ -12,6 +12,7 @@ import {
   Eye,
   FilePlus2,
   LoaderCircle,
+  MessageCircle,
   Pencil,
   Save,
   Plus,
@@ -44,6 +45,7 @@ import { PaginationBar, usePagination } from "@/components/paged-list";
 import { ActionMenu, copyText } from "@/components/action-menu";
 import { ImageUploadField } from "@/components/image-upload-field";
 import { PortalLogo } from "@/components/portal-logo";
+import { isValidWaPhone, normalizeWaPhone } from "@/lib/whatsapp";
 
 type Workspace = Awaited<ReturnType<typeof getCmsWorkspace>>;
 type PageRow = Workspace["pages"][number];
@@ -88,6 +90,9 @@ type IdentityDraft = {
   contact_phone_visible: boolean;
   contact_email: string;
   contact_email_visible: boolean;
+  whatsapp_number: string;
+  whatsapp_visible: boolean;
+  whatsapp_message: string;
   cta_label: string;
   cta_url: string;
   cta_visible: boolean;
@@ -140,6 +145,9 @@ function toIdentityDraft(identity: PortalIdentity | null): IdentityDraft {
     contact_phone_visible: identity?.contact_phone_visible ?? true,
     contact_email: identity?.contact_email ?? "",
     contact_email_visible: identity?.contact_email_visible ?? true,
+    whatsapp_number: identity?.whatsapp_number ?? "",
+    whatsapp_visible: identity?.whatsapp_visible ?? true,
+    whatsapp_message: identity?.whatsapp_message ?? "",
     cta_label: identity?.cta_label ?? "",
     cta_url: identity?.cta_url ?? "",
     cta_visible: identity?.cta_visible ?? true,
@@ -365,6 +373,9 @@ export function CmsWorkspace({
           contact_phone_visible: identityDraft.contact_phone_visible,
           contact_email: identityDraft.contact_email || null,
           contact_email_visible: identityDraft.contact_email_visible,
+          whatsapp_number: identityDraft.whatsapp_number.trim() || null,
+          whatsapp_visible: identityDraft.whatsapp_visible,
+          whatsapp_message: identityDraft.whatsapp_message.trim() || null,
           cta_label: identityDraft.cta_label || null,
           cta_url: identityDraft.cta_url || null,
           cta_visible: identityDraft.cta_visible,
@@ -902,6 +913,73 @@ export function CmsWorkspace({
             />
             Tampilkan tombol kontak
           </label>
+          <fieldset className="grid gap-4 rounded-xl border bg-muted/20 p-4 sm:p-5">
+            <legend className="flex items-center gap-2 px-1 font-semibold text-foreground">
+              <MessageCircle aria-hidden="true" className="size-4 text-[#15803d]" />
+              Manajemen Kontak WhatsApp (wa.me) Layanan Publik
+            </legend>
+            <p className="text-xs text-muted-foreground">
+              Atur nomor WhatsApp dan pesan pembuka yang dipakai oleh ikon WhatsApp mengapung,
+              sidebar mobile, serta halaman layanan mahasiswa publik. Jika nomor dikosongkan, sistem
+              menggunakan nomor kontak utama fakultas.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="identity-whatsapp-number">Nomor WhatsApp (wa.me)</Label>
+                <Input
+                  id="identity-whatsapp-number"
+                  type="tel"
+                  placeholder="081234567890 atau 6281234567890"
+                  value={identityDraft.whatsapp_number}
+                  maxLength={30}
+                  onChange={(event) =>
+                    setIdentityDraft((current) => ({
+                      ...current,
+                      whatsapp_number: event.target.value,
+                    }))
+                  }
+                />
+                {identityDraft.whatsapp_number.trim() ? (
+                  isValidWaPhone(identityDraft.whatsapp_number) ? (
+                    <p className="text-xs text-[#15803d] dark:text-[#4ade80]">
+                      Tautan aktif:{" "}
+                      {`https://wa.me/${normalizeWaPhone(identityDraft.whatsapp_number)}`}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-destructive">
+                      Masukkan minimal 8 digit angka nomor WhatsApp yang valid.
+                    </p>
+                  )
+                ) : null}
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="identity-whatsapp-message">Pesan default WhatsApp</Label>
+                <Textarea
+                  id="identity-whatsapp-message"
+                  rows={2}
+                  maxLength={300}
+                  placeholder="Halo Admin Fakultas Hukum UM Kendari, saya ingin menanyakan informasi layanan publik."
+                  value={identityDraft.whatsapp_message}
+                  onChange={(event) =>
+                    setIdentityDraft((current) => ({
+                      ...current,
+                      whatsapp_message: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-foreground">
+              <Switch
+                checked={identityDraft.whatsapp_visible}
+                aria-label="Tampilkan kontak WhatsApp (wa.me) pada layanan publik"
+                onCheckedChange={(checked) =>
+                  setIdentityDraft((current) => ({ ...current, whatsapp_visible: checked }))
+                }
+              />
+              Tampilkan kontak WhatsApp (wa.me) pada layanan publik
+            </label>
+          </fieldset>
           <fieldset className="grid gap-3 border-t pt-5">
             <legend className="font-semibold text-foreground">Media sosial</legend>
             <p className="text-xs text-muted-foreground">
