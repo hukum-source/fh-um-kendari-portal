@@ -223,15 +223,15 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
             alt=""
             className="hero-image size-full object-cover object-center"
           />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-campus-dark via-campus-dark/50 to-transparent sm:h-28 lg:h-44"
-          />
         </div>
       )}
       <div
         data-hero-caption="true"
-        className={`relative z-10 border-t border-campus-dark-foreground/15 bg-campus-dark/95 ${current.media_url ? "-mt-10 sm:-mt-20 lg:-mt-36" : ""}`}
+        className={`relative z-10 ${
+          current.media_url
+            ? "-mt-16 bg-gradient-to-t from-campus-dark from-50% via-campus-dark/80 via-80% to-transparent pt-10 sm:-mt-28 sm:pt-16 lg:-mt-48 lg:pt-24"
+            : "border-t border-campus-dark-foreground/15 bg-campus-dark"
+        }`}
       >
         <div className="mx-auto flex max-w-portal flex-col justify-center px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
           <div className="max-w-4xl portal-reveal" key={`content-${current.id}`}>
