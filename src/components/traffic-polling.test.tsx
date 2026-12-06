@@ -143,6 +143,7 @@ describe("polling statistik pengunjung real time setiap 10 detik", () => {
   it("menampilkan seluruh negara pengunjung pada widget publik dan dashboard tanpa memotong daftar", async () => {
     const manyCountries = [
       "ID",
+      "SE",
       "MY",
       "SG",
       "US",
@@ -177,12 +178,18 @@ describe("polling statistik pengunjung real time setiap 10 detik", () => {
       available: true,
     });
 
-    const { container, unmount: unmountWidget } = render(<TrafficWidget />);
+    const {
+      container,
+      getByText: getWidgetText,
+      unmount: unmountWidget,
+    } = render(<TrafficWidget />);
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
     });
     expect(container.querySelectorAll("ul li")).toHaveLength(manyCountries.length);
+    expect(getWidgetText("INDO").closest("li")?.getAttribute("title")).toBe("Indonesia");
+    expect(getWidgetText("SWED").closest("li")?.getAttribute("title")).toBe("Swedia");
     unmountWidget();
 
     const {
@@ -207,8 +214,10 @@ describe("polling statistik pengunjung real time setiap 10 detik", () => {
         }}
       />,
     );
-    expect(getByText("23 negara")).toBeTruthy();
+    expect(getByText("24 negara")).toBeTruthy();
     expect(dashContainer.querySelectorAll("ol li")).toHaveLength(manyCountries.length);
+    expect(getByText("INDO").getAttribute("title")).toBe("Indonesia");
+    expect(getByText("SWED").getAttribute("title")).toBe("Swedia");
     expect(getByText("(BR)")).toBeTruthy();
     unmountDash();
   });

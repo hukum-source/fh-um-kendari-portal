@@ -260,6 +260,29 @@
     box-shadow 180ms ease;
 }
 
+.quick-access-viewport {
+  --qa-cols: 2;
+  --qa-gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .quick-access-viewport {
+    --qa-cols: 3;
+    --qa-gap: 1rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .quick-access-viewport {
+    --qa-cols: 4;
+    --qa-gap: 1.25rem;
+  }
+}
+
+.quick-access-slide {
+  flex: 0 0 calc((100% - (var(--qa-cols) - 1) * var(--qa-gap)) / var(--qa-cols));
+}
+
 .quick-access-track {
   scrollbar-width: none;
 }
@@ -412,32 +435,48 @@
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.16 0.012 255);
-  --foreground: oklch(0.96 0.006 260);
-  --card: oklch(0.2 0.014 255);
-  --card-foreground: oklch(0.96 0.006 260);
-  --popover: oklch(0.2 0.014 255);
-  --popover-foreground: oklch(0.96 0.006 260);
-  --primary: #d98a8c;
-  --primary-foreground: oklch(0.14 0.01 255);
-  --secondary: oklch(0.25 0.014 255);
-  --secondary-foreground: oklch(0.94 0.006 260);
-  --muted: oklch(0.25 0.014 255);
-  --muted-foreground: oklch(0.72 0.012 260);
-  --accent: #3b2022;
-  --accent-foreground: #f3c45d;
+  --background: #0e1017;
+  --foreground: #f4f5f8;
+  --card: #171a24;
+  --card-foreground: #f4f5f8;
+  --popover: #1c202c;
+  --popover-foreground: #f4f5f8;
+  --primary: #dc444b;
+  --primary-foreground: #fffafa;
+  --secondary: #202433;
+  --secondary-foreground: #ebedf5;
+  --muted: #1b1f2b;
+  --muted-foreground: #a3abbe;
+  --accent: #2c171b;
+  --accent-foreground: #f6c453;
   --destructive: oklch(0.66 0.2 27);
   --destructive-foreground: oklch(0.99 0.004 20);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 16%);
-  --ring: #d98a8c;
-  --brand-maroon: #d98a8c;
-  --brand-red: #e7a4a5;
-  --soft-red: #3b2022;
-  --campus-dark: #4a0b0d;
-  --campus-dark-foreground: oklch(0.96 0.004 270);
-  --shadow-header: 0 1px 0 oklch(1 0 0 / 12%);
-  --shadow-card: 0 10px 28px oklch(0 0 0 / 28%);
+  --border: rgb(255 255 255 / 11%);
+  --input: rgb(255 255 255 / 16%);
+  --ring: #e86b70;
+  --brand-maroon: #8c171b;
+  --brand-red: #b82c31;
+  --soft-red: #2a1418;
+  --campus-dark: #32080b;
+  --campus-gold: #f6c453;
+  --campus-dark-foreground: #f8f7fa;
+  --shadow-header: 0 1px 0 rgb(255 255 255 / 10%), 0 8px 24px rgb(0 0 0 / 35%);
+  --shadow-card: 0 12px 32px rgb(0 0 0 / 38%);
+  --shadow-card-hover: 0 20px 44px rgb(220 68 75 / 18%), 0 10px 24px rgb(0 0 0 / 45%);
+}
+
+.dark .portal-footer {
+  background: linear-gradient(180deg, #13151e, #0a0b10);
+  border-top: 1px solid rgb(255 255 255 / 10%);
+}
+
+.dark .nav-link[aria-current="page"] {
+  color: var(--accent-foreground);
+}
+
+.dark .service-card .text-primary,
+.dark .quick-access-card .text-primary {
+  color: var(--campus-gold);
 }
 
 @layer base {

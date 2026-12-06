@@ -3,15 +3,8 @@ import { useEffect, useState } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Activity } from "lucide-react";
+import { getCountryFullName, getCountryShortName } from "@/lib/country-label";
 import { getTrafficSummary, recordPageView } from "@/lib/traffic.functions";
-
-const countryName = (code: string) => {
-  try {
-    return new Intl.DisplayNames(["id"], { type: "region" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-};
 
 type Summary = Awaited<ReturnType<typeof getTrafficSummary>>;
 
@@ -92,10 +85,12 @@ export function TrafficWidget() {
           <ul className="mt-2 flex max-h-56 flex-wrap gap-2 overflow-y-auto pr-1">
             {countries.map((c) => {
               const code = typeof c?.code === "string" ? c.code : "";
+              const fullName = getCountryFullName(code);
+              const shortName = getCountryShortName(code);
               return (
                 <li
                   key={code || String(c?.visitors ?? "")}
-                  title={countryName(code)}
+                  title={fullName}
                   className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs"
                 >
                   {/^[A-Z]{2}$/.test(code) ? (
@@ -110,7 +105,7 @@ export function TrafficWidget() {
                   ) : (
                     <span aria-hidden="true">🌐</span>
                   )}
-                  <span>{countryName(code)}</span>
+                  <span className="font-semibold tracking-wide">{shortName}</span>
                   <b>{fmt(c?.visitors)}</b>
                 </li>
               );

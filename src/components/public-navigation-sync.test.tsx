@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
@@ -137,234 +137,245 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
   });
 
   it("HeroSlider menampilkan gambar di atas dan layer merah di bawah dengan judul, deskripsi, tombol, serta statistik tanpa tumpang tindih pada desktop dan mobile", () => {
-    const { container } = render(
-      <HomeContent
-        content={{
-          home: {
-            hero: [
-              {
-                id: "slide-1",
-                section: "hero",
-                title: "Kuliah Umum Hukum Konstitusi",
-                subtitle: "Berita",
-                body: "Ringkasan berita kegiatan akademik fakultas.",
-                value: null,
-                media_url: "https://example.com/hero.jpg",
-                link_url: "/berita/kuliah-umum",
-                link_label: "Baca selengkapnya",
-                lecturer_slug: null,
-                sort_order: 0,
-              },
-              {
-                id: "slide-2",
-                section: "hero",
-                title: "Seminar Nasional Hukum",
-                subtitle: "Agenda",
-                body: "Kegiatan akademik tingkat nasional.",
-                value: null,
-                media_url: "https://example.com/hero-2.jpg",
-                link_url: "/agenda/seminar",
-                link_label: "Selengkapnya",
-                lecturer_slug: null,
-                sort_order: 1,
-              },
-            ],
-            statistics: [
-              {
-                id: "stat-1",
-                section: "statistics",
-                title: "Mahasiswa Aktif",
-                subtitle: null,
-                body: null,
-                value: "1200",
-                media_url: null,
-                link_url: null,
-                link_label: null,
-                lecturer_slug: null,
-                sort_order: 0,
-              },
-            ],
-            quick_access: [
-              {
-                id: "qa-1",
-                section: "quick_access",
-                title: "SIMAK UMK",
-                subtitle: null,
-                body: "Portal akademik mahasiswa dan dosen Universitas Muhammadiyah Kendari.",
-                value: null,
-                media_url: null,
-                link_url: "https://simak.example.invalid",
-                link_label: null,
-                lecturer_slug: null,
-                sort_order: 0,
-              },
-              {
-                id: "qa-2",
-                section: "quick_access",
-                title: "E-Jurnal Hukum",
-                subtitle: "Publikasi ilmiah Fakultas Hukum",
-                body: null,
-                value: null,
-                media_url: null,
-                link_url: "https://jurnal.example.invalid",
-                link_label: null,
-                lecturer_slug: null,
-                sort_order: 1,
-              },
-              {
-                id: "qa-3",
-                section: "quick_access",
-                title: "Repository",
-                subtitle: null,
-                body: null,
-                value: null,
-                media_url: null,
-                link_url: "https://repo.example.invalid",
-                link_label: null,
-                lecturer_slug: null,
-                sort_order: 2,
-              },
-              {
-                id: "qa-4",
-                section: "quick_access",
-                title: "Admisi UMK",
-                subtitle: null,
-                body: "Informasi pendaftaran mahasiswa baru.",
-                value: null,
-                media_url: null,
-                link_url: "https://admisi.example.invalid",
-                link_label: null,
-                lecturer_slug: null,
-                sort_order: 3,
-              },
-              {
-                id: "qa-5",
-                section: "quick_access",
-                title: "Tracer Study",
-                subtitle: null,
-                body: "Pendataan alumni Fakultas Hukum UM Kendari.",
-                value: null,
-                media_url: null,
-                link_url: "https://tracer.example.invalid",
-                link_label: null,
-                lecturer_slug: null,
-                sort_order: 4,
-              },
-            ],
-            dean_welcome: [],
-            program_leaders: [],
-            about: [],
-            partnerships: [],
-            video: [],
-          },
-          news: [],
-          agendas: [],
-          banners: [],
-          builtinServices: [
-            {
-              service: "judul_skripsi",
-              label: "Pengajuan Judul Skripsi",
-              description: "Layanan pengajuan judul skripsi mahasiswa.",
-              enabled: true,
+    vi.useFakeTimers();
+    try {
+      const { container } = render(
+        <HomeContent
+          content={{
+            home: {
+              hero: [
+                {
+                  id: "slide-1",
+                  section: "hero",
+                  title: "Kuliah Umum Hukum Konstitusi",
+                  subtitle: "Berita",
+                  body: "Ringkasan berita kegiatan akademik fakultas.",
+                  value: null,
+                  media_url: "https://example.com/hero.jpg",
+                  link_url: "/berita/kuliah-umum",
+                  link_label: "Baca selengkapnya",
+                  lecturer_slug: null,
+                  sort_order: 0,
+                },
+                {
+                  id: "slide-2",
+                  section: "hero",
+                  title: "Seminar Nasional Hukum",
+                  subtitle: "Agenda",
+                  body: "Kegiatan akademik tingkat nasional.",
+                  value: null,
+                  media_url: "https://example.com/hero-2.jpg",
+                  link_url: "/agenda/seminar",
+                  link_label: "Selengkapnya",
+                  lecturer_slug: null,
+                  sort_order: 1,
+                },
+              ],
+              statistics: [
+                {
+                  id: "stat-1",
+                  section: "statistics",
+                  title: "Mahasiswa Aktif",
+                  subtitle: null,
+                  body: null,
+                  value: "1200",
+                  media_url: null,
+                  link_url: null,
+                  link_label: null,
+                  lecturer_slug: null,
+                  sort_order: 0,
+                },
+              ],
+              quick_access: [
+                {
+                  id: "qa-1",
+                  section: "quick_access",
+                  title: "SIMAK UMK",
+                  subtitle: null,
+                  body: "Portal akademik mahasiswa dan dosen Universitas Muhammadiyah Kendari.",
+                  value: null,
+                  media_url: null,
+                  link_url: "https://simak.example.invalid",
+                  link_label: null,
+                  lecturer_slug: null,
+                  sort_order: 0,
+                },
+                {
+                  id: "qa-2",
+                  section: "quick_access",
+                  title: "E-Jurnal Hukum",
+                  subtitle: "Publikasi ilmiah Fakultas Hukum",
+                  body: null,
+                  value: null,
+                  media_url: null,
+                  link_url: "https://jurnal.example.invalid",
+                  link_label: null,
+                  lecturer_slug: null,
+                  sort_order: 1,
+                },
+                {
+                  id: "qa-3",
+                  section: "quick_access",
+                  title: "Repository",
+                  subtitle: null,
+                  body: null,
+                  value: null,
+                  media_url: null,
+                  link_url: "https://repo.example.invalid",
+                  link_label: null,
+                  lecturer_slug: null,
+                  sort_order: 2,
+                },
+                {
+                  id: "qa-4",
+                  section: "quick_access",
+                  title: "Admisi UMK",
+                  subtitle: null,
+                  body: "Informasi pendaftaran mahasiswa baru.",
+                  value: null,
+                  media_url: null,
+                  link_url: "https://admisi.example.invalid",
+                  link_label: null,
+                  lecturer_slug: null,
+                  sort_order: 3,
+                },
+                {
+                  id: "qa-5",
+                  section: "quick_access",
+                  title: "Tracer Study",
+                  subtitle: null,
+                  body: "Pendataan alumni Fakultas Hukum UM Kendari.",
+                  value: null,
+                  media_url: null,
+                  link_url: "https://tracer.example.invalid",
+                  link_label: null,
+                  lecturer_slug: null,
+                  sort_order: 4,
+                },
+              ],
+              dean_welcome: [],
+              program_leaders: [],
+              about: [],
+              partnerships: [],
+              video: [],
             },
-            {
-              service: "cek_plagiasi",
-              label: "Pengajuan Cek Plagiasi",
-              description: "Layanan pemeriksaan tingkat kesamaan naskah.",
-              enabled: true,
-            },
-          ],
-          customServices: [],
-          error: null,
-        }}
-      />,
-    );
+            news: [],
+            agendas: [],
+            banners: [],
+            builtinServices: [
+              {
+                service: "judul_skripsi",
+                label: "Pengajuan Judul Skripsi",
+                description: "Layanan pengajuan judul skripsi mahasiswa.",
+                enabled: true,
+              },
+              {
+                service: "cek_plagiasi",
+                label: "Pengajuan Cek Plagiasi",
+                description: "Layanan pemeriksaan tingkat kesamaan naskah.",
+                enabled: true,
+              },
+            ],
+            customServices: [],
+            error: null,
+          }}
+        />,
+      );
 
-    const hero = screen.getByRole("region", { name: "Sorotan fakultas" });
-    const imageWrapper = hero.querySelector("[data-hero-media]");
-    expect(imageWrapper).toBeTruthy();
-    expect(imageWrapper?.className).toContain("h-[32svh]");
-    expect(imageWrapper?.className).toContain("lg:h-[86svh]");
-    expect(imageWrapper?.className).toContain("lg:max-h-[58rem]");
-    const captionLayer = hero.querySelector("[data-hero-caption]");
-    expect(captionLayer?.className).toContain("-mt-16");
-    expect(captionLayer?.className).toContain("lg:-mt-48");
-    expect(captionLayer?.className).toContain("bg-gradient-to-t");
-    expect(captionLayer?.className).toContain("to-transparent");
-    expect(hero.querySelector(".hero-image")?.className).not.toContain("sm:absolute");
-    const heroHeading = within(hero).getByRole("heading", { name: "Kuliah Umum Hukum Konstitusi" });
-    expect(heroHeading).toBeVisible();
-    expect(heroHeading.className).toContain("lg:text-xl");
-    expect(within(hero).getByText("Ringkasan berita kegiatan akademik fakultas.")).toBeVisible();
-    expect(within(hero).getByRole("link", { name: /Baca selengkapnya/i })).toBeVisible();
+      const hero = screen.getByRole("region", { name: "Sorotan fakultas" });
+      const imageWrapper = hero.querySelector("[data-hero-media]");
+      expect(imageWrapper).toBeTruthy();
+      expect(imageWrapper?.className).toContain("h-[32svh]");
+      expect(imageWrapper?.className).toContain("lg:h-[86svh]");
+      expect(imageWrapper?.className).toContain("lg:max-h-[58rem]");
+      const captionLayer = hero.querySelector("[data-hero-caption]");
+      expect(captionLayer?.className).toContain("-mt-16");
+      expect(captionLayer?.className).toContain("lg:-mt-48");
+      expect(captionLayer?.className).toContain("bg-gradient-to-t");
+      expect(captionLayer?.className).toContain("to-transparent");
+      expect(hero.querySelector(".hero-image")?.className).not.toContain("sm:absolute");
+      const heroHeading = within(hero).getByRole("heading", {
+        name: "Kuliah Umum Hukum Konstitusi",
+      });
+      expect(heroHeading).toBeVisible();
+      expect(heroHeading.className).toContain("lg:text-xl");
+      expect(within(hero).getByText("Ringkasan berita kegiatan akademik fakultas.")).toBeVisible();
+      expect(within(hero).getByRole("link", { name: /Baca selengkapnya/i })).toBeVisible();
 
-    const stats = screen.getByRole("region", { name: "Statistik fakultas" });
-    expect(stats.className).toContain("mt-5");
-    expect(stats.className).toContain("sm:mt-8");
-    expect(stats.className).not.toContain("-mt-20");
-    expect(container.querySelector(".hero-image")?.getAttribute("src")).toBe(
-      "https://example.com/hero.jpg",
-    );
-    const heroSlides = hero.querySelectorAll(".hero-slide");
-    expect(heroSlides.length).toBe(2);
-    expect(heroSlides[0]?.getAttribute("data-hero-slide")).toBe("active");
-    expect(heroSlides[1]?.getAttribute("data-hero-slide")).toBe("inactive");
-    fireEvent.click(within(hero).getByRole("button", { name: "Slide berikutnya" }));
-    expect(heroSlides[0]?.getAttribute("data-hero-slide")).toBe("inactive");
-    expect(heroSlides[1]?.getAttribute("data-hero-slide")).toBe("active");
+      const stats = screen.getByRole("region", { name: "Statistik fakultas" });
+      expect(stats.className).toContain("mt-5");
+      expect(stats.className).toContain("sm:mt-8");
+      expect(stats.className).not.toContain("-mt-20");
+      expect(container.querySelector(".hero-image")?.getAttribute("src")).toBe(
+        "https://example.com/hero.jpg",
+      );
+      const heroSlides = hero.querySelectorAll(".hero-slide");
+      expect(heroSlides.length).toBe(2);
+      expect(heroSlides[0]?.getAttribute("data-hero-slide")).toBe("active");
+      expect(heroSlides[1]?.getAttribute("data-hero-slide")).toBe("inactive");
+      fireEvent.click(within(hero).getByRole("button", { name: "Slide berikutnya" }));
+      expect(heroSlides[0]?.getAttribute("data-hero-slide")).toBe("inactive");
+      expect(heroSlides[1]?.getAttribute("data-hero-slide")).toBe("active");
 
-    const servicesSection = container.querySelector("#layanan");
-    const servicesGrid = servicesSection?.querySelector(
-      "[data-services-grid='single-row-desktop']",
-    );
-    expect(servicesGrid).toBeTruthy();
-    expect(servicesGrid?.className).toContain("lg:flex-nowrap");
-    const serviceLinks = servicesGrid?.querySelectorAll("a") ?? [];
-    expect(serviceLinks.length).toBeGreaterThan(0);
-    for (const link of serviceLinks) {
-      expect(link.className).toContain("w-[calc(50%-0.375rem)]");
-      expect(link.className).toContain("sm:w-[calc(50%-0.625rem)]");
-      expect(link.className).toContain("lg:flex-1");
+      const servicesSection = container.querySelector("#layanan");
+      const servicesGrid = servicesSection?.querySelector(
+        "[data-services-grid='single-row-desktop']",
+      );
+      expect(servicesGrid).toBeTruthy();
+      expect(servicesGrid?.className).toContain("lg:flex-nowrap");
+      const serviceLinks = servicesGrid?.querySelectorAll("a") ?? [];
+      expect(serviceLinks.length).toBeGreaterThan(0);
+      for (const link of serviceLinks) {
+        expect(link.className).toContain("w-[calc(50%-0.375rem)]");
+        expect(link.className).toContain("sm:w-[calc(50%-0.625rem)]");
+        expect(link.className).toContain("lg:flex-1");
+      }
+
+      const quickSection = container.querySelector("#akses");
+      const quickSlider = quickSection?.querySelector(
+        "[data-quick-access-slider='auto-square-single-row']",
+      );
+      expect(quickSlider).toBeTruthy();
+      expect(quickSlider?.getAttribute("data-active-index")).toBe("0");
+
+      const quickTrack = quickSlider?.querySelector("[data-quick-access-track='true']");
+      expect(quickTrack).toBeTruthy();
+      expect(quickTrack?.className).toContain("flex-nowrap");
+
+      const primaryCards = quickSlider?.querySelectorAll(
+        "[data-quick-access-clone='false'] .quick-access-card",
+      );
+      expect(primaryCards?.length).toBe(5);
+      for (const card of primaryCards ?? []) {
+        expect(card.className).toContain("aspect-square");
+        expect(card.className).toContain("service-card");
+      }
+
+      const primaryLinks = quickSlider?.querySelectorAll(
+        "[data-quick-access-clone='false'] .quick-access-link",
+      );
+      expect(primaryLinks?.length).toBe(5);
+      expect(
+        within(quickSection as HTMLElement).getAllByText(
+          "Portal akademik mahasiswa dan dosen Universitas Muhammadiyah Kendari.",
+        ).length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        within(quickSection as HTMLElement).getAllByText("Tracer Study").length,
+      ).toBeGreaterThanOrEqual(1);
+
+      const nextButton = within(quickSection as HTMLElement).getByRole("button", {
+        name: "Akses cepat berikutnya",
+      });
+      fireEvent.click(nextButton);
+      expect(quickSlider?.getAttribute("data-active-index")).toBe("1");
+
+      act(() => {
+        vi.advanceTimersByTime(3250);
+      });
+      expect(quickSlider?.getAttribute("data-active-index")).toBe("2");
+    } finally {
+      vi.useRealTimers();
     }
-
-    const quickSection = container.querySelector("#akses");
-    const quickSlider = quickSection?.querySelector("[data-quick-access-slider='four-per-screen']");
-    expect(quickSlider).toBeTruthy();
-    const quickCards = quickSlider?.querySelectorAll(".quick-access-card") ?? [];
-    expect(quickCards.length).toBe(4);
-    const quickLinks = quickSlider?.querySelectorAll(".quick-access-link") ?? [];
-    expect(quickLinks.length).toBe(4);
-    for (const link of quickLinks) {
-      expect(link.className).toContain("w-[calc(50%-0.375rem)]");
-      expect(link.className).toContain("sm:w-[calc(50%-0.625rem)]");
-      expect(link.className).toContain("lg:flex-1");
-    }
-    for (const card of quickCards) {
-      expect(card.className).toContain("service-card");
-      expect(card.className).toContain("min-h-[12rem]");
-      expect(card.className).toContain("sm:min-h-[13.5rem]");
-    }
-    expect(
-      within(quickSection as HTMLElement).getByText(
-        "Portal akademik mahasiswa dan dosen Universitas Muhammadiyah Kendari.",
-      ),
-    ).toBeVisible();
-    expect(
-      within(quickSection as HTMLElement).getByText("Publikasi ilmiah Fakultas Hukum"),
-    ).toBeVisible();
-    expect(
-      within(quickSection as HTMLElement).getByText("Akses cepat menuju layanan Repository."),
-    ).toBeVisible();
-    expect(within(quickSection as HTMLElement).queryByText("Tracer Study")).toBeNull();
-
-    const nextButton = within(quickSection as HTMLElement).getByRole("button", {
-      name: "Akses cepat berikutnya",
-    });
-    fireEvent.click(nextButton);
-    expect(within(quickSection as HTMLElement).getByText("Tracer Study")).toBeVisible();
-    expect(
-      within(quickSection as HTMLElement).getByText("Pendataan alumni Fakultas Hukum UM Kendari."),
-    ).toBeVisible();
-    expect(quickSlider?.querySelectorAll(".quick-access-card").length).toBe(1);
   });
 });

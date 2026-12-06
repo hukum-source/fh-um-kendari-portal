@@ -1,17 +1,10 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { getCountryFullName, getCountryShortName } from "@/lib/country-label";
 import { getVisitorAnalytics } from "@/lib/traffic.functions";
 
 type Analytics = Awaited<ReturnType<typeof getVisitorAnalytics>>;
-
-function countryName(code: string) {
-  try {
-    return new Intl.DisplayNames(["id"], { type: "region" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
 
 function Metric({ label, value, note }: { label: string; value: number; note?: string }) {
   return (
@@ -173,7 +166,12 @@ export function VisitorAnalytics({ data }: { data: Analytics }) {
                     ) : (
                       <span aria-hidden="true">🌐</span>
                     )}
-                    <span className="truncate">{countryName(country.code)}</span>
+                    <span
+                      className="truncate font-semibold tracking-wide"
+                      title={getCountryFullName(country.code)}
+                    >
+                      {getCountryShortName(country.code)}
+                    </span>
                     <span className="text-xs text-muted-foreground">({country.code})</span>
                   </span>
                   <strong className="shrink-0 tabular-nums">

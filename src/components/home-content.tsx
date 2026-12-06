@@ -160,10 +160,14 @@ function ContentLink({
   item,
   children,
   className,
+  ariaHidden,
+  tabIndex,
 }: {
   item: Pick<HomeItem, "link_url">;
   children: ReactNode;
   className?: string;
+  ariaHidden?: boolean;
+  tabIndex?: number;
 }) {
   if (!item.link_url) return <>{children}</>;
   const external = !item.link_url.startsWith("/");
@@ -173,6 +177,8 @@ function ContentLink({
       href={item.link_url}
       target={external ? "_blank" : undefined}
       rel={external ? "noreferrer" : undefined}
+      aria-hidden={ariaHidden}
+      tabIndex={tabIndex}
     >
       {children}
     </a>
@@ -396,98 +402,250 @@ function quickAccessDescription(item: HomeItem): string {
   return `Akses cepat menuju layanan ${item.title}.`;
 }
 
-const QUICK_ACCESS_PAGE_SIZE = 4;
+const QUICK_ACCESS_AUTO_MS = 3200;
+const QUICK_ACCESS_TRANSITION_MS = 700;
+
+function readQuickAccessCols(): number {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return 4;
+  if (window.matchMedia("(min-width: 1024px)").matches) return 4;
+  if (window.matchMedia("(min-width: 640px)").matches) return 3;
+  return 2;
+}
 
 function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
-  const [page, setPage] = useState(0);
+  const [visibleCols, setVisibleCols] = useState(4);
+  const [step, setStep] = useState(0);
+  const [instantReset, setInstantReset] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    const syncCols = () => setVisibleCols(readQuickAccessCols());
+    syncCols();
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const lgQuery = window.matchMedia("(min-width: 1024px)");
+    const smQuery = window.matchMedia("(min-width: 640px)");
+    const onChange = () => syncCols();
+    lgQuery.addEventListener?.("change", onChange);
+    smQuery.addEventListener?.("change", onChange);
+    return () => {
+      lgQuery.removeEventListener?.("change", onChange);
+      smQuery.removeEventListener?.("change", onChange);
+    };
+  }, []);
+
+  const shouldSlide = items.length >= 2 && items.length >= visibleCols;
+  const currentStep = shouldSlide ? step : 0;
+  const normalizedStep = items.length > 0 ? currentStep % items.length : 0;
+
+  useEffect(() => {
+    if (!shouldSlide || paused) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return;
+
+    const timer = window.setInterval(() => {
+      setInstantReset(false);
+      setStep((prev) => (prev >= items.length ? 1 : prev + 1));
+    }, QUICK_ACCESS_AUTO_MS);
+    return () => window.clearInterval(timer);
+  }, [items.length, paused, shouldSlide]);
+
+  useEffect(() => {
+    if (!shouldSlide || currentStep !== items.length) return;
+    const timer = window.setTimeout(() => {
+      setInstantReset(true);
+      setStep(0);
+    }, QUICK_ACCESS_TRANSITION_MS);
+    return () => window.clearTimeout(timer);
+  }, [currentStep, items.length, shouldSlide]);
+
+  useEffect(() => {
+    if (!instantReset) return;
+    const frame = window.requestAnimationFrame(() => setInstantReset(false));
+    return () => window.cancelAnimationFrame(frame);
+  }, [instantReset]);
+
   if (items.length === 0) return <EmptyState>Tautan akses cepat belum diatur.</EmptyState>;
 
-  const totalPages = Math.ceil(items.length / QUICK_ACCESS_PAGE_SIZE);
-  const currentPage = Math.min(page, totalPages - 1);
-  const start = currentPage * QUICK_ACCESS_PAGE_SIZE;
-  const visibleItems = items.slice(start, start + QUICK_ACCESS_PAGE_SIZE);
+  const trackItems = shouldSlide
+    ? [
+        ...items.map((item) => ({ item, isClone: false })),
+        ...items.slice(0, visibleCols).map((item) => ({ item, isClone: true })),
+      ]
+    : items.map((item) => ({ item, isClone: false }));
+
+  const goNext = () => {
+    if (!shouldSlide) return;
+    setInstantReset(false);
+    setStep((prev) => (prev >= items.length ? 1 : prev + 1));
+  };
+
+  const goPrev = () => {
+    if (!shouldSlide) return;
+    if (currentStep <= 0) {
+      setInstantReset(true);
+      setStep(items.length);
+      window.requestAnimationFrame(() => {
+        setInstantReset(false);
+        setStep(Math.max(0, items.length - 1));
+      });
+      return;
+    }
+    setInstantReset(false);
+    setStep((prev) => Math.max(0, prev - 1));
+  };
+
+  const goTo = (index: number) => {
+    if (!shouldSlide) return;
+    setInstantReset(false);
+    setStep(index % items.length);
+  };
 
   return (
-    <div data-quick-access-slider="four-per-screen" className="w-full">
-      <div className="mx-auto flex max-w-4xl flex-wrap justify-center gap-3 sm:gap-5 lg:max-w-none lg:flex-nowrap lg:items-stretch lg:overflow-x-auto">
-        {visibleItems.map((item) => {
-          const Icon = quickAccessIcon(item.title);
-          const description = quickAccessDescription(item);
-          const isExternal = Boolean(item.link_url && !item.link_url.startsWith("/"));
-          return (
-            <ContentLink
-              key={item.id}
-              item={item}
-              className="quick-access-link group w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.625rem)] lg:w-auto lg:min-w-[13rem] lg:max-w-md lg:flex-1"
-            >
-              <article className="quick-access-card service-card relative flex h-full min-h-[12rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:border-primary/40 group-hover:shadow-lg sm:min-h-[13.5rem] sm:p-6">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-1 portal-gradient opacity-85 transition-opacity group-hover:opacity-100"
-                />
-                <div className="flex items-start justify-between gap-3">
-                  {item.media_url ? (
-                    <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/30 p-1.5 sm:size-12">
-                      <img
-                        src={item.media_url}
-                        alt={item.title}
-                        className="max-h-full max-w-full object-contain"
-                      />
-                    </span>
-                  ) : (
-                    <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md ring-1 ring-campus-gold/30 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105 sm:size-12">
-                      <Icon aria-hidden="true" className="size-5 text-campus-gold sm:size-6" />
-                    </span>
-                  )}
-                </div>
-                <h3 className="mt-3 text-sm font-bold leading-snug text-foreground transition-colors group-hover:text-primary sm:mt-4 sm:text-base">
-                  {item.title}
-                </h3>
-                <p className="mt-1.5 line-clamp-3 text-xs leading-5 text-muted-foreground">
-                  {description}
-                </p>
-                {item.link_url && (
-                  <span className="mt-auto flex items-center justify-between border-t border-border/60 pt-3 text-xs font-semibold text-primary sm:pt-3.5">
-                    <span>{item.link_label?.trim() || "Buka tautan"}</span>
-                    {isExternal ? (
-                      <ExternalLink
+    <div
+      data-quick-access-slider="auto-square-single-row"
+      data-active-index={normalizedStep}
+      className="w-full"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+      onTouchStart={(event) => {
+        setPaused(true);
+        touchStartX.current = event.touches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(event) => {
+        const startX = touchStartX.current;
+        const endX = event.changedTouches[0]?.clientX ?? null;
+        touchStartX.current = null;
+        setPaused(false);
+        if (startX === null || endX === null) return;
+        const delta = endX - startX;
+        if (delta > 40) goPrev();
+        else if (delta < -40) goNext();
+      }}
+    >
+      <div className="quick-access-viewport overflow-hidden px-0.5 py-2">
+        <div
+          data-quick-access-track="true"
+          className={`flex flex-nowrap items-stretch gap-[var(--qa-gap)] ${
+            shouldSlide
+              ? instantReset
+                ? "transition-none"
+                : "transition-transform duration-700 ease-out"
+              : "justify-center"
+          }`}
+          style={
+            shouldSlide
+              ? {
+                  transform: `translate3d(calc(-${step} * ((100% + var(--qa-gap)) / var(--qa-cols))), 0, 0)`,
+                }
+              : undefined
+          }
+        >
+          {trackItems.map(({ item, isClone }, index) => {
+            const Icon = quickAccessIcon(item.title);
+            const description = quickAccessDescription(item);
+            const isExternal = Boolean(item.link_url && !item.link_url.startsWith("/"));
+            return (
+              <div
+                key={`${item.id}-${isClone ? `clone-${index}` : "primary"}`}
+                data-quick-access-clone={isClone ? "true" : "false"}
+                aria-hidden={isClone || undefined}
+                className="quick-access-slide min-w-0"
+              >
+                <ContentLink
+                  item={item}
+                  ariaHidden={isClone || undefined}
+                  tabIndex={isClone ? -1 : undefined}
+                  className="quick-access-link group block h-full min-w-0"
+                >
+                  <article className="quick-access-card service-card relative flex aspect-square h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-primary/[0.035] p-3.5 text-left shadow-sm transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-primary/45 group-hover:shadow-[0_18px_36px_-14px_color-mix(in_oklab,var(--primary)_28%,transparent)] sm:p-5">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-1.5 portal-gradient opacity-90 transition-opacity group-hover:opacity-100"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -right-7 -top-7 size-24 rounded-full bg-gradient-to-br from-campus-gold/20 via-primary/10 to-transparent blur-xl transition-transform duration-300 group-hover:scale-125"
+                    />
+                    <div className="relative flex items-start justify-between gap-2">
+                      {item.media_url ? (
+                        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-background p-1.5 shadow-xs sm:size-12">
+                          <img
+                            src={item.media_url}
+                            alt={isClone ? "" : item.title}
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        </span>
+                      ) : (
+                        <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md ring-1 ring-campus-gold/40 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-2 sm:size-12">
+                          <Icon aria-hidden="true" className="size-5 text-campus-gold sm:size-6" />
+                        </span>
+                      )}
+                      <span
                         aria-hidden="true"
-                        className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
-                      />
-                    ) : (
-                      <ArrowRight
-                        aria-hidden="true"
-                        className="size-4 transition-transform duration-200 group-hover:translate-x-1"
-                      />
+                        className="flex size-7 shrink-0 items-center justify-center rounded-full border border-primary/15 bg-primary/[0.06] text-primary transition-all duration-300 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground sm:size-8"
+                      >
+                        {isExternal ? (
+                          <ExternalLink className="size-3.5" />
+                        ) : (
+                          <ArrowRight className="size-3.5" />
+                        )}
+                      </span>
+                    </div>
+                    <h3 className="relative mt-2.5 line-clamp-2 text-[13px] font-bold leading-snug text-foreground transition-colors group-hover:text-primary sm:mt-4 sm:text-base">
+                      {item.title}
+                    </h3>
+                    <p className="relative mt-1 line-clamp-2 text-[11px] leading-4 text-muted-foreground sm:mt-1.5 sm:text-xs sm:leading-5">
+                      {description}
+                    </p>
+                    {item.link_url && (
+                      <span className="relative mt-auto flex items-center justify-between border-t border-border/60 pt-2 text-[11px] font-semibold text-primary sm:pt-3 sm:text-xs">
+                        <span className="truncate">
+                          {item.link_label?.trim() || "Buka layanan"}
+                        </span>
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                        />
+                      </span>
                     )}
-                  </span>
-                )}
-              </article>
-            </ContentLink>
-          );
-        })}
+                  </article>
+                </ContentLink>
+              </div>
+            );
+          })}
+        </div>
       </div>
-      {totalPages > 1 && (
-        <div className="mt-6 flex items-center justify-center gap-3">
+      {shouldSlide && (
+        <div className="mt-4 flex items-center justify-center gap-3">
           <Button
             type="button"
             size="icon"
             variant="outline"
             aria-label="Akses cepat sebelumnya"
-            onClick={() => setPage((currentPage - 1 + totalPages) % totalPages)}
-            className="size-9 rounded-full"
+            onClick={goPrev}
+            className="size-9 rounded-full border-border/80 bg-card shadow-xs hover:border-primary/40 hover:bg-primary hover:text-primary-foreground"
           >
             <ChevronLeft aria-hidden="true" className="size-4" />
           </Button>
-          <div className="flex items-center gap-1.5" aria-label="Pilih halaman akses cepat">
-            {Array.from({ length: totalPages }, (_, index) => (
+          <div className="flex items-center gap-1.5" aria-label="Pilih slide akses cepat">
+            {items.map((item, index) => (
               <button
-                key={index}
+                key={item.id}
                 type="button"
-                aria-label={`Tampilkan akses cepat halaman ${index + 1}`}
-                aria-current={index === currentPage}
-                onClick={() => setPage(index)}
-                className={`h-2 rounded-full transition-all ${index === currentPage ? "w-7 bg-primary" : "w-2 bg-muted-foreground/30 hover:bg-muted-foreground/50"}`}
+                aria-label={`Tampilkan akses cepat ${index + 1}: ${item.title}`}
+                aria-current={index === normalizedStep}
+                onClick={() => goTo(index)}
+                className={`h-2 rounded-full transition-all duration-300 ${
+                  index === normalizedStep
+                    ? "w-7 portal-gradient"
+                    : "w-2 bg-muted-foreground/30 hover:bg-primary/40"
+                }`}
               />
             ))}
           </div>
@@ -496,8 +654,8 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
             size="icon"
             variant="outline"
             aria-label="Akses cepat berikutnya"
-            onClick={() => setPage((currentPage + 1) % totalPages)}
-            className="size-9 rounded-full"
+            onClick={goNext}
+            className="size-9 rounded-full border-border/80 bg-card shadow-xs hover:border-primary/40 hover:bg-primary hover:text-primary-foreground"
           >
             <ChevronRight aria-hidden="true" className="size-4" />
           </Button>
