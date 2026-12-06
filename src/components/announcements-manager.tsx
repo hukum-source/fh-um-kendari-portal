@@ -4,6 +4,11 @@ import { Megaphone, Pencil, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  announcementAudienceLabels,
+  announcementAudiences,
+  type AnnouncementAudience,
+} from "@/lib/announcements";
+import {
   listAnnouncements,
   saveAnnouncement,
   deleteAnnouncement,
@@ -21,13 +26,13 @@ type Announcement = {
 };
 type InitialData = Awaited<ReturnType<typeof listAnnouncements>>;
 
-const audiences = [
-  ["student", "Mahasiswa"],
-  ["lecturer", "Dosen"],
-  ["tendik", "Tendik"],
-  ["admin", "Admin"],
-  ["super_admin", "Super Admin"],
-] as const;
+const defaultInternalRoles: AnnouncementAudience[] = [
+  "student",
+  "lecturer",
+  "tendik",
+  "admin",
+  "super_admin",
+];
 
 export function AnnouncementsManager({ initialData }: { initialData: InitialData }) {
   const saveAnnouncementFn = useSavingServerFn(saveAnnouncement);
@@ -36,14 +41,8 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [roles, setRoles] = useState<string[]>([
-    "student",
-    "lecturer",
-    "tendik",
-    "admin",
-    "super_admin",
-  ]);
-  const [status, setStatus] = useState<"draft" | "published">("draft");
+  const [roles, setRoles] = useState<AnnouncementAudience[]>(defaultInternalRoles);
+  const [status, setStatus] = useState<"draft" | "published" | "archived">("draft");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -53,15 +52,21 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
     setEditing(null);
     setTitle("");
     setBody("");
-    setRoles(["student", "lecturer", "tendik", "admin", "super_admin"]);
+    setRoles(defaultInternalRoles);
     setStatus("draft");
   }
   function edit(item: Announcement) {
     setEditing(item);
     setTitle(item.title);
     setBody(item.body);
-    setRoles(item.audience_roles);
-    setStatus(item.status === "published" ? "published" : "draft");
+    setRoles(
+      item.audience_roles.filter((role): role is AnnouncementAudience =>
+        announcementAudiences.includes(role as AnnouncementAudience),
+      ),
+    );
+    setStatus(
+      item.status === "published" ? "published" : item.status === "archived" ? "archived" : "draft",
+    );
   }
   async function save() {
     setBusy(true);
@@ -72,7 +77,7 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
           ...(editing ? { id: editing.id } : {}),
           title,
           body,
-          audience_roles: roles as ("student" | "lecturer" | "tendik" | "admin" | "super_admin")[],
+          audience_roles: roles,
           status,
         },
       });
@@ -84,9 +89,13 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
           : [result.announcement as Announcement, ...current],
       );
       setMessage(
-        status === "published" && !editing
-          ? "Pengumuman diterbitkan dan notifikasi dikirim ke sasaran."
-          : "Pengumuman tersimpan.",
+        status === "published"
+          ? roles.includes("public")
+            ? "Pengumuman diterbitkan dan ditayangkan pada pesan berjalan publik di bawah header."
+            : "Pengumuman diterbitkan dan dikirim ke sasaran terpilih."
+          : status === "archived"
+            ? "Pengumuman diarsipkan dan dihentikan dari tayangan."
+            : "Pengumuman tersimpan sebagai draf.",
       );
       reset();
     } catch (error) {
@@ -109,9 +118,10 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold">Pengumuman & Broadcast</h2>
+          <h2 className="text-xl font-bold">Pengumuman &amp; Broadcast</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Kelola informasi resmi dan kirim notifikasi ke kelompok akun yang dipilih.
+            Kelola informasi resmi untuk akun internal maupun pengunjung publik tanpa login pada
+            pesan berjalan di bawah header.
           </p>
         </div>
         <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
@@ -147,7 +157,7 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
           <fieldset className="grid gap-2">
             <legend className="text-sm font-medium">Penerima</legend>
             <div className="flex flex-wrap gap-3">
-              {audiences.map(([value, label]) => (
+              {announcementAudiences.map((value) => (
                 <label key={value} className="flex items-center gap-2 text-sm">
                   <input
                     type="checkbox"
@@ -160,21 +170,28 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
                       )
                     }
                   />
-                  {label}
+                  {announcementAudienceLabels[value]}
                 </label>
               ))}
             </div>
+            <p className="text-xs text-muted-foreground">
+              Pilih <strong>Publik (Tanpa login)</strong> agar pengumuman yang terbit tampil pada
+              pesan berjalan di halaman utama dan seluruh laman publik.
+            </p>
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1.5 text-sm font-medium">
               Status
               <select
                 value={status}
-                onChange={(event) => setStatus(event.target.value as "draft" | "published")}
+                onChange={(event) =>
+                  setStatus(event.target.value as "draft" | "published" | "archived")
+                }
                 className="h-10 rounded-md border bg-background px-3 font-normal"
               >
                 <option value="draft">Simpan sebagai draf</option>
-                <option value="published">Terbitkan & kirim notifikasi</option>
+                <option value="published">Terbitkan &amp; kirim broadcast</option>
+                <option value="archived">Arsipkan (hentikan tayangan)</option>
               </select>
             </label>
           </div>
@@ -185,7 +202,13 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
               onClick={() => void save()}
             >
               <Send className="mr-2 size-4" />
-              {busy ? "Menyimpan…" : status === "published" ? "Terbitkan" : "Simpan draf"}
+              {busy
+                ? "Menyimpan…"
+                : status === "published"
+                  ? "Terbitkan"
+                  : status === "archived"
+                    ? "Arsipkan"
+                    : "Simpan draf"}
             </Button>
             {editing && (
               <Button type="button" variant="outline" onClick={reset}>
@@ -227,7 +250,9 @@ export function AnnouncementsManager({ initialData }: { initialData: InitialData
                   <p className="mt-2 text-xs text-muted-foreground">
                     Sasaran:{" "}
                     {item.audience_roles
-                      .map((role) => audiences.find(([value]) => value === role)?.[1] ?? role)
+                      .map(
+                        (role) => announcementAudienceLabels[role as AnnouncementAudience] ?? role,
+                      )
                       .join(", ")}
                   </p>
                 </div>

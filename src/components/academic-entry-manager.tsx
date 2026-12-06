@@ -121,7 +121,7 @@ export function AcademicEntryManager({
     }
   }
 
-  async function submit(action: "draft" | "submit") {
+  async function submit(action: "draft" | "publish") {
     if (!draft) return;
     setSaving(true);
     setMessage(null);
@@ -154,7 +154,11 @@ export function AcademicEntryManager({
       onEntriesChange([saved, ...entries.filter((entry) => entry.id !== saved.id)]);
       setDraft(toDraft(saved));
       setFile(null);
-      setMessage(action === "submit" ? "Entri diajukan untuk ditinjau." : "Draf entri tersimpan.");
+      setMessage(
+        action === "publish"
+          ? "Entri akademik berhasil disimpan dan langsung diterbitkan ke profil publik."
+          : "Draf entri tersimpan.",
+      );
     } catch (error) {
       if (uploadedPath) await supabase.storage.from("lecturer-evidence").remove([uploadedPath]);
       setMessage(error instanceof Error ? error.message : "Entri akademik belum dapat disimpan.");
@@ -208,8 +212,8 @@ export function AcademicEntryManager({
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {reviewer
-              ? `Meninjau entri milik ${profile.full_name}.`
-              : "Kelola entri Anda, lalu ajukan untuk ditinjau."}
+              ? `Mengelola entri milik ${profile.full_name}.`
+              : "Kelola entri akademik Anda. Perubahan yang disimpan langsung diterbitkan tanpa persetujuan admin."}
           </p>
         </div>
         {!reviewer && (
@@ -480,28 +484,29 @@ export function AcademicEntryManager({
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                Menyimpan perubahan akan mengembalikan entri ke alur peninjauan.
+                Menyimpan &amp; menerbitkan perubahan akan langsung memperbarui data di profil
+                publik Anda.
               </p>
               <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  disabled={saving || !draft.title.trim()}
+                  onClick={() => void submit("publish")}
+                >
+                  {saving ? (
+                    <LoaderCircle aria-hidden="true" className="animate-spin" />
+                  ) : (
+                    <Send aria-hidden="true" />
+                  )}{" "}
+                  Simpan &amp; Terbitkan
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
                   disabled={saving || !draft.title.trim()}
                   onClick={() => void submit("draft")}
                 >
-                  {saving ? (
-                    <LoaderCircle aria-hidden="true" className="animate-spin" />
-                  ) : (
-                    <Check aria-hidden="true" />
-                  )}{" "}
-                  Simpan draf
-                </Button>
-                <Button
-                  type="button"
-                  disabled={saving || !draft.title.trim()}
-                  onClick={() => void submit("submit")}
-                >
-                  <Send aria-hidden="true" /> Ajukan tinjauan
+                  <Check aria-hidden="true" /> Simpan draf
                 </Button>
               </div>
             </div>

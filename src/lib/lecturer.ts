@@ -126,6 +126,6 @@ export function entryDetails(details: unknown): Record<string, string> {
 }
 
 export function canSetReviewStatus(status: ReviewStatus, isReviewer: boolean) {
-  if (status === "published" || status === "needs_revision") return isReviewer;
+  if (status === "needs_revision") return isReviewer;
   return true;
 }

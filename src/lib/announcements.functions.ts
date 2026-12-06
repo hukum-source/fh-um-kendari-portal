@@ -1,8 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
+import { resolvePortalRole } from "./access-rules";
+import { announcementSchema, type PublicBroadcast } from "./announcements";
+import { getSupabaseAdmin } from "./supabase-admin.server";
 
-async function assertAnnouncementStaff(supabase: any, userId: string) {
+async function assertAnnouncementStaff(supabase: SupabaseClient<Database>, userId: string) {
   const checks = await Promise.all(
     (["admin", "super_admin", "tendik"] as const).map((role) =>
       supabase.rpc("has_role", { _user_id: userId, _role: role }),
@@ -15,9 +20,8 @@ async function assertAnnouncementStaff(supabase: any, userId: string) {
 export const listAnnouncements = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const db = context.supabase as any;
-    await assertAnnouncementStaff(db, context.userId);
-    const { data, error } = await db
+    await assertAnnouncementStaff(context.supabase, context.userId);
+    const { data, error } = await context.supabase
       .from("announcements")
       .select("*")
       .order("created_at", { ascending: false })
@@ -26,23 +30,34 @@ export const listAnnouncements = createServerFn({ method: "GET" })
     return { announcements: data ?? [] };
   });
 
-const announcementSchema = z.object({
-  id: z.string().uuid().optional(),
-  title: z.string().trim().min(3).max(180),
-  body: z.string().trim().min(1).max(12000),
-  audience_roles: z
-    .array(z.enum(["student", "lecturer", "tendik", "admin", "super_admin"]))
-    .min(1)
-    .max(5),
-  status: z.enum(["draft", "published", "archived"]),
-});
+export const listMyActiveBroadcasts = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async ({ context }): Promise<{ broadcasts: PublicBroadcast[] }> => {
+    const rolesResult = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId);
+    if (rolesResult.error) return { broadcasts: [] };
+    const role = resolvePortalRole((rolesResult.data ?? []).map((row) => row.role));
+    const targetRoles = role ? [role, "public"] : ["public"];
+    const reader = (await getSupabaseAdmin()) ?? context.supabase;
+    const { data, error } = await reader
+      .from("announcements")
+      .select("id,title,body,audience_roles,published_at,created_at")
+      .eq("status", "published")
+      .overlaps("audience_roles", targetRoles)
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (error || !data) return { broadcasts: [] };
+    return { broadcasts: data };
+  });
 
 export const saveAnnouncement = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => announcementSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as any;
-    await assertAnnouncementStaff(db, context.userId);
+    await assertAnnouncementStaff(context.supabase, context.userId);
     const { id, ...fields } = data;
     const row = {
       ...fields,
@@ -50,8 +65,8 @@ export const saveAnnouncement = createServerFn({ method: "POST" })
       published_at: fields.status === "published" ? new Date().toISOString() : null,
     };
     const result = id
-      ? await db.from("announcements").update(row).eq("id", id).select("*").single()
-      : await db
+      ? await context.supabase.from("announcements").update(row).eq("id", id).select("*").single()
+      : await context.supabase
           .from("announcements")
           .insert({ ...row, created_by: context.userId })
           .select("*")
@@ -64,9 +79,8 @@ export const deleteAnnouncement = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const db = context.supabase as any;
-    await assertAnnouncementStaff(db, context.userId);
-    const { error } = await db.from("announcements").delete().eq("id", data.id);
+    await assertAnnouncementStaff(context.supabase, context.userId);
+    const { error } = await context.supabase.from("announcements").delete().eq("id", data.id);
     if (error) throw new Error("Pengumuman belum dapat dihapus.");
     return { deleted: true };
   });
@@ -74,8 +88,7 @@ export const deleteAnnouncement = createServerFn({ method: "POST" })
 export const getMyNotifications = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const db = context.supabase as any;
-    const { data, error } = await db
+    const { data, error } = await context.supabase
       .from("notifications")
       .select("id,title,body,href,read_at,created_at,notification_type")
       .eq("recipient_id", context.userId)
@@ -97,8 +110,7 @@ export const markNotificationRead = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const db = context.supabase as any;
-    let query = db
+    let query = context.supabase
       .from("notifications")
       .update({ read_at: new Date().toISOString() })
       .eq("recipient_id", context.userId)

@@ -29,8 +29,9 @@ export function LecturerWorkspace({ initialData }: { initialData: Workspace }) {
             : "Profil Akademik Saya"}
         </h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-          Isi profil dan delapan kelompok data akademik. Hanya data berstatus Terbit yang tampil
-          pada direktori publik.
+          {initialData.mode === "reviewer"
+            ? "Kelola profil dan delapan kelompok data akademik dosen. Hanya data berstatus Terbit yang tampil pada direktori publik."
+            : "Kelola profil dan delapan kelompok data akademik Anda. Perubahan yang disimpan dan diterbitkan langsung tampil di direktori publik tanpa menunggu persetujuan admin."}
         </p>
       </div>
       <LecturerProfileManager

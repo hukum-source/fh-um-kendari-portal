@@ -1,7 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { Json, Tables } from "@/integrations/supabase/types";
+import type { Tables } from "@/integrations/supabase/types";
+import type { PublicBroadcast } from "./announcements";
 import { createPublicPortalClient } from "./portal-data.server";
+import { getSupabaseAdmin } from "./supabase-admin.server";
 
 export const socialProviders = [
   "facebook",
@@ -63,13 +65,35 @@ export type PublicPage = Pick<
   "title" | "slug" | "summary" | "cover_image_url" | "body" | "published_at"
 >;
 
+async function fetchPublicBroadcasts(
+  fallbackClient: ReturnType<typeof createPublicPortalClient>,
+): Promise<PublicBroadcast[]> {
+  const reader = (await getSupabaseAdmin()) ?? fallbackClient;
+  if (!reader) return [];
+  const { data, error } = await reader
+    .from("announcements")
+    .select("id,title,body,audience_roles,published_at,created_at")
+    .eq("status", "published")
+    .contains("audience_roles", ["public"])
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(10);
+  if (error || !data) return [];
+  return data;
+}
+
 export const getPublicPortal = createServerFn({ method: "GET" }).handler(async () => {
   const client = createPublicPortalClient();
   if (!client) {
-    return { identity: null, navigation: [], error: "Informasi portal belum dapat dimuat." };
+    return {
+      identity: null,
+      navigation: [],
+      broadcasts: [] as PublicBroadcast[],
+      error: "Informasi portal belum dapat dimuat.",
+    };
   }
 
-  const [identityResult, navigationResult] = await Promise.all([
+  const [identityResult, navigationResult, broadcasts] = await Promise.all([
     client
       .from("portal_settings")
       .select("value")
@@ -83,11 +107,13 @@ export const getPublicPortal = createServerFn({ method: "GET" }).handler(async (
       .eq("is_visible", true)
       .order("sort_order", { ascending: true })
       .order("label", { ascending: true }),
+    fetchPublicBroadcasts(client),
   ]);
 
   return {
     identity: (identityResult.data?.value as unknown as PortalIdentity | undefined) ?? null,
     navigation: navigationResult.data ?? [],
+    broadcasts,
     error:
       identityResult.error || navigationResult.error
         ? "Informasi portal belum dapat dimuat."

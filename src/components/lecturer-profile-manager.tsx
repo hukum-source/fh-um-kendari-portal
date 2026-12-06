@@ -147,7 +147,7 @@ export function LecturerProfileManager({
     setDraft((current) => (current ? { ...current, [key]: value } : current));
   }
 
-  async function submit(action: "draft" | "submit") {
+  async function submit(action: "draft" | "publish") {
     if (!draft) return;
     setSaving(true);
     setMessage(null);
@@ -202,7 +202,9 @@ export function LecturerProfileManager({
       setRemovePhoto(false);
       setReviewNote("");
       setMessage(
-        action === "submit" ? "Profil diajukan untuk ditinjau." : "Draf profil tersimpan.",
+        action === "publish"
+          ? "Profil berhasil disimpan dan langsung diterbitkan ke direktori publik."
+          : "Draf profil tersimpan.",
       );
     } catch (error) {
       if (uploadedPath) await supabase.storage.from("lecturer-photos").remove([uploadedPath]);
@@ -311,7 +313,9 @@ export function LecturerProfileManager({
               <UserRound aria-hidden="true" className="size-5 text-primary" /> Profil akademik
             </h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              Data publikasi profil mengikuti hasil peninjauan pengelola.
+              {reviewer
+                ? "Kelola publikasi atau catatan revisi profil dosen."
+                : "Perubahan yang Anda simpan dan terbitkan langsung tampil di direktori publik tanpa menunggu persetujuan admin."}
             </p>
           </div>
           {selected && (
@@ -526,23 +530,23 @@ export function LecturerProfileManager({
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
-                variant="outline"
                 disabled={saving || !draft.full_name.trim() || !draft.slug || !draft.user_id}
-                onClick={() => void submit("draft")}
+                onClick={() => void submit("publish")}
               >
                 {saving ? (
                   <LoaderCircle aria-hidden="true" className="animate-spin" />
                 ) : (
-                  <Check aria-hidden="true" />
+                  <Send aria-hidden="true" />
                 )}{" "}
-                Simpan draf
+                Simpan &amp; Terbitkan
               </Button>
               <Button
                 type="button"
+                variant="outline"
                 disabled={saving || !draft.full_name.trim() || !draft.slug || !draft.user_id}
-                onClick={() => void submit("submit")}
+                onClick={() => void submit("draft")}
               >
-                <Send aria-hidden="true" /> Ajukan tinjauan
+                <Check aria-hidden="true" /> Simpan draf
               </Button>
               {selected?.status === "published" && (
                 <Button asChild type="button" variant="ghost">

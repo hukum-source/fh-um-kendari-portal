@@ -317,6 +317,20 @@
   animation-play-state: paused;
 }
 
+.broadcast-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  padding-left: 100%;
+  animation: broadcast-marquee-rtl var(--broadcast-duration, 28s) linear infinite;
+}
+
+.broadcast-marquee-viewport:hover .broadcast-marquee-track,
+.broadcast-marquee-viewport:focus-within .broadcast-marquee-track,
+.broadcast-marquee-track[data-paused="true"] {
+  animation-play-state: paused;
+}
+
 .hero-image {
   animation: hero-image-enter 700ms ease both;
 }
@@ -324,6 +338,15 @@
 @keyframes partner-scroll {
   to {
     transform: translateX(calc(-50% - 0.5rem));
+  }
+}
+
+@keyframes broadcast-marquee-rtl {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
   }
 }
 
@@ -386,6 +409,13 @@
   }
   .partner-track-animated,
   .hero-image {
+    animation: none;
+  }
+  .broadcast-marquee-viewport {
+    overflow-x: auto;
+  }
+  .broadcast-marquee-track {
+    padding-left: 0;
     animation: none;
   }
 }

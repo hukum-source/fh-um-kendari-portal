@@ -24,9 +24,10 @@ describe("direktori akademik dosen", () => {
     expect(isLecturerCategory("lainnya")).toBe(false);
   });
 
-  it("tidak mengizinkan dosen menerbitkan entrinya sendiri", () => {
-    expect(canSetReviewStatus("published", false)).toBe(false);
+  it("mengizinkan dosen menerbitkan profil dan entri akademiknya secara langsung tanpa peninjauan", () => {
+    expect(canSetReviewStatus("published", false)).toBe(true);
     expect(canSetReviewStatus("submitted", false)).toBe(true);
+    expect(canSetReviewStatus("needs_revision", false)).toBe(false);
   });
 
   it("mengizinkan peninjau menerbitkan atau meminta revisi", () => {

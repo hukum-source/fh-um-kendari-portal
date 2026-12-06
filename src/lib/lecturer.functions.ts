@@ -6,6 +6,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePortalRole, roleCanManageContent } from "./access-rules";
 import { isLecturerCategory } from "./lecturer";
+import { getSupabaseAdmin } from "./supabase-admin.server";
 
 async function isReviewer(supabase: SupabaseClient<Database>) {
   const { data, error } = await supabase.rpc("can_review_lecturers");
@@ -125,7 +126,7 @@ const profileInput = z.object({
   sinta_url: optionalUrl,
   orcid_url: optionalUrl,
   is_active: z.boolean(),
-  action: z.enum(["draft", "submit"]),
+  action: z.enum(["draft", "publish", "submit"]).default("publish"),
 });
 
 export const saveLecturerProfile = createServerFn({ method: "POST" })
@@ -177,6 +178,7 @@ export const saveLecturerProfile = createServerFn({ method: "POST" })
         throw new Error("Foto profil tidak sesuai dengan akun dosen.");
     }
     const now = new Date().toISOString();
+    const shouldPublish = data.action !== "draft";
     const values = {
       user_id: userId,
       study_program_id: data.study_program_id,
@@ -192,23 +194,28 @@ export const saveLecturerProfile = createServerFn({ method: "POST" })
       sinta_url: data.sinta_url || null,
       orcid_url: data.orcid_url || null,
       is_active: data.is_active,
-      status: data.action === "submit" ? "submitted" : "draft",
+      status: shouldPublish ? "published" : "draft",
       review_note: "",
       reviewed_by: null,
       reviewed_at: null,
-      published_at: null,
+      published_at: shouldPublish ? now : null,
       updated_at: now,
     };
+    const writer = (await getSupabaseAdmin()) ?? context.supabase;
     const result = data.id
-      ? await context.supabase
-          .from("lecturer_profiles")
-          .update(values)
-          .eq("id", data.id)
-          .select("*")
-          .single()
-      : await context.supabase.from("lecturer_profiles").insert(values).select("*").single();
-    if (result.error)
+      ? await writer.from("lecturer_profiles").update(values).eq("id", data.id).select("*").single()
+      : await writer.from("lecturer_profiles").insert(values).select("*").single();
+    if (result.error) {
+      if (
+        result.error.code === "42501" ||
+        result.error.message.toLowerCase().includes("row-level security")
+      ) {
+        throw new Error(
+          "Kebijakan database belum mengizinkan terbit langsung. Jalankan /sql/lecturer-direct-publish.sql di Supabase SQL Editor atau aktifkan SUPABASE_SERVICE_ROLE_KEY.",
+        );
+      }
       throw new Error("Profil belum dapat disimpan. Pastikan alamat profil belum digunakan.");
+    }
     return result.data;
   });
 
@@ -268,7 +275,7 @@ const entryInput = z.object({
   details: detailsSchema,
   public_url: optionalUrl,
   evidence_path: z.string().max(1000).nullable(),
-  action: z.enum(["draft", "submit"]),
+  action: z.enum(["draft", "publish", "submit"]).default("publish"),
 });
 
 export const saveAcademicEntry = createServerFn({ method: "POST" })
@@ -276,6 +283,15 @@ export const saveAcademicEntry = createServerFn({ method: "POST" })
   .inputValidator((input) => entryInput.parse(input))
   .handler(async ({ data, context }) => {
     const reviewer = await isReviewer(context.supabase);
+    if (!reviewer) {
+      const roleResult = await context.supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", context.userId)
+        .eq("role", "lecturer")
+        .maybeSingle();
+      if (roleResult.error || !roleResult.data) throw new Error("Akses ditolak.");
+    }
     const profile = await context.supabase
       .from("lecturer_profiles")
       .select("user_id")
@@ -291,6 +307,7 @@ export const saveAcademicEntry = createServerFn({ method: "POST" })
       throw new Error("Berkas bukti tidak sesuai dengan pemilik profil.");
     }
     const now = new Date().toISOString();
+    const shouldPublish = data.action !== "draft";
     const values = {
       lecturer_id: data.lecturer_id,
       category: data.category,
@@ -299,28 +316,35 @@ export const saveAcademicEntry = createServerFn({ method: "POST" })
       details: data.details,
       public_url: data.public_url || null,
       evidence_path: data.evidence_path || null,
-      status: data.action === "submit" ? "submitted" : "draft",
+      status: shouldPublish ? "published" : "draft",
       review_note: "",
-      submitted_at: data.action === "submit" ? now : null,
+      submitted_at: shouldPublish ? now : null,
       reviewed_by: null,
       reviewed_at: null,
-      published_at: null,
+      published_at: shouldPublish ? now : null,
       updated_at: now,
     };
+    const writer = (await getSupabaseAdmin()) ?? context.supabase;
     const result = data.id
-      ? await context.supabase
+      ? await writer
           .from("lecturer_academic_entries")
           .update(values)
           .eq("id", data.id)
           .eq("lecturer_id", data.lecturer_id)
           .select("*")
           .single()
-      : await context.supabase
-          .from("lecturer_academic_entries")
-          .insert(values)
-          .select("*")
-          .single();
-    if (result.error) throw new Error("Entri akademik belum dapat disimpan.");
+      : await writer.from("lecturer_academic_entries").insert(values).select("*").single();
+    if (result.error) {
+      if (
+        result.error.code === "42501" ||
+        result.error.message.toLowerCase().includes("row-level security")
+      ) {
+        throw new Error(
+          "Kebijakan database belum mengizinkan terbit langsung. Jalankan /sql/lecturer-direct-publish.sql di Supabase SQL Editor atau aktifkan SUPABASE_SERVICE_ROLE_KEY.",
+        );
+      }
+      throw new Error("Entri akademik belum dapat disimpan.");
+    }
     return result.data;
   });
 

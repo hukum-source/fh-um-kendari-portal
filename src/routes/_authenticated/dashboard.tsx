@@ -49,8 +49,9 @@ import { getDashboardState, getPortalOverviewStats } from "@/lib/dashboard.funct
 import { getVisitorAnalytics } from "@/lib/traffic.functions";
 import { PortalOverview } from "@/components/portal-overview";
 import { NotificationBell } from "@/components/notification-bell";
+import { BroadcastTicker } from "@/components/broadcast-ticker";
 import { AnnouncementsManager } from "@/components/announcements-manager";
-import { listAnnouncements } from "@/lib/announcements.functions";
+import { listAnnouncements, listMyActiveBroadcasts } from "@/lib/announcements.functions";
 import { LettersManager } from "@/components/letters-manager";
 import { listLetters } from "@/lib/letters.functions";
 import { getLecturerWorkspace } from "@/lib/lecturer.functions";
@@ -84,6 +85,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       visitorAnalytics,
       tendikProfiles,
       studentLetters,
+      activeBroadcastResult,
     ] = await Promise.all([
       isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
       roleCanManageAccounts(state.role)
@@ -105,6 +107,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       isContentAdmin || state.role === "student"
         ? getStudentLetterWorkspace().catch(() => null)
         : Promise.resolve(null),
+      listMyActiveBroadcasts().catch(() => ({ broadcasts: [] })),
     ]);
     return {
       state,
@@ -118,6 +121,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       visitorAnalytics,
       tendikProfiles,
       studentLetters,
+      activeBroadcasts: activeBroadcastResult.broadcasts,
     };
   },
   errorComponent: DashboardError,
@@ -161,6 +165,7 @@ function DashboardPage() {
     visitorAnalytics,
     tendikProfiles,
     studentLetters,
+    activeBroadcasts,
   } = Route.useLoaderData();
   const dashboardRouter = useRouter();
   const queryClient = useQueryClient();
@@ -421,6 +426,7 @@ function DashboardPage() {
         </div>
         <div aria-hidden="true" className="portal-gradient h-px" />
       </header>
+      <BroadcastTicker items={activeBroadcasts} variant="dashboard" />
 
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent>

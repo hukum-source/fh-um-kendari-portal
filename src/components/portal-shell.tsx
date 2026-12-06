@@ -41,6 +41,8 @@ import {
   type SocialProvider,
 } from "@/lib/portal.functions";
 import { PortalLogo } from "@/components/portal-logo";
+import { BroadcastTicker } from "@/components/broadcast-ticker";
+import type { PublicBroadcast } from "@/lib/announcements";
 
 const campusAddress = "Jl. K.H. Ahmad Dahlan No. 10, Kendari, Sulawesi Tenggara";
 const campusMapUrl =
@@ -67,6 +69,7 @@ type PortalData = {
     }>;
   } | null;
   navigation: PublicNavigationItem[];
+  broadcasts?: PublicBroadcast[];
   error: string | null;
 };
 
@@ -575,6 +578,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
         </div>
         <div aria-hidden="true" className="header-accent" />
       </header>
+      <BroadcastTicker items={portal.broadcasts ?? []} />
 
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent>
