@@ -2,29 +2,63 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
-  listMock,
-  uploadMock,
-  moveMock,
-  removeMock,
+  listPortalFilesMock,
+  createPortalFolderMock,
+  uploadPortalFileMock,
+  renamePortalEntryMock,
+  movePortalEntryMock,
+  deletePortalEntryMock,
   promptInputMock,
   confirmActionMock,
   downloadPrivateFileMock,
-} = vi.hoisted(() => ({
-  listMock: vi.fn(),
-  uploadMock: vi.fn(),
-  moveMock: vi.fn(),
-  removeMock: vi.fn(),
-  promptInputMock: vi.fn(),
-  confirmActionMock: vi.fn(),
-  downloadPrivateFileMock: vi.fn(),
-}));
+  serverFnTokens,
+} = vi.hoisted(() => {
+  const tokens = {
+    downloadPrivateFile: Symbol("downloadPrivateFile"),
+    listPortalFiles: Symbol("listPortalFiles"),
+    createPortalFolder: Symbol("createPortalFolder"),
+    uploadPortalFile: Symbol("uploadPortalFile"),
+    renamePortalEntry: Symbol("renamePortalEntry"),
+    movePortalEntry: Symbol("movePortalEntry"),
+    deletePortalEntry: Symbol("deletePortalEntry"),
+  };
+  return {
+    serverFnTokens: tokens,
+    listPortalFilesMock: vi.fn(),
+    createPortalFolderMock: vi.fn(),
+    uploadPortalFileMock: vi.fn(),
+    renamePortalEntryMock: vi.fn(),
+    movePortalEntryMock: vi.fn(),
+    deletePortalEntryMock: vi.fn(),
+    promptInputMock: vi.fn(),
+    confirmActionMock: vi.fn(),
+    downloadPrivateFileMock: vi.fn(),
+  };
+});
 
 vi.mock("@tanstack/react-start", () => ({
-  useServerFn: () => downloadPrivateFileMock,
+  useServerFn: (fn: unknown) => {
+    if (fn === serverFnTokens.listPortalFiles) return listPortalFilesMock;
+    if (fn === serverFnTokens.createPortalFolder) return createPortalFolderMock;
+    if (fn === serverFnTokens.uploadPortalFile) return uploadPortalFileMock;
+    if (fn === serverFnTokens.renamePortalEntry) return renamePortalEntryMock;
+    if (fn === serverFnTokens.movePortalEntry) return movePortalEntryMock;
+    if (fn === serverFnTokens.deletePortalEntry) return deletePortalEntryMock;
+    return downloadPrivateFileMock;
+  },
 }));
 
 vi.mock("@/lib/private-files.functions", () => ({
-  downloadPrivateFile: Symbol("downloadPrivateFile"),
+  downloadPrivateFile: serverFnTokens.downloadPrivateFile,
+}));
+
+vi.mock("@/lib/portal-files.functions", () => ({
+  listPortalFiles: serverFnTokens.listPortalFiles,
+  createPortalFolder: serverFnTokens.createPortalFolder,
+  uploadPortalFile: serverFnTokens.uploadPortalFile,
+  renamePortalEntry: serverFnTokens.renamePortalEntry,
+  movePortalEntry: serverFnTokens.movePortalEntry,
+  deletePortalEntry: serverFnTokens.deletePortalEntry,
 }));
 
 vi.mock("@/components/confirm-dialog", () => ({
@@ -36,10 +70,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     storage: {
       from: () => ({
-        list: (...args: unknown[]) => listMock(...args),
-        upload: (...args: unknown[]) => uploadMock(...args),
-        move: (...args: unknown[]) => moveMock(...args),
-        remove: (...args: unknown[]) => removeMock(...args),
+        upload: vi.fn(async () => ({ data: null, error: null })),
       }),
     },
   },
@@ -47,107 +78,192 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 import { FileManager } from "./file-manager";
 
+type DirEntry = { name: string; id: string | null; metadata?: { size?: number } | null };
+
 describe("FileManager untuk folder utama, subfolder, dan sub-subfolder di Berkas", () => {
-  const storageTree = new Map<string, Array<{ name: string; id: string | null }>>();
+  const folderTree = new Map<string, DirEntry[]>();
+  const fileTree = new Map<string, DirEntry[]>();
+
+  function getDir(dirPath: string) {
+    return {
+      folders: [...(folderTree.get(dirPath) ?? [])],
+      files: [...(fileTree.get(dirPath) ?? [])],
+    };
+  }
 
   beforeEach(() => {
-    storageTree.clear();
-    listMock.mockReset().mockImplementation(async (prefix: string) => ({
-      data: storageTree.get(prefix) ?? [],
-      error: null,
-    }));
-    uploadMock.mockReset().mockImplementation(async (objectPath: string) => {
-      const parts = objectPath.split("/");
-      const markerName = parts.pop();
-      const folderPath = parts.join("/");
-      const folderName = parts.pop();
-      const parentPath = parts.join("/");
-      if (folderName && parentPath) {
-        const existing = storageTree.get(parentPath) ?? [];
-        if (!existing.some((item) => item.name === folderName)) {
-          storageTree.set(parentPath, [...existing, { name: folderName, id: null }]);
+    folderTree.clear();
+    fileTree.clear();
+
+    listPortalFilesMock
+      .mockReset()
+      .mockImplementation(async ({ data }: { data: { path: string } }) => {
+        return getDir(data.path);
+      });
+
+    createPortalFolderMock
+      .mockReset()
+      .mockImplementation(async ({ data }: { data: { path: string; name: string } }) => {
+        const segments = data.name
+          .split(/[\\/]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        let parent = data.path;
+        for (const seg of segments) {
+          const existing = folderTree.get(parent) ?? [];
+          if (!existing.some((item) => item.name === seg)) {
+            folderTree.set(parent, [...existing, { name: seg, id: null }]);
+          }
+          parent = parent ? `${parent}/${seg}` : seg;
         }
-      }
-      if (markerName && folderPath) {
-        const children = storageTree.get(folderPath) ?? [];
-        if (!children.some((item) => item.name === markerName)) {
-          storageTree.set(folderPath, [...children, { name: markerName, id: `id-${objectPath}` }]);
-        }
-      }
-      return { data: { path: objectPath }, error: null };
-    });
-    moveMock.mockReset().mockResolvedValue({ data: null, error: null });
-    removeMock.mockReset().mockResolvedValue({ data: null, error: null });
+        return {
+          createdSegments: segments,
+          ...getDir(data.path),
+        };
+      });
+
+    uploadPortalFileMock
+      .mockReset()
+      .mockImplementation(
+        async ({ data }: { data: { path: string; fileName: string; base64: string } }) => {
+          const existing = fileTree.get(data.path) ?? [];
+          fileTree.set(data.path, [
+            ...existing,
+            {
+              name: data.fileName,
+              id: `file-${data.path}-${data.fileName}`,
+              metadata: { size: data.base64.length },
+            },
+          ]);
+          return getDir(data.path);
+        },
+      );
+
+    renamePortalEntryMock.mockReset().mockResolvedValue({ folders: [], files: [] });
+    movePortalEntryMock.mockReset().mockResolvedValue({ folders: [], files: [] });
+    deletePortalEntryMock.mockReset().mockResolvedValue({ folders: [], files: [] });
     promptInputMock.mockReset();
     confirmActionMock.mockReset().mockResolvedValue(true);
     downloadPrivateFileMock.mockReset();
   });
 
-  it("membuat folder utama dengan MIME text/plain dan otomatis menampilkannya meski pencarian aktif atau daftar tertinggal", async () => {
-    // Simulate Supabase storage.list lagging right after upload
-    listMock.mockResolvedValue({ data: [], error: null });
-    promptInputMock.mockResolvedValueOnce("Dokumen Utama");
+  async function submitNewFolder(name: string) {
+    const input = await screen.findByLabelText("Nama folder");
+    fireEvent.change(input, { target: { value: name } });
+    fireEvent.click(screen.getByRole("button", { name: "Buat folder" }));
+  }
+
+  function findFolderButton(name: string) {
+    return screen.findByRole("button", {
+      name: new RegExp(`^${name}\\s*Folder • Klik untuk masuk$`, "i"),
+    });
+  }
+
+  it("membuat beberapa folder utama berturut-turut dan otomatis menampilkannya meski pencarian aktif atau listing tertinggal", async () => {
+    listPortalFilesMock.mockResolvedValue({ folders: [], files: [] });
 
     render(<FileManager userId="user-1" />);
-    await waitFor(() => expect(listMock).toHaveBeenCalledWith("user-1", expect.any(Object)));
+    await waitFor(() => expect(listPortalFilesMock).toHaveBeenCalledWith({ data: { path: "" } }));
 
     const searchInput = screen.getByPlaceholderText("Cari dalam folder ini");
     fireEvent.change(searchInput, { target: { value: "tidak-ada" } });
 
     fireEvent.click(screen.getByRole("button", { name: /Folder baru/i }));
+    await submitNewFolder("Folder 1");
 
     await waitFor(() =>
-      expect(uploadMock).toHaveBeenCalledWith(
-        "user-1/Dokumen Utama/.folder",
-        expect.any(Blob),
-        expect.objectContaining({ contentType: "text/plain", upsert: true }),
-      ),
+      expect(createPortalFolderMock).toHaveBeenCalledWith({
+        data: { path: "", name: "Folder 1" },
+      }),
     );
 
-    const uploadedBlob = uploadMock.mock.calls[0]?.[1] as Blob;
-    expect(uploadedBlob.type).toBe("text/plain");
-
-    expect(await screen.findByRole("button", { name: "Dokumen Utama" })).toBeTruthy();
+    expect(await findFolderButton("Folder 1")).toBeTruthy();
     expect((searchInput as HTMLInputElement).value).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: /Folder baru/i }));
+    await submitNewFolder("Folder 2");
+
+    expect(await findFolderButton("Folder 1")).toBeTruthy();
+    expect(await findFolderButton("Folder 2")).toBeTruthy();
   });
 
-  it("menampilkan folder utama, subfolder, dan sub-subfolder bertingkat saat dibuat bertahap atau memakai path /", async () => {
-    promptInputMock
-      .mockResolvedValueOnce("Akademik")
-      .mockResolvedValueOnce("2026")
-      .mockResolvedValueOnce("SK Mengajar/Semester Ganjil");
-
+  it("memasuki folder saat diklik lalu membuat subfolder, sub-subfolder, dan kembali ke folder induk", async () => {
     render(<FileManager userId="user-1" />);
-    await waitFor(() => expect(listMock).toHaveBeenCalledWith("user-1", expect.any(Object)));
+    await waitFor(() => expect(listPortalFilesMock).toHaveBeenCalledWith({ data: { path: "" } }));
 
-    // Create root folder "Akademik"
+    // Buat folder utama "Akademik"
     fireEvent.click(screen.getByRole("button", { name: /Folder baru/i }));
-    const rootFolderBtn = await screen.findByRole("button", { name: "Akademik" });
+    await submitNewFolder("Akademik");
+    const rootFolderBtn = await findFolderButton("Akademik");
 
-    // Open root folder and create subfolder "2026"
+    // Klik folder untuk masuk ke dalam "Akademik"
     fireEvent.click(rootFolderBtn);
     await waitFor(() =>
-      expect(listMock).toHaveBeenCalledWith("user-1/Akademik", expect.any(Object)),
+      expect(listPortalFilesMock).toHaveBeenCalledWith({ data: { path: "Akademik" } }),
     );
+    expect(await screen.findByText(/Anda sedang berada di dalam folder/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Subfolder baru/i })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: /Folder baru/i }));
-    const subFolderBtn = await screen.findByRole("button", { name: "2026" });
+    // Buat subfolder "2026" di dalam "Akademik"
+    fireEvent.click(screen.getByRole("button", { name: /Subfolder baru/i }));
+    await submitNewFolder("2026");
+    const subFolderBtn = await findFolderButton("2026");
 
-    // Open subfolder "2026" and create nested sub-subfolder "SK Mengajar/Semester Ganjil"
+    // Klik "2026" untuk masuk ke dalamnya dan buat sub-subfolder bertingkat
     fireEvent.click(subFolderBtn);
     await waitFor(() =>
-      expect(listMock).toHaveBeenCalledWith("user-1/Akademik/2026", expect.any(Object)),
+      expect(listPortalFilesMock).toHaveBeenCalledWith({ data: { path: "Akademik/2026" } }),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Folder baru/i }));
-    const subSubFolderBtn = await screen.findByRole("button", { name: "SK Mengajar" });
+    fireEvent.click(screen.getByRole("button", { name: /Subfolder baru/i }));
+    await submitNewFolder("SK Mengajar/Semester Ganjil");
+    const subSubFolderBtn = await findFolderButton("SK Mengajar");
 
-    // Navigate into "SK Mengajar" and verify "Semester Ganjil" automatically appears
+    // Masuk ke "SK Mengajar" dan pastikan "Semester Ganjil" langsung terlihat
     fireEvent.click(subSubFolderBtn);
-    expect(await screen.findByRole("button", { name: "Semester Ganjil" })).toBeTruthy();
+    expect(await findFolderButton("Semester Ganjil")).toBeTruthy();
 
-    // Navigate back to "Penyimpanan saya" and verify "Akademik" remains visible
+    // Kembali satu tingkat dengan tombol "Kembali"
+    fireEvent.click(screen.getByRole("button", { name: /Kembali/i }));
+    expect(await findFolderButton("SK Mengajar")).toBeTruthy();
+
+    // Kembali ke root via breadcrumb "Penyimpanan saya"
     fireEvent.click(screen.getByRole("button", { name: "Penyimpanan saya" }));
-    expect(await screen.findByRole("button", { name: "Akademik" })).toBeTruthy();
+    expect(await findFolderButton("Akademik")).toBeTruthy();
+  });
+
+  it("dapat mengunggah berkas di dalam subfolder yang sedang dibuka", async () => {
+    render(<FileManager userId="user-1" />);
+    await waitFor(() => expect(listPortalFilesMock).toHaveBeenCalledWith({ data: { path: "" } }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Folder baru/i }));
+    await submitNewFolder("Arsip");
+    fireEvent.click(await findFolderButton("Arsip"));
+
+    await waitFor(() =>
+      expect(listPortalFilesMock).toHaveBeenCalledWith({ data: { path: "Arsip" } }),
+    );
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const sampleFile = new File(["isi dokumen"], "surat-tugas.pdf", {
+      type: "application/pdf",
+    });
+    Object.defineProperty(sampleFile, "arrayBuffer", {
+      value: async () => new TextEncoder().encode("isi dokumen").buffer,
+    });
+
+    fireEvent.change(fileInput, { target: { files: [sampleFile] } });
+
+    await waitFor(() =>
+      expect(uploadPortalFileMock).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          path: "Arsip",
+          fileName: "surat-tugas.pdf",
+          contentType: "application/pdf",
+        }),
+      }),
+    );
+
+    expect(await screen.findByText("surat-tugas.pdf")).toBeTruthy();
   });
 });
