@@ -68,4 +68,20 @@ describe("public broadcast schema & running ticker", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(screen.getAllByText(/Publik \(Tanpa login\), Mahasiswa/).length).toBeGreaterThan(0);
   });
+
+  it("menempatkan tulisan Broadcast di ujung kiri dan tombol jeda/putar di ujung kanan pada laman publik", () => {
+    const { container } = render(<BroadcastTicker items={sampleItems} variant="public" />);
+    const section = container.querySelector("[data-broadcast-ticker]");
+    const bar = section?.firstElementChild as HTMLElement | null;
+    expect(bar).not.toBeNull();
+    expect(bar?.className).toContain("w-full");
+    expect(bar?.className).toContain("justify-between");
+    expect(bar?.className).not.toContain("max-w-portal");
+
+    const children = Array.from(bar?.children ?? []);
+    expect(children).toHaveLength(3);
+    expect(children[0]?.textContent).toContain("Broadcast");
+    expect(children[1]?.className).toContain("broadcast-marquee-viewport");
+    expect(children[2]?.getAttribute("aria-label")).toBe("Jeda pesan berjalan");
+  });
 });

@@ -2,16 +2,23 @@ import { describe, expect, it } from "vitest";
 import { BACKUP_TABLES, EBIMBINGAN_BACKUP_TABLES, FROZEN_EBIMBINGAN_TABLES } from "./backup";
 import { dashboardMenu } from "./dashboard-menu";
 import type { GuidanceReportRow } from "./ebimbingan-database";
-import { buildStageReportHtml } from "./ebimbingan-reports";
+import { buildCompletionCertificateHtml, buildStageReportHtml } from "./ebimbingan-reports";
 import {
   canAccessEbimbinganModule,
+  canCancelDeanDecision,
   canFinalizeCompletionCertificate,
   canRequestCompletionCertificate,
+  computeUnreadMessageCount,
+  extractReadByIds,
+  formatSequentialGuidanceNumber,
   isAssignmentActiveAt,
   isPermissionCurrentlyValid,
   isSchemaMissingError,
+  normalizeTemplatesConfig,
   resolveStageAccess,
   sanitizeVerificationView,
+  validateAnnotationMutation,
+  validateCertificateChecklist,
   validateGuidanceUpload,
   validateSupervisorPair,
   type GuidanceStageRecord,
@@ -351,5 +358,176 @@ describe("pengesahan Surat Keterangan Bimbingan (3 tanda tangan + scan) & verifi
     expect(html).toContain("Catatan Revisi Dosen &amp; Tanggapan (1 Catatan)");
     expect(html).toContain("Sempitkan ruang lingkup ke UU PDP");
     expect(html).toContain("Sudah diperbaiki pada v2.");
+    expect(FROZEN_EBIMBINGAN_TABLES.has("guidance_document_versions")).toBe(true);
+  });
+});
+
+describe("template, penomoran, pembatalan jadwal Dekan, checklist, anotasi & tanda baca chat", () => {
+  it("menormalisasi konfigurasi template dan memformat nomor surat berurutan", () => {
+    const tpl = normalizeTemplatesConfig({
+      stage_report_title: "  Laporan Bimbingan Khusus ",
+      next_stage1_seq: 12,
+      number_padding: 4,
+      admin_checklist_items: ["Item A", "  ", "Item B"],
+    });
+    expect(tpl.stage_report_title).toBe("Laporan Bimbingan Khusus");
+    expect(tpl.next_stage1_seq).toBe(12);
+    expect(tpl.number_padding).toBe(4);
+    expect(tpl.admin_checklist_items).toEqual(["Item A", "Item B"]);
+
+    const formatted = formatSequentialGuidanceNumber(
+      "SKB/FH-UMK/",
+      7,
+      new Date("2026-12-06T00:00:00Z"),
+      4,
+    );
+    expect(formatted).toBe("SKB/FH-UMK/202612/0007");
+  });
+
+  it("mengatur batas pembatalan keputusan Dekan terjadwal", () => {
+    const now = new Date("2026-12-06T00:00:00Z");
+    expect(
+      canCancelDeanDecision(
+        { approval_status: "approved", effective_at: "2026-12-10T00:00:00Z" },
+        now,
+      ).allowed,
+    ).toBe(true);
+    expect(
+      canCancelDeanDecision(
+        { approval_status: "executed", effective_at: "2026-12-10T00:00:00Z" },
+        now,
+      ).allowed,
+    ).toBe(false);
+    expect(
+      canCancelDeanDecision(
+        { approval_status: "cancelled", effective_at: "2026-12-10T00:00:00Z" },
+        now,
+      ).allowed,
+    ).toBe(false);
+    expect(
+      canCancelDeanDecision(
+        { approval_status: "approved", effective_at: "2026-12-05T00:00:00Z" },
+        now,
+      ).allowed,
+    ).toBe(false);
+  });
+
+  it("memvalidasi checklist administrasi dan hak mutasi anotasi revisi", () => {
+    expect(
+      validateCertificateChecklist({
+        requireAdminCheck: true,
+        requiredItems: ["Cek 1", "Cek 2"],
+        checkedItems: ["Cek 1"],
+      }),
+    ).toEqual({ complete: false, missing: ["Cek 2"] });
+
+    expect(
+      validateCertificateChecklist({
+        requireAdminCheck: true,
+        requiredItems: ["Cek 1", "Cek 2"],
+        checkedItems: ["Cek 1", "Cek 2"],
+      }),
+    ).toEqual({ complete: true, missing: [] });
+
+    expect(
+      validateAnnotationMutation({
+        stageAllowed: false,
+        stageStatus: "locked",
+        isOwnerStudent: true,
+        isActiveSupervisor: false,
+        action: "reply",
+      }),
+    ).toBeTruthy();
+    expect(
+      validateAnnotationMutation({
+        stageAllowed: true,
+        stageStatus: "in_progress",
+        isOwnerStudent: false,
+        isActiveSupervisor: false,
+        action: "reply",
+      }),
+    ).toBeTruthy();
+    expect(
+      validateAnnotationMutation({
+        stageAllowed: true,
+        stageStatus: "validated",
+        isOwnerStudent: false,
+        isActiveSupervisor: true,
+        action: "resolve",
+      }),
+    ).toBeTruthy();
+    expect(
+      validateAnnotationMutation({
+        stageAllowed: true,
+        stageStatus: "in_progress",
+        isOwnerStudent: true,
+        isActiveSupervisor: false,
+        action: "reply",
+      }),
+    ).toBeNull();
+  });
+
+  it("menghitung pesan belum dibaca dan merender surat keterangan dengan template kustom serta status dibatalkan", async () => {
+    expect(extractReadByIds(["u1", "", 123, "u2"])).toEqual(["u1", "u2"]);
+    expect(
+      computeUnreadMessageCount(
+        [
+          { room_id: "r1", sender_id: "u1", read_by: ["u1"] },
+          { room_id: "r1", sender_id: "u2", read_by: ["u2"] },
+          { room_id: "r1", sender_id: "u2", read_by: ["u2", "u1"] },
+          { room_id: "r2", sender_id: "u2", read_by: [] },
+        ],
+        "u1",
+        "r1",
+      ),
+    ).toBe(1);
+
+    const certReport: GuidanceReportRow = {
+      id: "cert-1",
+      project_id: "proj-1",
+      report_type: "completion_certificate",
+      stage_number: null,
+      cycle: 1,
+      document_number: "SKB/FH-UMK/202612/0001",
+      verification_code: "1234567890abcdef1234567890abcdef",
+      snapshot: {
+        student_name: "Andi Pratama",
+        student_nim: "22101001",
+        study_program: "S1 Ilmu Hukum",
+        document_type: "Skripsi",
+        title: "Analisis Hukum Digital",
+        period_start: "2026-01-10T00:00:00Z",
+        period_end: "2026-06-20T00:00:00Z",
+        pembimbing_1_name: "Dr. Budi Santoso",
+        pembimbing_2_name: "Dr. Rina Wijaya",
+      },
+      status: "revoked",
+      draft_file_path: null,
+      signed_file_path: null,
+      admin_note: "Nomor surat diperbaiki",
+      issued_by: "admin-1",
+      verified_by: null,
+      issued_at: "2026-12-06T00:00:00Z",
+      verified_at: null,
+      created_at: "2026-12-06T00:00:00Z",
+      updated_at: "2026-12-06T00:00:00Z",
+    };
+
+    const html = await buildCompletionCertificateHtml({
+      report: certReport,
+      signatures: [],
+      letterhead: null,
+      origin: "https://fh.umkendari.ac.id",
+      templates: {
+        certificate_title: "Surat Keterangan Khusus",
+        certificate_city: "Bau-Bau",
+        certificate_dean_name_override: "Prof. Dr. Dekan Uji",
+      },
+    });
+    expect(html).toContain("Surat Keterangan Khusus");
+    expect(html).toContain("Bau-Bau,");
+    expect(html).toContain("Prof. Dr. Dekan Uji");
+    expect(html).toContain("SURAT KETERANGAN INI TELAH DIBATALKAN");
+    expect(html).toContain("Nomor surat diperbaiki");
   });
 });

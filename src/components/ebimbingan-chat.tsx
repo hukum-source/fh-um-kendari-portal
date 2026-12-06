@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Lock, Paperclip, Send } from "lucide-react";
+import { Check, CheckCheck, Download, Lock, Paperclip, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import type { GuidanceMessageRow } from "@/lib/ebimbingan-database";
+import { computeUnreadMessageCount, extractReadByIds } from "@/lib/ebimbingan-rules";
 import { filePayload } from "@/lib/file-payload";
-import { getGuidanceSignedUrl, sendGuidanceMessage } from "@/lib/ebimbingan.functions";
+import {
+  getGuidanceSignedUrl,
+  markGuidanceMessagesRead,
+  sendGuidanceMessage,
+} from "@/lib/ebimbingan.functions";
 
 function fmtTime(value: string) {
   return new Intl.DateTimeFormat("id-ID", {
@@ -38,6 +43,7 @@ export function EbimbinganChat({
   onSynced: () => Promise<void>;
 }) {
   const sendMessage = useServerFn(sendGuidanceMessage);
+  const markRead = useServerFn(markGuidanceMessagesRead);
   const getSignedUrl = useServerFn(getGuidanceSignedUrl);
 
   const [liveMessages, setLiveMessages] = useState<GuidanceMessageRow[]>([...messages]);
@@ -57,6 +63,11 @@ export function EbimbinganChat({
         .filter((m) => !roomId || m.room_id === roomId)
         .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()),
     [liveMessages, roomId],
+  );
+
+  const unreadCount = useMemo(
+    () => computeUnreadMessageCount(sortedMessages, currentUserId, roomId ?? undefined),
+    [currentUserId, roomId, sortedMessages],
   );
 
   useEffect(() => {
@@ -79,12 +90,42 @@ export function EbimbinganChat({
           );
         },
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "guidance_messages",
+          filter: `room_id=eq.${roomId}`,
+        },
+        (payload) => {
+          const updated = payload.new as GuidanceMessageRow;
+          if (!updated?.id) return;
+          setLiveMessages((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+        },
+      )
       .subscribe();
 
     return () => {
       void supabase.removeChannel(channel);
     };
   }, [locked, roomId]);
+
+  useEffect(() => {
+    if (!roomId || locked || !canSend || unreadCount === 0) return;
+    void markRead({ data: { project_id: projectId, room_id: roomId } })
+      .then(() => {
+        setLiveMessages((prev) =>
+          prev.map((m) => {
+            if (m.room_id !== roomId || m.sender_id === currentUserId) return m;
+            const readers = extractReadByIds(m.read_by);
+            if (readers.includes(currentUserId)) return m;
+            return { ...m, read_by: [...readers, currentUserId] };
+          }),
+        );
+      })
+      .catch(() => undefined);
+  }, [canSend, currentUserId, locked, markRead, projectId, roomId, unreadCount]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -176,6 +217,7 @@ export function EbimbinganChat({
         ) : (
           sortedMessages.map((msg) => {
             const mine = msg.sender_id === currentUserId;
+            const otherReaders = extractReadByIds(msg.read_by).filter((id) => id !== msg.sender_id);
             return (
               <div key={msg.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
                 <div
@@ -204,9 +246,22 @@ export function EbimbinganChat({
                       {msg.attachment_name || "Unduh lampiran"}
                     </button>
                   )}
-                  <p className="mt-1 text-right text-[10px] text-muted-foreground">
-                    {fmtTime(msg.created_at)}
-                  </p>
+                  <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-muted-foreground">
+                    <span>{fmtTime(msg.created_at)}</span>
+                    {mine &&
+                      (otherReaders.length > 0 ? (
+                        <span
+                          className="inline-flex items-center gap-0.5 text-emerald-700"
+                          title="Sudah dibaca"
+                        >
+                          <CheckCheck className="size-3" /> Dibaca
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-0.5" title="Terkirim">
+                          <Check className="size-3" /> Terkirim
+                        </span>
+                      ))}
+                  </div>
                 </div>
               </div>
             );
@@ -230,16 +285,28 @@ export function EbimbinganChat({
             onChange={(e) => setText(e.target.value)}
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:text-primary">
-              <Paperclip className="size-3.5" />
-              <span>{file ? file.name : "Lampirkan PDF/DOCX (opsional)"}</span>
-              <input
-                type="file"
-                accept=".pdf,.doc,.docx"
-                className="sr-only"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              />
-            </label>
+            <div className="flex items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:text-primary">
+                <Paperclip className="size-3.5" />
+                <span>{file ? file.name : "Lampirkan PDF/DOCX (opsional)"}</span>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx"
+                  className="sr-only"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              {file && (
+                <button
+                  type="button"
+                  aria-label="Hapus lampiran"
+                  className="text-muted-foreground hover:text-destructive"
+                  onClick={() => setFile(null)}
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
             <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
               <Send className="size-3.5" />
               Kirim Pesan

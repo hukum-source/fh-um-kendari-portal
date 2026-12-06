@@ -52,6 +52,7 @@ export const EBIMBINGAN_BACKUP_TABLES = [
 export const FROZEN_EBIMBINGAN_TABLES = new Set<string>([
   "dean_decisions",
   "supervisor_assignments",
+  "guidance_document_versions",
   "guidance_validations",
   "guidance_reports",
   "guidance_report_signatures",

@@ -40,13 +40,19 @@ import {
   printHtmlDocument,
 } from "@/lib/ebimbingan-reports";
 import {
+  canCancelDeanDecision,
   canFinalizeCompletionCertificate,
   canRequestCompletionCertificate,
+  DEFAULT_GUIDANCE_TEMPLATES,
+  formatSequentialGuidanceNumber,
   isAssignmentActiveAt,
+  normalizeTemplatesConfig,
   resolveStageAccess,
   type GuidanceStageRecord,
+  type GuidanceTemplatesConfig,
 } from "@/lib/ebimbingan-rules";
 import {
+  cancelDeanDecision,
   confirmCertificateSignature,
   createGuidanceProject,
   executeDeanDecision,
@@ -60,6 +66,8 @@ import {
   recordGuidanceSession,
   requestCompletionCertificate,
   revokeGuidanceReport,
+  saveGuidanceTemplates,
+  sendGuidanceReminder,
   setDeanPermission,
   updateGuidanceProjectTitle,
   updateGuidanceSettings,
@@ -133,8 +141,11 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
   const fnUpdateProject = useServerFn(updateGuidanceProjectTitle);
   const fnIssueDecision = useServerFn(issueDeanDecision);
   const fnExecuteDecision = useServerFn(executeDeanDecision);
+  const fnCancelDecision = useServerFn(cancelDeanDecision);
   const fnSetDeanPerm = useServerFn(setDeanPermission);
   const fnUpdateSettings = useServerFn(updateGuidanceSettings);
+  const fnSaveTemplates = useServerFn(saveGuidanceTemplates);
+  const fnSendReminder = useServerFn(sendGuidanceReminder);
   const fnUploadDoc = useServerFn(uploadGuidanceDocument);
   const fnRecordSession = useServerFn(recordGuidanceSession);
   const fnValidateStage = useServerFn(validateGuidanceStage);
@@ -157,6 +168,8 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
   const [roleTab, setRoleTab] = useState<RoleTab>("student");
   const [searchQuery, setSearchQuery] = useState("");
   const [adminStatusFilter, setAdminStatusFilter] = useState("all");
+  const [lecturerFilter, setLecturerFilter] = useState<"all" | "p1" | "p2" | "completed">("all");
+  const [decisionFilter, setDecisionFilter] = useState<"all" | "replacements">("all");
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ProjectDetailData | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -183,7 +196,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
   const [decRepeatStage, setDecRepeatStage] = useState<"" | "1" | "2">("");
   const [decFile, setDecFile] = useState<File | null>(null);
 
-  // Super Admin: Settings, Audit Logs & Dean permission
+  // Super Admin: Settings, Templates, Reminders, Audit Logs & Dean permission
   const [deanUserId, setDeanUserId] = useState("");
   const [deanNote, setDeanNote] = useState("SK Dekan FH UM Kendari");
   const [deanValidUntil, setDeanValidUntil] = useState("");
@@ -192,7 +205,18 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
   const [cfgS2Prefix, setCfgS2Prefix] = useState("LAP-B2/FH-UMK");
   const [cfgCertPrefix, setCfgCertPrefix] = useState("SK-BIMB/FH-UMK");
   const [cfgHideNim, setCfgHideNim] = useState(true);
+  const [cfgRequireAdminCheck, setCfgRequireAdminCheck] = useState(true);
   const [cfgMaxMb, setCfgMaxMb] = useState(20);
+  const [tplDraft, setTplDraft] = useState<GuidanceTemplatesConfig>(DEFAULT_GUIDANCE_TEMPLATES);
+  const [tplChecklistRaw, setTplChecklistRaw] = useState(
+    DEFAULT_GUIDANCE_TEMPLATES.admin_checklist_items.join("\n"),
+  );
+  const [remProjectId, setRemProjectId] = useState("");
+  const [remTarget, setRemTarget] = useState<
+    "student" | "pembimbing_1" | "pembimbing_2" | "dekan" | "all_participants"
+  >("all_participants");
+  const [remTitle, setRemTitle] = useState("Pengingat Progres E-Bimbingan");
+  const [remMessage, setRemMessage] = useState("");
   const [auditLogs, setAuditLogs] = useState<
     Awaited<ReturnType<typeof getEbimbinganAuditLogs>>["logs"]
   >([]);
@@ -213,8 +237,10 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
   const [sessNotes, setSessNotes] = useState("");
   const [valSummary, setValSummary] = useState("");
 
-  // Certificate admin controls
+  // Certificate admin controls & checklist
   const [certDocNum, setCertDocNum] = useState("");
+  const [certCheckedItems, setCertCheckedItems] = useState<string[]>([]);
+  const [certVerifyNote, setCertVerifyNote] = useState("");
   const [scanFile, setScanFile] = useState<File | null>(null);
   const [finalNote, setFinalNote] = useState("");
 
@@ -235,9 +261,15 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
         setCfgS2Prefix(ov.settings.stage2_report_prefix);
         setCfgCertPrefix(ov.settings.certificate_prefix);
         setCfgHideNim(ov.settings.hide_nim_on_qr);
+        setCfgRequireAdminCheck(ov.settings.require_admin_check);
         setCfgMaxMb(ov.settings.max_file_mb);
         const types = parseDocTypes(ov.settings.document_types);
         if (types[0]) setNewDocType(types[0]);
+      }
+      if (ov.schemaReady && ov.templates) {
+        const norm = normalizeTemplatesConfig(ov.templates);
+        setTplDraft(norm);
+        setTplChecklistRaw(norm.admin_checklist_items.join("\n"));
       }
 
       if (ov.capabilities.isSuperAdmin) setRoleTab((prev) => prev || "super_admin");
@@ -308,19 +340,26 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
     const q = searchQuery.trim().toLocaleLowerCase("id-ID");
     return overview.projects.filter((p) => {
       if (roleTab === "student" && p.student_id !== userId) return false;
-      if (
-        roleTab === "lecturer" &&
-        !p.myRoles.includes("pembimbing_1") &&
-        !p.myRoles.includes("pembimbing_2")
-      ) {
-        return false;
+      if (roleTab === "lecturer") {
+        if (!p.myRoles.includes("pembimbing_1") && !p.myRoles.includes("pembimbing_2")) {
+          return false;
+        }
+        if (lecturerFilter === "p1" && !p.myRoles.includes("pembimbing_1")) return false;
+        if (lecturerFilter === "p2" && !p.myRoles.includes("pembimbing_2")) return false;
+        if (
+          lecturerFilter === "completed" &&
+          p.status !== "completed" &&
+          p.status !== "certified"
+        ) {
+          return false;
+        }
       }
       if (!q) return true;
       return `${p.title} ${p.student_name} ${p.student_nim ?? ""} ${p.document_type}`
         .toLocaleLowerCase("id-ID")
         .includes(q);
     });
-  }, [overview, roleTab, searchQuery, userId]);
+  }, [lecturerFilter, overview, roleTab, searchQuery, userId]);
 
   const docTypes = useMemo(
     () => parseDocTypes(overview?.settings?.document_types),
@@ -445,6 +484,30 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
     }
   }
 
+  async function handleCancelDecision(decisionId: string, decNumberLabel: string) {
+    const reason = await promptInput(`Batalkan Keputusan Terjadwal ${decNumberLabel}?`, {
+      description:
+        "Keputusan terjadwal yang belum berlaku efektif akan dibatalkan tanpa mengubah penugasan aktif saat ini.",
+      placeholder: "Tuliskan alasan pembatalan keputusan (minimal 3 karakter)…",
+    });
+    if (!reason || reason.trim().length < 3) {
+      if (reason !== null) setErrorMsg("Alasan pembatalan minimal 3 karakter.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnCancelDecision({ data: { decision_id: decisionId, reason: reason.trim() } });
+      setStatusMsg(`Keputusan ${decNumberLabel} berhasil dibatalkan.`);
+      await refreshBoth();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Keputusan belum dapat dibatalkan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleGrantDean(active: boolean, targetId?: string) {
     const uid = targetId ?? deanUserId;
     if (!uid) {
@@ -494,12 +557,69 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
           certificate_prefix: cfgCertPrefix,
           hide_nim_on_qr: cfgHideNim,
           max_file_mb: cfgMaxMb,
+          require_admin_check: cfgRequireAdminCheck,
         },
       });
       setStatusMsg("Pengaturan sistem E-Bimbingan berhasil disimpan.");
       await loadAll();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Pengaturan gagal disimpan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveTemplates(event: React.FormEvent) {
+    event.preventDefault();
+    const checklist = tplChecklistRaw
+      .split("\n")
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 3);
+    if (checklist.length === 0) {
+      setErrorMsg("Minimal harus ada satu item checklist kelengkapan surat.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnSaveTemplates({
+        data: {
+          ...tplDraft,
+          admin_checklist_items: checklist,
+        },
+      });
+      setStatusMsg("Template laporan, surat keterangan, dan format penomoran berhasil disimpan.");
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Template gagal disimpan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSendReminder(event: React.FormEvent) {
+    event.preventDefault();
+    if (!remProjectId || !remMessage.trim()) {
+      setErrorMsg("Pilih proyek dan tuliskan pesan pengingat.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      const res = await fnSendReminder({
+        data: {
+          project_id: remProjectId,
+          target: remTarget,
+          title: remTitle,
+          message: remMessage.trim(),
+        },
+      });
+      setRemMessage("");
+      setStatusMsg(`Pengingat E-Bimbingan berhasil dikirim ke ${res.sentCount} penerima.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Pengingat gagal dikirim.");
     } finally {
       setBusy(false);
     }
@@ -617,6 +737,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
       report,
       letterhead,
       origin: window.location.origin,
+      templates: overview?.templates,
     });
     printHtmlDocument(html);
   }
@@ -626,6 +747,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
       report,
       letterhead,
       origin: window.location.origin,
+      templates: overview?.templates,
     });
     await downloadHtmlDocument(html, `Laporan-Tahap-${report.stage_number ?? 1}.html`);
   }
@@ -638,6 +760,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
       signatures: sigs,
       letterhead,
       origin: window.location.origin,
+      templates: overview?.templates,
     });
     printHtmlDocument(html);
   }
@@ -667,9 +790,15 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
         data: {
           report_id: reportId,
           document_number: certDocNum.trim() || defaultNum,
+          checked_items: certCheckedItems,
+          verification_note: certVerifyNote.trim(),
         },
       });
-      setStatusMsg("Draf surat & daftar 3 penandatangan (P1, P2, Dekan) telah disiapkan.");
+      setCertCheckedItems([]);
+      setCertVerifyNote("");
+      setStatusMsg(
+        "Verifikasi kelengkapan & daftar 3 penandatangan (P1, P2, Dekan) telah disiapkan.",
+      );
       await refreshBoth();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyiapkan pengesahan surat.");
@@ -1251,6 +1380,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                         isActiveStageSupervisor && currentStageRow?.status !== "validated"
                       }
                       canParticipate={isOwnerStudent || isActiveStageSupervisor}
+                      stageValidated={currentStageRow?.status === "validated"}
                       onChanged={() => loadDetail(detail.project.id)}
                     />
                   ) : (
@@ -1574,29 +1704,61 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
 
                 {/* Super Admin Certificate Administration */}
                 {overview.capabilities.isSuperAdmin && completionCert.status !== "valid" && (
-                  <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                  <div className="space-y-2.5 rounded-lg border border-primary/30 bg-primary/5 p-3">
                     <p className="font-bold text-primary">Kontrol Pengesahan Super Admin</p>
                     {completionCert.status === "draft" && (
-                      <div className="flex flex-wrap gap-2">
+                      <div className="space-y-2 rounded-md border bg-background/80 p-2.5">
+                        <p className="font-semibold">
+                          Verifikasi Kelengkapan Administrasi Pengajuan Surat
+                        </p>
+                        <div className="space-y-1">
+                          {(overview.templates?.admin_checklist_items ?? []).map((item) => {
+                            const checked = certCheckedItems.includes(item);
+                            return (
+                              <label key={item} className="flex items-start gap-2 text-[11px]">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) =>
+                                    setCertCheckedItems((prev) =>
+                                      e.target.checked
+                                        ? [...prev, item]
+                                        : prev.filter((x) => x !== item),
+                                    )
+                                  }
+                                />
+                                <span>{item}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
                         <Input
-                          placeholder={completionCert.document_number}
-                          value={certDocNum}
-                          onChange={(e) => setCertDocNum(e.target.value)}
-                          className="h-8 flex-1"
+                          placeholder="Catatan verifikasi administrasi (opsional)…"
+                          value={certVerifyNote}
+                          onChange={(e) => setCertVerifyNote(e.target.value)}
+                          className="h-8 text-xs"
                         />
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() =>
-                            void handlePrepareCert(
-                              completionCert.id,
-                              completionCert.document_number,
-                            )
-                          }
-                        >
-                          Siapkan Nomor & 3 Penandatangan
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                          <Input
+                            placeholder={completionCert.document_number}
+                            value={certDocNum}
+                            onChange={(e) => setCertDocNum(e.target.value)}
+                            className="h-8 flex-1"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() =>
+                              void handlePrepareCert(
+                                completionCert.id,
+                                completionCert.document_number,
+                              )
+                            }
+                          >
+                            Verifikasi &amp; Siapkan 3 Penandatangan
+                          </Button>
+                        </div>
                       </div>
                     )}
                     <div className="flex flex-wrap items-center gap-2">
@@ -1813,55 +1975,193 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
         renderProjectDetail()
       )}
 
-      {/* STUDENT VIEW: Create new thesis project */}
+      {/* STUDENT VIEW: Student Dashboard Summary + Create new thesis project */}
       {roleTab === "student" && (
-        <form
-          onSubmit={(e) => void handleCreateProject(e)}
-          className="space-y-3 rounded-2xl border bg-card p-5"
-        >
-          <h3 className="flex items-center gap-2 text-base font-bold">
-            <BookOpenCheck className="size-4 text-primary" />
-            Ajukan Proyek Bimbingan Tugas Akhir Baru
-          </h3>
+        <div className="space-y-4">
+          {overview.projects.some((p) => p.student_id === userId) && (
+            <div className="grid gap-3 sm:grid-cols-4">
+              {[
+                {
+                  label: "Proyek Bimbingan Saya",
+                  val: overview.projects.filter((p) => p.student_id === userId).length,
+                },
+                {
+                  label: "Tahap 1 Tervalidasi",
+                  val: overview.projects.filter(
+                    (p) =>
+                      p.student_id === userId &&
+                      p.stages.some((s) => s.stage_number === 1 && s.status === "validated"),
+                  ).length,
+                },
+                {
+                  label: "Tahap 2 Tervalidasi",
+                  val: overview.projects.filter(
+                    (p) =>
+                      p.student_id === userId &&
+                      p.stages.some((s) => s.stage_number === 2 && s.status === "validated"),
+                  ).length,
+                },
+                {
+                  label: "Laporan & Surat Resmi",
+                  val: overview.reports.filter((r) =>
+                    overview.projects.some(
+                      (p) =>
+                        p.id === r.project_id && p.student_id === userId && r.status === "valid",
+                    ),
+                  ).length,
+                },
+              ].map((kpi) => (
+                <div key={kpi.label} className="rounded-xl border bg-card p-4">
+                  <p className="text-xs text-muted-foreground">{kpi.label}</p>
+                  <p className="mt-1 text-2xl font-extrabold text-primary">{kpi.val}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <form
+            onSubmit={(e) => void handleCreateProject(e)}
+            className="space-y-3 rounded-2xl border bg-card p-5"
+          >
+            <h3 className="flex items-center gap-2 text-base font-bold">
+              <BookOpenCheck className="size-4 text-primary" />
+              Ajukan Proyek Bimbingan Tugas Akhir Baru
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-xs">Judul Tugas Akhir</Label>
+                <Input
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="Tuliskan judul tugas akhir…"
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Jenis Dokumen</Label>
+                <select
+                  value={newDocType}
+                  onChange={(e) => setNewDocType(e.target.value)}
+                  className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                >
+                  {docTypes.map((dt) => (
+                    <option key={dt} value={dt}>
+                      {dt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Tahun Akademik</Label>
+                <Input
+                  value={newAcadYear}
+                  onChange={(e) => setNewAcadYear(e.target.value)}
+                  placeholder="2025/2026"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
+                Ajukan Proyek Bimbingan
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* LECTURER VIEW: Dashboard Pembimbing 1 & Pembimbing 2 */}
+      {roleTab === "lecturer" && (
+        <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-4">
-            <div className="space-y-1 sm:col-span-2">
-              <Label className="text-xs">Judul Tugas Akhir</Label>
-              <Input
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Tuliskan judul tugas akhir…"
-                required
-              />
+            {[
+              {
+                label: "Total Mahasiswa Bimbingan",
+                val: overview.projects.filter(
+                  (p) => p.myRoles.includes("pembimbing_1") || p.myRoles.includes("pembimbing_2"),
+                ).length,
+              },
+              {
+                label: "Sebagai Pembimbing 1 (Tahap 1)",
+                val: overview.projects.filter((p) => p.myRoles.includes("pembimbing_1")).length,
+              },
+              {
+                label: "Sebagai Pembimbing 2 (Tahap 2)",
+                val: overview.projects.filter((p) => p.myRoles.includes("pembimbing_2")).length,
+              },
+              {
+                label: "Menunggu Konfirmasi TTD",
+                val: overview.pendingSignatures.filter(
+                  (s) => s.party_role === "pembimbing_1" || s.party_role === "pembimbing_2",
+                ).length,
+              },
+            ].map((kpi) => (
+              <div key={kpi.label} className="rounded-xl border bg-card p-4">
+                <p className="text-xs text-muted-foreground">{kpi.label}</p>
+                <p className="mt-1 text-2xl font-extrabold text-primary">{kpi.val}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card p-4">
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold">Filter Peran Penugasan Bimbingan</p>
+              <p className="text-xs text-muted-foreground">
+                Tahap Pembimbing 2 terbuka otomatis setelah Pembimbing 1 memvalidasi Tahap 1.
+              </p>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Jenis Dokumen</Label>
-              <select
-                value={newDocType}
-                onChange={(e) => setNewDocType(e.target.value)}
-                className="h-9 w-full rounded-md border bg-background px-2 text-xs"
-              >
-                {docTypes.map((dt) => (
-                  <option key={dt} value={dt}>
-                    {dt}
-                  </option>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { key: "all", label: "Semua Bimbingan" },
+                  { key: "p1", label: "Pembimbing 1 (Tahap 1)" },
+                  { key: "p2", label: "Pembimbing 2 (Tahap 2)" },
+                  { key: "completed", label: "Selesai / Tersertifikasi" },
+                ] as const
+              ).map((f) => (
+                <Button
+                  key={f.key}
+                  type="button"
+                  size="sm"
+                  variant={lecturerFilter === f.key ? "default" : "outline"}
+                  onClick={() => setLecturerFilter(f.key)}
+                >
+                  {f.label}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          {overview.reports.length > 0 && (
+            <div className="space-y-2 rounded-2xl border bg-card p-4">
+              <h3 className="text-sm font-bold">
+                Riwayat Laporan Bimbingan &amp; Pengesahan Surat ({overview.reports.length})
+              </h3>
+              <div className="grid gap-2 md:grid-cols-2">
+                {overview.reports.slice(0, 8).map((rep) => (
+                  <div
+                    key={rep.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{rep.document_number}</p>
+                      <p className="truncate text-muted-foreground">
+                        {rep.student_name} • {certStatusLabel[rep.status] ?? rep.status}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void loadDetail(rep.project_id)}
+                    >
+                      Buka
+                    </Button>
+                  </div>
                 ))}
-              </select>
+              </div>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Tahun Akademik</Label>
-              <Input
-                value={newAcadYear}
-                onChange={(e) => setNewAcadYear(e.target.value)}
-                placeholder="2025/2026"
-              />
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
-              Ajukan Proyek Bimbingan
-            </Button>
-          </div>
-        </form>
+          )}
+        </div>
       )}
 
       {/* DEAN VIEW: KPI + Sub-Tabs (Penetapan & Pergantian, Riwayat Keputusan, Monitoring & Pengesahan) */}
@@ -1900,31 +2200,45 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
               <TabsTrigger value="history">
                 Riwayat Keputusan ({overview.decisions.length})
               </TabsTrigger>
-              <TabsTrigger value="monitoring">Monitoring &amp; Pengesahan</TabsTrigger>
+              <TabsTrigger value="monitoring">Monitoring, Laporan &amp; Pengesahan</TabsTrigger>
             </TabsList>
 
             <TabsContent value="assign" className="space-y-4">
               {overview.projects.some((p) => p.status === "awaiting_assignment") && (
-                <div className="rounded-2xl border bg-card p-4 space-y-2">
+                <div className="space-y-2.5 rounded-2xl border bg-card p-4">
                   <p className="text-xs font-bold text-primary">
-                    Antrean Pengajuan Baru Membutuhkan Penetapan Pembimbing
+                    Antrean Mahasiswa Membutuhkan Penetapan Pembimbing (
+                    {overview.projects.filter((p) => p.status === "awaiting_assignment").length})
                   </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid gap-2 md:grid-cols-2">
                     {overview.projects
                       .filter((p) => p.status === "awaiting_assignment")
                       .map((p) => (
-                        <Button
+                        <div
                           key={p.id}
-                          type="button"
-                          size="sm"
-                          variant={decProjectId === p.id ? "default" : "outline"}
-                          onClick={() => {
-                            setDecProjectId(p.id);
-                            setDecKind("assign_both");
-                          }}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/15 p-3 text-xs"
                         >
-                          {p.student_name} — {p.title.slice(0, 36)}
-                        </Button>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-bold">
+                              {p.student_name} {p.student_nim ? `(${p.student_nim})` : ""}
+                            </p>
+                            <p className="truncate text-muted-foreground">{p.title}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {p.study_program_name} • {p.document_type}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={decProjectId === p.id ? "default" : "outline"}
+                            onClick={() => {
+                              setDecProjectId(p.id);
+                              setDecKind("assign_both");
+                            }}
+                          >
+                            Pilih Proyek
+                          </Button>
+                        </div>
                       ))}
                   </div>
                 </div>
@@ -2074,94 +2388,166 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {overview.decisions.map((d) => (
-                    <div
-                      key={d.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"
-                    >
-                      <div>
-                        <p className="font-bold">
-                          {d.decision_number} —{" "}
-                          {decisionKindLabel[d.decision_kind] ?? d.decision_kind}
-                        </p>
-                        <p className="text-muted-foreground">
-                          P1: {d.p1_name ?? "-"} • P2: {d.p2_name ?? "-"} • Efektif:{" "}
-                          {fmtDateTime(d.effective_at)}
-                        </p>
-                        <p className="text-muted-foreground">Alasan: {d.reason}</p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant={d.approval_status === "executed" ? "default" : "secondary"}>
-                          {d.approval_status === "executed"
-                            ? "Berlaku / Aktif"
-                            : "Terjadwal / Disetujui"}
-                        </Badge>
-                        {d.decision_file_path && (
+                  {overview.decisions.map((d) => {
+                    const cancelable = canCancelDeanDecision(d).allowed;
+                    return (
+                      <div
+                        key={d.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold">
+                            {d.decision_number} —{" "}
+                            {decisionKindLabel[d.decision_kind] ?? d.decision_kind}
+                          </p>
+                          <p className="text-muted-foreground">
+                            P1: {d.p1_name ?? "-"} • P2: {d.p2_name ?? "-"} • Efektif:{" "}
+                            {fmtDateTime(d.effective_at)}
+                          </p>
+                          <p className="text-muted-foreground">Alasan: {d.reason}</p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge
+                            variant={
+                              d.approval_status === "executed"
+                                ? "default"
+                                : d.approval_status === "cancelled"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                          >
+                            {d.approval_status === "executed"
+                              ? "Berlaku / Aktif"
+                              : d.approval_status === "cancelled"
+                                ? "Dibatalkan"
+                                : "Terjadwal / Disetujui"}
+                          </Badge>
+                          {cancelable && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="text-destructive"
+                              disabled={busy}
+                              onClick={() => void handleCancelDecision(d.id, d.decision_number)}
+                            >
+                              Batalkan Jadwal
+                            </Button>
+                          )}
+                          {d.decision_file_path && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                void handleDownloadDecisionFile(
+                                  d.project_id,
+                                  d.decision_file_path as string,
+                                  d.decision_number,
+                                )
+                              }
+                            >
+                              <Download className="size-3.5" />
+                              Unduh SK
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
-                            onClick={() =>
-                              void handleDownloadDecisionFile(
-                                d.project_id,
-                                d.decision_file_path as string,
-                                d.decision_number,
-                              )
-                            }
+                            onClick={() => void loadDetail(d.project_id)}
                           >
-                            <Download className="size-3.5" />
-                            Unduh SK
+                            Buka Proyek
                           </Button>
-                        )}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void loadDetail(d.project_id)}
-                        >
-                          Buka Proyek
-                        </Button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </TabsContent>
 
-            <TabsContent value="monitoring" className="space-y-3 rounded-2xl border bg-card p-5">
-              <h3 className="text-sm font-bold">
-                Monitoring Surat Keterangan &amp; Beban Bimbingan Dosen
-              </h3>
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b bg-muted/40 text-left">
-                      <th className="p-2">Dosen Pembimbing</th>
-                      <th className="p-2">NIDN</th>
-                      <th className="p-2 text-center">Aktif P1</th>
-                      <th className="p-2 text-center">Aktif P2</th>
-                      <th className="p-2 text-center">Total Aktif</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {overview.lecturerWorkloads.map((w) => (
-                      <tr key={w.user_id} className="border-b">
-                        <td className="p-2 font-medium">{w.display_name}</td>
-                        <td className="p-2 text-muted-foreground">{w.nidn ?? "-"}</td>
-                        <td className="p-2 text-center">{w.p1_count}</td>
-                        <td className="p-2 text-center">{w.p2_count}</td>
-                        <td className="p-2 text-center font-bold">{w.total_active}</td>
-                      </tr>
+            <TabsContent value="monitoring" className="space-y-4">
+              <div className="space-y-3 rounded-2xl border bg-card p-5">
+                <h3 className="text-sm font-bold">
+                  Pemeriksaan Laporan Bimbingan &amp; Pengesahan Surat Keterangan (
+                  {overview.reports.length})
+                </h3>
+                {overview.reports.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Belum ada laporan tahapan atau surat keterangan bimbingan.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {overview.reports.map((rep) => (
+                      <div
+                        key={rep.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold">
+                            {rep.document_number} (
+                            {rep.report_type === "completion_certificate"
+                              ? "Surat Keterangan"
+                              : `Laporan Tahap ${rep.stage_number ?? 1}`}
+                            )
+                          </p>
+                          <p className="text-muted-foreground">
+                            {rep.student_name} — {rep.project_title}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant={rep.status === "valid" ? "default" : "secondary"}>
+                            {certStatusLabel[rep.status] ?? rep.status}
+                          </Badge>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void loadDetail(rep.project_id)}
+                          >
+                            Periksa &amp; Sahkan
+                          </Button>
+                        </div>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-3 rounded-2xl border bg-card p-5">
+                <h3 className="text-sm font-bold">Monitoring Beban Bimbingan Dosen</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b bg-muted/40 text-left">
+                        <th className="p-2">Dosen Pembimbing</th>
+                        <th className="p-2">NIDN</th>
+                        <th className="p-2 text-center">Aktif P1</th>
+                        <th className="p-2 text-center">Aktif P2</th>
+                        <th className="p-2 text-center">Total Aktif</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {overview.lecturerWorkloads.map((w) => (
+                        <tr key={w.user_id} className="border-b">
+                          <td className="p-2 font-medium">{w.display_name}</td>
+                          <td className="p-2 text-muted-foreground">{w.nidn ?? "-"}</td>
+                          <td className="p-2 text-center">{w.p1_count}</td>
+                          <td className="p-2 text-center">{w.p2_count}</td>
+                          <td className="p-2 text-center font-bold">{w.total_active}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </TabsContent>
           </Tabs>
         </div>
       )}
 
-      {/* SUPER ADMIN VIEW: Monitoring, Workload, Decisions, Certificates, Dean Delegation, Settings & Audit Logs */}
+      {/* SUPER ADMIN VIEW */}
       {roleTab === "super_admin" && (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-4">
@@ -2193,192 +2579,343 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
 
           <Tabs defaultValue="monitoring" className="space-y-4">
             <TabsList className="flex flex-wrap h-auto gap-1">
-              <TabsTrigger value="monitoring">Monitoring &amp; Tahapan</TabsTrigger>
-              <TabsTrigger value="workload">Mahasiswa &amp; Pembimbing</TabsTrigger>
-              <TabsTrigger value="decisions">Keputusan Dekan</TabsTrigger>
+              <TabsTrigger value="monitoring">Monitoring &amp; Dokumen</TabsTrigger>
+              <TabsTrigger value="workload">Data Mahasiswa &amp; Dosen</TabsTrigger>
+              <TabsTrigger value="decisions">Keputusan &amp; Pergantian</TabsTrigger>
               <TabsTrigger value="certificates">Surat Keterangan &amp; Laporan</TabsTrigger>
+              <TabsTrigger value="templates">Template &amp; Nomor Surat</TabsTrigger>
               <TabsTrigger value="dean-accounts">Kewenangan Dekan</TabsTrigger>
-              <TabsTrigger value="settings">Pengaturan &amp; Log Aktivitas</TabsTrigger>
+              <TabsTrigger value="settings">Pengaturan, Notifikasi &amp; Audit</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="monitoring" className="rounded-2xl border bg-card p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold">Monitoring Seluruh Proses &amp; Tahapan</h3>
-                <div className="flex flex-wrap gap-1">
-                  {[
-                    { key: "all", label: "Semua" },
-                    { key: "awaiting_assignment", label: "Menunggu Dekan" },
-                    { key: "stage_1", label: "Tahap 1" },
-                    { key: "stage_2", label: "Tahap 2" },
-                    { key: "completed", label: "Selesai" },
-                    { key: "certified", label: "Tersertifikasi" },
-                  ].map((st) => (
-                    <Button
-                      key={st.key}
-                      type="button"
-                      size="sm"
-                      variant={adminStatusFilter === st.key ? "default" : "outline"}
-                      onClick={() => setAdminStatusFilter(st.key)}
-                    >
-                      {st.label}
-                    </Button>
-                  ))}
+            <TabsContent value="monitoring" className="space-y-4">
+              <div className="space-y-3 rounded-2xl border bg-card p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">Monitoring Seluruh Proses &amp; Tahapan</h3>
+                  <div className="flex flex-wrap gap-1">
+                    {[
+                      { key: "all", label: "Semua" },
+                      { key: "awaiting_assignment", label: "Menunggu Dekan" },
+                      { key: "stage_1", label: "Tahap 1" },
+                      { key: "stage_2", label: "Tahap 2" },
+                      { key: "completed", label: "Selesai" },
+                      { key: "certified", label: "Tersertifikasi" },
+                    ].map((st) => (
+                      <Button
+                        key={st.key}
+                        type="button"
+                        size="sm"
+                        variant={adminStatusFilter === st.key ? "default" : "outline"}
+                        onClick={() => setAdminStatusFilter(st.key)}
+                      >
+                        {st.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b bg-muted/40 text-left">
+                        <th className="p-2">Mahasiswa</th>
+                        <th className="p-2">Judul &amp; Jenis</th>
+                        <th className="p-2">Pembimbing 1</th>
+                        <th className="p-2">Pembimbing 2</th>
+                        <th className="p-2">Status</th>
+                        <th className="p-2 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {overview.projects
+                        .filter(
+                          (p) => adminStatusFilter === "all" || p.status === adminStatusFilter,
+                        )
+                        .map((p) => (
+                          <tr key={p.id} className="border-b">
+                            <td className="p-2">
+                              <p className="font-semibold">{p.student_name}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {p.student_nim ?? "-"}
+                              </p>
+                            </td>
+                            <td className="p-2 max-w-xs">
+                              <p className="font-medium line-clamp-2">{p.title}</p>
+                              <p className="text-[11px] text-muted-foreground">{p.document_type}</p>
+                            </td>
+                            <td className="p-2">{p.pembimbing_1?.name ?? "-"}</td>
+                            <td className="p-2">{p.pembimbing_2?.name ?? "-"}</td>
+                            <td className="p-2">
+                              <Badge variant="outline">
+                                {projectStatusLabel[p.status] ?? p.status}
+                              </Badge>
+                            </td>
+                            <td className="p-2 text-right">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void loadDetail(p.id)}
+                              >
+                                Buka
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
                 </div>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b bg-muted/40 text-left">
-                      <th className="p-2">Mahasiswa</th>
-                      <th className="p-2">Judul &amp; Jenis</th>
-                      <th className="p-2">Pembimbing 1</th>
-                      <th className="p-2">Pembimbing 2</th>
-                      <th className="p-2">Status</th>
-                      <th className="p-2 text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {overview.projects
-                      .filter((p) => adminStatusFilter === "all" || p.status === adminStatusFilter)
-                      .map((p) => (
-                        <tr key={p.id} className="border-b">
+
+              <div className="space-y-3 rounded-2xl border bg-card p-5">
+                <h3 className="text-sm font-bold">
+                  Monitoring Dokumen Mahasiswa &amp; Catatan Revisi ({overview.documentStats.length}
+                  )
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b bg-muted/40 text-left">
+                        <th className="p-2">Mahasiswa &amp; Proyek</th>
+                        <th className="p-2 text-center">Dokumen</th>
+                        <th className="p-2 text-center">Total Versi</th>
+                        <th className="p-2 text-center">Catatan Terbuka</th>
+                        <th className="p-2 text-center">Selesai</th>
+                        <th className="p-2">Unggahan Terakhir</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {overview.documentStats.map((ds) => (
+                        <tr key={ds.project_id} className="border-b">
                           <td className="p-2">
-                            <p className="font-semibold">{p.student_name}</p>
-                            <p className="text-[11px] text-muted-foreground">
-                              {p.student_nim ?? "-"}
+                            <p className="font-semibold">{ds.student_name}</p>
+                            <p className="line-clamp-1 text-[11px] text-muted-foreground">
+                              {ds.project_title}
                             </p>
                           </td>
-                          <td className="p-2 max-w-xs">
-                            <p className="font-medium line-clamp-2">{p.title}</p>
-                            <p className="text-[11px] text-muted-foreground">{p.document_type}</p>
+                          <td className="p-2 text-center">{ds.doc_count}</td>
+                          <td className="p-2 text-center font-semibold">{ds.version_count}</td>
+                          <td className="p-2 text-center text-amber-700 font-semibold">
+                            {ds.open_annotations}
                           </td>
-                          <td className="p-2">{p.pembimbing_1?.name ?? "-"}</td>
-                          <td className="p-2">{p.pembimbing_2?.name ?? "-"}</td>
-                          <td className="p-2">
-                            <Badge variant="outline">
-                              {projectStatusLabel[p.status] ?? p.status}
-                            </Badge>
+                          <td className="p-2 text-center text-emerald-700 font-semibold">
+                            {ds.resolved_annotations}
                           </td>
-                          <td className="p-2 text-right">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => void loadDetail(p.id)}
-                            >
-                              Buka
-                            </Button>
+                          <td className="p-2 text-[11px] text-muted-foreground">
+                            {ds.last_uploaded_at
+                              ? `${ds.latest_file_name ?? "-"} (${fmtDateTime(ds.last_uploaded_at)})`
+                              : "Belum ada unggahan"}
                           </td>
                         </tr>
                       ))}
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </TabsContent>
 
-            <TabsContent value="workload" className="rounded-2xl border bg-card p-5 space-y-4">
-              <h3 className="text-sm font-bold">
-                Rekapitulasi Beban Bimbingan Dosen ({overview.lecturerWorkloads.length} Dosen)
-              </h3>
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b bg-muted/40 text-left">
-                      <th className="p-2">Nama Dosen</th>
-                      <th className="p-2">NIDN</th>
-                      <th className="p-2 text-center">Bimbingan Tahap 1 (P1)</th>
-                      <th className="p-2 text-center">Bimbingan Tahap 2 (P2)</th>
-                      <th className="p-2 text-center">Total Aktif</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {overview.lecturerWorkloads.map((w) => (
-                      <tr key={w.user_id} className="border-b">
-                        <td className="p-2 font-medium">{w.display_name}</td>
-                        <td className="p-2 text-muted-foreground">{w.nidn ?? "-"}</td>
-                        <td className="p-2 text-center">{w.p1_count}</td>
-                        <td className="p-2 text-center">{w.p2_count}</td>
-                        <td className="p-2 text-center font-bold text-primary">{w.total_active}</td>
+            <TabsContent value="workload" className="space-y-4">
+              <div className="space-y-3 rounded-2xl border bg-card p-5">
+                <h3 className="text-sm font-bold">
+                  Data Mahasiswa Terdaftar E-Bimbingan ({overview.students.length} Mahasiswa)
+                </h3>
+                <div className="overflow-x-auto max-h-80 overflow-y-auto">
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b bg-muted/40 text-left">
+                        <th className="p-2">Nama Mahasiswa</th>
+                        <th className="p-2">NIM</th>
+                        <th className="p-2">Program Studi</th>
+                        <th className="p-2 text-center">Jumlah Proyek</th>
+                        <th className="p-2">Status Terakhir</th>
+                        <th className="p-2 text-right">Aksi</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {overview.students.map((st) => (
+                        <tr key={st.user_id} className="border-b">
+                          <td className="p-2 font-medium">{st.display_name}</td>
+                          <td className="p-2 text-muted-foreground">{st.nim ?? "-"}</td>
+                          <td className="p-2">{st.study_program_name}</td>
+                          <td className="p-2 text-center">{st.project_count}</td>
+                          <td className="p-2">
+                            {st.latest_status ? (
+                              <Badge variant="outline">
+                                {projectStatusLabel[st.latest_status] ?? st.latest_status}
+                              </Badge>
+                            ) : (
+                              <span className="text-muted-foreground">Belum mengajukan</span>
+                            )}
+                          </td>
+                          <td className="p-2 text-right">
+                            {st.latest_project_id && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void loadDetail(st.latest_project_id as string)}
+                              >
+                                Buka
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="space-y-3 rounded-2xl border bg-card p-5">
+                <h3 className="text-sm font-bold">
+                  Data &amp; Beban Dosen Pembimbing ({overview.lecturerWorkloads.length} Dosen)
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b bg-muted/40 text-left">
+                        <th className="p-2">Nama Dosen</th>
+                        <th className="p-2">NIDN</th>
+                        <th className="p-2 text-center">Bimbingan Tahap 1 (P1)</th>
+                        <th className="p-2 text-center">Bimbingan Tahap 2 (P2)</th>
+                        <th className="p-2 text-center">Total Aktif</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {overview.lecturerWorkloads.map((w) => (
+                        <tr key={w.user_id} className="border-b">
+                          <td className="p-2 font-medium">{w.display_name}</td>
+                          <td className="p-2 text-muted-foreground">{w.nidn ?? "-"}</td>
+                          <td className="p-2 text-center">{w.p1_count}</td>
+                          <td className="p-2 text-center">{w.p2_count}</td>
+                          <td className="p-2 text-center font-bold text-primary">
+                            {w.total_active}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </TabsContent>
 
             <TabsContent value="decisions" className="rounded-2xl border bg-card p-5 space-y-3">
-              <h3 className="text-sm font-bold">
-                Administrasi Keputusan Dekan (Super Admin hanya mengeksekusi keputusan sah Dekan)
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold">
+                  Administrasi Keputusan Dekan &amp; Riwayat Pergantian (Super Admin hanya
+                  mengeksekusi keputusan sah Dekan)
+                </h3>
+                <div className="flex gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={decisionFilter === "all" ? "default" : "outline"}
+                    onClick={() => setDecisionFilter("all")}
+                  >
+                    Semua Keputusan
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={decisionFilter === "replacements" ? "default" : "outline"}
+                    onClick={() => setDecisionFilter("replacements")}
+                  >
+                    Riwayat Pergantian Pembimbing
+                  </Button>
+                </div>
+              </div>
               {overview.decisions.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                   Belum ada keputusan Dekan yang tercatat.
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {overview.decisions.map((d) => (
-                    <div
-                      key={d.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"
-                    >
-                      <div>
-                        <p className="font-bold">
-                          {d.decision_number} •{" "}
-                          {decisionKindLabel[d.decision_kind] ?? d.decision_kind}
-                        </p>
-                        <p className="text-muted-foreground">
-                          P1: {d.p1_name ?? "-"} | P2: {d.p2_name ?? "-"} | Efektif:{" "}
-                          {fmtDateTime(d.effective_at)}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant={d.approval_status === "executed" ? "default" : "secondary"}>
-                          {d.approval_status === "executed" ? "Sudah Aktif" : "Menunggu Eksekusi"}
-                        </Badge>
-                        {d.decision_file_path && (
+                  {overview.decisions
+                    .filter(
+                      (d) =>
+                        decisionFilter === "all" ||
+                        d.decision_kind === "replace_p1" ||
+                        d.decision_kind === "replace_p2" ||
+                        d.decision_kind === "replace_both",
+                    )
+                    .map((d) => (
+                      <div
+                        key={d.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold">
+                            {d.decision_number} •{" "}
+                            {decisionKindLabel[d.decision_kind] ?? d.decision_kind}
+                          </p>
+                          <p className="text-muted-foreground">
+                            P1: {d.p1_name ?? "-"} | P2: {d.p2_name ?? "-"} | Efektif:{" "}
+                            {fmtDateTime(d.effective_at)}
+                            {d.repeat_stage ? ` | Ulang Tahap ${d.repeat_stage}` : ""}
+                          </p>
+                          <p className="text-muted-foreground">Alasan: {d.reason}</p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge
+                            variant={
+                              d.approval_status === "executed"
+                                ? "default"
+                                : d.approval_status === "cancelled"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                          >
+                            {d.approval_status === "executed"
+                              ? "Sudah Aktif"
+                              : d.approval_status === "cancelled"
+                                ? "Dibatalkan"
+                                : "Menunggu Eksekusi"}
+                          </Badge>
+                          {d.decision_file_path && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                void handleDownloadDecisionFile(
+                                  d.project_id,
+                                  d.decision_file_path as string,
+                                  d.decision_number,
+                                )
+                              }
+                            >
+                              <Download className="size-3.5" />
+                              SK PDF
+                            </Button>
+                          )}
+                          {d.approval_status === "approved" && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => void handleExecuteDecision(d.id)}
+                            >
+                              Aktifkan Penugasan
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
-                            onClick={() =>
-                              void handleDownloadDecisionFile(
-                                d.project_id,
-                                d.decision_file_path as string,
-                                d.decision_number,
-                              )
-                            }
+                            onClick={() => void loadDetail(d.project_id)}
                           >
-                            <Download className="size-3.5" />
-                            SK PDF
+                            Buka Proyek
                           </Button>
-                        )}
-                        {d.approval_status === "approved" && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => void handleExecuteDecision(d.id)}
-                          >
-                            Aktifkan Penugasan
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void loadDetail(d.project_id)}
-                        >
-                          Buka Proyek
-                        </Button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
                 </div>
               )}
             </TabsContent>
 
             <TabsContent value="certificates" className="rounded-2xl border bg-card p-5 space-y-3">
-              <h3 className="text-sm font-bold">Daftar Pengajuan Surat Keterangan &amp; Laporan</h3>
+              <h3 className="text-sm font-bold">
+                Daftar Pengajuan Surat Keterangan, Verifikasi &amp; Laporan
+              </h3>
               {overview.reports.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                   Belum ada laporan atau surat keterangan.
@@ -2392,7 +2929,11 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                     >
                       <div>
                         <p className="font-bold">
-                          {rep.document_number} ({rep.report_type})
+                          {rep.document_number} (
+                          {rep.report_type === "completion_certificate"
+                            ? "Surat Keterangan"
+                            : `Laporan Tahap ${rep.stage_number ?? 1}`}
+                          )
                         </p>
                         <p className="text-muted-foreground">
                           {rep.student_name} — {rep.project_title}
@@ -2409,7 +2950,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                           variant="outline"
                           onClick={() => void loadDetail(rep.project_id)}
                         >
-                          Kelola di Proyek
+                          Kelola &amp; Verifikasi
                         </Button>
                         {rep.status !== "revoked" && (
                           <Button
@@ -2429,6 +2970,198 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                   ))}
                 </div>
               )}
+            </TabsContent>
+
+            <TabsContent value="templates" className="rounded-2xl border bg-card p-5">
+              <form onSubmit={(e) => void handleSaveTemplates(e)} className="space-y-4">
+                <h3 className="text-sm font-bold">
+                  Pengelolaan Template Laporan PDF, Surat Keterangan, Nomor Surat &amp; Checklist
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-xs">Judul Template Laporan Tahapan</Label>
+                    <Input
+                      value={tplDraft.stage_report_title}
+                      onChange={(e) =>
+                        setTplDraft((p) => ({ ...p, stage_report_title: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Kota Penetapan Laporan</Label>
+                    <Input
+                      value={tplDraft.stage_report_city}
+                      onChange={(e) =>
+                        setTplDraft((p) => ({ ...p, stage_report_city: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1 sm:col-span-3">
+                    <Label className="text-xs">Catatan Kaki Laporan Tahapan (opsional)</Label>
+                    <Input
+                      value={tplDraft.stage_report_footer_note}
+                      onChange={(e) =>
+                        setTplDraft((p) => ({ ...p, stage_report_footer_note: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 border-t pt-3 sm:grid-cols-2">
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-xs">Judul Template Surat Keterangan Bimbingan</Label>
+                    <Input
+                      value={tplDraft.certificate_title}
+                      onChange={(e) =>
+                        setTplDraft((p) => ({ ...p, certificate_title: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-xs">Paragraf Pembuka Surat Keterangan</Label>
+                    <Textarea
+                      rows={2}
+                      value={tplDraft.certificate_opening}
+                      onChange={(e) =>
+                        setTplDraft((p) => ({ ...p, certificate_opening: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-xs">Paragraf Penutup Surat Keterangan</Label>
+                    <Textarea
+                      rows={3}
+                      value={tplDraft.certificate_closing}
+                      onChange={(e) =>
+                        setTplDraft((p) => ({ ...p, certificate_closing: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Jabatan Pengesah (Dekan)</Label>
+                    <Input
+                      value={tplDraft.certificate_dean_title}
+                      onChange={(e) =>
+                        setTplDraft((p) => ({ ...p, certificate_dean_title: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Nama Pejabat Dekan (kosong = nama akun Dekan)</Label>
+                    <Input
+                      value={tplDraft.certificate_dean_name_override}
+                      onChange={(e) =>
+                        setTplDraft((p) => ({
+                          ...p,
+                          certificate_dean_name_override: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 border-t pt-3 sm:grid-cols-4">
+                  <div className="space-y-1">
+                    <Label className="text-xs">No. Urut Berikut Laporan T1</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={tplDraft.next_stage1_seq}
+                      onChange={(e) =>
+                        setTplDraft((p) => ({
+                          ...p,
+                          next_stage1_seq: Number(e.target.value) || 1,
+                        }))
+                      }
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Pratinjau:{" "}
+                      {formatSequentialGuidanceNumber(
+                        cfgS1Prefix,
+                        tplDraft.next_stage1_seq,
+                        new Date(),
+                        tplDraft.number_padding,
+                      )}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">No. Urut Berikut Laporan T2</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={tplDraft.next_stage2_seq}
+                      onChange={(e) =>
+                        setTplDraft((p) => ({
+                          ...p,
+                          next_stage2_seq: Number(e.target.value) || 1,
+                        }))
+                      }
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Pratinjau:{" "}
+                      {formatSequentialGuidanceNumber(
+                        cfgS2Prefix,
+                        tplDraft.next_stage2_seq,
+                        new Date(),
+                        tplDraft.number_padding,
+                      )}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">No. Urut Berikut Surat Ket.</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={tplDraft.next_certificate_seq}
+                      onChange={(e) =>
+                        setTplDraft((p) => ({
+                          ...p,
+                          next_certificate_seq: Number(e.target.value) || 1,
+                        }))
+                      }
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Pratinjau:{" "}
+                      {formatSequentialGuidanceNumber(
+                        cfgCertPrefix,
+                        tplDraft.next_certificate_seq,
+                        new Date(),
+                        tplDraft.number_padding,
+                      )}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Digit Nomor Urut (2–6)</Label>
+                    <Input
+                      type="number"
+                      min={2}
+                      max={6}
+                      value={tplDraft.number_padding}
+                      onChange={(e) =>
+                        setTplDraft((p) => ({
+                          ...p,
+                          number_padding: Number(e.target.value) || 3,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1 border-t pt-3">
+                  <Label className="text-xs">
+                    Daftar Checklist Verifikasi Kelengkapan Surat (satu baris per item)
+                  </Label>
+                  <Textarea
+                    rows={4}
+                    value={tplChecklistRaw}
+                    onChange={(e) => setTplChecklistRaw(e.target.value)}
+                  />
+                </div>
+
+                <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
+                  Simpan Template &amp; Penomoran
+                </Button>
+              </form>
             </TabsContent>
 
             <TabsContent value="dean-accounts" className="rounded-2xl border bg-card p-5 space-y-4">
@@ -2548,16 +3281,86 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                     />
                   </div>
                 </div>
-                <label className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={cfgHideNim}
-                    onChange={(e) => setCfgHideNim(e.target.checked)}
-                  />
-                  Sembunyikan NIM pada halaman publik verifikasi QR Code
-                </label>
+                <div className="space-y-1.5">
+                  <label className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={cfgHideNim}
+                      onChange={(e) => setCfgHideNim(e.target.checked)}
+                    />
+                    Sembunyikan NIM pada halaman publik verifikasi QR Code
+                  </label>
+                  <label className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={cfgRequireAdminCheck}
+                      onChange={(e) => setCfgRequireAdminCheck(e.target.checked)}
+                    />
+                    Wajibkan checklist verifikasi kelengkapan sebelum penyiapan Surat Keterangan
+                  </label>
+                </div>
                 <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
                   Simpan Pengaturan
+                </Button>
+              </form>
+
+              <form
+                onSubmit={(e) => void handleSendReminder(e)}
+                className="space-y-3 rounded-2xl border bg-card p-5"
+              >
+                <h3 className="flex items-center gap-2 text-sm font-bold">
+                  <Bell className="size-4 text-primary" />
+                  Kirim Notifikasi Pengingat E-Bimbingan
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Proyek Bimbingan</Label>
+                    <select
+                      value={remProjectId}
+                      onChange={(e) => setRemProjectId(e.target.value)}
+                      className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                      required
+                    >
+                      <option value="">-- Pilih Proyek --</option>
+                      {overview.projects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.student_name} — {p.title.slice(0, 42)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Target Penerima</Label>
+                    <select
+                      value={remTarget}
+                      onChange={(e) => setRemTarget(e.target.value as typeof remTarget)}
+                      className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                    >
+                      <option value="all_participants">Semua Peserta Terkait</option>
+                      <option value="student">Mahasiswa</option>
+                      <option value="pembimbing_1">Pembimbing 1</option>
+                      <option value="pembimbing_2">Pembimbing 2</option>
+                      <option value="dekan">Dekan</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Judul Notifikasi</Label>
+                    <Input
+                      value={remTitle}
+                      onChange={(e) => setRemTitle(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+                <Textarea
+                  rows={2}
+                  placeholder="Tuliskan pesan pengingat tindak lanjut revisi, validasi, atau tanda tangan…"
+                  value={remMessage}
+                  onChange={(e) => setRemMessage(e.target.value)}
+                  required
+                />
+                <Button type="submit" size="sm" disabled={busy} variant="outline">
+                  Kirim Notifikasi Pengingat
                 </Button>
               </form>
 

@@ -78,6 +78,7 @@ export function EbimbinganPdfReviewer({
   replies,
   canAnnotate,
   canParticipate,
+  stageValidated = false,
   onChanged,
 }: {
   projectId: string;
@@ -86,6 +87,7 @@ export function EbimbinganPdfReviewer({
   replies: readonly AnnotationReplyRow[];
   canAnnotate: boolean;
   canParticipate: boolean;
+  stageValidated?: boolean | undefined;
   onChanged: () => Promise<void>;
 }) {
   const getSignedUrl = useServerFn(getGuidanceSignedUrl);
@@ -102,6 +104,7 @@ export function EbimbinganPdfReviewer({
   const [scale, setScale] = useState(1.1);
   const [pages, setPages] = useState<RenderedPageInfo[]>([]);
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null);
+  const [annFilter, setAnnFilter] = useState<"all" | "open" | "resolved">("all");
   const [pendingSelection, setPendingSelection] = useState<PendingSelection | null>(null);
   const [commentInput, setCommentInput] = useState("");
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -113,6 +116,21 @@ export function EbimbinganPdfReviewer({
     () => annotations.filter((a) => a.version_id === version.id),
     [annotations, version.id],
   );
+  const openCount = useMemo(
+    () => versionAnnotations.filter((a) => a.status === "open").length,
+    [versionAnnotations],
+  );
+  const resolvedCount = versionAnnotations.length - openCount;
+  const filteredAnnotations = useMemo(() => {
+    if (annFilter === "all") return versionAnnotations;
+    return versionAnnotations.filter((a) => a.status === annFilter);
+  }, [annFilter, versionAnnotations]);
+
+  function focusAnnotationPage(ann: DocumentAnnotationRow) {
+    setSelectedAnnotationId(ann.id);
+    const pageEl = pageRefs.current[ann.page_number];
+    pageEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 
   useEffect(() => {
     let active = true;
@@ -342,6 +360,11 @@ export function EbimbinganPdfReviewer({
             <p className="truncate text-sm font-semibold">
               Versi {version.version_number} — {version.file_name}
             </p>
+            <p className="text-[11px] text-muted-foreground">
+              {(version.file_size / (1024 * 1024)).toFixed(2)} MB • Diunggah{" "}
+              {fmtTime(version.created_at)}
+              {version.note ? ` • Catatan: ${version.note}` : ""}
+            </p>
             <p className="text-xs text-muted-foreground">
               {canAnnotate
                 ? "Blok teks pada halaman PDF untuk memberi highlight kuning & komentar revisi."
@@ -480,6 +503,29 @@ export function EbimbinganPdfReviewer({
           <Badge variant="secondary">{versionAnnotations.length}</Badge>
         </div>
 
+        {versionAnnotations.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {(
+              [
+                { key: "all", label: `Semua (${versionAnnotations.length})` },
+                { key: "open", label: `Terbuka (${openCount})` },
+                { key: "resolved", label: `Selesai (${resolvedCount})` },
+              ] as const
+            ).map((f) => (
+              <Button
+                key={f.key}
+                type="button"
+                size="sm"
+                variant={annFilter === f.key ? "default" : "outline"}
+                className="h-7 px-2 text-[11px]"
+                onClick={() => setAnnFilter(f.key)}
+              >
+                {f.label}
+              </Button>
+            ))}
+          </div>
+        )}
+
         {pendingSelection && canAnnotate && (
           <form
             onSubmit={(e) => void submitAnnotation(e)}
@@ -515,18 +561,20 @@ export function EbimbinganPdfReviewer({
         )}
 
         <div className="max-h-[65dvh] space-y-2.5 overflow-y-auto pr-1">
-          {versionAnnotations.length === 0 ? (
+          {filteredAnnotations.length === 0 ? (
             <p className="py-6 text-center text-xs text-muted-foreground">
-              Belum ada anotasi atau highlight revisi pada versi dokumen ini.
+              {versionAnnotations.length === 0
+                ? "Belum ada anotasi atau highlight revisi pada versi dokumen ini."
+                : "Tidak ada catatan pada filter ini."}
             </p>
           ) : (
-            versionAnnotations.map((ann) => {
+            filteredAnnotations.map((ann) => {
               const annReplies = replies.filter((r) => r.annotation_id === ann.id);
               const isSelected = selectedAnnotationId === ann.id;
               return (
                 <div
                   key={ann.id}
-                  onClick={() => setSelectedAnnotationId(ann.id)}
+                  onClick={() => focusAnnotationPage(ann)}
                   className={`cursor-pointer space-y-2 rounded-lg border p-2.5 text-xs transition-colors ${
                     isSelected
                       ? "border-amber-500 bg-amber-50/50 dark:bg-amber-950/15"
@@ -577,32 +625,34 @@ export function EbimbinganPdfReviewer({
                           type="button"
                           size="sm"
                           variant="outline"
-                          disabled={busyAction}
+                          disabled={busyAction || !(replyDrafts[ann.id] ?? "").trim()}
                           onClick={() => void submitReply(ann.id)}
                         >
                           <MessageSquarePlus className="size-3.5" />
                         </Button>
                       </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        disabled={busyAction}
-                        className="h-7 px-2 text-[11px]"
-                        onClick={() => void handleToggleStatus(ann)}
-                      >
-                        {ann.status === "open" ? (
-                          <>
-                            <CheckCircle2 className="mr-1 size-3.5 text-emerald-600" />
-                            Tandai Selesai
-                          </>
-                        ) : (
-                          <>
-                            <RotateCcw className="mr-1 size-3.5" />
-                            Buka Kembali
-                          </>
-                        )}
-                      </Button>
+                      {!stageValidated && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={busyAction}
+                          className="h-7 px-2 text-[11px]"
+                          onClick={() => void handleToggleStatus(ann)}
+                        >
+                          {ann.status === "open" ? (
+                            <>
+                              <CheckCircle2 className="mr-1 size-3.5 text-emerald-600" />
+                              Tandai Selesai
+                            </>
+                          ) : (
+                            <>
+                              <RotateCcw className="mr-1 size-3.5" />
+                              Buka Kembali
+                            </>
+                          )}
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>

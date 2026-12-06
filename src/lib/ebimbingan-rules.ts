@@ -216,3 +216,212 @@ export function sanitizeVerificationView(input: {
 }): string | null {
   return input.hideNim ? null : input.studentNim;
 }
+
+export type GuidanceTemplatesConfig = {
+  stage_report_title: string;
+  stage_report_city: string;
+  stage_report_footer_note: string;
+  certificate_title: string;
+  certificate_opening: string;
+  certificate_closing: string;
+  certificate_dean_title: string;
+  certificate_dean_name_override: string;
+  certificate_city: string;
+  next_stage1_seq: number;
+  next_stage2_seq: number;
+  next_certificate_seq: number;
+  number_padding: number;
+  admin_checklist_items: string[];
+};
+
+export const DEFAULT_GUIDANCE_TEMPLATES: GuidanceTemplatesConfig = {
+  stage_report_title: "Laporan Hasil Bimbingan Tugas Akhir",
+  stage_report_city: "Kendari",
+  stage_report_footer_note: "",
+  certificate_title: "Surat Keterangan Telah Melaksanakan Bimbingan Tugas Akhir",
+  certificate_opening:
+    "Dekan Fakultas Hukum Universitas Muhammadiyah Kendari menerangkan bahwa mahasiswa di bawah ini:",
+  certificate_closing:
+    "Telah melaksanakan dan menyelesaikan seluruh tahapan bimbingan tugas akhir (Tahap Pembimbing 1 dan Tahap Pembimbing 2) sesuai ketentuan akademik yang berlaku pada Fakultas Hukum Universitas Muhammadiyah Kendari. Surat keterangan ini diterbitkan untuk dipergunakan sebagaimana mestinya.",
+  certificate_dean_title: "Dekan Fakultas Hukum",
+  certificate_dean_name_override: "",
+  certificate_city: "Kendari",
+  next_stage1_seq: 1,
+  next_stage2_seq: 1,
+  next_certificate_seq: 1,
+  number_padding: 3,
+  admin_checklist_items: [
+    "Tahap Pembimbing 1 telah tervalidasi dan laporan tahap 1 tersedia",
+    "Tahap Pembimbing 2 telah tervalidasi dan laporan tahap 2 tersedia",
+    "Seluruh catatan revisi dosen pada dokumen telah ditindaklanjuti",
+    "Kelengkapan berkas administrasi program studi terpenuhi",
+  ],
+};
+
+function cleanStr(val: unknown, fallback: string, maxLen = 1000): string {
+  if (typeof val !== "string") return fallback;
+  const trimmed = val.trim();
+  return trimmed ? trimmed.slice(0, maxLen) : fallback;
+}
+
+function cleanSeq(val: unknown, fallback: number, min = 1, max = 999999): number {
+  const num = Number(val);
+  if (!Number.isInteger(num) || num < min || num > max) return fallback;
+  return num;
+}
+
+export function normalizeTemplatesConfig(raw: unknown): GuidanceTemplatesConfig {
+  if (!raw || typeof raw !== "object") {
+    return {
+      ...DEFAULT_GUIDANCE_TEMPLATES,
+      admin_checklist_items: [...DEFAULT_GUIDANCE_TEMPLATES.admin_checklist_items],
+    };
+  }
+  const obj = raw as Record<string, unknown>;
+  const rawItems = Array.isArray(obj["admin_checklist_items"])
+    ? obj["admin_checklist_items"]
+        .filter((item): item is string => typeof item === "string" && item.trim().length >= 3)
+        .map((item) => item.trim().slice(0, 200))
+        .slice(0, 12)
+    : [];
+  return {
+    stage_report_title: cleanStr(
+      obj["stage_report_title"],
+      DEFAULT_GUIDANCE_TEMPLATES.stage_report_title,
+      200,
+    ),
+    stage_report_city: cleanStr(
+      obj["stage_report_city"],
+      DEFAULT_GUIDANCE_TEMPLATES.stage_report_city,
+      80,
+    ),
+    stage_report_footer_note:
+      typeof obj["stage_report_footer_note"] === "string"
+        ? obj["stage_report_footer_note"].trim().slice(0, 500)
+        : DEFAULT_GUIDANCE_TEMPLATES.stage_report_footer_note,
+    certificate_title: cleanStr(
+      obj["certificate_title"],
+      DEFAULT_GUIDANCE_TEMPLATES.certificate_title,
+      220,
+    ),
+    certificate_opening: cleanStr(
+      obj["certificate_opening"],
+      DEFAULT_GUIDANCE_TEMPLATES.certificate_opening,
+      1000,
+    ),
+    certificate_closing: cleanStr(
+      obj["certificate_closing"],
+      DEFAULT_GUIDANCE_TEMPLATES.certificate_closing,
+      2000,
+    ),
+    certificate_dean_title: cleanStr(
+      obj["certificate_dean_title"],
+      DEFAULT_GUIDANCE_TEMPLATES.certificate_dean_title,
+      120,
+    ),
+    certificate_dean_name_override:
+      typeof obj["certificate_dean_name_override"] === "string"
+        ? obj["certificate_dean_name_override"].trim().slice(0, 150)
+        : "",
+    certificate_city: cleanStr(
+      obj["certificate_city"],
+      DEFAULT_GUIDANCE_TEMPLATES.certificate_city,
+      80,
+    ),
+    next_stage1_seq: cleanSeq(obj["next_stage1_seq"], 1),
+    next_stage2_seq: cleanSeq(obj["next_stage2_seq"], 1),
+    next_certificate_seq: cleanSeq(obj["next_certificate_seq"], 1),
+    number_padding: cleanSeq(obj["number_padding"], 3, 2, 6),
+    admin_checklist_items:
+      rawItems.length > 0 ? rawItems : [...DEFAULT_GUIDANCE_TEMPLATES.admin_checklist_items],
+  };
+}
+
+export function formatSequentialGuidanceNumber(
+  prefix: string,
+  sequenceNumber: number,
+  date = new Date(),
+  padding = 3,
+): string {
+  const ym = `${date.getUTCFullYear()}${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+  const seq = String(Math.max(1, Math.floor(sequenceNumber))).padStart(
+    Math.min(6, Math.max(2, padding)),
+    "0",
+  );
+  return `${prefix.replace(/\/+$/, "")}/${ym}/${seq}`;
+}
+
+export function canCancelDeanDecision(
+  decision: { approval_status: string; effective_at: string },
+  now = new Date(),
+): { allowed: boolean; reason?: string } {
+  if (decision.approval_status === "executed") {
+    return {
+      allowed: false,
+      reason:
+        "Keputusan yang sudah aktif/diekseskusi tidak dapat dibatalkan; buat keputusan pergantian baru.",
+    };
+  }
+  if (decision.approval_status === "cancelled") {
+    return { allowed: false, reason: "Keputusan ini sudah berstatus dibatalkan." };
+  }
+  if (new Date(decision.effective_at).getTime() <= now.getTime()) {
+    return {
+      allowed: false,
+      reason: "Keputusan telah melewati tanggal efektif dan siap dieksekusi.",
+    };
+  }
+  return { allowed: true };
+}
+
+export function validateCertificateChecklist(input: {
+  requireAdminCheck: boolean;
+  requiredItems: readonly string[];
+  checkedItems: readonly string[];
+}): { complete: boolean; missing: string[] } {
+  if (!input.requireAdminCheck || input.requiredItems.length === 0) {
+    return { complete: true, missing: [] };
+  }
+  const checkedSet = new Set(input.checkedItems.map((item) => item.trim()));
+  const missing = input.requiredItems.filter((item) => !checkedSet.has(item.trim()));
+  return { complete: missing.length === 0, missing };
+}
+
+export function validateAnnotationMutation(input: {
+  stageAllowed: boolean;
+  stageStatus: string;
+  isOwnerStudent: boolean;
+  isActiveSupervisor: boolean;
+  action: "reply" | "resolve";
+}): string | null {
+  if (!input.stageAllowed) {
+    return "Tahap bimbingan masih terkunci.";
+  }
+  if (!input.isOwnerStudent && !input.isActiveSupervisor) {
+    return "Hanya mahasiswa pemilik atau pembimbing aktif pada tahap ini yang dapat memperbarui catatan revisi.";
+  }
+  if (input.action === "resolve" && input.stageStatus === "validated") {
+    return "Status catatan pada tahap yang sudah tervalidasi tidak dapat diubah.";
+  }
+  return null;
+}
+
+export function extractReadByIds(readBy: unknown): string[] {
+  if (!Array.isArray(readBy)) return [];
+  return readBy.filter((id): id is string => typeof id === "string" && id.length > 0);
+}
+
+export function computeUnreadMessageCount(
+  messages: readonly { room_id: string; sender_id: string; read_by?: unknown }[],
+  currentUserId: string,
+  roomId?: string,
+): number {
+  let count = 0;
+  for (const msg of messages) {
+    if (roomId && msg.room_id !== roomId) continue;
+    if (msg.sender_id === currentUserId) continue;
+    const readers = extractReadByIds(msg.read_by);
+    if (!readers.includes(currentUserId)) count++;
+  }
+  return count;
+}

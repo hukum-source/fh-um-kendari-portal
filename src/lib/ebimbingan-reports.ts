@@ -1,6 +1,11 @@
 import QRCode from "qrcode";
 import type { GuidanceReportRow, GuidanceReportSignatureRow } from "./ebimbingan-database";
 import {
+  DEFAULT_GUIDANCE_TEMPLATES,
+  normalizeTemplatesConfig,
+  type GuidanceTemplatesConfig,
+} from "./ebimbingan-rules";
+import {
   documentFooterCss,
   letterheadCss,
   letterheadHtml,
@@ -57,8 +62,10 @@ export async function buildStageReportHtml(params: {
   report: GuidanceReportRow;
   letterhead: Letterhead | null;
   origin: string;
+  templates?: Partial<GuidanceTemplatesConfig> | null | undefined;
 }): Promise<string> {
   const { report, letterhead, origin } = params;
+  const tpl = normalizeTemplatesConfig(params.templates ?? DEFAULT_GUIDANCE_TEMPLATES);
   const snap = (report.snapshot ?? {}) as ReportSnapshot;
   const verifyUrl = `${origin}/verifikasi-bimbingan/${report.verification_code}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, { width: 120, margin: 1 });
@@ -164,6 +171,7 @@ export async function buildStageReportHtml(params: {
   table.grid th, table.grid td { border: 1px solid #444; padding: 5px 6px; vertical-align: top; }
   table.grid th { background: #f3f4f6; text-align: left; }
   .summary-box { border: 1px solid #444; padding: 8px 10px; background: #fafafa; margin-bottom: 14px; }
+  .footer-note { margin-top: 12px; font-size: 9.5pt; color: #374151; font-style: italic; }
   .sign-area { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 22px; page-break-inside: avoid; }
   .qr-box { text-align: center; font-size: 9pt; }
   .qr-box img { width: 96px; height: 96px; display: block; margin: 0 auto 4px; }
@@ -175,7 +183,7 @@ export async function buildStageReportHtml(params: {
 ${kop}
 ${report.status === "revoked" ? `<div class="revoked-banner">DOKUMEN INI TELAH DIBATALKAN${report.admin_note ? ` — ${esc(report.admin_note)}` : ""}</div>` : ""}
 <div class="doc-title">
-  <h2>Laporan Hasil Bimbingan Tugas Akhir (Tahap ${stageNum})</h2>
+  <h2>${esc(tpl.stage_report_title)} (Tahap ${stageNum})</h2>
   <p>Nomor: ${esc(report.document_number)}</p>
 </div>
 <table class="meta">
@@ -224,6 +232,8 @@ ${
     : ""
 }
 
+${tpl.stage_report_footer_note ? `<p class="footer-note">${esc(tpl.stage_report_footer_note)}</p>` : ""}
+
 <div class="sign-area">
   <div class="qr-box">
     <img src="${qrDataUrl}" alt="QR Verifikasi Laporan">
@@ -231,7 +241,7 @@ ${
     <div><strong>${esc(report.verification_code)}</strong></div>
   </div>
   <div class="sign-box">
-    <div>Kendari, ${esc(fmtDateOnly(report.issued_at ?? report.created_at))}</div>
+    <div>${esc(tpl.stage_report_city)}, ${esc(fmtDateOnly(report.issued_at ?? report.created_at))}</div>
     <div>Dosen Pembimbing ${stageNum},</div>
     <div class="sign-space"></div>
     <div><strong><u>${esc(snapStr(snap, "supervisor_name"))}</u></strong></div>
@@ -247,8 +257,10 @@ export async function buildCompletionCertificateHtml(params: {
   signatures: readonly GuidanceReportSignatureRow[];
   letterhead: Letterhead | null;
   origin: string;
+  templates?: Partial<GuidanceTemplatesConfig> | null | undefined;
 }): Promise<string> {
   const { report, signatures, letterhead, origin } = params;
+  const tpl = normalizeTemplatesConfig(params.templates ?? DEFAULT_GUIDANCE_TEMPLATES);
   const snap = (report.snapshot ?? {}) as ReportSnapshot;
   const verifyUrl = `${origin}/verifikasi-bimbingan/${report.verification_code}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, { width: 120, margin: 1 });
@@ -261,7 +273,8 @@ export async function buildCompletionCertificateHtml(params: {
 
   const p1Name = p1Sig?.signer_name || snapStr(snap, "pembimbing_1_name");
   const p2Name = p2Sig?.signer_name || snapStr(snap, "pembimbing_2_name");
-  const deanName = deanSig?.signer_name || "Dekan Fakultas Hukum";
+  const deanName =
+    tpl.certificate_dean_name_override || deanSig?.signer_name || "Dekan Fakultas Hukum";
 
   return `<!doctype html>
 <html lang="id">
@@ -291,12 +304,18 @@ export async function buildCompletionCertificateHtml(params: {
 </head>
 <body>
 ${kop}
-${!isValid ? `<div class="draft-banner">DRAF UNTUK PENANDATANGANAN MANUAL — BELUM SAH SEBELUM P1, P2, DAN DEKAN MENANDATANGANI SERTA DIUNGGAH HASIL PINDAI RESMI</div>` : ""}
+${
+  report.status === "revoked"
+    ? `<div class="draft-banner">SURAT KETERANGAN INI TELAH DIBATALKAN${report.admin_note ? ` — ${esc(report.admin_note)}` : ""}</div>`
+    : !isValid
+      ? `<div class="draft-banner">DRAF UNTUK PENANDATANGANAN MANUAL — BELUM SAH SEBELUM P1, P2, DAN DEKAN MENANDATANGANI SERTA DIUNGGAH HASIL PINDAI RESMI</div>`
+      : ""
+}
 <div class="doc-title">
-  <h2>Surat Keterangan Telah Melaksanakan Bimbingan Tugas Akhir</h2>
+  <h2>${esc(tpl.certificate_title)}</h2>
   <p>Nomor: ${esc(report.document_number)}</p>
 </div>
-<p>Dekan Fakultas Hukum Universitas Muhammadiyah Kendari menerangkan bahwa mahasiswa di bawah ini:</p>
+<p>${esc(tpl.certificate_opening)}</p>
 <table class="meta">
   <tr><td>Nama Lengkap</td><td>:</td><td><strong>${esc(snapStr(snap, "student_name"))}</strong></td></tr>
   <tr><td>Nomor Induk Mahasiswa (NIM)</td><td>:</td><td>${esc(snapStr(snap, "student_nim"))}</td></tr>
@@ -308,7 +327,7 @@ ${!isValid ? `<div class="draft-banner">DRAF UNTUK PENANDATANGANAN MANUAL — BE
   <tr><td>Pembimbing 2</td><td>:</td><td>${esc(p2Name)}</td></tr>
 </table>
 <p style="text-align:justify">
-  Telah melaksanakan dan menyelesaikan seluruh tahapan bimbingan tugas akhir (Tahap Pembimbing 1 dan Tahap Pembimbing 2) sesuai ketentuan akademik yang berlaku pada Fakultas Hukum Universitas Muhammadiyah Kendari. Surat keterangan ini diterbitkan untuk dipergunakan sebagaimana mestinya.
+  ${esc(tpl.certificate_closing)}
 </p>
 
 <div class="sig-grid">
@@ -333,8 +352,8 @@ ${!isValid ? `<div class="draft-banner">DRAF UNTUK PENANDATANGANAN MANUAL — BE
     <div><strong>${esc(report.verification_code)}</strong></div>
   </div>
   <div style="width:52%">
-    <div>Kendari, ${esc(fmtDateOnly(report.verified_at ?? report.issued_at ?? report.created_at))}</div>
-    <div>Mengetahui & Mengesahkan,<br>Dekan Fakultas Hukum,</div>
+    <div>${esc(tpl.certificate_city)}, ${esc(fmtDateOnly(report.verified_at ?? report.issued_at ?? report.created_at))}</div>
+    <div>Mengetahui &amp; Mengesahkan,<br>${esc(tpl.certificate_dean_title)},</div>
     <div class="sig-space"></div>
     <div><strong><u>${esc(deanName)}</u></strong></div>
     <div class="sig-status">${deanSig?.confirmed ? `Dikonfirmasi: ${esc(fmtWita(deanSig.confirmed_at))}` : "Menunggu tanda tangan & konfirmasi"}</div>

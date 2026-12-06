@@ -41,8 +41,8 @@ export function BroadcastTicker({
         }`}
       >
         <div
-          className={`flex items-center gap-2.5 py-1.5 ${
-            variant === "public" ? "mx-auto max-w-portal px-3 sm:px-6 lg:px-8" : ""
+          className={`flex w-full items-center justify-between gap-2.5 py-1.5 ${
+            variant === "public" ? "px-2 sm:px-3" : ""
           }`}
         >
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm bg-primary px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-primary-foreground">
