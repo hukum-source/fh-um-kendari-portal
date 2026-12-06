@@ -2518,7 +2518,7 @@ export function EbimbinganWorkspace({
       {statusMsg && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
+          className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-950/30 dark:text-emerald-200"
         >
           {statusMsg}
         </div>

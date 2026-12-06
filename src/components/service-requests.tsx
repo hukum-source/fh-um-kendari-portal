@@ -96,8 +96,8 @@ const serviceIcons: Record<ServiceKey, LucideIcon> = {
 const statusStyles: Record<ServiceStatus, string> = {
   submitted: "bg-muted text-foreground",
   in_review: "bg-campus-gold/25 text-foreground",
-  revision: "bg-orange-100 text-orange-800",
-  approved: "bg-emerald-100 text-emerald-800",
+  revision: "bg-orange-100 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300",
+  approved: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
   rejected: "bg-destructive/10 text-destructive",
 };
 

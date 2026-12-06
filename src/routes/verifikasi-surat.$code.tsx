@@ -67,11 +67,18 @@ function VerifyPage() {
         <p className="text-xs font-bold uppercase text-primary">Validasi dokumen</p>
         <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">Verifikasi Surat</h1>
         <div
-          className={`mt-6 rounded-2xl border p-6 shadow-sm ${valid ? "border-emerald-300 bg-emerald-50" : "border-destructive/40 bg-destructive/5"}`}
+          className={`mt-6 rounded-2xl border p-6 shadow-sm ${
+            valid
+              ? "border-emerald-300 bg-emerald-50 dark:border-emerald-500/40 dark:bg-emerald-950/30"
+              : "border-destructive/40 bg-destructive/5"
+          }`}
         >
           <div className="flex items-center gap-3">
             {valid ? (
-              <BadgeCheck aria-hidden="true" className="size-8 shrink-0 text-emerald-700" />
+              <BadgeCheck
+                aria-hidden="true"
+                className="size-8 shrink-0 text-emerald-700 dark:text-emerald-400"
+              />
             ) : (
               <ShieldAlert aria-hidden="true" className="size-8 shrink-0 text-destructive" />
             )}

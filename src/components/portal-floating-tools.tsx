@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import { usePortalAccessibility, usePortalTheme } from "@/lib/portal-theme";
 import {
   buildWaMeUrl,
@@ -80,7 +81,10 @@ export function ThemeToggleButton({ className }: { className?: string }) {
       aria-label={isDark ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
       title={isDark ? "Mode terang" : "Mode gelap"}
       aria-pressed={isDark}
-      className={className}
+      className={cn(
+        "dark:border-[#303441] dark:bg-[#171A26] dark:text-[#EAB83F] dark:hover:border-[#EAB83F]/60 dark:hover:bg-[#1D202C] dark:hover:text-[#F5F5F5]",
+        className,
+      )}
     >
       {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
     </Button>
@@ -138,7 +142,7 @@ export function PortalToolsProvider({
           aria-label="Buka menu aksesibilitas"
           aria-expanded={openTool === "a11y"}
           title="Menu Aksesibilitas"
-          className="flex size-12 items-center justify-center rounded-full border-2 border-white bg-campus-red text-white shadow-lg transition-all duration-200 ease-out hover:-translate-y-1 hover:scale-105 hover:bg-primary hover:shadow-xl hover:ring-4 hover:ring-white/35 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-campus-red"
+          className="flex size-12 items-center justify-center rounded-full border-2 border-white bg-campus-red text-white shadow-lg transition-all duration-200 ease-out hover:-translate-y-1 hover:scale-105 hover:bg-primary hover:shadow-xl hover:ring-4 hover:ring-white/35 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-campus-red dark:border-[#EAB83F]/75 dark:hover:ring-[#EAB83F]/25"
         >
           <Accessibility aria-hidden="true" className="size-5" />
         </button>
@@ -165,7 +169,7 @@ export function PortalToolsProvider({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <WhatsAppIcon className="size-5 text-[#15803d]" />
+              <WhatsAppIcon className="size-5 text-[#15803d] dark:text-[#4ade80]" />
               Layanan WhatsApp (wa.me)
             </DialogTitle>
             <DialogDescription>

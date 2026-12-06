@@ -435,48 +435,131 @@
 
 .dark {
   color-scheme: dark;
-  --background: #0e1017;
-  --foreground: #f4f5f8;
-  --card: #171a24;
-  --card-foreground: #f4f5f8;
-  --popover: #1c202c;
-  --popover-foreground: #f4f5f8;
-  --primary: #dc444b;
-  --primary-foreground: #fffafa;
-  --secondary: #202433;
-  --secondary-foreground: #ebedf5;
-  --muted: #1b1f2b;
-  --muted-foreground: #a3abbe;
-  --accent: #2c171b;
-  --accent-foreground: #f6c453;
-  --destructive: oklch(0.66 0.2 27);
-  --destructive-foreground: oklch(0.99 0.004 20);
-  --border: rgb(255 255 255 / 11%);
-  --input: rgb(255 255 255 / 16%);
-  --ring: #e86b70;
-  --brand-maroon: #8c171b;
-  --brand-red: #b82c31;
-  --soft-red: #2a1418;
-  --campus-dark: #32080b;
-  --campus-gold: #f6c453;
-  --campus-dark-foreground: #f8f7fa;
-  --shadow-header: 0 1px 0 rgb(255 255 255 / 10%), 0 8px 24px rgb(0 0 0 / 35%);
-  --shadow-card: 0 12px 32px rgb(0 0 0 / 38%);
-  --shadow-card-hover: 0 20px 44px rgb(220 68 75 / 18%), 0 10px 24px rgb(0 0 0 / 45%);
+  --background: #0d1019;
+  --foreground: #f5f5f5;
+  --card: #171a26;
+  --card-foreground: #f5f5f5;
+  --popover: #1d202c;
+  --popover-foreground: #f5f5f5;
+  --primary: #b92735;
+  --primary-foreground: #f5f5f5;
+  --secondary: #1d202c;
+  --secondary-foreground: #f5f5f5;
+  --muted: #11141e;
+  --muted-foreground: #a6a9b3;
+  --accent: #241319;
+  --accent-foreground: #eab83f;
+  --destructive: #d93845;
+  --destructive-foreground: #f5f5f5;
+  --border: #303441;
+  --input: #303441;
+  --ring: #eab83f;
+  --brand-maroon: #781719;
+  --brand-red: #b92735;
+  --soft-red: #241218;
+  --campus-dark: #490e11;
+  --campus-gold: #eab83f;
+  --campus-dark-foreground: #f5f5f5;
+  --shadow-header: 0 1px 0 #303441, 0 8px 24px rgb(0 0 0 / 30%);
+  --shadow-card: 0 10px 28px rgb(0 0 0 / 30%);
+  --shadow-card-hover: 0 14px 32px rgb(0 0 0 / 40%);
 }
 
 .dark .portal-footer {
-  background: linear-gradient(180deg, #13151e, #0a0b10);
-  border-top: 1px solid rgb(255 255 255 / 10%);
+  background: linear-gradient(180deg, #11141e 0%, #0d1019 100%);
+  border-top-color: #d5a832;
+}
+
+.dark .header-accent {
+  height: 1.5px;
+  background: linear-gradient(90deg, #781719 0%, #b92735 55%, #d5a832 100%);
+}
+
+.dark [data-public-portal] section.bg-muted\/35,
+.dark [data-public-portal] section.bg-muted\/30,
+.dark [data-public-portal] main.bg-muted\/25 {
+  background-color: #11141e;
+}
+
+.dark .dashboard-shell {
+  background-color: #0d1019;
+}
+
+.dark .dashboard-welcome {
+  background: linear-gradient(120deg, #171a26, #241218);
+  border-color: #303441;
+}
+
+.dark .statistic-card {
+  background-color: #171a26;
+  border-color: #303441;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.dark .statistic-card:hover {
+  background-color: #1d202c;
+  border-color: rgb(234 184 63 / 40%);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 38%);
+  transform: translateY(-2px);
+}
+
+.dark .service-card,
+.dark .news-list-card,
+.dark .about-panel,
+.dark .portal-card {
+  background-color: #171a26;
+  border-color: #303441;
+}
+
+.dark .service-card:hover,
+.dark .news-list-card:hover,
+.dark .portal-card:hover {
+  background-color: #1d202c;
+  border-color: rgb(213 168 50 / 50%);
+  box-shadow: 0 14px 32px rgb(0 0 0 / 40%);
+}
+
+.dark .menu-dropdown-panel {
+  background-color: #1d202c;
+  border-color: #303441;
+  box-shadow: 0 16px 36px rgb(0 0 0 / 45%);
 }
 
 .dark .nav-link[aria-current="page"] {
-  color: var(--accent-foreground);
+  background: #241319;
+  color: #eab83f;
 }
 
-.dark .service-card .text-primary,
-.dark .quick-access-card .text-primary {
-  color: var(--campus-gold);
+.dark .rich-content a {
+  color: #eab83f;
+}
+
+.dark .rich-content a:hover {
+  color: #d5a832;
+}
+
+.dark .rich-content pre {
+  background: #11141e;
+  border: 1px solid #303441;
+}
+
+@layer utilities {
+  .dark .text-primary {
+    color: #eab83f;
+  }
+  .dark .text-primary:hover.hover\:text-primary-foreground,
+  .dark .group:hover .group-hover\:text-primary-foreground {
+    color: #f5f5f5;
+  }
+  .dark .hover\:text-primary:hover,
+  .dark .group:hover .group-hover\:text-primary {
+    color: #eab83f;
+  }
 }
 
 @layer base {
@@ -492,6 +575,9 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-interface);
+    transition:
+      background-color 200ms ease,
+      color 200ms ease;
   }
 
   :focus-visible {

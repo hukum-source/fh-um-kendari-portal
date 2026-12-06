@@ -524,7 +524,7 @@ export function PortalShell({
               <Button
                 variant="outline"
                 size="icon"
-                className="h-9 w-9 sm:h-10 sm:w-10"
+                className="h-9 w-9 sm:h-10 sm:w-10 dark:border-[#303441] dark:bg-[#171A26] dark:text-[#F5F5F5] dark:hover:border-[#EAB83F]/60 dark:hover:bg-[#1D202C] dark:hover:text-[#EAB83F]"
                 aria-label="Cari halaman"
                 title="Cari halaman"
                 onClick={() => {
@@ -543,7 +543,7 @@ export function PortalShell({
                 <Button
                   size="icon"
                   variant="outline"
-                  className="h-9 w-9 sm:h-10 sm:w-10"
+                  className="h-9 w-9 sm:h-10 sm:w-10 dark:border-[#303441] dark:bg-[#171A26] dark:text-[#F5F5F5] dark:hover:border-[#EAB83F]/60 dark:hover:bg-[#1D202C] dark:hover:text-[#EAB83F]"
                   aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"}
                   aria-expanded={mobileOpen}
                   aria-controls="mobile-primary-navigation"
@@ -554,7 +554,7 @@ export function PortalShell({
                 <SheetContent
                   id="mobile-primary-navigation"
                   side="left"
-                  className="flex w-[min(88vw,22rem)] flex-col overflow-hidden px-4 pb-4 pt-6"
+                  className="flex w-[min(88vw,22rem)] flex-col overflow-hidden px-4 pb-4 pt-6 dark:border-[#303441] dark:bg-[#0D1019]"
                   aria-describedby={undefined}
                 >
                   <SheetHeader className="shrink-0 border-b pb-4 pr-10 text-left">
@@ -823,7 +823,10 @@ export function PortalShell({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-campus-red" />
+                  <MapPin
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-campus-red dark:text-campus-gold"
+                  />
                   {campusAddress}
                 </a>
                 {phoneVisible && identity?.contact_phone && (
@@ -831,7 +834,10 @@ export function PortalShell({
                     className="flex items-center gap-3 hover:text-campus-dark-foreground"
                     href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}
                   >
-                    <Phone aria-hidden="true" className="size-4 shrink-0 text-campus-red" />
+                    <Phone
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-campus-red dark:text-campus-gold"
+                    />
                     {identity.contact_phone}
                   </a>
                 )}
@@ -840,7 +846,10 @@ export function PortalShell({
                     className="flex items-center gap-3 break-all hover:text-campus-dark-foreground"
                     href={`mailto:${identity.contact_email}`}
                   >
-                    <Mail aria-hidden="true" className="size-4 shrink-0 text-campus-red" />
+                    <Mail
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-campus-red dark:text-campus-gold"
+                    />
                     {identity.contact_email}
                   </a>
                 )}

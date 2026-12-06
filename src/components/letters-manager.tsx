@@ -1643,7 +1643,7 @@ export function LettersManager({
                   <p className="mt-1 break-all text-muted-foreground">{qrDialogState.url}</p>
                 </div>
                 {qrDialogState.letter.status !== "issued" && (
-                  <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200">
                     Status surat saat ini masih{" "}
                     <strong>{statusLabels[qrDialogState.letter.status]}</strong>. Ubah status ke{" "}
                     <strong>Diterbitkan</strong> agar tautan verifikasi publik menampilkan status

@@ -19,8 +19,14 @@ const entities: Record<string, string> = {
   announcements: "Pengumuman",
 };
 const actions: Record<string, [string, string]> = {
-  insert: ["Tambah", "bg-emerald-100 text-emerald-800"],
-  update: ["Ubah", "bg-campus-gold/25 text-campus-dark"],
+  insert: [
+    "Tambah",
+    "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
+  ],
+  update: [
+    "Ubah",
+    "bg-campus-gold/25 text-campus-dark dark:bg-campus-gold/20 dark:text-campus-gold",
+  ],
   delete: ["Hapus", "bg-destructive/10 text-destructive"],
 };
 const fmt = (v: string) =>

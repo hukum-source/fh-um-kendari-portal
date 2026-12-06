@@ -539,7 +539,7 @@ export function LetterNumberRegistry({
                                 {row.letter_number}
                               </span>
                               {index === 0 && (
-                                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
                                   Terbaru
                                 </span>
                               )}
@@ -547,8 +547,8 @@ export function LetterNumberRegistry({
                             <span
                               className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-medium ${
                                 row.source === "student"
-                                  ? "bg-amber-100 text-amber-900"
-                                  : "bg-slate-100 text-slate-700"
+                                  ? "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300"
+                                  : "bg-slate-100 text-slate-700 dark:bg-[#1D202C] dark:text-[#A6A9B3]"
                               }`}
                             >
                               {row.source === "student" ? "Pengajuan Mahasiswa" : "Admin"}

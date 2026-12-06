@@ -80,7 +80,7 @@ function SectionHeading({
     >
       <div className={align === "center" ? "flex flex-col items-center" : ""}>
         <div className="mb-4 flex gap-1">
-          <span className="h-1 w-10 rounded-full bg-campus-red" />
+          <span className="h-1 w-10 rounded-full bg-campus-red dark:bg-[#781719]" />
           <span className="h-1 w-3 rounded-full bg-campus-gold" />
         </div>
         <h2
@@ -305,7 +305,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
                     aria-label={`Tampilkan slide ${index + 1}`}
                     aria-current={index === active}
                     onClick={() => setActive(index)}
-                    className={`h-1.5 shrink-0 rounded-full transition-all ${index === active ? "w-10 bg-campus-red" : "w-5 bg-campus-dark-foreground/35"}`}
+                    className={`h-1.5 shrink-0 rounded-full transition-all ${index === active ? "w-10 bg-campus-red dark:bg-campus-gold" : "w-5 bg-campus-dark-foreground/35"}`}
                   />
                 ))}
               </div>
@@ -358,12 +358,12 @@ function Statistics({ items }: { items: HomeItem[] }) {
               className="statistic-card bg-card px-3 py-4 text-center sm:px-5 sm:py-5"
             >
               <span
-                className={`relative mx-auto flex size-11 items-center justify-center rounded-xl portal-gradient text-primary-foreground shadow-md shadow-primary/25 ring-2 sm:size-12 ${index < 2 ? "ring-campus-gold/30" : "ring-border"}`}
+                className={`relative mx-auto flex size-11 items-center justify-center rounded-xl portal-gradient text-primary-foreground shadow-md shadow-primary/25 ring-2 sm:size-12 dark:shadow-sm dark:shadow-black/30 ${index < 2 ? "ring-campus-gold/30 dark:ring-campus-gold/45" : "ring-border dark:ring-campus-gold/25"}`}
               >
                 <Icon aria-hidden="true" className="size-5 sm:size-5" strokeWidth={2.2} />
                 <span
                   aria-hidden="true"
-                  className={`absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-card ${index < 2 ? "bg-campus-gold" : "bg-muted-foreground/35"}`}
+                  className={`absolute -right-1 -top-1 size-3.5 rounded-full border-2 border-card ${index < 2 ? "bg-campus-gold" : "bg-muted-foreground/35 dark:bg-campus-gold/65"}`}
                 />
               </span>
               <p className="mt-2 text-xl font-extrabold text-foreground sm:text-2xl">
@@ -563,18 +563,18 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
                   tabIndex={isClone ? -1 : undefined}
                   className="quick-access-link group block h-full min-w-0"
                 >
-                  <article className="quick-access-card service-card relative flex aspect-square h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-primary/[0.035] p-3.5 text-left shadow-sm transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-primary/45 group-hover:shadow-[0_18px_36px_-14px_color-mix(in_oklab,var(--primary)_28%,transparent)] sm:p-5">
+                  <article className="quick-access-card service-card relative flex aspect-square h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-primary/[0.035] p-3.5 text-left shadow-sm transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-primary/45 group-hover:shadow-[0_18px_36px_-14px_color-mix(in_oklab,var(--primary)_28%,transparent)] dark:border-[#303441] dark:bg-[#171A26] dark:bg-none dark:group-hover:border-[#EAB83F]/50 dark:group-hover:bg-[#1D202C] dark:group-hover:shadow-[0_12px_28px_rgb(0_0_0_/_38%)] sm:p-5">
                     <span
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-x-0 top-0 h-1.5 portal-gradient opacity-90 transition-opacity group-hover:opacity-100"
                     />
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute -right-7 -top-7 size-24 rounded-full bg-gradient-to-br from-campus-gold/20 via-primary/10 to-transparent blur-xl transition-transform duration-300 group-hover:scale-125"
+                      className="pointer-events-none absolute -right-7 -top-7 size-24 rounded-full bg-gradient-to-br from-campus-gold/20 via-primary/10 to-transparent blur-xl transition-transform duration-300 group-hover:scale-125 dark:from-campus-gold/10 dark:via-[#781719]/10"
                     />
                     <div className="relative flex items-start justify-between gap-2">
                       {item.media_url ? (
-                        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-background p-1.5 shadow-xs sm:size-12">
+                        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-background p-1.5 shadow-xs sm:size-12 dark:border-[#303441] dark:bg-[#1D202C]">
                           <img
                             src={item.media_url}
                             alt={isClone ? "" : item.title}
@@ -582,13 +582,13 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
                           />
                         </span>
                       ) : (
-                        <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md ring-1 ring-campus-gold/40 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-2 sm:size-12">
+                        <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md ring-1 ring-campus-gold/40 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-2 sm:size-12 dark:shadow-sm dark:shadow-black/30">
                           <Icon aria-hidden="true" className="size-5 text-campus-gold sm:size-6" />
                         </span>
                       )}
                       <span
                         aria-hidden="true"
-                        className="flex size-7 shrink-0 items-center justify-center rounded-full border border-primary/15 bg-primary/[0.06] text-primary transition-all duration-300 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground sm:size-8"
+                        className="flex size-7 shrink-0 items-center justify-center rounded-full border border-primary/15 bg-primary/[0.06] text-primary transition-all duration-300 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground dark:border-[#303441] dark:bg-[#1D202C] dark:text-[#EAB83F] dark:group-hover:border-[#EAB83F]/60 dark:group-hover:bg-[#781719] dark:group-hover:text-[#F5F5F5] sm:size-8"
                       >
                         {isExternal ? (
                           <ExternalLink className="size-3.5" />
@@ -633,8 +633,8 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
                 onClick={() => goTo(index)}
                 className={`h-2 rounded-full transition-all duration-300 ${
                   index === normalizedStep
-                    ? "w-7 portal-gradient"
-                    : "w-2 bg-muted-foreground/30 hover:bg-primary/40"
+                    ? "w-7 portal-gradient dark:bg-campus-gold"
+                    : "w-2 bg-muted-foreground/30 hover:bg-primary/40 dark:bg-[#303441] dark:hover:bg-[#D5A832]/65"
                 }`}
               />
             ))}
@@ -1105,7 +1105,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
           <EmptyState>Belum ada berita yang dipublikasikan.</EmptyState>
         ) : (
           <div className={`grid gap-6 ${otherNews.length > 0 ? "lg:grid-cols-2 lg:gap-8" : ""}`}>
-            <article className="featured-news group relative min-h-[24rem] overflow-hidden rounded-2xl bg-campus-dark">
+            <article className="featured-news group relative min-h-[24rem] overflow-hidden rounded-2xl bg-campus-dark dark:border dark:border-[#781719]/70">
               {featuredNews.cover_image_url && (
                 <img
                   src={featuredNews.cover_image_url}
@@ -1118,7 +1118,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 {featuredNews.published_at && (
                   <time
                     dateTime={featuredNews.published_at}
-                    className="flex items-center gap-2 text-xs text-campus-dark-foreground/75"
+                    className="flex items-center gap-2 text-xs text-campus-dark-foreground/75 dark:text-campus-gold"
                   >
                     <CalendarDays aria-hidden="true" className="size-4" />
                     {formatWitaDate(featuredNews.published_at)}
@@ -1145,7 +1145,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 {otherNews.map((item) => (
                   <article
                     key={item.id}
-                    className="news-list-card relative flex items-center gap-4 rounded-xl bg-card p-2.5 transition-colors hover:bg-muted/40"
+                    className="news-list-card relative flex items-center gap-4 rounded-xl bg-card p-2.5 transition-colors hover:bg-muted/40 dark:hover:bg-[#1D202C]"
                   >
                     {item.cover_image_url ? (
                       <img
@@ -1227,7 +1227,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                   {content.agendas.map((item, index) => (
                     <tr
                       key={item.id}
-                      className="transition-colors odd:bg-background even:bg-muted/20 hover:bg-muted/40"
+                      className="transition-colors odd:bg-background even:bg-muted/20 hover:bg-muted/40 dark:odd:bg-[#171A26] dark:even:bg-[#1D202C]/70 dark:hover:bg-[#241319]"
                     >
                       <td className="px-3 py-3.5 text-center align-middle text-muted-foreground">
                         {index + 1}
