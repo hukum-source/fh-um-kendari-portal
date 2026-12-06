@@ -388,11 +388,7 @@ export function PortalShell({
       </a>
       <div className="portal-gradient text-primary-foreground">
         <div
-          className={`flex flex-col gap-1 py-1 pl-4 pr-4 text-[11px] md:flex-row md:items-center md:justify-between ${
-            wideContainer
-              ? "lg:pl-[max(1.25rem,calc((100%_-_var(--container-public-page,1800px))/2_+_1.25rem))]"
-              : "lg:pl-[max(2rem,calc((100%_-_var(--container-portal,1280px))/2_+_2rem))]"
-          }`}
+          className={`mx-auto flex flex-col gap-1 py-1.5 text-[11px] md:flex-row md:items-center md:justify-between ${containerClass}`}
         >
           <div className="hidden flex-wrap items-center gap-x-5 gap-y-1 sm:flex">
             <a
@@ -469,11 +465,11 @@ export function PortalShell({
         }}
       >
         <div
-          className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 py-3 sm:gap-3 lg:flex ${containerClass}`}
+          className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 py-3 sm:gap-3 lg:flex lg:items-center lg:justify-between lg:gap-4 ${containerClass}`}
         >
           <Link
             to="/"
-            className="block w-full min-w-0 max-w-60 sm:max-w-80 lg:w-72 lg:shrink-0"
+            className="block w-full min-w-0 max-w-60 sm:max-w-80 lg:w-64 lg:shrink-0 xl:w-72"
             aria-label={`${institutionName}, beranda`}
           >
             <PortalLogo />
@@ -481,13 +477,13 @@ export function PortalShell({
 
           <nav
             aria-label="Navigasi utama"
-            className="hidden min-w-0 flex-wrap items-center justify-center gap-0.5 lg:flex"
+            className="hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-x-1 gap-y-0.5 lg:flex lg:px-2"
           >
             {navigationTree.map((node) => (
               <NavigationBranch key={node.item.id} node={node} />
             ))}
           </nav>
-          <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+          <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
             <Button
               variant="outline"
               size="icon"
