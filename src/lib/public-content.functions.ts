@@ -6,6 +6,7 @@ import { homeSections, isBannerActive, type HomeSection } from "./home-content";
 import { listPublicLecturers } from "./lecturer-public.functions";
 import { getBuiltinServices } from "./builtin-services.functions";
 import { catalogClient } from "./service-catalog-database";
+import { listPublicPartners } from "./partners.functions";
 
 const slugSchema = z
   .string()
@@ -46,6 +47,7 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
     lecturerResult,
     serviceResult,
     builtinResult,
+    partnersResult,
   ] = await Promise.all([
     client
       .from("news_posts")
@@ -88,6 +90,7 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
       .order("created_at", { ascending: false })
       .limit(100),
     getBuiltinServices(),
+    listPublicPartners(),
   ]);
   type HomeRow = NonNullable<typeof homeResult.data>[number] & { lecturer_slug?: string | null };
   const home: Record<HomeSection, HomeRow[]> = {
@@ -101,9 +104,23 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
     video: [],
   };
   for (const item of homeResult.data ?? []) {
-    if (homeSections.includes(item.section as HomeSection))
+    if (homeSections.includes(item.section as HomeSection) && item.section !== "partnerships")
       home[item.section as HomeSection].push(item);
   }
+  home.partnerships = (partnersResult.partners ?? []).map((p) => ({
+    id: p.id,
+    section: "partnerships" as const,
+    title: p.name,
+    subtitle: p.cooperation_type ?? "",
+    body: "",
+    value: "",
+    media_url: p.logo_url ?? "",
+    link_url: p.website_url ?? "",
+    link_label: "",
+    sort_order: 0,
+    status: "published",
+    published_at: null,
+  }));
   const ids = [
     ...new Set(
       home.hero

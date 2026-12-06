@@ -119,12 +119,7 @@ vi.mock("@/components/action-menu", () => ({
       {items
         .filter((item) => !item.hidden)
         .map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            disabled={item.disabled}
-            onClick={item.onSelect}
-          >
+          <button key={item.label} type="button" disabled={item.disabled} onClick={item.onSelect}>
             {item.label}
           </button>
         ))}

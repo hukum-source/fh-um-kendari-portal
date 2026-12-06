@@ -66,7 +66,11 @@ function makeQuery(table: TableName, actorUserId: string | null) {
       const id = (payload["id"] as string) || crypto.randomUUID();
       const now = new Date().toISOString();
       const codePrefix =
-        table === "service_requests" ? "LYN-" : table === "service_catalog_submissions" ? "KST-" : "";
+        table === "service_requests"
+          ? "LYN-"
+          : table === "service_catalog_submissions"
+            ? "KST-"
+            : "";
       const nextRow: Record<string, unknown> = {
         admin_note: "",
         result_value: "",
@@ -452,11 +456,10 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
     );
 
     // Mahasiswa melihat riwayat lengkap dan mengunduh hasil layanan
-    const mine = await callFn<undefined, { requests: Array<{ status: string; events: unknown[] }> }>(
-      listMyServiceRequests,
+    const mine = await callFn<
       undefined,
-      studentId,
-    );
+      { requests: Array<{ status: string; events: unknown[] }> }
+    >(listMyServiceRequests, undefined, studentId);
     expect(mine.requests[0]?.status).toBe("approved");
     expect(mine.requests[0]?.events.length).toBeGreaterThanOrEqual(4);
 
@@ -544,8 +547,22 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
 
   it("layanan formulir tambahan (custom): pengajuan dengan lampiran -> petugas unggah hasil DOCX -> unduh mahasiswa", async () => {
     const fields = [
-      { id: "keperluan", label: "Keperluan", type: "short_text", required: true, options: [], helpText: "" },
-      { id: "berkas", label: "Lampiran PDF", type: "file", required: true, options: [], helpText: "" },
+      {
+        id: "keperluan",
+        label: "Keperluan",
+        type: "short_text",
+        required: true,
+        options: [],
+        helpText: "",
+      },
+      {
+        id: "berkas",
+        label: "Lampiran PDF",
+        type: "file",
+        required: true,
+        options: [],
+        helpText: "",
+      },
     ];
     state.tables.service_catalog.push({
       id: customServiceId,
