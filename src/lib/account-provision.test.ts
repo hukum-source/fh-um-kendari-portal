@@ -1,11 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
 import type { Database } from '@/integrations/supabase/types';
-import { createAccountSchema } from './account-create-schema';
+import { accountIdentityFields, createAccountSchema } from './account-create-schema';
 import { provisionAccount } from './account-provision.server';
 
 const uid = '00000000-0000-4000-8000-000000000001';
-const data = { displayName: '[CONTOH] Akun Uji', email: 'uji@example.invalid', nim: '2026001', nidn: '00112233', password: 'Awal-uji-123', roles: ['admin'] as const };
+const data = { displayName: '[CONTOH] Akun Uji', email: 'uji@example.invalid', nim: '2026001', nidn: '00112233', username: null, password: 'Awal-uji-123', roles: ['admin'] as const };
 function client(failRoles = false) {
   const requests: Array<{ path: string; method: string; body: unknown }> = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -21,6 +21,23 @@ function client(failRoles = false) {
   return { admin: createClient<Database>('https://unit-test.example.invalid', 'unit-test-key', { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: fetcher } }), requests };
 }
 describe('pembuatan akun manual', () => {
+  it('peran Dosen hanya memakai NIDN', () => {
+    expect(accountIdentityFields(['lecturer'])).toEqual({ nim: false, nidn: true, username: false });
+    expect(createAccountSchema.parse({ ...data, roles: ['lecturer'], username: 'admin.uji' })).toMatchObject({ nim: null, nidn: '00112233', username: null });
+  });
+  it('peran Mahasiswa hanya memakai NIM', () => {
+    expect(accountIdentityFields(['student'])).toEqual({ nim: true, nidn: false, username: false });
+    expect(createAccountSchema.parse({ ...data, roles: ['student'], username: 'admin.uji' })).toMatchObject({ nim: '2026001', nidn: null, username: null });
+  });
+  it.each(['admin', 'super_admin'] as const)('peran %s memakai username dan menyimpannya ke profil', async (role) => {
+    expect(accountIdentityFields([role])).toEqual({ nim: false, nidn: false, username: true });
+    const parsed = createAccountSchema.parse({ ...data, roles: [role], username: ' Admin.Uji ' });
+    expect(parsed).toMatchObject({ nim: null, nidn: null, username: 'admin.uji' });
+    expect(createAccountSchema.parse(parsed)).toEqual(parsed);
+    const { admin, requests } = client();
+    await provisionAccount(admin, parsed, 'https://portal.example.invalid');
+    expect(requests.find((r) => r.path === '/rest/v1/profiles' && r.method === 'PATCH')?.body).toEqual({ nim: null, nidn: null, username: 'admin.uji' });
+  });
   it('menggunakan peran pilihan dan kata sandi awal tanpa melewati konfirmasi email', async () => {
     const { admin, requests } = client();
     const result = await provisionAccount(admin, { ...data, roles: [...data.roles] }, 'https://portal.example.invalid');
@@ -41,6 +58,6 @@ describe('pembuatan akun manual', () => {
     expect(requests.some((r) => r.path === '/auth/v1/resend')).toBe(false);
   });
   it('menolak pembuatan akun tanpa peran', () => {
-    expect(createAccountSchema.safeParse({ ...data, roles: [] }).success).toBe(false);
+    expect(createAccountSchema.safeParse({ ...data, username: '', roles: [] }).success).toBe(false);
   });
 });

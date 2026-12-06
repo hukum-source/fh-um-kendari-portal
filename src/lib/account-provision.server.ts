@@ -11,7 +11,7 @@ export async function provisionAccount(admin: SupabaseClient<Database>, data: Cr
   const user = created.user;
   if (error || !user) throw new Error('Akun belum dapat dibuat. Pastikan email belum dipakai dan kata sandi cukup kuat.');
   try {
-    const { error: profileError } = await admin.from('profiles').update({ nim: data.nim, nidn: data.nidn }).eq('user_id', user.id).select('user_id').single();
+    const { error: profileError } = await admin.from('profiles').update({ nim: data.nim, nidn: data.nidn, ...(data.username ? { username: data.username } : {}) }).eq('user_id', user.id).select('user_id').single();
     if (profileError) throw profileError;
     const { error: roleError } = await admin.from('user_roles').upsert(data.roles.map((role) => ({ user_id: user.id, role })), { onConflict: 'user_id,role', ignoreDuplicates: true });
     if (roleError) throw roleError;
@@ -25,7 +25,7 @@ export async function provisionAccount(admin: SupabaseClient<Database>, data: Cr
     if (profileCleanupError) throw new Error('Akun dibuat tetapi peran belum lengkap. Periksa akun tersebut sebelum mencoba lagi.');
     const { error: rollbackError } = await admin.auth.admin.deleteUser(user.id);
     if (rollbackError) throw new Error('Akun dibuat tetapi peran belum lengkap. Periksa akun tersebut sebelum mencoba lagi.');
-    throw new Error('Profil atau peran belum dapat disimpan; pembuatan akun dibatalkan. Pastikan NIM/NIDN belum dipakai.');
+    throw new Error('Profil atau peran belum dapat disimpan; pembuatan akun dibatalkan. Pastikan NIM/NIDN/username belum dipakai.');
   }
   const { error: emailError } = await admin.auth.resend({ type: 'signup', email: data.email, options: { emailRedirectTo: origin } });
   return { account: { id: user.id, email: data.email, displayName: data.displayName, nim: data.nim, nidn: data.nidn, emailConfirmed: false, roles: data.roles }, confirmationSent: !emailError };

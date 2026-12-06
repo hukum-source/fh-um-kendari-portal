@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Sesuaikan identitas Tambah akun dengan peran: NIDN Dosen, NIM Mahasiswa, username Admin/Super Admin; 9 tes lulus, tampilan ponsel/komputer dan penyimpanan username ke profil diuji; akun contoh dan peran uji dibersihkan.
 - [x] Tambahkan tombol aktif terpisah untuk nama web dan deskripsi pada Identitas Portal; tiga pengujian aturan tampil/sembunyi lulus, bawaan tetap tersembunyi.
 - [x] Siapkan paket SQL struktur portal dan konfigurasi bucket; 28 tabel, 323 kolom, 83 indeks, 129 kebijakan dan relasi/batasan diuji terpisah; sumber tidak diubah, tujuan Supabase nyata belum diuji.
 - [x] Satukan pilihan penetapan peran pada menu Aksi akun tanpa mengubah batas izin atau cara penyimpanan peran; alur dialog diuji otomatis.

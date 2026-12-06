@@ -30,11 +30,12 @@ it('membuat akun manual dengan kata sandi awal dan peran yang dipilih', async ()
   fireEvent.change(within(dialog).getByLabelText('Nama lengkap'), { target: { value: '[CONTOH] Akun Baru' } });
   fireEvent.change(within(dialog).getByLabelText('Email'), { target: { value: 'baru@example.invalid' } });
   fireEvent.change(within(dialog).getByLabelText('NIM'), { target: { value: '2026001' } });
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Dosen' }));
   fireEvent.change(within(dialog).getByLabelText('NIDN'), { target: { value: '00112233' } });
   fireEvent.change(within(dialog).getByLabelText('Kata sandi sementara'), { target: { value: 'Awal-uji-123' } });
-  fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Mahasiswa' }));
   fireEvent.click(within(dialog).getByRole('checkbox', { name: /^Admin$/ }));
+  fireEvent.change(within(dialog).getByLabelText('Username'), { target: { value: 'admin.uji' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Buat akun' }));
-  await waitFor(() => expect(save).toHaveBeenCalledWith({ data: { displayName: '[CONTOH] Akun Baru', email: 'baru@example.invalid', nim: '2026001', nidn: '00112233', password: 'Awal-uji-123', roles: ['admin'] } }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith({ data: { displayName: '[CONTOH] Akun Baru', email: 'baru@example.invalid', nim: '2026001', nidn: '00112233', username: 'admin.uji', password: 'Awal-uji-123', roles: ['student', 'lecturer', 'admin'] } }));
   expect(await screen.findByText('2026001')).toBeVisible();
 });
