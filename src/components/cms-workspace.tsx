@@ -307,6 +307,7 @@ export function CmsWorkspace({
       const input = {
         ...(menuDraft.id ? { id: menuDraft.id } : {}),
         ...menuDraft,
+        sort_order: Math.round(Number(menuDraft.sort_order) || 0),
       };
       const saved = await saveMenu({ data: input });
       setWorkspace((current) => ({
@@ -708,6 +709,41 @@ export function CmsWorkspace({
                         )
                       }
                     />
+                    {menuDraft.target_type === "module" && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {[
+                          { label: "Inventaris", url: "/inventaris", slug: "inventaris" },
+                          { label: "Daftar Dosen", url: "/dosen", slug: "daftar-dosen" },
+                          {
+                            label: "Tendik",
+                            url: "/tendik",
+                            slug: "daftar-tenaga-kependidikan",
+                          },
+                          { label: "Berita", url: "/berita", slug: "arsip-berita" },
+                          { label: "Agenda", url: "/agenda", slug: "daftar-agenda" },
+                          { label: "Mitra", url: "/mitra", slug: "mitra" },
+                        ].map((preset) => (
+                          <button
+                            key={preset.url}
+                            type="button"
+                            onClick={() =>
+                              setMenuDraft(
+                                (current) =>
+                                  current && {
+                                    ...current,
+                                    label: current.label.trim() ? current.label : preset.label,
+                                    target_url: preset.url,
+                                    page_slug: preset.slug,
+                                  },
+                              )
+                            }
+                            className={`rounded-md border px-2 py-1 text-xs transition-colors ${menuDraft.target_url === preset.url ? "border-primary bg-primary/10 font-medium text-primary" : "border-input text-muted-foreground hover:border-primary/40 hover:text-foreground"}`}
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ) : null}
                 <label className="flex items-center gap-2 text-sm text-foreground">

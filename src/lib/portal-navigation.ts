@@ -12,8 +12,19 @@ export const PUBLIC_INVENTORY_NAV_ITEM: PublicNavigationItem = {
   target_type: "module",
   target_url: "/inventaris",
   page_slug: "inventaris",
-  sort_order: 5.5,
+  sort_order: 6,
 };
+
+export const INVENTORY_NAV_SEED_KEY = "inventory_nav_seeded";
+
+export function hasInventoryNavigationItem(
+  items: ReadonlyArray<Pick<PublicNavigationItem, "target_url" | "page_slug">>,
+): boolean {
+  return items.some((item) => {
+    const url = item.target_url?.replace(/\/+$/, "");
+    return url === "/inventaris" || item.page_slug === "inventaris";
+  });
+}
 
 export const DEFAULT_PUBLIC_NAVIGATION: PublicNavigationItem[] = [
   {
@@ -78,7 +89,7 @@ export const DEFAULT_PUBLIC_NAVIGATION: PublicNavigationItem[] = [
     target_type: "submenu",
     target_url: null,
     page_slug: null,
-    sort_order: 6,
+    sort_order: 7,
   },
   {
     id: "10000000-0000-4000-8000-000000000008",
@@ -218,24 +229,20 @@ export function isMatchingPageSlug(
 export function ensurePublicInventoryNavigation(
   items: PublicNavigationItem[],
 ): PublicNavigationItem[] {
-  const hasInventory = items.some((item) => {
-    const url = item.target_url?.replace(/\/+$/, "");
-    return url === "/inventaris" || item.page_slug === "inventaris";
-  });
-  if (hasInventory) return items;
+  if (hasInventoryNavigationItem(items)) return items;
 
   const servicesRoot = items.find(
     (item) => item.parent_id === null && item.label.trim().toLocaleLowerCase("id-ID") === "layanan",
   );
   const maxRootOrder = items
     .filter((item) => item.parent_id === null)
-    .reduce((max, item) => Math.max(max, item.sort_order), -1);
+    .reduce((max, item) => Math.max(max, Math.round(item.sort_order)), -1);
 
   return [
     ...items,
     {
       ...PUBLIC_INVENTORY_NAV_ITEM,
-      sort_order: servicesRoot ? servicesRoot.sort_order - 0.5 : maxRootOrder + 1,
+      sort_order: servicesRoot ? Math.round(servicesRoot.sort_order) : maxRootOrder + 1,
     },
   ];
 }

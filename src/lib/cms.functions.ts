@@ -89,9 +89,16 @@ export const getCmsWorkspace = createServerFn({ method: "GET" })
       throw new Error("Ruang pengelolaan belum dapat dimuat.");
     }
 
+    const { ensureInventoryNavigationInDatabase } = await import("./navigation-seed.server");
+    const { navigation } = await ensureInventoryNavigationInDatabase(
+      context.supabase,
+      navigationResult.data ?? [],
+      context.userId,
+    );
+
     return {
       pages: pagesResult.data ?? [],
-      navigation: navigationResult.data ?? [],
+      navigation,
       identity: (identityResult.data?.value as unknown as PortalIdentity | undefined) ?? null,
       news: newsResult.data ?? [],
       agendas: agendaResult.data ?? [],

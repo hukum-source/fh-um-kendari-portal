@@ -211,97 +211,94 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
     <section
       aria-roledescription="carousel"
       aria-label="Sorotan fakultas"
-      className="relative overflow-hidden bg-campus-dark text-campus-dark-foreground sm:min-h-[calc(42rem_+_20px)]"
+      className="relative overflow-hidden bg-campus-dark text-campus-dark-foreground"
     >
       {current.media_url && (
-        <div className="relative aspect-[16/10] w-full overflow-hidden bg-campus-dark sm:static sm:aspect-auto">
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-campus-dark sm:aspect-[16/7] lg:aspect-[21/8] lg:max-h-[32rem]">
           <img
             key={current.id}
             src={current.media_url}
             alt=""
-            className="hero-image size-full object-cover object-center sm:absolute sm:inset-0"
+            className="hero-image size-full object-cover object-center"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-campus-dark via-campus-dark/15 to-transparent sm:hidden"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-campus-dark/80 via-campus-dark/25 to-transparent sm:h-24"
           />
         </div>
       )}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-campus-dark via-campus-dark/80 to-campus-dark/20 sm:block"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-campus-dark/60 via-transparent to-transparent sm:block"
-      />
-      <div className="relative mx-auto flex max-w-portal flex-col justify-center px-4 pb-6 pt-5 sm:min-h-[calc(42rem_+_20px)] sm:px-6 sm:pb-32 sm:pt-12 lg:px-8">
-        <div className="max-w-3xl portal-reveal" key={`content-${current.id}`}>
-          <div className="mb-3 h-1 w-12 bg-campus-gold sm:mb-6 sm:w-16" />
-          {current.subtitle && (
-            <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-campus-gold sm:text-xs sm:tracking-[0.18em] lg:text-sm">
-              {current.subtitle}
-            </p>
-          )}
-          <h1
-            className={`mt-2.5 break-words font-extrabold leading-tight sm:mt-3 ${current.title.length > 75 ? "text-lg leading-snug sm:text-2xl sm:leading-tight lg:text-4xl" : "text-xl leading-snug sm:text-3xl sm:leading-tight lg:text-5xl"}`}
-          >
-            {current.title}
-          </h1>
-          {current.body && (
-            <p className="mt-2.5 line-clamp-3 max-w-2xl whitespace-pre-wrap text-xs leading-5 text-campus-dark-foreground/90 sm:mt-3 sm:text-sm sm:leading-6 lg:text-lg lg:leading-8">
-              {current.body}
-            </p>
-          )}
-          {current.link_url && (
-            <Button
-              asChild
-              size="sm"
-              className="mt-4 rounded-lg bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:mt-7"
+      <div className="relative border-t border-campus-dark-foreground/10 bg-campus-dark">
+        <div className="mx-auto flex max-w-portal flex-col justify-center px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+          <div className="max-w-4xl portal-reveal" key={`content-${current.id}`}>
+            <div className="mb-3 h-1 w-12 bg-campus-gold sm:mb-4 sm:w-16" />
+            {current.subtitle && (
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-campus-gold sm:text-xs sm:tracking-[0.18em] lg:text-sm">
+                {current.subtitle}
+              </p>
+            )}
+            <h1
+              className={`mt-2 break-words font-extrabold leading-tight sm:mt-2.5 ${current.title.length > 75 ? "text-lg leading-snug sm:text-2xl sm:leading-tight lg:text-4xl" : "text-xl leading-snug sm:text-3xl sm:leading-tight lg:text-4xl"}`}
             >
-              <ContentLink item={current}>
-                {current.link_label || "Selengkapnya"}
-                <ArrowRight aria-hidden="true" />
-              </ContentLink>
-            </Button>
+              {current.title}
+            </h1>
+            {current.body && (
+              <p className="mt-2.5 line-clamp-3 max-w-3xl whitespace-pre-wrap text-xs leading-5 text-campus-dark-foreground/90 sm:mt-3 sm:text-sm sm:leading-6 lg:text-base lg:leading-7">
+                {current.body}
+              </p>
+            )}
+            {current.link_url && (
+              <Button
+                asChild
+                size="sm"
+                className="mt-4 rounded-lg bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:mt-5"
+              >
+                <ContentLink item={current}>
+                  {current.link_label || "Selengkapnya"}
+                  <ArrowRight aria-hidden="true" />
+                </ContentLink>
+              </Button>
+            )}
+          </div>
+          {items.length > 1 && (
+            <div className="mt-5 flex items-center justify-between border-t border-campus-dark-foreground/15 pt-4 sm:mt-6 sm:pt-5">
+              <div
+                className="mr-4 flex min-w-0 gap-2 overflow-x-auto py-2"
+                aria-label="Pilih slide"
+              >
+                {items.map((item, index) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-label={`Tampilkan slide ${index + 1}`}
+                    aria-current={index === active}
+                    onClick={() => setActive(index)}
+                    className={`h-1.5 shrink-0 rounded-full transition-all ${index === active ? "w-10 bg-campus-red" : "w-5 bg-campus-dark-foreground/35"}`}
+                  />
+                ))}
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <Button
+                  type="button"
+                  size="icon"
+                  className="size-9 bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:size-10"
+                  aria-label="Slide sebelumnya"
+                  onClick={() => setActive((active - 1 + items.length) % items.length)}
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon"
+                  className="size-9 bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:size-10"
+                  aria-label="Slide berikutnya"
+                  onClick={() => setActive((active + 1) % items.length)}
+                >
+                  <ChevronRight aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
           )}
         </div>
-        {items.length > 1 && (
-          <div className="mt-5 flex items-center justify-between border-t border-campus-dark-foreground/15 pt-4 sm:absolute sm:bottom-24 sm:left-6 sm:right-6 sm:mt-0 sm:border-0 sm:pt-0 lg:left-8 lg:right-8">
-            <div className="mr-4 flex min-w-0 gap-2 overflow-x-auto py-2" aria-label="Pilih slide">
-              {items.map((item, index) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-label={`Tampilkan slide ${index + 1}`}
-                  aria-current={index === active}
-                  onClick={() => setActive(index)}
-                  className={`h-1.5 shrink-0 rounded-full transition-all ${index === active ? "w-10 bg-campus-red" : "w-5 bg-campus-dark-foreground/35"}`}
-                />
-              ))}
-            </div>
-            <div className="flex shrink-0 gap-2">
-              <Button
-                type="button"
-                size="icon"
-                className="size-9 bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:size-10"
-                aria-label="Slide sebelumnya"
-                onClick={() => setActive((active - 1 + items.length) % items.length)}
-              >
-                <ChevronLeft aria-hidden="true" />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                className="size-9 bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:size-10"
-                aria-label="Slide berikutnya"
-                onClick={() => setActive((active + 1) % items.length)}
-              >
-                <ChevronRight aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-        )}
       </div>
     </section>
   );
@@ -317,7 +314,7 @@ function Statistics({ items }: { items: HomeItem[] }) {
   return (
     <section
       aria-label="Statistik fakultas"
-      className="relative z-10 mx-auto mt-5 max-w-portal px-4 sm:-mt-20 sm:px-6 lg:px-8"
+      className="relative z-10 mx-auto mt-5 max-w-portal px-4 sm:mt-8 sm:px-6 lg:px-8"
     >
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
         {items.map((item, index) => {

@@ -119,10 +119,47 @@ export const getPublicPortal = createServerFn({ method: "GET" }).handler(async (
     fetchPublicBroadcasts(client),
   ]);
 
-  const rawNavigation = navigationResult.data ?? [];
-  const navigation = ensurePublicInventoryNavigation(
-    rawNavigation.length > 0 ? rawNavigation : DEFAULT_PUBLIC_NAVIGATION,
-  );
+  let rawNavigation = navigationResult.data ?? [];
+  let shouldForceFallback = rawNavigation.length === 0;
+
+  if (rawNavigation.length > 0 && !hasInventoryNavigationItem(rawNavigation)) {
+    const adminClient = await getSupabaseAdmin();
+    if (adminClient) {
+      const { data: allNav } = await adminClient
+        .from("navigation_items")
+        .select("*")
+        .order("sort_order")
+        .order("label")
+        .limit(500);
+      if (allNav) {
+        const { ensureInventoryNavigationInDatabase } = await import("./navigation-seed.server");
+        const ensured = await ensureInventoryNavigationInDatabase(adminClient, allNav);
+        rawNavigation = ensured.navigation
+          .filter((item) => item.is_active && item.is_visible)
+          .map(({ id, parent_id, label, target_type, target_url, page_slug, sort_order }) => ({
+            id,
+            parent_id,
+            label,
+            target_type,
+            target_url,
+            page_slug,
+            sort_order,
+          }));
+        shouldForceFallback = false;
+      } else {
+        shouldForceFallback = true;
+      }
+    } else {
+      shouldForceFallback = true;
+    }
+  }
+
+  const navigation =
+    rawNavigation.length === 0
+      ? DEFAULT_PUBLIC_NAVIGATION
+      : shouldForceFallback
+        ? ensurePublicInventoryNavigation(rawNavigation)
+        : rawNavigation;
 
   return {
     identity: (identityResult.data?.value as unknown as PortalIdentity | undefined) ?? null,

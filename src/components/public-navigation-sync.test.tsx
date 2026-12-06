@@ -136,7 +136,7 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
     }
   });
 
-  it("HeroSlider memakai wadah gambar proporsional di mode mobile tanpa tumpang tindih dengan kartu statistik", () => {
+  it("HeroSlider menampilkan gambar di atas dan layer merah di bawah dengan judul, deskripsi, tombol, serta statistik tanpa tumpang tindih pada desktop dan mobile", () => {
     const { container } = render(
       <HomeContent
         content={{
@@ -189,12 +189,19 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
     );
 
     const hero = screen.getByRole("region", { name: "Sorotan fakultas" });
-    const mobileImageWrapper = hero.querySelector(".aspect-\\[16\\/10\\]");
-    expect(mobileImageWrapper).toBeTruthy();
+    const imageWrapper = hero.querySelector(".aspect-\\[16\\/10\\]");
+    expect(imageWrapper).toBeTruthy();
+    expect(hero.querySelector(".hero-image")?.className).not.toContain("sm:absolute");
+    expect(
+      within(hero).getByRole("heading", { name: "Kuliah Umum Hukum Konstitusi" }),
+    ).toBeVisible();
+    expect(within(hero).getByText("Ringkasan berita kegiatan akademik fakultas.")).toBeVisible();
+    expect(within(hero).getByRole("link", { name: /Baca selengkapnya/i })).toBeVisible();
 
     const stats = screen.getByRole("region", { name: "Statistik fakultas" });
     expect(stats.className).toContain("mt-5");
-    expect(stats.className).toContain("sm:-mt-20");
+    expect(stats.className).toContain("sm:mt-8");
+    expect(stats.className).not.toContain("-mt-20");
     expect(container.querySelector(".hero-image")?.getAttribute("src")).toBe(
       "https://example.com/hero.jpg",
     );
