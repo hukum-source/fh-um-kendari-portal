@@ -3,6 +3,7 @@ import { ImagePlus, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { uploadContentImage } from "@/lib/content-media";
+import { FULL_HD_LONG_EDGE, readImageDimensions } from "@/lib/image-hd";
 
 /** Image picker that uploads to content-media and reports the served URL. Replaces raw image-URL inputs. */
 export function ImageUploadField({
@@ -25,13 +26,25 @@ export function ImageUploadField({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [qualityNote, setQualityNote] = useState<string | null>(null);
 
   async function pick(file: File | undefined) {
     if (!file) return;
     setBusy(true);
     setError(null);
+    setQualityNote(null);
     try {
-      onChange(await uploadContentImage(file, folder));
+      const dims = await readImageDimensions(file);
+      const url = await uploadContentImage(file, folder);
+      onChange(url);
+      if (dims) {
+        const longEdge = Math.max(dims.width, dims.height);
+        setQualityNote(
+          longEdge >= FULL_HD_LONG_EDGE
+            ? `Resolusi asli ${dims.width} × ${dims.height} px (Full HD+ jernih).`
+            : `Resolusi ${dims.width} × ${dims.height} px — disarankan minimal lebar/tinggi ${FULL_HD_LONG_EDGE} px untuk hasil paling jernih.`,
+        );
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Gambar belum dapat diunggah.");
     } finally {
@@ -88,7 +101,10 @@ export function ImageUploadField({
                 variant="ghost"
                 className="rounded-full text-destructive"
                 disabled={busy}
-                onClick={() => onChange("")}
+                onClick={() => {
+                  setQualityNote(null);
+                  onChange("");
+                }}
               >
                 <Trash2 /> Hapus
               </Button>
@@ -100,16 +116,19 @@ export function ImageUploadField({
           type="button"
           disabled={busy}
           onClick={() => input.current?.click()}
-          className="flex aspect-video w-full max-w-md flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed bg-muted/40 text-sm text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+          className="flex aspect-video w-full max-w-md flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed bg-muted/40 px-4 text-center text-sm text-muted-foreground transition hover:border-primary/40 hover:text-primary"
         >
           {busy ? (
             <LoaderCircle className="size-6 animate-spin" />
           ) : (
             <ImagePlus className="size-6 text-campus-gold" />
           )}
-          {busy ? "Mengunggah…" : "Pilih gambar (JPG, PNG, WebP, GIF · maks. 5 MB)"}
+          {busy
+            ? "Memproses & mengunggah kualitas Full HD…"
+            : "Pilih gambar Full HD (JPG, PNG, WebP, GIF · otomatis dioptimalkan jika > 5 MB)"}
         </button>
       )}
+      {qualityNote && <p className="text-xs text-muted-foreground">{qualityNote}</p>}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

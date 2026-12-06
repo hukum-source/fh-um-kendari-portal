@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Search, CalendarDays, MapPin } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowRight, CalendarDays, MapPin, Search } from "lucide-react";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublishedAgendas } from "@/lib/public-content.functions";
 import { formatWitaDateTime } from "@/lib/portal-dates";
@@ -47,7 +46,7 @@ function AgendaArchivePage() {
       title="Daftar Agenda"
       summary="Jadwal kegiatan, seminar, yudisium, dan acara akademik Fakultas Hukum. Seluruh waktu ditampilkan dalam WITA."
       icon={CalendarDays}
-      heroVisual="https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1800&q=85"
+      heroVisual="https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1920&q=95"
     >
       <div className="space-y-6">
         {agendas.length > 0 && (
@@ -89,8 +88,12 @@ function AgendaArchivePage() {
             Belum ada agenda yang dipublikasikan.
           </div>
         )}
-        {upcoming.length > 0 && <AgendaSection title="Agenda mendatang" items={upcoming} />}
-        {past.length > 0 && <AgendaSection title="Agenda selesai" items={past} />}
+        {upcoming.length > 0 && (
+          <AgendaSection key={`upcoming-${query}`} title="Agenda mendatang" items={upcoming} />
+        )}
+        {past.length > 0 && (
+          <AgendaSection key={`past-${query}`} title="Agenda selesai" items={past} />
+        )}
       </div>
     </PublicPageShell>
   );
@@ -105,39 +108,91 @@ function AgendaSection({ title, items }: { title: string; items: AgendaItems }) 
       className="space-y-4 rounded-2xl border bg-card p-6 shadow-sm"
       aria-labelledby={title === "Agenda mendatang" ? "agenda-mendatang" : "agenda-selesai"}
     >
-      <h2
-        id={title === "Agenda mendatang" ? "agenda-mendatang" : "agenda-selesai"}
-        className="text-xl font-bold text-foreground"
-      >
-        {title}
-      </h2>
-      <div className="divide-y">
-        {pager.pageItems.map((item) => (
-          <article key={item.id} className="grid gap-4 py-4 sm:grid-cols-[auto_minmax(0,1fr)]">
-            <CalendarDays aria-hidden="true" className="mt-1 size-5 text-primary" />
-            <div>
-              <h3 className="text-lg font-semibold text-foreground">
-                <Link to="/agenda/$slug" params={{ slug: item.slug }}>
-                  {item.title}
-                </Link>
-              </h3>
-              <time dateTime={item.starts_at} className="mt-1 block text-sm text-muted-foreground">
-                {formatWitaDateTime(item.starts_at)}
-              </time>
-              {item.location && (
-                <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground">
-                  <MapPin aria-hidden="true" className="size-4" />
-                  {item.location}
-                </p>
-              )}
-              <Button asChild variant="link" className="mt-2 px-0">
-                <Link to="/agenda/$slug" params={{ slug: item.slug }}>
-                  Detail agenda
-                </Link>
-              </Button>
-            </div>
-          </article>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2
+          id={title === "Agenda mendatang" ? "agenda-mendatang" : "agenda-selesai"}
+          className="text-xl font-bold text-foreground"
+        >
+          {title}
+        </h2>
+        <span className="text-xs font-medium text-muted-foreground">{items.length} kegiatan</span>
+      </div>
+      <div className="overflow-hidden rounded-xl border bg-background">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[680px] table-auto border-collapse text-sm">
+            <thead className="portal-gradient text-primary-foreground">
+              <tr>
+                <th className="w-12 whitespace-nowrap px-3 py-3 text-center font-semibold">No</th>
+                <th className="min-w-[240px] px-4 py-3 text-left font-semibold">Kegiatan</th>
+                <th className="min-w-[210px] whitespace-nowrap px-4 py-3 text-left font-semibold">
+                  Waktu (WITA)
+                </th>
+                <th className="min-w-[160px] px-4 py-3 text-left font-semibold">Lokasi</th>
+                <th className="w-28 whitespace-nowrap px-4 py-3 text-center font-semibold">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {pager.pageItems.map((item, index) => (
+                <tr
+                  key={item.id}
+                  className="transition-colors odd:bg-background even:bg-muted/20 hover:bg-muted/40"
+                >
+                  <td className="px-3 py-3.5 text-center align-middle text-muted-foreground">
+                    {(pager.page - 1) * pager.pageSize + index + 1}
+                  </td>
+                  <td className="px-4 py-3.5 align-middle">
+                    <Link
+                      to="/agenda/$slug"
+                      params={{ slug: item.slug }}
+                      className="font-semibold text-foreground transition-colors hover:text-primary"
+                    >
+                      {item.title}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3.5 align-middle text-muted-foreground">
+                    <span className="inline-flex items-start gap-2">
+                      <CalendarDays
+                        aria-hidden="true"
+                        className="mt-0.5 size-4 shrink-0 text-primary"
+                      />
+                      <span>
+                        <time dateTime={item.starts_at}>{formatWitaDateTime(item.starts_at)}</time>
+                        {item.ends_at && (
+                          <span className="block text-xs">
+                            s.d.{" "}
+                            <time dateTime={item.ends_at}>{formatWitaDateTime(item.ends_at)}</time>
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                  </td>
+                  <td className="px-4 py-3.5 align-middle text-muted-foreground">
+                    {item.location ? (
+                      <span className="inline-flex items-start gap-2">
+                        <MapPin
+                          aria-hidden="true"
+                          className="mt-0.5 size-4 shrink-0 text-primary"
+                        />
+                        <span>{item.location}</span>
+                      </span>
+                    ) : (
+                      <span>—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3.5 text-center align-middle">
+                    <Link
+                      to="/agenda/$slug"
+                      params={{ slug: item.slug }}
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-primary/30 px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+                    >
+                      Detail <ArrowRight aria-hidden="true" className="size-3" />
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
       <PaginationBar {...pager} onPage={pager.setPage} label="agenda" />
     </section>

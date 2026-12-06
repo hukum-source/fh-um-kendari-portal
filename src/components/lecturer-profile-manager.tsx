@@ -156,15 +156,20 @@ export function LecturerProfileManager({
       const previousPath = draft.photo_url || null;
       let photoPath = removePhoto ? null : previousPath;
       if (photoFile) {
-        if (photoFile.size > 5 * 1024 * 1024) throw new Error("Ukuran foto maksimal 5 MB.");
-        if (!["image/jpeg", "image/png", "image/webp"].includes(photoFile.type))
-          throw new Error("Foto harus berupa JPG, PNG, atau WebP.");
+        const { prepareHdImage } = await import("@/lib/image-hd");
+        const readyPhoto = await prepareHdImage(photoFile, {
+          maxBytes: 5 * 1024 * 1024,
+        });
         const extension =
-          photoFile.type === "image/png" ? "png" : photoFile.type === "image/webp" ? "webp" : "jpg";
+          readyPhoto.type === "image/png"
+            ? "png"
+            : readyPhoto.type === "image/webp"
+              ? "webp"
+              : "jpg";
         uploadedPath = `${draft.user_id}/${crypto.randomUUID()}.${extension}`;
         const upload = await supabase.storage
           .from("lecturer-photos")
-          .upload(uploadedPath, photoFile);
+          .upload(uploadedPath, readyPhoto, { contentType: readyPhoto.type });
         if (upload.error) throw new Error("Foto profil belum dapat diunggah.");
         photoPath = uploadedPath;
       }
@@ -444,7 +449,9 @@ export function LecturerProfileManager({
                     setRemovePhoto(false);
                   }}
                 />
-                <p className="text-xs text-muted-foreground">JPG, PNG, atau WebP; maksimal 5 MB.</p>
+                <p className="text-xs text-muted-foreground">
+                  JPG, PNG, atau WebP (Full HD otomatis dioptimalkan jika &gt; 5 MB).
+                </p>
                 {photoFile && (
                   <p className="text-xs text-muted-foreground">Foto dipilih: {photoFile.name}</p>
                 )}

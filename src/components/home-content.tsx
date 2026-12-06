@@ -30,7 +30,11 @@ import {
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { formatWitaDate, formatWitaDateTime } from "@/lib/portal-dates";
-import { toYoutubeThumbnailUrl, type HomeSection } from "@/lib/home-content";
+import {
+  toYoutubeHdThumbnailUrl,
+  toYoutubeThumbnailUrl,
+  type HomeSection,
+} from "@/lib/home-content";
 import type { getPublicHomeContent } from "@/lib/public-content.functions";
 
 type HomeContentData = Awaited<ReturnType<typeof getPublicHomeContent>>;
@@ -757,9 +761,16 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 <span className="h-1 w-3 bg-campus-gold" />
               </div>
               <h3 className="text-2xl font-extrabold text-foreground">{about.title}</h3>
-              <p className="mt-5 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">
-                {about.body}
-              </p>
+              <div className="mt-5 space-y-3 text-sm leading-7 text-muted-foreground">
+                {(about.body || "")
+                  .split(/\n{2,}/)
+                  .filter((paragraph) => paragraph.trim())
+                  .map((paragraph, index) => (
+                    <p key={index} className="whitespace-pre-wrap text-justify hyphens-auto">
+                      {paragraph.trim()}
+                    </p>
+                  ))}
+              </div>
               {about.link_url && (
                 <Button asChild variant="outline" className="mt-6">
                   <ContentLink item={about}>
@@ -883,31 +894,90 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         {content.agendas.length === 0 ? (
           <EmptyState>Belum ada agenda mendatang.</EmptyState>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {content.agendas.map((item) => (
-              <article key={item.id} className="portal-card bg-card p-6">
-                <span className="flex size-11 items-center justify-center rounded-xl bg-soft-red text-primary">
-                  <CalendarDays aria-hidden="true" className="size-5" />
-                </span>
-                <h3 className="mt-5 text-lg font-bold text-foreground">
-                  <Link to="/agenda/$slug" params={{ slug: item.slug }}>
-                    {item.title}
-                  </Link>
-                </h3>
-                <time
-                  dateTime={item.starts_at}
-                  className="mt-4 block text-sm text-muted-foreground"
-                >
-                  {formatWitaDateTime(item.starts_at)}
-                </time>
-                {item.location && (
-                  <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
-                    <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-                    {item.location}
-                  </p>
-                )}
-              </article>
-            ))}
+          <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] table-auto border-collapse text-sm">
+                <thead className="portal-gradient text-primary-foreground">
+                  <tr>
+                    <th className="w-12 whitespace-nowrap px-3 py-3.5 text-center font-semibold">
+                      No
+                    </th>
+                    <th className="min-w-[240px] px-4 py-3.5 text-left font-semibold">Kegiatan</th>
+                    <th className="min-w-[210px] whitespace-nowrap px-4 py-3.5 text-left font-semibold">
+                      Waktu (WITA)
+                    </th>
+                    <th className="min-w-[160px] px-4 py-3.5 text-left font-semibold">Lokasi</th>
+                    <th className="w-28 whitespace-nowrap px-4 py-3.5 text-center font-semibold">
+                      Aksi
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {content.agendas.map((item, index) => (
+                    <tr
+                      key={item.id}
+                      className="transition-colors odd:bg-background even:bg-muted/20 hover:bg-muted/40"
+                    >
+                      <td className="px-3 py-3.5 text-center align-middle text-muted-foreground">
+                        {index + 1}
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <Link
+                          to="/agenda/$slug"
+                          params={{ slug: item.slug }}
+                          className="font-semibold text-foreground transition-colors hover:text-primary"
+                        >
+                          {item.title}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle text-muted-foreground">
+                        <span className="inline-flex items-start gap-2">
+                          <CalendarDays
+                            aria-hidden="true"
+                            className="mt-0.5 size-4 shrink-0 text-primary"
+                          />
+                          <span>
+                            <time dateTime={item.starts_at}>
+                              {formatWitaDateTime(item.starts_at)}
+                            </time>
+                            {item.ends_at && (
+                              <span className="block text-xs">
+                                s.d.{" "}
+                                <time dateTime={item.ends_at}>
+                                  {formatWitaDateTime(item.ends_at)}
+                                </time>
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle text-muted-foreground">
+                        {item.location ? (
+                          <span className="inline-flex items-start gap-2">
+                            <MapPin
+                              aria-hidden="true"
+                              className="mt-0.5 size-4 shrink-0 text-primary"
+                            />
+                            <span>{item.location}</span>
+                          </span>
+                        ) : (
+                          <span>—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-center align-middle">
+                        <Link
+                          to="/agenda/$slug"
+                          params={{ slug: item.slug }}
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-primary/30 px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+                        >
+                          Detail <ArrowRight aria-hidden="true" className="size-3" />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </Section>
@@ -927,18 +997,24 @@ export function HomeContent({ content }: { content: HomeContentData }) {
               className={`partner-track flex gap-4 ${home.partnerships.length > 1 ? "partner-track-animated" : "justify-center"}`}
             >
               {partnerItems.map((item, index) => (
-                <ContentLink key={`${item.id}-${index}`} item={item} className="w-44 flex-none">
-                  <article className="flex h-36 flex-col items-center justify-center rounded-xl border bg-card p-4 text-center">
-                    {item.media_url ? (
-                      <img
-                        src={item.media_url}
-                        alt={item.title}
-                        className="max-h-20 object-contain"
-                      />
-                    ) : (
-                      <Handshake aria-hidden="true" className="size-9 text-primary" />
-                    )}
-                    <h3 className="mt-3 line-clamp-2 text-[10px] font-semibold uppercase leading-4 text-muted-foreground">
+                <ContentLink
+                  key={`${item.id}-${index}`}
+                  item={item}
+                  className="block w-44 flex-none"
+                >
+                  <article className="flex aspect-square w-44 flex-none flex-col items-center justify-between rounded-xl border bg-card p-4 text-center shadow-xs">
+                    <div className="flex w-full flex-1 items-center justify-center overflow-hidden p-1">
+                      {item.media_url ? (
+                        <img
+                          src={item.media_url}
+                          alt={item.title}
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      ) : (
+                        <Handshake aria-hidden="true" className="size-10 text-primary" />
+                      )}
+                    </div>
+                    <h3 className="mt-2 line-clamp-2 flex h-8 w-full items-center justify-center text-[10px] font-semibold uppercase leading-4 text-muted-foreground">
                       {item.title}
                     </h3>
                   </article>
@@ -960,7 +1036,8 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         ) : (
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {home.video.slice(0, 3).map((item) => {
-              const thumbnail = toYoutubeThumbnailUrl(item.link_url) ?? item.media_url;
+              const fallbackThumb = toYoutubeThumbnailUrl(item.link_url) ?? item.media_url;
+              const thumbnail = toYoutubeHdThumbnailUrl(item.link_url) ?? fallbackThumb;
               return (
                 <a
                   key={item.id}
@@ -973,6 +1050,12 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                     <img
                       src={thumbnail}
                       alt=""
+                      decoding="async"
+                      onError={(event) => {
+                        if (fallbackThumb && event.currentTarget.src !== fallbackThumb) {
+                          event.currentTarget.src = fallbackThumb;
+                        }
+                      }}
                       className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                   ) : (

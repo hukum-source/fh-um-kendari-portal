@@ -53,7 +53,7 @@ function TendikDirectoryPage() {
       title="Direktori Tenaga Kependidikan"
       summary="Profil staf administrasi dan tenaga kependidikan Fakultas Hukum Universitas Muhammadiyah Kendari."
       icon={BriefcaseBusiness}
-      heroVisual="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1800&q=85"
+      heroVisual="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1920&q=95"
     >
       <div className="space-y-6">
         {error && (

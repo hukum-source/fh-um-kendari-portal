@@ -89,27 +89,27 @@ export function ProfileEditor({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (
-      photoFile &&
-      (!["image/jpeg", "image/png", "image/webp"].includes(photoFile.type) ||
-        photoFile.size > 3 * 1024 * 1024)
-    ) {
-      setMessage("Foto harus JPG, PNG, atau WebP dan berukuran maksimal 3 MB.");
-      return;
-    }
     setSaving(true);
     setMessage(null);
     try {
       let nextPhotoUrl = photoUrl || null;
       if (photoFile) {
+        const { prepareHdImage } = await import("@/lib/image-hd");
+        const readyPhoto = await prepareHdImage(photoFile, {
+          maxBytes: 3 * 1024 * 1024,
+        });
         const extension =
-          photoFile.type === "image/png" ? "png" : photoFile.type === "image/webp" ? "webp" : "jpg";
+          readyPhoto.type === "image/png"
+            ? "png"
+            : readyPhoto.type === "image/webp"
+              ? "webp"
+              : "jpg";
         const path = `${userId}/avatar-${Date.now()}.${extension}`;
         const { error: uploadError } = await supabase.storage
           .from("profile-photos")
-          .upload(path, photoFile, {
+          .upload(path, readyPhoto, {
             upsert: true,
-            contentType: photoFile.type,
+            contentType: readyPhoto.type,
             cacheControl: "3600",
           });
         if (uploadError) throw new Error("Foto belum dapat diunggah.");
@@ -172,7 +172,7 @@ export function ProfileEditor({
               onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)}
             />
             <p className="text-xs text-muted-foreground">
-              Format JPG, PNG, atau WebP. Maksimal 3 MB.
+              Format JPG, PNG, atau WebP (Full HD otomatis dioptimalkan jika &gt; 3 MB).
             </p>
             {photoFile && <p className="text-xs text-primary">{photoFile.name}</p>}
             {photoUrl && (

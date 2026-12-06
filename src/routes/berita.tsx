@@ -48,7 +48,7 @@ function NewsArchivePage() {
       title="Arsip Berita"
       summary="Informasi, pengumuman, dan berita terbaru seputar kegiatan akademik dan kemahasiswaan Fakultas Hukum."
       icon={Newspaper}
-      heroVisual="https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1800&q=85"
+      heroVisual="https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1920&q=95"
     >
       <div className="space-y-6">
         {news.length > 0 && (

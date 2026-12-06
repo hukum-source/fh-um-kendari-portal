@@ -71,3 +71,8 @@ export function toYoutubeThumbnailUrl(value: string | null) {
   const id = toYoutubeVideoId(value);
   return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null;
 }
+
+export function toYoutubeHdThumbnailUrl(value: string | null) {
+  const id = toYoutubeVideoId(value);
+  return id ? `https://i.ytimg.com/vi/${id}/maxresdefault.jpg` : null;
+}
