@@ -2,6 +2,7 @@ import type { PortalRole } from "@/lib/access-rules";
 import { roleCanManageContent } from "@/lib/access-rules";
 import {
   Activity,
+  BookOpenCheck,
   CalendarDays,
   ClipboardList,
   DatabaseBackup,
@@ -43,6 +44,7 @@ export type DashboardSection =
   | "navigation"
   | "identity"
   | "accounts"
+  | "ebimbingan"
   | "profile"
   | "traffic"
   | "audit"
@@ -57,7 +59,7 @@ export type DashboardMenuGroup = DashboardMenuItem & { sections: DashboardMenuIt
 
 export function dashboardMenu(
   role: PortalRole | null,
-  available: { accounts: boolean; lecturer: boolean },
+  available: { accounts: boolean; lecturer: boolean; ebimbingan?: boolean },
 ) {
   const groups: DashboardMenuGroup[] = [];
   function add(
@@ -141,6 +143,11 @@ export function dashboardMenu(
         ["lecturers", "Profil & Rekam Akademik", GraduationCap],
       ]);
     add("Akademik", "Berkas Saya", FileText, [["files", "Berkas Saya", FileText]]);
+  }
+  if (available.ebimbingan) {
+    add("Akademik & E-Bimbingan", "E-Bimbingan Tugas Akhir", BookOpenCheck, [
+      ["ebimbingan", "E-Bimbingan Tugas Akhir", BookOpenCheck],
+    ]);
   }
   if (role) add("Akun Saya", "Profil Akun", UserRound, [["profile", "Profil Akun", UserRound]]);
   return groups;

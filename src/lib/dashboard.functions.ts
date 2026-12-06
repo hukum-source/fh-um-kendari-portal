@@ -1,8 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePortalRole, type PortalRole } from "./access-rules";
+import { guidanceClient } from "./ebimbingan-database";
+import {
+  canAccessEbimbinganModule,
+  isPermissionCurrentlyValid,
+  isSchemaMissingError,
+} from "./ebimbingan-rules";
 import { isPrivateProfilePhoto } from "./profile-photo";
 
 export type { PortalRole } from "./access-rules";
@@ -10,31 +15,54 @@ export type { PortalRole } from "./access-rules";
 export const getDashboardState = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const [profileResult, rolesResult] = await Promise.all([
-      context.supabase
-        .from("profiles")
-        .select("display_name,username,nim,nidn,study_program_id,bio,nim_verified,photo_url")
-        .eq("user_id", context.userId)
-        .maybeSingle(),
-      context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
-    ]);
+    const gdb = guidanceClient(context.supabase);
+    const [profileResult, rolesResult, studyProgramsResult, deanPermResult, supAssignResult] =
+      await Promise.all([
+        context.supabase
+          .from("profiles")
+          .select("display_name,username,nim,nidn,study_program_id,bio,nim_verified,photo_url")
+          .eq("user_id", context.userId)
+          .maybeSingle(),
+        context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
+        context.supabase
+          .from("study_programs")
+          .select("id,name,degree")
+          .eq("is_active", true)
+          .order("sort_order"),
+        gdb
+          .from("guidance_permissions")
+          .select("is_active,valid_from,valid_until")
+          .eq("user_id", context.userId)
+          .eq("permission_type", "dekan"),
+        gdb.from("supervisor_assignments").select("id").eq("lecturer_id", context.userId).limit(1),
+      ]);
 
-    const { data: studyPrograms, error: programsError } = await context.supabase
-      .from("study_programs")
-      .select("id,name,degree")
-      .eq("is_active", true)
-      .order("sort_order");
+    const studyPrograms = studyProgramsResult.data;
+    const programsError = studyProgramsResult.error;
     if (profileResult.error || rolesResult.error || programsError)
       throw new Error("Data akun belum dapat dimuat.");
 
-    const roles = (rolesResult.data ?? []).map((row) => row.role);
+    const roles = (rolesResult.data ?? []).map((row) => row.role) as PortalRole[];
     const role = resolvePortalRole(roles);
     const email = context.claims["email"];
+
+    const schemaMissing =
+      isSchemaMissingError(deanPermResult.error) || isSchemaMissingError(supAssignResult.error);
+    const isDean = schemaMissing
+      ? false
+      : (deanPermResult.data ?? []).some((p) => isPermissionCurrentlyValid(p));
+    const hasSupervisorAssignment = schemaMissing ? false : (supAssignResult.data ?? []).length > 0;
+    const canAccessEbimbingan = canAccessEbimbinganModule({
+      roles,
+      isDean,
+      hasSupervisorAssignment,
+    });
 
     return {
       userId: context.userId,
       email: typeof email === "string" ? email : "",
       role,
+      canAccessEbimbingan,
       profile: profileResult.data,
       studyPrograms: studyPrograms ?? [],
     };

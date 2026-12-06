@@ -63,6 +63,7 @@ import { roleCanManageAccounts, roleCanManageContent } from "@/lib/access-rules"
 import { supabase } from "@/integrations/supabase/client";
 import { PortalLogo } from "@/components/portal-logo";
 import { ProfilePhoto } from "@/components/profile-photo";
+import { EbimbinganWorkspace } from "@/components/ebimbingan-workspace";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: parseDashboardSearch,
@@ -213,6 +214,7 @@ function DashboardPage() {
   const menuGroups = dashboardMenu(state.role, {
     accounts: Boolean(accounts),
     lecturer: Boolean(lecturerWorkspace),
+    ebimbingan: state.canAccessEbimbingan,
   });
   const items = menuGroups.flatMap((item) => item.sections);
   const { menu } = Route.useSearch();
@@ -698,6 +700,8 @@ function DashboardPage() {
                 )
               ) : active === "lecturers" && lecturerWorkspace ? (
                 <LecturerWorkspace initialData={lecturerWorkspace} />
+              ) : active === "ebimbingan" && state.canAccessEbimbingan ? (
+                <EbimbinganWorkspace userId={state.userId} />
               ) : active === "profile" ? (
                 <ProfileEditor
                   profile={state.profile}

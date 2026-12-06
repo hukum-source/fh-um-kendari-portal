@@ -1,0 +1,1986 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import {
+  Award,
+  BookOpenCheck,
+  CheckCircle2,
+  ClipboardCheck,
+  Copy,
+  FilePlus2,
+  FileText,
+  History,
+  Lock,
+  Printer,
+  RefreshCw,
+  Search,
+  Settings,
+  ShieldCheck,
+  Upload,
+  UserCheck,
+  Users,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { confirmAction } from "@/components/confirm-dialog";
+import { EbimbinganChat } from "@/components/ebimbingan-chat";
+import { EbimbinganPdfReviewer } from "@/components/ebimbingan-pdf-reviewer";
+import type { GuidanceReportRow } from "@/lib/ebimbingan-database";
+import {
+  buildCompletionCertificateHtml,
+  buildStageReportHtml,
+  downloadHtmlDocument,
+  printHtmlDocument,
+} from "@/lib/ebimbingan-reports";
+import {
+  canFinalizeCompletionCertificate,
+  canRequestCompletionCertificate,
+  isAssignmentActiveAt,
+  resolveStageAccess,
+  type GuidanceStageRecord,
+} from "@/lib/ebimbingan-rules";
+import {
+  confirmCertificateSignature,
+  createGuidanceProject,
+  executeDeanDecision,
+  finalizeCompletionCertificate,
+  getEbimbinganOverview,
+  getGuidanceProjectDetail,
+  getGuidanceSignedUrl,
+  issueDeanDecision,
+  prepareCompletionCertificate,
+  recordGuidanceSession,
+  requestCompletionCertificate,
+  setDeanPermission,
+  updateGuidanceSettings,
+  uploadGuidanceDocument,
+  uploadScannedCertificate,
+  validateGuidanceStage,
+} from "@/lib/ebimbingan.functions";
+import { filePayload } from "@/lib/file-payload";
+import type { Letterhead } from "@/lib/letterhead";
+import { getPrintableLetterhead } from "@/lib/letterhead.functions";
+
+type OverviewData = Awaited<ReturnType<typeof getEbimbinganOverview>>;
+type ProjectDetailData = Awaited<ReturnType<typeof getGuidanceProjectDetail>>;
+type RoleTab = "student" | "lecturer" | "dekan" | "super_admin";
+
+const projectStatusLabel: Record<string, string> = {
+  awaiting_assignment: "Menunggu Penetapan Pembimbing",
+  stage_1: "Bimbingan Tahap 1",
+  stage_2: "Bimbingan Tahap 2",
+  completed: "Selesai Bimbingan",
+  certified: "Surat Keterangan Sah",
+};
+
+const certStatusLabel: Record<string, string> = {
+  draft: "Draf Pengajuan",
+  pending_signatures: "Menunggu 3 Tanda Tangan",
+  scanned: "Hasil Pindai Diunggah",
+  valid: "Sah & Terarsip",
+  revoked: "Dibatalkan",
+};
+
+const decisionKindLabel: Record<string, string> = {
+  assign_both: "Penetapan Pembimbing 1 & 2",
+  replace_p1: "Pergantian Pembimbing 1",
+  replace_p2: "Pergantian Pembimbing 2",
+  replace_both: "Pergantian Pembimbing 1 & 2",
+};
+
+function fmtDateTime(value: string | null | undefined) {
+  if (!value) return "-";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "-";
+  return (
+    new Intl.DateTimeFormat("id-ID", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Asia/Makassar",
+    }).format(d) + " WITA"
+  );
+}
+
+function toLocalDateTimeInput(date = new Date()) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function parseDocTypes(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    const items = raw.filter((v): v is string => typeof v === "string" && v.trim().length > 0);
+    if (items.length > 0) return items;
+  }
+  return ["Skripsi", "Proposal", "Hasil Penelitian", "Jurnal", "Legal Memorandum"];
+}
+
+export function EbimbinganWorkspace({ userId }: { userId: string }) {
+  const fetchOverview = useServerFn(getEbimbinganOverview);
+  const fetchDetail = useServerFn(getGuidanceProjectDetail);
+  const fetchLetterhead = useServerFn(getPrintableLetterhead);
+
+  const fnCreateProject = useServerFn(createGuidanceProject);
+  const fnIssueDecision = useServerFn(issueDeanDecision);
+  const fnExecuteDecision = useServerFn(executeDeanDecision);
+  const fnSetDeanPerm = useServerFn(setDeanPermission);
+  const fnUpdateSettings = useServerFn(updateGuidanceSettings);
+  const fnUploadDoc = useServerFn(uploadGuidanceDocument);
+  const fnRecordSession = useServerFn(recordGuidanceSession);
+  const fnValidateStage = useServerFn(validateGuidanceStage);
+  const fnRequestCert = useServerFn(requestCompletionCertificate);
+  const fnPrepareCert = useServerFn(prepareCompletionCertificate);
+  const fnConfirmSig = useServerFn(confirmCertificateSignature);
+  const fnUploadScan = useServerFn(uploadScannedCertificate);
+  const fnFinalizeCert = useServerFn(finalizeCompletionCertificate);
+  const fnGetSignedUrl = useServerFn(getGuidanceSignedUrl);
+
+  const [overview, setOverview] = useState<OverviewData | null>(null);
+  const [letterhead, setLetterhead] = useState<Letterhead | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [statusMsg, setStatusMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const [roleTab, setRoleTab] = useState<RoleTab>("student");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<ProjectDetailData | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
+  // Create Project state (Student)
+  const [newTitle, setNewTitle] = useState("");
+  const [newDocType, setNewDocType] = useState("Skripsi");
+  const [newAcadYear, setNewAcadYear] = useState("2025/2026");
+
+  // Dean decision form state
+  const [decProjectId, setDecProjectId] = useState("");
+  const [decKind, setDecKind] = useState<
+    "assign_both" | "replace_p1" | "replace_p2" | "replace_both"
+  >("assign_both");
+  const [decNumber, setDecNumber] = useState("");
+  const [decP1, setDecP1] = useState("");
+  const [decP2, setDecP2] = useState("");
+  const [decReason, setDecReason] = useState("");
+  const [decEffectiveAt, setDecEffectiveAt] = useState(() => toLocalDateTimeInput());
+  const [decRepeatStage, setDecRepeatStage] = useState<"" | "1" | "2">("");
+
+  // Super Admin: Settings & Dean permission
+  const [deanUserId, setDeanUserId] = useState("");
+  const [deanNote, setDeanNote] = useState("SK Dekan FH UM Kendari");
+  const [deanValidUntil, setDeanValidUntil] = useState("");
+  const [cfgDocTypes, setCfgDocTypes] = useState("");
+  const [cfgS1Prefix, setCfgS1Prefix] = useState("LAP-B1/FH-UMK");
+  const [cfgS2Prefix, setCfgS2Prefix] = useState("LAP-B2/FH-UMK");
+  const [cfgCertPrefix, setCfgCertPrefix] = useState("SK-BIMB/FH-UMK");
+  const [cfgHideNim, setCfgHideNim] = useState(true);
+  const [cfgMaxMb, setCfgMaxMb] = useState(20);
+
+  // Project Detail sub-states
+  const [activeStageTab, setActiveStageTab] = useState<1 | 2>(1);
+  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
+  const [upMode, setUpMode] = useState<"new" | string>("new");
+  const [upTitle, setUpTitle] = useState("");
+  const [upCategory, setUpCategory] = useState("naskah");
+  const [upNote, setUpNote] = useState("");
+  const [upFile, setUpFile] = useState<File | null>(null);
+
+  // Lecturer session & validation forms
+  const [sessDate, setSessDate] = useState(() => toLocalDateTimeInput());
+  const [sessTopic, setSessTopic] = useState("");
+  const [sessNotes, setSessNotes] = useState("");
+  const [valSummary, setValSummary] = useState("");
+
+  // Certificate admin controls
+  const [certDocNum, setCertDocNum] = useState("");
+  const [scanFile, setScanFile] = useState<File | null>(null);
+  const [finalNote, setFinalNote] = useState("");
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg("");
+    try {
+      const [ov, lh] = await Promise.all([
+        fetchOverview(),
+        fetchLetterhead().catch(() => ({ letterhead: null })),
+      ]);
+      setOverview(ov);
+      setLetterhead(lh.letterhead);
+
+      if (ov.schemaReady && ov.settings) {
+        setCfgDocTypes(parseDocTypes(ov.settings.document_types).join(", "));
+        setCfgS1Prefix(ov.settings.stage1_report_prefix);
+        setCfgS2Prefix(ov.settings.stage2_report_prefix);
+        setCfgCertPrefix(ov.settings.certificate_prefix);
+        setCfgHideNim(ov.settings.hide_nim_on_qr);
+        setCfgMaxMb(ov.settings.max_file_mb);
+        const types = parseDocTypes(ov.settings.document_types);
+        if (types[0]) setNewDocType(types[0]);
+      }
+
+      if (ov.capabilities.isSuperAdmin) setRoleTab((prev) => prev || "super_admin");
+      else if (ov.capabilities.isDean) setRoleTab("dekan");
+      else if (ov.capabilities.isLecturer) setRoleTab("lecturer");
+      else if (ov.capabilities.isStudent) setRoleTab("student");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Modul E-Bimbingan belum dapat dimuat.");
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchLetterhead, fetchOverview]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const loadDetail = useCallback(
+    async (projectId: string) => {
+      setLoadingDetail(true);
+      setErrorMsg("");
+      try {
+        const res = await fetchDetail({ data: { projectId } });
+        setDetail(res);
+        setSelectedProjectId(projectId);
+        const latestVer = res.versions[0];
+        if (latestVer) setSelectedVersionId(latestVer.id);
+        else setSelectedVersionId(null);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Detail proyek belum dapat dimuat.");
+      } finally {
+        setLoadingDetail(false);
+      }
+    },
+    [fetchDetail],
+  );
+
+  const availableRoleTabs = useMemo(() => {
+    if (!overview?.schemaReady) return [] as Array<{ key: RoleTab; label: string }>;
+    const tabs: Array<{ key: RoleTab; label: string }> = [];
+    if (overview.capabilities.isStudent) tabs.push({ key: "student", label: "Mahasiswa" });
+    if (
+      overview.capabilities.isLecturer ||
+      overview.projects.some(
+        (p) => p.myRoles.includes("pembimbing_1") || p.myRoles.includes("pembimbing_2"),
+      )
+    ) {
+      tabs.push({ key: "lecturer", label: "Dosen Pembimbing" });
+    }
+    if (overview.capabilities.isDean) tabs.push({ key: "dekan", label: "Panel Dekan" });
+    if (overview.capabilities.isSuperAdmin) tabs.push({ key: "super_admin", label: "Super Admin" });
+    return tabs;
+  }, [overview]);
+
+  useEffect(() => {
+    if (availableRoleTabs.length > 0 && !availableRoleTabs.some((t) => t.key === roleTab)) {
+      const first = availableRoleTabs[0];
+      if (first) setRoleTab(first.key);
+    }
+  }, [availableRoleTabs, roleTab]);
+
+  const filteredProjects = useMemo(() => {
+    if (!overview) return [];
+    const q = searchQuery.trim().toLocaleLowerCase("id-ID");
+    return overview.projects.filter((p) => {
+      if (roleTab === "student" && p.student_id !== userId) return false;
+      if (
+        roleTab === "lecturer" &&
+        !p.myRoles.includes("pembimbing_1") &&
+        !p.myRoles.includes("pembimbing_2")
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return `${p.title} ${p.student_name} ${p.student_nim ?? ""} ${p.document_type}`
+        .toLocaleLowerCase("id-ID")
+        .includes(q);
+    });
+  }, [overview, roleTab, searchQuery, userId]);
+
+  const docTypes = useMemo(
+    () => parseDocTypes(overview?.settings?.document_types),
+    [overview?.settings?.document_types],
+  );
+
+  async function refreshBoth(projectId?: string | null) {
+    await loadAll();
+    const pid = projectId ?? selectedProjectId;
+    if (pid) await loadDetail(pid);
+  }
+
+  async function handleCreateProject(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      const res = await fnCreateProject({
+        data: {
+          title: newTitle,
+          document_type: newDocType,
+          academic_year: newAcadYear,
+        },
+      });
+      setNewTitle("");
+      setStatusMsg(
+        "Proyek tugas akhir berhasil diajukan. Menunggu penetapan pembimbing oleh Dekan.",
+      );
+      await refreshBoth(res.id);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Proyek gagal dibuat.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleIssueDecision(event: React.FormEvent) {
+    event.preventDefault();
+    if (!decProjectId) {
+      setErrorMsg("Pilih proyek mahasiswa terlebih dahulu.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      const res = await fnIssueDecision({
+        data: {
+          project_id: decProjectId,
+          decision_number: decNumber.trim(),
+          decision_kind: decKind,
+          pembimbing_1_id: decKind === "replace_p2" ? null : decP1 || null,
+          pembimbing_2_id: decKind === "replace_p1" ? null : decP2 || null,
+          reason: decReason,
+          effective_at: new Date(decEffectiveAt).toISOString(),
+          repeat_stage: decRepeatStage === "1" ? 1 : decRepeatStage === "2" ? 2 : null,
+        },
+      });
+      setDecNumber("");
+      setDecReason("");
+      setDecRepeatStage("");
+      setStatusMsg(
+        res.executed
+          ? "Keputusan Dekan tercatat dan penugasan pembimbing langsung diaktifkan."
+          : "Keputusan Dekan tercatat dan dijadwalkan berlaku pada tanggal efektif yang dipilih.",
+      );
+      await refreshBoth(decProjectId);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Keputusan Dekan gagal disimpan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleExecuteDecision(decisionId: string) {
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnExecuteDecision({ data: { decision_id: decisionId } });
+      setStatusMsg("Keputusan Dekan berhasil dieksekusi.");
+      await refreshBoth();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Keputusan belum dapat dieksekusi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleGrantDean(active: boolean, targetId?: string) {
+    const uid = targetId ?? deanUserId;
+    if (!uid) {
+      setErrorMsg("Pilih akun portal terlebih dahulu.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnSetDeanPerm({
+        data: {
+          user_id: uid,
+          is_active: active,
+          valid_until: deanValidUntil ? new Date(deanValidUntil).toISOString() : null,
+          note: deanNote,
+        },
+      });
+      setStatusMsg(active ? "Kewenangan Dekan diaktifkan." : "Kewenangan Dekan dinonaktifkan.");
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Kewenangan Dekan gagal diperbarui.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveSettings(event: React.FormEvent) {
+    event.preventDefault();
+    const list = cfgDocTypes
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (list.length === 0) {
+      setErrorMsg("Minimal harus ada satu jenis dokumen.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnUpdateSettings({
+        data: {
+          document_types: list,
+          stage1_report_prefix: cfgS1Prefix,
+          stage2_report_prefix: cfgS2Prefix,
+          certificate_prefix: cfgCertPrefix,
+          hide_nim_on_qr: cfgHideNim,
+          max_file_mb: cfgMaxMb,
+        },
+      });
+      setStatusMsg("Pengaturan sistem E-Bimbingan berhasil disimpan.");
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Pengaturan gagal disimpan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUploadDoc(event: React.FormEvent) {
+    event.preventDefault();
+    if (!detail || !upFile) {
+      setErrorMsg("Pilih berkas PDF, DOC, atau DOCX terlebih dahulu.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      const payload = await filePayload(upFile, upFile.name);
+      const existingDoc = upMode !== "new" ? detail.documents.find((d) => d.id === upMode) : null;
+      const res = await fnUploadDoc({
+        data: {
+          project_id: detail.project.id,
+          stage_number: activeStageTab,
+          document_id: existingDoc ? existingDoc.id : undefined,
+          category: existingDoc ? existingDoc.category : upCategory,
+          title: existingDoc ? existingDoc.title : upTitle || upFile.name,
+          note: upNote,
+          file_name: payload.filename,
+          mime_type: payload.mime,
+          file_base64: payload.base64,
+        },
+      });
+      setUpTitle("");
+      setUpNote("");
+      setUpFile(null);
+      setSelectedVersionId(res.version.id);
+      setStatusMsg(
+        `Dokumen versi ${res.version.version_number} berhasil diunggah tanpa menimpa versi lama.`,
+      );
+      await refreshBoth(detail.project.id);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Dokumen gagal diunggah.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRecordSession(event: React.FormEvent) {
+    event.preventDefault();
+    if (!detail) return;
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnRecordSession({
+        data: {
+          project_id: detail.project.id,
+          stage_number: activeStageTab,
+          session_date: new Date(sessDate).toISOString(),
+          topic: sessTopic,
+          notes: sessNotes,
+          document_version_id: selectedVersionId,
+        },
+      });
+      setSessTopic("");
+      setSessNotes("");
+      setStatusMsg(`Riwayat konsultasi Tahap ${activeStageTab} berhasil dicatat.`);
+      await loadDetail(detail.project.id);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Sesi konsultasi gagal dicatat.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleValidateStage() {
+    if (!detail) return;
+    if (!valSummary.trim()) {
+      setErrorMsg("Isi ringkasan hasil validasi tahap terlebih dahulu.");
+      return;
+    }
+    const ok = await confirmAction(`Validasi Penyelesaian Tahap ${activeStageTab}?`, {
+      description:
+        activeStageTab === 1
+          ? "Laporan Tahap 1 akan diterbitkan secara otomatis dan Tahap 2 (Pembimbing 2) akan dibuka."
+          : "Laporan Tahap 2 akan diterbitkan secara otomatis dan mahasiswa dapat mengajukan Surat Keterangan Bimbingan.",
+      confirmLabel: `Validasi Tahap ${activeStageTab}`,
+      destructive: false,
+    });
+    if (!ok) return;
+
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnValidateStage({
+        data: {
+          project_id: detail.project.id,
+          stage_number: activeStageTab,
+          summary: valSummary.trim(),
+        },
+      });
+      setValSummary("");
+      setStatusMsg(
+        `Tahap ${activeStageTab} berhasil divalidasi dan Laporan Hasil Bimbingan Tahap ${activeStageTab} telah diterbitkan.`,
+      );
+      await refreshBoth(detail.project.id);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Validasi tahap gagal.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePrintStageReport(report: GuidanceReportRow) {
+    const html = await buildStageReportHtml({
+      report,
+      letterhead,
+      origin: window.location.origin,
+    });
+    printHtmlDocument(html);
+  }
+
+  async function handleDownloadStageReport(report: GuidanceReportRow) {
+    const html = await buildStageReportHtml({
+      report,
+      letterhead,
+      origin: window.location.origin,
+    });
+    await downloadHtmlDocument(html, `Laporan-Tahap-${report.stage_number ?? 1}.html`);
+  }
+
+  async function handlePrintCertificate(report: GuidanceReportRow) {
+    if (!detail) return;
+    const sigs = detail.signatures.filter((s) => s.report_id === report.id);
+    const html = await buildCompletionCertificateHtml({
+      report,
+      signatures: sigs,
+      letterhead,
+      origin: window.location.origin,
+    });
+    printHtmlDocument(html);
+  }
+
+  async function handleRequestCertificate() {
+    if (!detail) return;
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnRequestCert({ data: { project_id: detail.project.id } });
+      setStatusMsg("Pengajuan Surat Keterangan Telah Melaksanakan Bimbingan berhasil dikirim.");
+      await refreshBoth(detail.project.id);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Pengajuan surat gagal.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePrepareCert(reportId: string, defaultNum: string) {
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnPrepareCert({
+        data: {
+          report_id: reportId,
+          document_number: certDocNum.trim() || defaultNum,
+        },
+      });
+      setStatusMsg("Draf surat & daftar 3 penandatangan (P1, P2, Dekan) telah disiapkan.");
+      await refreshBoth();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Gagal menyiapkan pengesahan surat.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleConfirmSignature(
+    reportId: string,
+    partyRole: "pembimbing_1" | "pembimbing_2" | "dekan",
+  ) {
+    const ok = await confirmAction("Konfirmasi Tanda Tangan Manual?", {
+      description:
+        "Pastikan Anda telah membubuhkan tanda tangan basah/manual pada dokumen cetak Surat Keterangan Bimbingan ini.",
+      confirmLabel: "Konfirmasi Sudah Menandatangani",
+      destructive: false,
+    });
+    if (!ok) return;
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnConfirmSig({
+        data: { report_id: reportId, party_role: partyRole, note: "Dikonfirmasi via E-Bimbingan" },
+      });
+      setStatusMsg("Konfirmasi tanda tangan Anda berhasil dicatat.");
+      await refreshBoth();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Konfirmasi tanda tangan gagal.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleUploadScan(reportId: string) {
+    if (!scanFile) {
+      setErrorMsg("Pilih berkas PDF hasil pindai terlebih dahulu.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      const payload = await filePayload(scanFile, scanFile.name);
+      await fnUploadScan({
+        data: {
+          report_id: reportId,
+          file_name: payload.filename,
+          mime_type: payload.mime,
+          file_base64: payload.base64,
+        },
+      });
+      setScanFile(null);
+      setStatusMsg("PDF hasil pindai yang telah ditandatangani berhasil diunggah.");
+      await refreshBoth();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "PDF pindai gagal diunggah.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleFinalizeCert(reportId: string) {
+    const ok = await confirmAction("Sahkan & Arsipkan Surat Keterangan Final?", {
+      description:
+        "Setelah disahkan, surat akan berstatus VALID untuk verifikasi QR publik dan dapat diunduh mahasiswa.",
+      confirmLabel: "Sahkan & Arsipkan",
+      destructive: false,
+    });
+    if (!ok) return;
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnFinalizeCert({ data: { report_id: reportId, admin_note: finalNote } });
+      setFinalNote("");
+      setStatusMsg("Surat Keterangan Bimbingan telah resmi disahkan dan diarsipkan.");
+      await refreshBoth();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Finalisasi surat gagal.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDownloadSignedCert(projectId: string, filePath: string, docNum: string) {
+    try {
+      const res = await fnGetSignedUrl({ data: { project_id: projectId, file_path: filePath } });
+      const a = document.createElement("a");
+      a.href = res.url;
+      a.download = `Surat-Keterangan-${docNum.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Unduhan PDF final belum tersedia.");
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+        <RefreshCw className="size-4 animate-spin" />
+        Memuat ruang kerja E-Bimbingan Tugas Akhir…
+      </div>
+    );
+  }
+
+  if (overview && !overview.schemaReady) {
+    return (
+      <section className="space-y-4 rounded-2xl border bg-card p-6">
+        <div className="flex items-start gap-3">
+          <BookOpenCheck className="mt-0.5 size-6 shrink-0 text-primary" />
+          <div className="space-y-2">
+            <h2 className="text-lg font-bold">Aktivasi Skema Database E-Bimbingan</h2>
+            <p className="text-sm text-muted-foreground">
+              Modul E-Bimbingan Tugas Akhir sudah terpasang di kode aplikasi tanpa mengubah fitur
+              portal yang ada. Jalankan skrip migrasi{" "}
+              <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                /sql/e-bimbingan-migration.sql
+              </code>{" "}
+              pada Supabase SQL Editor proyek ini, lalu tetapkan akun Dekan melalui Super Admin.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void navigator.clipboard?.writeText("/sql/e-bimbingan-migration.sql");
+                  setStatusMsg("Jalur berkas migrasi disalin: /sql/e-bimbingan-migration.sql");
+                }}
+              >
+                <Copy className="size-4" />
+                Salin Jalur Skrip SQL
+              </Button>
+              <Button type="button" className="portal-gradient" onClick={() => void loadAll()}>
+                <RefreshCw className="size-4" />
+                Periksa Ulang Database
+              </Button>
+            </div>
+            {statusMsg && <p className="text-xs font-medium text-emerald-700">{statusMsg}</p>}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (!overview || !overview.capabilities.canAccess) {
+    return (
+      <div role="alert" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+        Akun Anda tidak memiliki akses ke modul E-Bimbingan Tugas Akhir.
+      </div>
+    );
+  }
+
+  const renderProjectDetail = () => {
+    if (!detail) return null;
+    const s1Access = resolveStageAccess(detail.stages as GuidanceStageRecord[], 1);
+    const s2Access = resolveStageAccess(detail.stages as GuidanceStageRecord[], 2);
+    const activeStageAccess = activeStageTab === 1 ? s1Access : s2Access;
+
+    const currentP1 = detail.assignments.find(
+      (a) => a.stage_number === 1 && isAssignmentActiveAt(a),
+    );
+    const currentP2 = detail.assignments.find(
+      (a) => a.stage_number === 2 && isAssignmentActiveAt(a),
+    );
+    const isOwnerStudent = detail.project.student_id === userId;
+    const isActiveStageSupervisor =
+      (activeStageTab === 1 && currentP1?.lecturer_id === userId) ||
+      (activeStageTab === 2 && currentP2?.lecturer_id === userId);
+
+    const stageDocs = detail.documents.filter((d) => d.stage_number === activeStageTab);
+    const stageVersions = detail.versions.filter((v) =>
+      stageDocs.some((d) => d.id === v.document_id),
+    );
+    const selectedVersion =
+      stageVersions.find((v) => v.id === selectedVersionId) ?? stageVersions[0] ?? null;
+
+    const stageSessions = detail.sessions.filter((s) => s.stage_number === activeStageTab);
+    const currentStageRow = [...detail.stages]
+      .filter((s) => s.stage_number === activeStageTab)
+      .sort((a, b) => b.cycle - a.cycle)[0];
+
+    const stageRoom = detail.rooms.find((r) => r.stage_number === activeStageTab) ?? null;
+    const roomMessages = stageRoom ? detail.messages.filter((m) => m.room_id === stageRoom.id) : [];
+
+    const stage1Reports = detail.reports.filter((r) => r.report_type === "stage_1");
+    const stage2Reports = detail.reports.filter((r) => r.report_type === "stage_2");
+    const completionCert = detail.reports.find(
+      (r) => r.report_type === "completion_certificate" && r.status !== "revoked",
+    );
+    const certEligibility = canRequestCompletionCertificate(detail.stages as GuidanceStageRecord[]);
+    const certSigs = completionCert
+      ? detail.signatures.filter((s) => s.report_id === completionCert.id)
+      : [];
+    const certFinalizeCheck = completionCert
+      ? canFinalizeCompletionCertificate({
+          signatures: certSigs,
+          signedFilePath: completionCert.signed_file_path,
+        })
+      : { canFinalize: false, missing: [] };
+
+    return (
+      <section className="space-y-5 rounded-2xl border bg-card p-5 shadow-xs">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline">{detail.project.document_type}</Badge>
+              <Badge>{projectStatusLabel[detail.project.status] ?? detail.project.status}</Badge>
+              {detail.project.academic_year && (
+                <span className="text-xs text-muted-foreground">
+                  TA {detail.project.academic_year}
+                </span>
+              )}
+            </div>
+            <h3 className="text-lg font-bold leading-snug">{detail.project.title}</h3>
+            <p className="text-xs text-muted-foreground">
+              Mahasiswa: <strong>{detail.project.student_name}</strong>{" "}
+              {detail.project.student_nim ? `(NIM ${detail.project.student_nim})` : ""}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setDetail(null);
+              setSelectedProjectId(null);
+            }}
+          >
+            Tutup Detail
+          </Button>
+        </div>
+
+        {/* Supervisor & Stage summary cards */}
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border bg-muted/20 p-3 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-primary">Tahap 1 — Pembimbing 1</span>
+              <Badge variant={s1Access.allowed ? "default" : "secondary"}>
+                {detail.stages.find((s) => s.stage_number === 1)?.status === "validated"
+                  ? "Tervalidasi"
+                  : s1Access.allowed
+                    ? "Aktif"
+                    : "Menunggu Penetapan"}
+              </Badge>
+            </div>
+            <p className="mt-1 font-medium">
+              {currentP1
+                ? `${currentP1.lecturer_name} ${currentP1.lecturer_nidn ? `(NIDN ${currentP1.lecturer_nidn})` : ""}`
+                : "Belum ditetapkan Dekan"}
+            </p>
+          </div>
+          <div className="rounded-xl border bg-muted/20 p-3 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-primary">Tahap 2 — Pembimbing 2</span>
+              <Badge variant={s2Access.allowed ? "default" : "secondary"}>
+                {!s2Access.allowed ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Lock className="size-3" /> Terkunci
+                  </span>
+                ) : detail.stages.find((s) => s.stage_number === 2)?.status === "validated" ? (
+                  "Tervalidasi"
+                ) : (
+                  "Terbuka / Aktif"
+                )}
+              </Badge>
+            </div>
+            <p className="mt-1 font-medium">
+              {currentP2
+                ? `${currentP2.lecturer_name} ${currentP2.lecturer_nidn ? `(NIDN ${currentP2.lecturer_nidn})` : ""}`
+                : "Belum ditetapkan Dekan"}
+            </p>
+          </div>
+        </div>
+
+        {/* Stage Tabs & Project Workspace */}
+        <Tabs
+          value={String(activeStageTab)}
+          onValueChange={(val) => {
+            const next = val === "2" ? 2 : 1;
+            setActiveStageTab(next);
+            const firstVer = detail.versions.find((v) =>
+              detail.documents.some((d) => d.id === v.document_id && d.stage_number === next),
+            );
+            setSelectedVersionId(firstVer?.id ?? null);
+          }}
+          className="space-y-4"
+        >
+          <TabsList>
+            <TabsTrigger value="1">Tahap 1 (Pembimbing 1)</TabsTrigger>
+            <TabsTrigger value="2">
+              {!s2Access.allowed && <Lock className="mr-1.5 size-3.5" />}
+              Tahap 2 (Pembimbing 2)
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value={String(activeStageTab)} className="space-y-5">
+            {!activeStageAccess.allowed ? (
+              <div className="flex items-center gap-3 rounded-xl border bg-muted/30 p-5 text-sm text-muted-foreground">
+                <Lock className="size-5 shrink-0" />
+                <div>
+                  <p className="font-semibold text-foreground">
+                    Tahap {activeStageTab} Masih Terkunci
+                  </p>
+                  <p className="text-xs">{activeStageAccess.reason}</p>
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Upload new document or revision version (Student only) */}
+                {isOwnerStudent && currentStageRow?.status !== "validated" && (
+                  <form
+                    onSubmit={(e) => void handleUploadDoc(e)}
+                    className="space-y-3 rounded-xl border bg-muted/15 p-4"
+                  >
+                    <h4 className="flex items-center gap-2 text-sm font-bold">
+                      <Upload className="size-4 text-primary" />
+                      Unggah Dokumen / Revisi Versi Baru (Tahap {activeStageTab})
+                    </h4>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Target Dokumen</Label>
+                        <select
+                          value={upMode}
+                          onChange={(e) => setUpMode(e.target.value)}
+                          className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                        >
+                          <option value="new">+ Buat Dokumen Baru</option>
+                          {stageDocs.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              Revisi: {d.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {upMode === "new" && (
+                        <>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Judul Dokumen</Label>
+                            <Input
+                              value={upTitle}
+                              onChange={(e) => setUpTitle(e.target.value)}
+                              placeholder="Contoh: Bab I-III Proposal"
+                              required
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Kategori</Label>
+                            <select
+                              value={upCategory}
+                              onChange={(e) => setUpCategory(e.target.value)}
+                              className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                            >
+                              <option value="naskah">Naskah Utama</option>
+                              <option value="revisi">Naskah Revisi</option>
+                              <option value="lampiran">Lampiran Pendukung</option>
+                            </select>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs">
+                          Berkas (PDF disarankan untuk highlight, maks{" "}
+                          {overview.settings?.max_file_mb ?? 20} MB)
+                        </Label>
+                        <Input
+                          type="file"
+                          accept=".pdf,.doc,.docx"
+                          onChange={(e) => setUpFile(e.target.files?.[0] ?? null)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Catatan Versi</Label>
+                        <Input
+                          value={upNote}
+                          onChange={(e) => setUpNote(e.target.value)}
+                          placeholder="Ringkasan perbaikan pada versi ini…"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex justify-end">
+                      <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
+                        <FilePlus2 className="size-4" />
+                        Unggah Versi Baru
+                      </Button>
+                    </div>
+                  </form>
+                )}
+
+                {/* Document Version Selector & PDF Highlight Reviewer */}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold">
+                      Arsip Versi Dokumen Tahap {activeStageTab} ({stageVersions.length} Versi)
+                    </h4>
+                    <div className="flex flex-wrap gap-1.5">
+                      {stageVersions.map((ver) => {
+                        const parentDoc = stageDocs.find((d) => d.id === ver.document_id);
+                        return (
+                          <Button
+                            key={ver.id}
+                            type="button"
+                            size="sm"
+                            variant={selectedVersion?.id === ver.id ? "default" : "outline"}
+                            onClick={() => setSelectedVersionId(ver.id)}
+                          >
+                            {parentDoc?.title ?? "Dokumen"} (v{ver.version_number})
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {selectedVersion ? (
+                    <EbimbinganPdfReviewer
+                      projectId={detail.project.id}
+                      version={selectedVersion}
+                      annotations={detail.annotations}
+                      replies={detail.replies}
+                      canAnnotate={
+                        isActiveStageSupervisor && currentStageRow?.status !== "validated"
+                      }
+                      canParticipate={isOwnerStudent || isActiveStageSupervisor}
+                      onChanged={() => loadDetail(detail.project.id)}
+                    />
+                  ) : (
+                    <p className="rounded-xl border bg-muted/15 p-6 text-center text-xs text-muted-foreground">
+                      Belum ada versi dokumen yang diunggah pada Tahap {activeStageTab}.
+                    </p>
+                  )}
+                </div>
+
+                {/* Chat & Consultation Sessions */}
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <EbimbinganChat
+                    projectId={detail.project.id}
+                    stageNumber={activeStageTab}
+                    roomId={stageRoom?.id ?? null}
+                    currentUserId={userId}
+                    messages={roomMessages}
+                    locked={!activeStageAccess.allowed}
+                    lockReason={activeStageAccess.reason}
+                    canSend={isOwnerStudent || isActiveStageSupervisor}
+                    onSynced={() => loadDetail(detail.project.id)}
+                  />
+
+                  <div className="space-y-3 rounded-xl border bg-card p-4">
+                    <h4 className="flex items-center gap-2 text-sm font-bold">
+                      <History className="size-4 text-primary" />
+                      Log Sesi Konsultasi Tahap {activeStageTab}
+                    </h4>
+
+                    {isActiveStageSupervisor && currentStageRow?.status !== "validated" && (
+                      <form
+                        onSubmit={(e) => void handleRecordSession(e)}
+                        className="space-y-2 rounded-lg border bg-muted/20 p-3"
+                      >
+                        <p className="text-xs font-semibold">Catat Sesi Bimbingan</p>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <Input
+                            type="datetime-local"
+                            value={sessDate}
+                            onChange={(e) => setSessDate(e.target.value)}
+                            required
+                          />
+                          <Input
+                            placeholder="Topik bimbingan…"
+                            value={sessTopic}
+                            onChange={(e) => setSessTopic(e.target.value)}
+                            required
+                          />
+                        </div>
+                        <Textarea
+                          rows={2}
+                          placeholder="Catatan hasil konsultasi / target revisi…"
+                          value={sessNotes}
+                          onChange={(e) => setSessNotes(e.target.value)}
+                        />
+                        <div className="flex justify-end">
+                          <Button type="submit" size="sm" variant="outline" disabled={busy}>
+                            Simpan Catatan Sesi
+                          </Button>
+                        </div>
+                      </form>
+                    )}
+
+                    <div className="max-h-72 space-y-2 overflow-y-auto">
+                      {stageSessions.length === 0 ? (
+                        <p className="py-4 text-center text-xs text-muted-foreground">
+                          Belum ada sesi konsultasi tercatat pada Tahap {activeStageTab}.
+                        </p>
+                      ) : (
+                        stageSessions.map((s) => (
+                          <div key={s.id} className="rounded-lg border p-2.5 text-xs">
+                            <div className="flex justify-between font-semibold">
+                              <span>{s.topic}</span>
+                              <span className="text-muted-foreground">
+                                {fmtDateTime(s.session_date)}
+                              </span>
+                            </div>
+                            {s.notes && <p className="mt-1 text-muted-foreground">{s.notes}</p>}
+                            <p className="mt-1 text-[10px] text-muted-foreground">
+                              Dicatat oleh {s.recorder_name}
+                            </p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    {/* Atomic Stage Validation (Active Stage Supervisor only) */}
+                    {isActiveStageSupervisor && currentStageRow?.status !== "validated" && (
+                      <div className="space-y-2 rounded-lg border border-emerald-300 bg-emerald-50/60 p-3 dark:bg-emerald-950/20">
+                        <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-300">
+                          <ClipboardCheck className="size-4" />
+                          Validasi Penyelesaian Tahap {activeStageTab}
+                        </p>
+                        <Textarea
+                          rows={2}
+                          placeholder={`Tuliskan ringkasan kelayakan Tahap ${activeStageTab} untuk menerbitkan laporan resmi…`}
+                          value={valSummary}
+                          onChange={(e) => setValSummary(e.target.value)}
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={busy}
+                          className="w-full portal-gradient"
+                          onClick={() => void handleValidateStage()}
+                        >
+                          <CheckCircle2 className="size-4" />
+                          Validasi Tahap {activeStageTab} & Terbitkan Laporan
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </TabsContent>
+        </Tabs>
+
+        {/* Reports & Completion Certificate Section */}
+        <div className="grid gap-4 border-t pt-4 lg:grid-cols-2">
+          <div className="space-y-3 rounded-xl border p-4">
+            <h4 className="flex items-center gap-2 text-sm font-bold">
+              <FileText className="size-4 text-primary" />
+              Laporan Hasil Bimbingan Per Tahap
+            </h4>
+            {[
+              { label: "Laporan Tahap 1 (Pembimbing 1)", items: stage1Reports },
+              { label: "Laporan Tahap 2 (Pembimbing 2)", items: stage2Reports },
+            ].map((grp) => (
+              <div key={grp.label} className="space-y-1.5 rounded-lg bg-muted/20 p-3 text-xs">
+                <p className="font-semibold">{grp.label}</p>
+                {grp.items.length === 0 ? (
+                  <p className="text-muted-foreground">
+                    Terbit otomatis segera setelah pembimbing terkait memvalidasi tahapnya.
+                  </p>
+                ) : (
+                  grp.items.map((rep) => (
+                    <div
+                      key={rep.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded border bg-card p-2"
+                    >
+                      <div>
+                        <p className="font-semibold">{rep.document_number}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Terbit {fmtDateTime(rep.issued_at)} • Kode QR {rep.verification_code}
+                        </p>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void handlePrintStageReport(rep)}
+                        >
+                          <Printer className="size-3.5" />
+                          Cetak PDF
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void handleDownloadStageReport(rep)}
+                        >
+                          Unduh
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-3 rounded-xl border p-4">
+            <h4 className="flex items-center gap-2 text-sm font-bold">
+              <Award className="size-4 text-campus-gold" />
+              Surat Keterangan Telah Melaksanakan Bimbingan
+            </h4>
+
+            {!completionCert ? (
+              <div className="space-y-2 text-xs">
+                <p className="text-muted-foreground">
+                  {certEligibility.eligible
+                    ? "Tahap 1 dan Tahap 2 telah tervalidasi. Mahasiswa dapat mengajukan penerbitan Surat Keterangan Bimbingan."
+                    : certEligibility.reason}
+                </p>
+                {isOwnerStudent && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!certEligibility.eligible || busy}
+                    className="portal-gradient"
+                    onClick={() => void handleRequestCertificate()}
+                  >
+                    Ajukan Surat Keterangan Bimbingan
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/20 p-2.5">
+                  <div>
+                    <p className="font-bold">{completionCert.document_number}</p>
+                    <p className="text-muted-foreground">
+                      Kode QR: {completionCert.verification_code}
+                    </p>
+                  </div>
+                  <Badge variant={completionCert.status === "valid" ? "default" : "secondary"}>
+                    {certStatusLabel[completionCert.status] ?? completionCert.status}
+                  </Badge>
+                </div>
+
+                {/* 3-Party Signature Progress */}
+                <div className="space-y-1.5">
+                  <p className="font-semibold">Status Pengesahan 3 Pihak (Tanda Tangan Manual):</p>
+                  {(["pembimbing_1", "pembimbing_2", "dekan"] as const).map((roleKey) => {
+                    const sig = certSigs.find((s) => s.party_role === roleKey);
+                    const label =
+                      roleKey === "pembimbing_1"
+                        ? "Pembimbing 1"
+                        : roleKey === "pembimbing_2"
+                          ? "Pembimbing 2"
+                          : "Dekan";
+                    const canSignThis = sig && sig.signer_user_id === userId && !sig.confirmed;
+                    return (
+                      <div
+                        key={roleKey}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded border px-2.5 py-1.5"
+                      >
+                        <div>
+                          <span className="font-semibold">{label}: </span>
+                          <span>{sig?.signer_name ?? "Menunggu penyiapan Super Admin"}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant={sig?.confirmed ? "default" : "outline"}>
+                            {sig?.confirmed ? "Terkonfirmasi" : "Belum"}
+                          </Badge>
+                          {canSignThis && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() =>
+                                void handleConfirmSignature(completionCert.id, roleKey)
+                              }
+                            >
+                              Konfirmasi TTD
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handlePrintCertificate(completionCert)}
+                  >
+                    <Printer className="size-3.5" />
+                    Cetak Draf / Lembar TTD
+                  </Button>
+                  {completionCert.signed_file_path &&
+                    (completionCert.status === "valid" ||
+                      overview.capabilities.isSuperAdmin ||
+                      overview.capabilities.isDean) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="portal-gradient"
+                        onClick={() =>
+                          void handleDownloadSignedCert(
+                            detail.project.id,
+                            completionCert.signed_file_path as string,
+                            completionCert.document_number,
+                          )
+                        }
+                      >
+                        Unduh PDF Final Bertanda Tangan
+                      </Button>
+                    )}
+                </div>
+
+                {/* Super Admin Certificate Administration */}
+                {overview.capabilities.isSuperAdmin && completionCert.status !== "valid" && (
+                  <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+                    <p className="font-bold text-primary">Kontrol Pengesahan Super Admin</p>
+                    {completionCert.status === "draft" && (
+                      <div className="flex flex-wrap gap-2">
+                        <Input
+                          placeholder={completionCert.document_number}
+                          value={certDocNum}
+                          onChange={(e) => setCertDocNum(e.target.value)}
+                          className="h-8 flex-1"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            void handlePrepareCert(
+                              completionCert.id,
+                              completionCert.document_number,
+                            )
+                          }
+                        >
+                          Siapkan Nomor & 3 Penandatangan
+                        </Button>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        type="file"
+                        accept=".pdf"
+                        onChange={(e) => setScanFile(e.target.files?.[0] ?? null)}
+                        className="h-8 flex-1 text-xs"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={busy || !scanFile}
+                        onClick={() => void handleUploadScan(completionCert.id)}
+                      >
+                        Unggah PDF Pindai
+                      </Button>
+                    </div>
+                    {!certFinalizeCheck.canFinalize && (
+                      <p className="text-[11px] text-amber-700">
+                        Syarat belum lengkap: {certFinalizeCheck.missing.join("; ")}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      <Input
+                        placeholder="Catatan verifikasi final (opsional)…"
+                        value={finalNote}
+                        onChange={(e) => setFinalNote(e.target.value)}
+                        className="h-8 flex-1"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={busy || !certFinalizeCheck.canFinalize}
+                        className="portal-gradient"
+                        onClick={() => void handleFinalizeCert(completionCert.id)}
+                      >
+                        <ShieldCheck className="size-3.5" />
+                        Sahkan & Arsipkan PDF
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Historical Supervisor Assignment & Dean Decisions */}
+        <div className="space-y-2 border-t pt-4">
+          <h4 className="text-sm font-bold">Riwayat Penetapan & Pergantian Pembimbing</h4>
+          {detail.decisions.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Belum ada keputusan penetapan Dekan.</p>
+          ) : (
+            <div className="space-y-2">
+              {detail.decisions.map((d) => (
+                <div key={d.id} className="rounded-lg border bg-muted/15 p-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold">
+                      {d.decision_number} — {decisionKindLabel[d.decision_kind] ?? d.decision_kind}
+                    </span>
+                    <Badge variant={d.approval_status === "executed" ? "default" : "secondary"}>
+                      {d.approval_status === "executed"
+                        ? "Berlaku / Aktif"
+                        : "Terjadwal / Disetujui Dekan"}
+                    </Badge>
+                  </div>
+                  <p className="mt-1">
+                    P1: <strong>{d.p1_name ?? "-"}</strong> • P2:{" "}
+                    <strong>{d.p2_name ?? "-"}</strong>
+                  </p>
+                  <p className="text-muted-foreground">
+                    Alasan: {d.reason} • Berlaku mulai: {fmtDateTime(d.effective_at)}
+                    {d.repeat_stage ? ` • Mengulang Tahap ${d.repeat_stage}` : ""}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  };
+
+  return (
+    <div className="space-y-5">
+      {errorMsg && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+        >
+          {errorMsg}
+        </div>
+      )}
+      {statusMsg && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
+        >
+          {statusMsg}
+        </div>
+      )}
+
+      {/* Role perspective selector for multi-role accounts (e.g., Lecturer who is also Dean) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
+        <div className="flex flex-wrap gap-1.5">
+          {availableRoleTabs.map((t) => (
+            <Button
+              key={t.key}
+              type="button"
+              size="sm"
+              variant={roleTab === t.key ? "default" : "outline"}
+              className={roleTab === t.key ? "portal-gradient" : ""}
+              onClick={() => setRoleTab(t.key)}
+            >
+              {t.label}
+            </Button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+            <Input
+              placeholder="Cari judul / mahasiswa / NIM…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-9 w-56 pl-8 text-xs"
+            />
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={() => void refreshBoth()}>
+            <RefreshCw className="size-4" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Selected Project Workspace */}
+      {loadingDetail ? (
+        <div className="flex items-center gap-2 rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+          <RefreshCw className="size-4 animate-spin" />
+          Memuat detail bimbingan…
+        </div>
+      ) : (
+        renderProjectDetail()
+      )}
+
+      {/* STUDENT VIEW: Create new thesis project */}
+      {roleTab === "student" && (
+        <form
+          onSubmit={(e) => void handleCreateProject(e)}
+          className="space-y-3 rounded-2xl border bg-card p-5"
+        >
+          <h3 className="flex items-center gap-2 text-base font-bold">
+            <BookOpenCheck className="size-4 text-primary" />
+            Ajukan Proyek Bimbingan Tugas Akhir Baru
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="space-y-1 sm:col-span-2">
+              <Label className="text-xs">Judul Tugas Akhir</Label>
+              <Input
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="Tuliskan judul tugas akhir…"
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Jenis Dokumen</Label>
+              <select
+                value={newDocType}
+                onChange={(e) => setNewDocType(e.target.value)}
+                className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+              >
+                {docTypes.map((dt) => (
+                  <option key={dt} value={dt}>
+                    {dt}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Tahun Akademik</Label>
+              <Input
+                value={newAcadYear}
+                onChange={(e) => setNewAcadYear(e.target.value)}
+                placeholder="2025/2026"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
+              Ajukan Proyek Bimbingan
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {/* DEAN VIEW: KPI + Penetapan & Pergantian Pembimbing */}
+      {roleTab === "dekan" && (
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-4">
+            {[
+              { label: "Total Proyek", val: overview.projects.length },
+              {
+                label: "Butuh Penetapan",
+                val: overview.projects.filter((p) => p.status === "awaiting_assignment").length,
+              },
+              {
+                label: "Proses Bimbingan",
+                val: overview.projects.filter(
+                  (p) => p.status === "stage_1" || p.status === "stage_2",
+                ).length,
+              },
+              {
+                label: "Selesai / Tersertifikasi",
+                val: overview.projects.filter(
+                  (p) => p.status === "completed" || p.status === "certified",
+                ).length,
+              },
+            ].map((kpi) => (
+              <div key={kpi.label} className="rounded-xl border bg-card p-4">
+                <p className="text-xs text-muted-foreground">{kpi.label}</p>
+                <p className="mt-1 text-2xl font-extrabold text-primary">{kpi.val}</p>
+              </div>
+            ))}
+          </div>
+
+          <form
+            onSubmit={(e) => void handleIssueDecision(e)}
+            className="space-y-3 rounded-2xl border bg-card p-5"
+          >
+            <h3 className="flex items-center gap-2 text-base font-bold">
+              <UserCheck className="size-4 text-primary" />
+              Keputusan Dekan: Penetapan / Pergantian Pembimbing
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Proyek Mahasiswa</Label>
+                <select
+                  value={decProjectId}
+                  onChange={(e) => setDecProjectId(e.target.value)}
+                  className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                  required
+                >
+                  <option value="">-- Pilih Proyek Mahasiswa --</option>
+                  {overview.projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.student_name} — {p.title.slice(0, 50)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Jenis Keputusan</Label>
+                <select
+                  value={decKind}
+                  onChange={(e) => setDecKind(e.target.value as typeof decKind)}
+                  className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                >
+                  <option value="assign_both">Penetapan Pembimbing 1 & 2</option>
+                  <option value="replace_p1">Ganti Pembimbing 1</option>
+                  <option value="replace_p2">Ganti Pembimbing 2</option>
+                  <option value="replace_both">Ganti Pembimbing 1 & 2</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Nomor Keputusan / SK (opsional)</Label>
+                <Input
+                  value={decNumber}
+                  onChange={(e) => setDecNumber(e.target.value)}
+                  placeholder="Otomatis jika dikosongkan"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {decKind !== "replace_p2" && (
+                <div className="space-y-1">
+                  <Label className="text-xs">Dosen Pembimbing 1</Label>
+                  <select
+                    value={decP1}
+                    onChange={(e) => setDecP1(e.target.value)}
+                    className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                    required
+                  >
+                    <option value="">-- Pilih Dosen Pembimbing 1 --</option>
+                    {overview.lecturers.map((l) => (
+                      <option key={l.user_id} value={l.user_id}>
+                        {l.display_name} {l.nidn ? `(${l.nidn})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {decKind !== "replace_p1" && (
+                <div className="space-y-1">
+                  <Label className="text-xs">Dosen Pembimbing 2</Label>
+                  <select
+                    value={decP2}
+                    onChange={(e) => setDecP2(e.target.value)}
+                    className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                    required
+                  >
+                    <option value="">-- Pilih Dosen Pembimbing 2 --</option>
+                    {overview.lecturers.map((l) => (
+                      <option key={l.user_id} value={l.user_id}>
+                        {l.display_name} {l.nidn ? `(${l.nidn})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Tanggal Efektif Berlaku</Label>
+                <Input
+                  type="datetime-local"
+                  value={decEffectiveAt}
+                  onChange={(e) => setDecEffectiveAt(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Kebijakan Tahap Saat Pergantian</Label>
+                <select
+                  value={decRepeatStage}
+                  onChange={(e) => setDecRepeatStage(e.target.value as "" | "1" | "2")}
+                  className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                >
+                  <option value="">Pertahankan progres tahap berjalan</option>
+                  <option value="1">Ulangi Tahap 1 (siklus baru)</option>
+                  <option value="2">Ulangi Tahap 2 (siklus baru)</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Alasan Penetapan / Pergantian</Label>
+                <Input
+                  value={decReason}
+                  onChange={(e) => setDecReason(e.target.value)}
+                  placeholder="Contoh: Penetapan awal TA 2025/2026"
+                  required
+                />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
+                Tetapkan Keputusan Dekan
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* SUPER ADMIN VIEW: Dean Account Delegation, Decision Execution, Certificate Oversight & Settings */}
+      {roleTab === "super_admin" && (
+        <Tabs defaultValue="decisions" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="decisions">Eksekusi Keputusan Dekan</TabsTrigger>
+            <TabsTrigger value="certificates">Surat Keterangan</TabsTrigger>
+            <TabsTrigger value="dean-accounts">Kewenangan Dekan</TabsTrigger>
+            <TabsTrigger value="settings">Pengaturan E-Bimbingan</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="decisions" className="rounded-2xl border bg-card p-5 space-y-3">
+            <h3 className="text-sm font-bold">
+              Administrasi Keputusan Dekan (Super Admin hanya mengeksekusi keputusan sah Dekan)
+            </h3>
+            {overview.decisions.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Belum ada keputusan Dekan yang tercatat.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {overview.decisions.map((d) => (
+                  <div
+                    key={d.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold">
+                        {d.decision_number} •{" "}
+                        {decisionKindLabel[d.decision_kind] ?? d.decision_kind}
+                      </p>
+                      <p className="text-muted-foreground">
+                        P1: {d.p1_name ?? "-"} | P2: {d.p2_name ?? "-"} | Efektif:{" "}
+                        {fmtDateTime(d.effective_at)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={d.approval_status === "executed" ? "default" : "secondary"}>
+                        {d.approval_status === "executed" ? "Sudah Aktif" : "Menunggu Eksekusi"}
+                      </Badge>
+                      {d.approval_status === "approved" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => void handleExecuteDecision(d.id)}
+                        >
+                          Aktifkan Penugasan
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void loadDetail(d.project_id)}
+                      >
+                        Buka Proyek
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="certificates" className="rounded-2xl border bg-card p-5 space-y-3">
+            <h3 className="text-sm font-bold">Daftar Pengajuan Surat Keterangan & Laporan</h3>
+            {overview.reports.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Belum ada laporan atau surat keterangan.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {overview.reports.map((rep) => (
+                  <div
+                    key={rep.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold">
+                        {rep.document_number} ({rep.report_type})
+                      </p>
+                      <p className="text-muted-foreground">
+                        Kode QR: {rep.verification_code} • Status:{" "}
+                        {certStatusLabel[rep.status] ?? rep.status}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void loadDetail(rep.project_id)}
+                    >
+                      Kelola di Proyek
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="dean-accounts" className="rounded-2xl border bg-card p-5 space-y-4">
+            <h3 className="flex items-center gap-2 text-sm font-bold">
+              <Users className="size-4 text-primary" />
+              Penetapan Akun Dekan (Tanpa Mengubah Role Dosen / Portal Utama)
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1">
+                <Label className="text-xs">Pilih Akun Dosen / Staf</Label>
+                <select
+                  value={deanUserId}
+                  onChange={(e) => setDeanUserId(e.target.value)}
+                  className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                >
+                  <option value="">-- Pilih Akun --</option>
+                  {overview.accounts.map((acc) => (
+                    <option key={acc.user_id} value={acc.user_id}>
+                      {acc.display_name} {acc.nidn ? `(NIDN ${acc.nidn})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Berlaku Hingga (opsional)</Label>
+                <Input
+                  type="datetime-local"
+                  value={deanValidUntil}
+                  onChange={(e) => setDeanValidUntil(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Catatan / Nomor SK</Label>
+                <Input value={deanNote} onChange={(e) => setDeanNote(e.target.value)} />
+              </div>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              className="portal-gradient"
+              onClick={() => void handleGrantDean(true)}
+            >
+              Tetapkan sebagai Dekan E-Bimbingan
+            </Button>
+            <div className="space-y-2 border-t pt-3">
+              {overview.deanPermissions.map((perm) => (
+                <div
+                  key={perm.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5 text-xs"
+                >
+                  <div>
+                    <p className="font-semibold">{perm.display_name}</p>
+                    <p className="text-muted-foreground">
+                      {perm.note || "-"} •{" "}
+                      {perm.valid_until
+                        ? `s.d. ${fmtDateTime(perm.valid_until)}`
+                        : "Tanpa batas waktu"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={perm.is_active ? "default" : "secondary"}>
+                      {perm.is_active ? "Aktif" : "Nonaktif"}
+                    </Badge>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void handleGrantDean(!perm.is_active, perm.user_id)}
+                    >
+                      {perm.is_active ? "Nonaktifkan" : "Aktifkan"}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="settings" className="rounded-2xl border bg-card p-5">
+            <form onSubmit={(e) => void handleSaveSettings(e)} className="space-y-3">
+              <h3 className="flex items-center gap-2 text-sm font-bold">
+                <Settings className="size-4 text-primary" />
+                Pengaturan Modul E-Bimbingan
+              </h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1 sm:col-span-2">
+                  <Label className="text-xs">Daftar Jenis Dokumen (pisahkan dengan koma)</Label>
+                  <Input value={cfgDocTypes} onChange={(e) => setCfgDocTypes(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Prefix Nomor Laporan Tahap 1</Label>
+                  <Input value={cfgS1Prefix} onChange={(e) => setCfgS1Prefix(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Prefix Nomor Laporan Tahap 2</Label>
+                  <Input value={cfgS2Prefix} onChange={(e) => setCfgS2Prefix(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Prefix Nomor Surat Keterangan</Label>
+                  <Input value={cfgCertPrefix} onChange={(e) => setCfgCertPrefix(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Batas Ukuran File (MB)</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={cfgMaxMb}
+                    onChange={(e) => setCfgMaxMb(Number(e.target.value) || 20)}
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={cfgHideNim}
+                  onChange={(e) => setCfgHideNim(e.target.checked)}
+                />
+                Sembunyikan NIM pada halaman publik verifikasi QR Code
+              </label>
+              <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
+                Simpan Pengaturan
+              </Button>
+            </form>
+          </TabsContent>
+        </Tabs>
+      )}
+
+      {/* PROJECT LIST (Shared, filtered per active role tab) */}
+      <section className="space-y-3 rounded-2xl border bg-card p-5">
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-bold">
+            Daftar Proyek Bimbingan ({filteredProjects.length})
+          </h3>
+        </div>
+        {filteredProjects.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            Belum ada proyek bimbingan pada tampilan ini.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {filteredProjects.map((p) => (
+              <div
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 transition-colors hover:bg-muted/20"
+              >
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">{p.document_type}</Badge>
+                    <Badge>{projectStatusLabel[p.status] ?? p.status}</Badge>
+                  </div>
+                  <p className="font-semibold text-foreground">{p.title}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Mahasiswa: <strong>{p.student_name}</strong>{" "}
+                    {p.student_nim ? `(${p.student_nim})` : ""} • Prodi: {p.study_program_name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    P1: {p.pembimbing_1?.name ?? "Belum ditetapkan"} • P2:{" "}
+                    {p.pembimbing_2?.name ?? "Belum ditetapkan"}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={selectedProjectId === p.id ? "default" : "outline"}
+                  onClick={() => void loadDetail(p.id)}
+                >
+                  Buka Ruang Bimbingan
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
