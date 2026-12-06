@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
@@ -177,7 +177,7 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
                 section: "quick_access",
                 title: "SIMAK UMK",
                 subtitle: null,
-                body: null,
+                body: "Portal akademik mahasiswa dan dosen Universitas Muhammadiyah Kendari.",
                 value: null,
                 media_url: null,
                 link_url: "https://simak.example.invalid",
@@ -189,7 +189,7 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
                 id: "qa-2",
                 section: "quick_access",
                 title: "E-Jurnal Hukum",
-                subtitle: null,
+                subtitle: "Publikasi ilmiah Fakultas Hukum",
                 body: null,
                 value: null,
                 media_url: null,
@@ -197,6 +197,45 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
                 link_label: null,
                 lecturer_slug: null,
                 sort_order: 1,
+              },
+              {
+                id: "qa-3",
+                section: "quick_access",
+                title: "Repository",
+                subtitle: null,
+                body: null,
+                value: null,
+                media_url: null,
+                link_url: "https://repo.example.invalid",
+                link_label: null,
+                lecturer_slug: null,
+                sort_order: 2,
+              },
+              {
+                id: "qa-4",
+                section: "quick_access",
+                title: "Admisi UMK",
+                subtitle: null,
+                body: "Informasi pendaftaran mahasiswa baru.",
+                value: null,
+                media_url: null,
+                link_url: "https://admisi.example.invalid",
+                link_label: null,
+                lecturer_slug: null,
+                sort_order: 3,
+              },
+              {
+                id: "qa-5",
+                section: "quick_access",
+                title: "Tracer Study",
+                subtitle: null,
+                body: "Pendataan alumni Fakultas Hukum UM Kendari.",
+                value: null,
+                media_url: null,
+                link_url: "https://tracer.example.invalid",
+                link_label: null,
+                lecturer_slug: null,
+                sort_order: 4,
               },
             ],
             dean_welcome: [],
@@ -255,24 +294,45 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
     );
 
     const servicesSection = container.querySelector("#layanan");
-    const servicesGrid = servicesSection?.querySelector("[data-services-grid='two-column']");
+    const servicesGrid = servicesSection?.querySelector(
+      "[data-services-grid='single-row-desktop']",
+    );
     expect(servicesGrid).toBeTruthy();
+    expect(servicesGrid?.className).toContain("lg:flex-nowrap");
     const serviceLinks = servicesGrid?.querySelectorAll("a") ?? [];
     expect(serviceLinks.length).toBeGreaterThan(0);
     for (const link of serviceLinks) {
       expect(link.className).toContain("w-[calc(50%-0.375rem)]");
       expect(link.className).toContain("sm:w-[calc(50%-0.625rem)]");
+      expect(link.className).toContain("lg:flex-1");
     }
+
     const quickSection = container.querySelector("#akses");
-    const quickSlider = quickSection?.querySelector("[data-quick-access-slider='partner-style']");
+    const quickSlider = quickSection?.querySelector("[data-quick-access-slider='four-per-screen']");
     expect(quickSlider).toBeTruthy();
-    expect(quickSlider?.className).toContain("partner-viewport");
-    expect(quickSlider?.querySelector(".partner-track-animated")).toBeTruthy();
     const quickCards = quickSlider?.querySelectorAll(".quick-access-card") ?? [];
     expect(quickCards.length).toBe(4);
-    for (const card of quickCards) {
-      expect(card.className).toContain("aspect-square");
-      expect(card.className).toContain("w-44");
-    }
+    expect(
+      within(quickSection as HTMLElement).getByText(
+        "Portal akademik mahasiswa dan dosen Universitas Muhammadiyah Kendari.",
+      ),
+    ).toBeVisible();
+    expect(
+      within(quickSection as HTMLElement).getByText("Publikasi ilmiah Fakultas Hukum"),
+    ).toBeVisible();
+    expect(
+      within(quickSection as HTMLElement).getByText("Akses cepat menuju layanan Repository."),
+    ).toBeVisible();
+    expect(within(quickSection as HTMLElement).queryByText("Tracer Study")).toBeNull();
+
+    const nextButton = within(quickSection as HTMLElement).getByRole("button", {
+      name: "Akses cepat berikutnya",
+    });
+    fireEvent.click(nextButton);
+    expect(within(quickSection as HTMLElement).getByText("Tracer Study")).toBeVisible();
+    expect(
+      within(quickSection as HTMLElement).getByText("Pendataan alumni Fakultas Hukum UM Kendari."),
+    ).toBeVisible();
+    expect(quickSlider?.querySelectorAll(".quick-access-card").length).toBe(1);
   });
 });

@@ -366,44 +366,121 @@ function quickAccessIcon(title: string): LucideIcon {
   return GraduationCap;
 }
 
+function quickAccessDescription(item: HomeItem): string {
+  const body = item.body?.trim();
+  if (body) return body;
+  const subtitle = item.subtitle?.trim();
+  if (subtitle) return subtitle;
+  return `Akses cepat menuju layanan ${item.title}.`;
+}
+
+const QUICK_ACCESS_PAGE_SIZE = 4;
+
 function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
+  const [page, setPage] = useState(0);
   if (items.length === 0) return <EmptyState>Tautan akses cepat belum diatur.</EmptyState>;
-  const marqueeItems = items.length > 1 ? [...items, ...items] : items;
+
+  const totalPages = Math.ceil(items.length / QUICK_ACCESS_PAGE_SIZE);
+  const currentPage = Math.min(page, totalPages - 1);
+  const start = currentPage * QUICK_ACCESS_PAGE_SIZE;
+  const visibleItems = items.slice(start, start + QUICK_ACCESS_PAGE_SIZE);
+
   return (
-    <div data-quick-access-slider="partner-style" className="partner-viewport overflow-hidden">
-      <div
-        className={`partner-track flex gap-4 ${items.length > 1 ? "partner-track-animated" : "justify-center"}`}
-      >
-        {marqueeItems.map((item, index) => {
+    <div data-quick-access-slider="four-per-screen" className="w-full">
+      <div className="flex flex-wrap justify-center gap-4 lg:gap-5">
+        {visibleItems.map((item) => {
           const Icon = quickAccessIcon(item.title);
+          const description = quickAccessDescription(item);
+          const isExternal = Boolean(item.link_url && !item.link_url.startsWith("/"));
           return (
             <ContentLink
-              key={`${item.id}-${index}`}
+              key={item.id}
               item={item}
-              className="quick-access-link group block w-44 flex-none"
+              className="quick-access-link group block w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(25%-0.9375rem)]"
             >
-              <article className="quick-access-card flex aspect-square w-44 flex-none flex-col items-center justify-between rounded-xl border bg-card p-4 text-center shadow-xs transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-md">
-                <div className="flex w-full flex-1 items-center justify-center overflow-hidden p-1">
+              <article className="quick-access-card relative flex h-full min-h-[13.5rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-5 text-left shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:border-primary/40 group-hover:shadow-lg">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-1 portal-gradient opacity-85 transition-opacity group-hover:opacity-100"
+                />
+                <div className="flex items-start justify-between gap-3">
                   {item.media_url ? (
-                    <img
-                      src={item.media_url}
-                      alt={item.title}
-                      className="max-h-full max-w-full object-contain"
-                    />
+                    <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/30 p-1.5">
+                      <img
+                        src={item.media_url}
+                        alt={item.title}
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    </span>
                   ) : (
-                    <span className="portal-gradient flex size-14 items-center justify-center rounded-2xl text-primary-foreground shadow-sm ring-1 ring-campus-gold/30 transition-transform duration-200 group-hover:scale-105">
-                      <Icon aria-hidden="true" className="size-7 text-campus-gold" />
+                    <span className="portal-gradient flex size-12 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md ring-1 ring-campus-gold/30 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105">
+                      <Icon aria-hidden="true" className="size-6 text-campus-gold" />
                     </span>
                   )}
                 </div>
-                <h3 className="mt-2 line-clamp-2 flex h-8 w-full items-center justify-center text-[10px] font-semibold uppercase leading-4 text-muted-foreground transition-colors group-hover:text-primary">
+                <h3 className="mt-4 line-clamp-2 text-base font-bold leading-snug text-foreground transition-colors group-hover:text-primary">
                   {item.title}
                 </h3>
+                <p className="mt-1.5 line-clamp-3 text-xs leading-5 text-muted-foreground">
+                  {description}
+                </p>
+                {item.link_url && (
+                  <span className="mt-auto flex items-center justify-between border-t border-border/60 pt-3.5 text-xs font-semibold text-primary">
+                    <span>{item.link_label?.trim() || "Buka tautan"}</span>
+                    {isExternal ? (
+                      <ExternalLink
+                        aria-hidden="true"
+                        className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                      />
+                    ) : (
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="size-4 transition-transform duration-200 group-hover:translate-x-1"
+                      />
+                    )}
+                  </span>
+                )}
               </article>
             </ContentLink>
           );
         })}
       </div>
+      {totalPages > 1 && (
+        <div className="mt-6 flex items-center justify-center gap-3">
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            aria-label="Akses cepat sebelumnya"
+            onClick={() => setPage((currentPage - 1 + totalPages) % totalPages)}
+            className="size-9 rounded-full"
+          >
+            <ChevronLeft aria-hidden="true" className="size-4" />
+          </Button>
+          <div className="flex items-center gap-1.5" aria-label="Pilih halaman akses cepat">
+            {Array.from({ length: totalPages }, (_, index) => (
+              <button
+                key={index}
+                type="button"
+                aria-label={`Tampilkan akses cepat halaman ${index + 1}`}
+                aria-current={index === currentPage}
+                onClick={() => setPage(index)}
+                className={`h-2 rounded-full transition-all ${index === currentPage ? "w-7 bg-primary" : "w-2 bg-muted-foreground/30 hover:bg-muted-foreground/50"}`}
+              />
+            ))}
+          </div>
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            aria-label="Akses cepat berikutnya"
+            onClick={() => setPage((currentPage + 1) % totalPages)}
+            className="size-9 rounded-full"
+          >
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -620,8 +697,8 @@ export function HomeContent({ content }: { content: HomeContentData }) {
             />
           </div>
           <div
-            data-services-grid="two-column"
-            className="mx-auto flex max-w-4xl flex-wrap justify-center gap-3 sm:gap-5"
+            data-services-grid="single-row-desktop"
+            className="mx-auto flex max-w-4xl flex-wrap justify-center gap-3 sm:gap-5 lg:max-w-none lg:flex-nowrap lg:items-stretch lg:overflow-x-auto"
           >
             {visibleServices.map(({ slug, label, description, icon }) => {
               const Icon = serviceIcons[icon];
@@ -630,7 +707,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                   key={slug}
                   to="/layanan/$slug"
                   params={{ slug }}
-                  className="group w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.625rem)]"
+                  className="group w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.625rem)] lg:w-auto lg:min-w-[13rem] lg:max-w-md lg:flex-1"
                 >
                   <article className="service-card relative flex h-full min-h-[12rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:border-primary/40 group-hover:shadow-lg sm:min-h-[13.5rem] sm:p-6">
                     <span

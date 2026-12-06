@@ -59,7 +59,8 @@ const fieldHelp: Record<HomeSection, string> = {
   hero: "Judul menjadi teks utama slider. Subjudul dan isi menjadi keterangan; media menjadi latar slider.",
   statistics:
     "Judul menjadi nama statistik dan nilai menjadi angka atau keterangan resmi yang ditampilkan.",
-  quick_access: "Judul menjadi nama tautan dan URL tautan menjadi tujuan akses cepat.",
+  quick_access:
+    "Judul menjadi nama tautan, isi atau subjudul menjadi deskripsi kartu, dan URL tautan menjadi tujuan akses cepat.",
   dean_welcome:
     "Judul menjadi nama Dekan, subjudul menjadi jabatan, isi menjadi sambutan, dan media menjadi foto.",
   program_leaders: "Judul menjadi nama pimpinan dan subjudul menjadi program studi atau jabatan.",
@@ -360,7 +361,7 @@ export function HomeManager({
                     />
                   </div>
                 )}
-                {draft.section !== "statistics" && draft.section !== "quick_access" && (
+                {draft.section !== "statistics" && (
                   <div className="grid gap-2">
                     <Label htmlFor="home-body">Isi atau deskripsi (opsional)</Label>
                     <Textarea
