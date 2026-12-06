@@ -223,49 +223,57 @@ export function PartnersManager() {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-[760px] border-collapse font-poppins text-[11px] font-normal leading-relaxed">
             <thead className="bg-primary text-primary-foreground">
               <tr>
-                <th className="px-3 py-2 text-left">Logo</th>
-                <th className="px-3 py-2 text-left">Nama instansi</th>
-                <th className="px-3 py-2 text-left">Jenis & Tingkat</th>
-                <th className="px-3 py-2 text-left">Implementasi</th>
-                <th className="px-3 py-2 text-left">SK</th>
-                <th className="px-3 py-2 text-left">Status</th>
-                <th className="px-3 py-2 text-right">Aksi</th>
+                <th className="w-14 px-2.5 py-2.5 text-center font-normal">Logo</th>
+                <th className="w-44 px-3 py-2.5 text-left font-normal">Nama instansi</th>
+                <th className="w-32 px-3 py-2.5 text-left font-normal">Jenis kerja sama</th>
+                <th className="w-24 px-3 py-2.5 text-left font-normal">Tingkat</th>
+                <th className="px-3 py-2.5 text-left font-normal">Implementasi</th>
+                <th className="w-16 px-2.5 py-2.5 text-center font-normal">SK</th>
+                <th className="w-24 px-2.5 py-2.5 text-left font-normal">Status</th>
+                <th className="w-32 px-3 py-2.5 text-right font-normal">Aksi</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((p) => (
-                <tr key={p.id} className="border-t">
-                  <td className="px-3 py-2">
-                    {p.logo_url ? (
-                      <img
-                        src={p.logo_url}
-                        alt=""
-                        className="size-10 rounded border object-contain"
-                      />
-                    ) : (
-                      "—"
-                    )}
+                <tr
+                  key={p.id}
+                  className="border-t align-top transition-colors odd:bg-background even:bg-muted/20 hover:bg-muted/35"
+                >
+                  <td className="px-2.5 py-2.5">
+                    <div className="flex justify-center">
+                      {p.logo_url ? (
+                        <img
+                          src={p.logo_url}
+                          alt=""
+                          className="size-9 rounded border bg-background object-contain p-0.5"
+                        />
+                      ) : (
+                        "—"
+                      )}
+                    </div>
                   </td>
-                  <td className="px-3 py-2 font-medium">{p.name}</td>
-                  <td className="px-3 py-2">
-                    <p className="font-semibold">{p.cooperation_type || "—"}</p>
-                    <span className="mt-1 inline-block rounded-full bg-campus-gold/20 px-2.5 py-0.5 text-xs font-semibold">
+                  <td className="px-3 py-2.5 font-normal text-foreground">{p.name}</td>
+                  <td className="px-3 py-2.5 font-normal text-foreground">
+                    {p.cooperation_type || "—"}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span className="inline-block rounded-full bg-campus-gold/20 px-2.5 py-0.5 text-[11px] font-normal">
                       {p.description || "Nasional"}
                     </span>
                   </td>
-                  <td className="px-3 py-2 max-w-xs text-xs text-muted-foreground">
+                  <td className="max-w-[220px] px-3 py-2.5 font-normal text-muted-foreground">
                     {p.notes || "—"}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-2.5 py-2.5 text-center">
                     {p.sk_document_url ? (
                       <a
                         href={p.sk_document_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-primary underline"
+                        className="text-[11px] font-normal text-primary underline"
                       >
                         Buka
                       </a>
@@ -273,13 +281,14 @@ export function PartnersManager() {
                       "—"
                     )}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-2.5 py-2.5 font-normal">
                     {statusLabel[p.status as Form["status"]] ?? p.status}
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-2.5 text-right whitespace-nowrap">
                     <Button
                       size="sm"
                       variant="ghost"
+                      className="h-7 px-2 text-[11px] font-normal"
                       onClick={() =>
                         setForm({
                           id: p.id,
@@ -294,15 +303,15 @@ export function PartnersManager() {
                         })
                       }
                     >
-                      <Pencil /> Ubah
+                      <Pencil className="size-3" /> Ubah
                     </Button>
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-destructive"
+                      className="h-7 px-2 text-[11px] font-normal text-destructive"
                       onClick={() => void del(p)}
                     >
-                      <Trash2 /> Hapus
+                      <Trash2 className="size-3" /> Hapus
                     </Button>
                   </td>
                 </tr>

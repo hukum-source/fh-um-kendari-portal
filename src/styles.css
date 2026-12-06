@@ -43,6 +43,7 @@
   --color-status-success: var(--status-success);
   --color-status-rejected: var(--status-rejected);
   --font-sans: var(--font-interface);
+  --font-poppins: "Poppins", ui-sans-serif, system-ui, sans-serif;
   /* Batas lebar konten portal pada layar besar. */
   --container-portal: 1200px;
 }
