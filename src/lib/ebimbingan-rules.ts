@@ -426,6 +426,31 @@ export function computeUnreadMessageCount(
   return count;
 }
 
+export function aggregateUnreadByProjectAndStage(
+  rooms: readonly { id: string; project_id: string; stage_number: number }[],
+  messages: readonly { room_id: string; sender_id: string; read_by?: unknown }[],
+  currentUserId: string,
+): Map<string, { stage1: number; stage2: number; total: number }> {
+  const roomMeta = new Map<string, { project_id: string; stage_number: number }>();
+  for (const room of rooms) {
+    roomMeta.set(room.id, { project_id: room.project_id, stage_number: room.stage_number });
+  }
+  const counts = new Map<string, { stage1: number; stage2: number; total: number }>();
+  for (const msg of messages) {
+    if (msg.sender_id === currentUserId) continue;
+    const meta = roomMeta.get(msg.room_id);
+    if (!meta) continue;
+    const readers = extractReadByIds(msg.read_by);
+    if (readers.includes(currentUserId)) continue;
+    const entry = counts.get(meta.project_id) ?? { stage1: 0, stage2: 0, total: 0 };
+    if (meta.stage_number === 1) entry.stage1 += 1;
+    else if (meta.stage_number === 2) entry.stage2 += 1;
+    entry.total += 1;
+    counts.set(meta.project_id, entry);
+  }
+  return counts;
+}
+
 export const HIGHLIGHT_COLOR_OPTIONS = [
   { hex: "#fde047", label: "Kuning (Revisi Umum)" },
   { hex: "#fda4af", label: "Merah Muda (Perbaikan Penting)" },

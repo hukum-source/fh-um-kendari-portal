@@ -9,6 +9,7 @@ import {
   buildStageReportHtml,
 } from "./ebimbingan-reports";
 import {
+  aggregateUnreadByProjectAndStage,
   canAccessEbimbinganModule,
   canArchiveGuidanceProject,
   canCancelDeanDecision,
@@ -369,7 +370,15 @@ describe("pengesahan Surat Keterangan Bimbingan (3 tanda tangan + scan) & verifi
     expect(html).toContain("Catatan Revisi Dosen &amp; Tanggapan (1 Catatan)");
     expect(html).toContain("Sempitkan ruang lingkup ke UU PDP");
     expect(html).toContain("Sudah diperbaiki pada v2.");
+    expect(html).not.toContain("Siklus 2");
     expect(FROZEN_EBIMBINGAN_TABLES.has("guidance_document_versions")).toBe(true);
+
+    const repeatCycleHtml = await buildStageReportHtml({
+      report: { ...report, cycle: 2 },
+      letterhead: null,
+      origin: "https://fh.umkendari.ac.id",
+    });
+    expect(repeatCycleHtml).toContain("— Siklus 2");
   });
 });
 
@@ -492,6 +501,25 @@ describe("template, penomoran, pembatalan jadwal Dekan, checklist, anotasi & tan
         "r1",
       ),
     ).toBe(1);
+
+    const groupedUnread = aggregateUnreadByProjectAndStage(
+      [
+        { id: "r1", project_id: "proj-1", stage_number: 1 },
+        { id: "r2", project_id: "proj-1", stage_number: 2 },
+        { id: "r3", project_id: "proj-2", stage_number: 1 },
+      ],
+      [
+        { room_id: "r1", sender_id: "u2", read_by: [] },
+        { room_id: "r1", sender_id: "u1", read_by: [] },
+        { room_id: "r2", sender_id: "u3", read_by: [] },
+        { room_id: "r2", sender_id: "u3", read_by: ["u1"] },
+        { room_id: "r3", sender_id: "u4", read_by: [] },
+        { room_id: "r3", sender_id: "u4", read_by: [] },
+      ],
+      "u1",
+    );
+    expect(groupedUnread.get("proj-1")).toEqual({ stage1: 1, stage2: 1, total: 2 });
+    expect(groupedUnread.get("proj-2")).toEqual({ stage1: 2, stage2: 0, total: 2 });
 
     const certReport: GuidanceReportRow = {
       id: "cert-1",

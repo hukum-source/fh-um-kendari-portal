@@ -100,7 +100,7 @@ export function PublicPageShell({
   const visual = heroVisual || defaultVisual;
 
   return (
-    <PortalShell portal={portal}>
+    <PortalShell portal={portal} wideContainer>
       <main className="min-h-[65vh] bg-muted/25 pb-16">
         <section className="relative isolate overflow-hidden bg-campus-dark text-campus-dark-foreground">
           {visual ? (
@@ -112,7 +112,7 @@ export function PublicPageShell({
           ) : null}
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-campus-dark via-campus-dark/90 to-campus-dark/65" />
           <div className="absolute -right-24 -top-32 -z-10 size-[28rem] rounded-full border border-campus-gold/20" />
-          <div className="mx-auto max-w-portal px-3 py-14 sm:px-5 sm:py-20 lg:px-5">
+          <div className="mx-auto max-w-public-page px-3 py-14 sm:px-5 sm:py-20 lg:px-5">
             <Link
               to="/"
               className="inline-flex items-center gap-2 text-xs font-semibold text-campus-dark-foreground/65 transition-colors hover:text-campus-gold"
@@ -139,7 +139,7 @@ export function PublicPageShell({
           </div>
         </section>
 
-        <div className="mx-auto grid max-w-portal gap-5 px-3 pt-8 sm:px-5 lg:grid-cols-[minmax(0,1fr)_14.5rem] lg:px-5 lg:pt-10">
+        <div className="mx-auto grid max-w-public-page gap-5 px-3 pt-8 sm:px-5 lg:grid-cols-[minmax(0,1fr)_14.5rem] lg:px-5 lg:pt-10">
           <div className="min-w-0">{children}</div>
 
           <aside className="grid content-start gap-5">

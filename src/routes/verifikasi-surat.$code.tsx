@@ -61,8 +61,8 @@ function VerifyPage() {
   const { portal, letter, error } = Route.useLoaderData();
   const valid = letter && letter.status !== "revoked";
   return (
-    <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-2xl px-4 py-12 sm:px-6">
+    <PortalShell portal={portal} wideContainer>
+      <main className="mx-auto min-h-[65vh] max-w-3xl px-3 py-12 sm:px-5">
         <p className="text-xs font-bold uppercase text-primary">Validasi dokumen</p>
         <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">Verifikasi Surat</h1>
         <div

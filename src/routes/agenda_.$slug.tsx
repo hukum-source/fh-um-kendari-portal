@@ -38,8 +38,8 @@ export const Route = createFileRoute("/agenda_/$slug")({
 function AgendaDetailPage() {
   const { portal, agenda, error } = Route.useLoaderData();
   return (
-    <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-portal px-3 py-10 sm:px-5 sm:py-14">
+    <PortalShell portal={portal} wideContainer>
+      <main className="mx-auto min-h-[65vh] max-w-public-page px-3 py-10 sm:px-5 sm:py-14">
         <Button asChild variant="ghost" className="mb-8 px-0">
           <Link to="/agenda">
             <ArrowLeft aria-hidden="true" /> Daftar agenda

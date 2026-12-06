@@ -91,8 +91,8 @@ function VerifyGuidancePage() {
   const sigFlags = parseSignatureFlags(document?.signatures);
 
   return (
-    <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-2xl px-4 py-12 sm:px-6">
+    <PortalShell portal={portal} wideContainer>
+      <main className="mx-auto min-h-[65vh] max-w-3xl px-4 py-12 sm:px-6">
         <p className="text-xs font-bold uppercase text-primary">Validasi Dokumen E-Bimbingan</p>
         <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">
           Verifikasi Dokumen Bimbingan Tugas Akhir

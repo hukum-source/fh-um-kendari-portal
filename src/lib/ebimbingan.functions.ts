@@ -4,6 +4,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import type { PortalRole } from "./access-rules";
 import {
+  aggregateUnreadByProjectAndStage,
   canAccessEbimbinganModule,
   canArchiveGuidanceProject,
   canCancelDeanDecision,
@@ -128,12 +129,20 @@ async function writeAudit(
   });
 }
 
+function ebimbinganHref(projectId?: string, stage?: 1 | 2): string {
+  if (!projectId) return "/dashboard?menu=ebimbingan";
+  return stage
+    ? `/dashboard?menu=ebimbingan&projectId=${projectId}&stage=${stage}`
+    : `/dashboard?menu=ebimbingan&projectId=${projectId}`;
+}
+
 async function notifyUsers(
   db: SupabaseClient<Database>,
   recipientIds: string[],
   title: string,
   body: string,
   notificationType = "ebimbingan",
+  href = "/dashboard?menu=ebimbingan",
 ) {
   const unique = [...new Set(recipientIds.filter(Boolean))];
   if (unique.length === 0) return;
@@ -144,7 +153,7 @@ async function notifyUsers(
         recipient_id,
         title: title.slice(0, 180),
         body: body.slice(0, 1000),
-        href: "/dashboard?menu=ebimbingan",
+        href,
         notification_type: notificationType,
       })),
     );
@@ -157,7 +166,7 @@ async function notifyUsers(
         _recipient_ids: unique,
         _title: title.slice(0, 180),
         _body: body.slice(0, 1000),
-        _href: "/dashboard?menu=ebimbingan",
+        _href: href,
         _notification_type: notificationType,
       } as never,
     )
@@ -209,6 +218,14 @@ async function allocateSequentialNumber(
   prefix: string,
   fallbackHint: string,
 ): Promise<string> {
+  const { data: rpcNum, error: rpcErr } = await db.rpc(
+    "allocate_guidance_sequence_number" as never,
+    { _kind: kind, _prefix: prefix } as never,
+  );
+  if (!rpcErr && typeof rpcNum === "string" && rpcNum.trim()) {
+    return rpcNum.trim();
+  }
+
   const templates = await readTemplatesConfig(db);
   const seqField =
     kind === "stage_1"
@@ -216,23 +233,34 @@ async function allocateSequentialNumber(
       : kind === "stage_2"
         ? "next_stage2_seq"
         : "next_certificate_seq";
-  const seq = templates[seqField];
-  const candidate = formatSequentialGuidanceNumber(
-    prefix,
-    seq,
-    new Date(),
-    templates.number_padding,
-  );
+  const baseSeq = templates[seqField];
   const gdb = guidanceClient(db);
-  const { data: conflict } = await gdb
-    .from("guidance_reports")
-    .select("id")
-    .eq("document_number", candidate)
-    .maybeSingle();
+
+  let chosenCandidate: string | null = null;
+  let usedSeq = baseSeq;
+  for (let offset = 0; offset < 6; offset++) {
+    const trySeq = baseSeq + offset;
+    const candidate = formatSequentialGuidanceNumber(
+      prefix,
+      trySeq,
+      new Date(),
+      templates.number_padding,
+    );
+    const { data: conflict } = await gdb
+      .from("guidance_reports")
+      .select("id")
+      .eq("document_number", candidate)
+      .maybeSingle();
+    if (!conflict) {
+      chosenCandidate = candidate;
+      usedSeq = trySeq;
+      break;
+    }
+  }
 
   const nextTemplates: GuidanceTemplatesConfig = {
     ...templates,
-    [seqField]: seq + 1,
+    [seqField]: usedSeq + 1,
   };
   const admin = await getSupabaseAdmin();
   const writer = admin ?? db;
@@ -248,8 +276,14 @@ async function allocateSequentialNumber(
       () => undefined,
     );
 
-  if (!conflict) return candidate;
-  return `${candidate}-${fallbackHint.slice(0, 4).toUpperCase()}`;
+  if (chosenCandidate) return chosenCandidate;
+  const fallbackBase = formatSequentialGuidanceNumber(
+    prefix,
+    baseSeq,
+    new Date(),
+    templates.number_padding,
+  );
+  return `${fallbackBase}-${fallbackHint.slice(0, 4).toUpperCase()}`;
 }
 
 function makeDocNumber(prefix: string, seqHint: string) {
@@ -270,131 +304,147 @@ async function activateDecisionAssignments(
     repeat_stage: number | null;
   },
   executorId: string,
-) {
-  const stagesToUpdate: Array<{ stage: 1 | 2; lecturerId: string }> = [];
-  if (
-    (decision.decision_kind === "assign_both" ||
-      decision.decision_kind === "replace_p1" ||
-      decision.decision_kind === "replace_both") &&
-    decision.pembimbing_1_id
-  ) {
-    stagesToUpdate.push({ stage: 1, lecturerId: decision.pembimbing_1_id });
-  }
-  if (
-    (decision.decision_kind === "assign_both" ||
-      decision.decision_kind === "replace_p2" ||
-      decision.decision_kind === "replace_both") &&
-    decision.pembimbing_2_id
-  ) {
-    stagesToUpdate.push({ stage: 2, lecturerId: decision.pembimbing_2_id });
-  }
-
-  for (const item of stagesToUpdate) {
-    await gdb
-      .from("supervisor_assignments")
-      .update({ is_active: false, effective_to: decision.effective_at })
-      .eq("project_id", decision.project_id)
-      .eq("stage_number", item.stage)
-      .eq("is_active", true);
-
-    const { error: insertErr } = await gdb.from("supervisor_assignments").insert({
-      project_id: decision.project_id,
-      stage_number: item.stage,
-      lecturer_id: item.lecturerId,
-      decision_id: decision.id,
-      effective_from: decision.effective_at,
-      is_active: true,
-    });
-    if (insertErr) throw new Error("Penugasan pembimbing belum dapat diaktifkan.");
-  }
-
-  // Ensure chat rooms exist for stage 1 and stage 2
-  for (const stage of [1, 2] as const) {
-    const { data: room } = await gdb
-      .from("guidance_chat_rooms")
-      .select("id")
-      .eq("project_id", decision.project_id)
-      .eq("stage_number", stage)
-      .maybeSingle();
-    if (!room) {
-      await gdb
-        .from("guidance_chat_rooms")
-        .insert({ project_id: decision.project_id, stage_number: stage });
-    }
-  }
-
-  // Ensure stages exist; never reset unless repeat_stage is explicitly specified
-  const { data: existingStages } = await gdb
-    .from("guidance_stages")
-    .select("*")
-    .eq("project_id", decision.project_id)
-    .order("cycle", { ascending: false });
-
-  if (!existingStages || existingStages.length === 0) {
-    await gdb.from("guidance_stages").insert([
-      {
-        project_id: decision.project_id,
-        stage_number: 1,
-        cycle: 1,
-        status: "in_progress",
-        started_at: decision.effective_at,
-      },
-      {
-        project_id: decision.project_id,
-        stage_number: 2,
-        cycle: 1,
-        status: "locked",
-      },
-    ]);
-    await gdb
-      .from("guidance_projects")
-      .update({ status: "stage_1", updated_at: new Date().toISOString() })
-      .eq("id", decision.project_id);
-  } else if (decision.repeat_stage === 1 || decision.repeat_stage === 2) {
-    const targetStage = decision.repeat_stage;
-    const latestCycle = Math.max(
-      1,
-      ...existingStages.filter((s) => s.stage_number === targetStage).map((s) => s.cycle),
-    );
-    await gdb.from("guidance_stages").insert({
-      project_id: decision.project_id,
-      stage_number: targetStage,
-      cycle: latestCycle + 1,
-      status: "in_progress",
-      started_at: decision.effective_at,
-    });
-    if (targetStage === 1) {
-      const s2Latest = existingStages
-        .filter((s) => s.stage_number === 2)
-        .sort((a, b) => b.cycle - a.cycle)[0];
-      if (s2Latest && s2Latest.status !== "locked") {
-        await gdb.from("guidance_stages").insert({
-          project_id: decision.project_id,
-          stage_number: 2,
-          cycle: s2Latest.cycle + 1,
-          status: "locked",
-        });
-      }
-      await gdb
-        .from("guidance_projects")
-        .update({ status: "stage_1", updated_at: new Date().toISOString() })
-        .eq("id", decision.project_id);
-    } else {
-      await gdb
-        .from("guidance_projects")
-        .update({ status: "stage_2", updated_at: new Date().toISOString() })
-        .eq("id", decision.project_id);
-    }
-  }
-
-  await gdb
+): Promise<boolean> {
+  // Atomic claim so concurrent sync/execute calls never activate the same decision twice
+  const { data: claimed } = await gdb
     .from("dean_decisions")
     .update({
       approval_status: "executed",
       executed_by: executorId,
       executed_at: new Date().toISOString(),
     })
-    .eq("id", decision.id);
+    .eq("id", decision.id)
+    .eq("approval_status", "approved")
+    .select("id")
+    .maybeSingle();
+
+  if (!claimed) return false;
+
+  try {
+    const stagesToUpdate: Array<{ stage: 1 | 2; lecturerId: string }> = [];
+    if (
+      (decision.decision_kind === "assign_both" ||
+        decision.decision_kind === "replace_p1" ||
+        decision.decision_kind === "replace_both") &&
+      decision.pembimbing_1_id
+    ) {
+      stagesToUpdate.push({ stage: 1, lecturerId: decision.pembimbing_1_id });
+    }
+    if (
+      (decision.decision_kind === "assign_both" ||
+        decision.decision_kind === "replace_p2" ||
+        decision.decision_kind === "replace_both") &&
+      decision.pembimbing_2_id
+    ) {
+      stagesToUpdate.push({ stage: 2, lecturerId: decision.pembimbing_2_id });
+    }
+
+    for (const item of stagesToUpdate) {
+      await gdb
+        .from("supervisor_assignments")
+        .update({ is_active: false, effective_to: decision.effective_at })
+        .eq("project_id", decision.project_id)
+        .eq("stage_number", item.stage)
+        .eq("is_active", true);
+
+      const { error: insertErr } = await gdb.from("supervisor_assignments").insert({
+        project_id: decision.project_id,
+        stage_number: item.stage,
+        lecturer_id: item.lecturerId,
+        decision_id: decision.id,
+        effective_from: decision.effective_at,
+        is_active: true,
+      });
+      if (insertErr) throw new Error("Penugasan pembimbing belum dapat diaktifkan.");
+    }
+
+    // Ensure chat rooms exist for stage 1 and stage 2
+    for (const stage of [1, 2] as const) {
+      const { data: room } = await gdb
+        .from("guidance_chat_rooms")
+        .select("id")
+        .eq("project_id", decision.project_id)
+        .eq("stage_number", stage)
+        .maybeSingle();
+      if (!room) {
+        await gdb
+          .from("guidance_chat_rooms")
+          .insert({ project_id: decision.project_id, stage_number: stage });
+      }
+    }
+
+    // Ensure stages exist; never reset unless repeat_stage is explicitly specified
+    const { data: existingStages } = await gdb
+      .from("guidance_stages")
+      .select("*")
+      .eq("project_id", decision.project_id)
+      .order("cycle", { ascending: false });
+
+    if (!existingStages || existingStages.length === 0) {
+      await gdb.from("guidance_stages").insert([
+        {
+          project_id: decision.project_id,
+          stage_number: 1,
+          cycle: 1,
+          status: "in_progress",
+          started_at: decision.effective_at,
+        },
+        {
+          project_id: decision.project_id,
+          stage_number: 2,
+          cycle: 1,
+          status: "locked",
+        },
+      ]);
+      await gdb
+        .from("guidance_projects")
+        .update({ status: "stage_1", updated_at: new Date().toISOString() })
+        .eq("id", decision.project_id);
+    } else if (decision.repeat_stage === 1 || decision.repeat_stage === 2) {
+      const targetStage = decision.repeat_stage;
+      const latestCycle = Math.max(
+        1,
+        ...existingStages.filter((s) => s.stage_number === targetStage).map((s) => s.cycle),
+      );
+      await gdb.from("guidance_stages").insert({
+        project_id: decision.project_id,
+        stage_number: targetStage,
+        cycle: latestCycle + 1,
+        status: "in_progress",
+        started_at: decision.effective_at,
+      });
+      if (targetStage === 1) {
+        const s2Latest = existingStages
+          .filter((s) => s.stage_number === 2)
+          .sort((a, b) => b.cycle - a.cycle)[0];
+        if (s2Latest && s2Latest.status !== "locked") {
+          await gdb.from("guidance_stages").insert({
+            project_id: decision.project_id,
+            stage_number: 2,
+            cycle: s2Latest.cycle + 1,
+            status: "locked",
+          });
+        }
+        await gdb
+          .from("guidance_projects")
+          .update({ status: "stage_1", updated_at: new Date().toISOString() })
+          .eq("id", decision.project_id);
+      } else {
+        await gdb
+          .from("guidance_projects")
+          .update({ status: "stage_2", updated_at: new Date().toISOString() })
+          .eq("id", decision.project_id);
+      }
+    }
+    return true;
+  } catch (err) {
+    await gdb
+      .from("dean_decisions")
+      .update({ approval_status: "approved", executed_by: null, executed_at: null })
+      .eq("id", decision.id)
+      .eq("approval_status", "executed");
+    throw err;
+  }
 }
 
 export const getEbimbinganOverview = createServerFn({ method: "GET" })
@@ -428,6 +478,7 @@ export const getEbimbinganOverview = createServerFn({ method: "GET" })
           id: string;
           title: string;
           body: string;
+          href: string;
           read_at: string | null;
           created_at: string;
           notification_type: string;
@@ -462,6 +513,7 @@ export const getEbimbinganOverview = createServerFn({ method: "GET" })
           id: string;
           title: string;
           body: string;
+          href: string;
           read_at: string | null;
           created_at: string;
           notification_type: string;
@@ -486,6 +538,8 @@ export const getEbimbinganOverview = createServerFn({ method: "GET" })
       versionsOverviewRes,
       annOverviewRes,
       ebimNotifRes,
+      roomsOverviewRes,
+      msgsOverviewRes,
     ] = await Promise.all([
       gdb.from("guidance_settings").select("*").limit(1).maybeSingle(),
       readTemplatesConfig(context.supabase),
@@ -532,11 +586,18 @@ export const getEbimbinganOverview = createServerFn({ method: "GET" })
       gdb.from("document_annotations").select("id,version_id,status").limit(2000),
       context.supabase
         .from("notifications")
-        .select("id,title,body,read_at,created_at,notification_type")
+        .select("id,title,body,href,read_at,created_at,notification_type")
         .eq("recipient_id", context.userId)
         .like("notification_type", "ebimbingan%")
         .order("created_at", { ascending: false })
         .limit(15),
+      gdb.from("guidance_chat_rooms").select("id,project_id,stage_number").limit(1000),
+      gdb
+        .from("guidance_messages")
+        .select("id,room_id,sender_id,read_by")
+        .neq("sender_id", context.userId)
+        .order("created_at", { ascending: false })
+        .limit(1500),
     ]);
 
     const projects = projectsRes.data ?? [];
@@ -544,6 +605,11 @@ export const getEbimbinganOverview = createServerFn({ method: "GET" })
     const assignments = assignmentsRes.data ?? [];
     const decisions = decisionsRes.data ?? [];
     const reports = reportsRes.data ?? [];
+    const unreadByProject = aggregateUnreadByProjectAndStage(
+      roomsOverviewRes.data ?? [],
+      msgsOverviewRes.data ?? [],
+      context.userId,
+    );
 
     const userIds = [
       ...projects.map((p) => p.student_id),
@@ -639,6 +705,7 @@ export const getEbimbinganOverview = createServerFn({ method: "GET" })
         myRoles.push("pembimbing_2");
       const studentProfile = profiles.get(project.student_id);
       const prog = project.study_program_id ? programMap.get(project.study_program_id) : null;
+      const unread = unreadByProject.get(project.id) ?? { stage1: 0, stage2: 0, total: 0 };
       return {
         ...project,
         student_name: studentProfile?.display_name || "Mahasiswa",
@@ -660,6 +727,9 @@ export const getEbimbinganOverview = createServerFn({ method: "GET" })
           : null,
         stages: projStages,
         myRoles,
+        unread_chat_count: unread.total,
+        unread_stage1_count: unread.stage1,
+        unread_stage2_count: unread.stage2,
       };
     });
 
@@ -1028,6 +1098,8 @@ export const createGuidanceProject = createServerFn({ method: "POST" })
         activeDeanIds,
         "Pengajuan Proyek Bimbingan Baru",
         `${profile?.display_name || "Mahasiswa"} mengajukan "${data.title}" dan menunggu penetapan Pembimbing 1 & Pembimbing 2.`,
+        "ebimbingan_project_created",
+        ebimbinganHref(created.id),
       );
     }
     return { id: created.id };
@@ -1381,6 +1453,8 @@ export const issueDeanDecision = createServerFn({ method: "POST" })
       ],
       "Keputusan Penetapan/Pergantian Pembimbing",
       `Keputusan ${decision.decision_number} untuk "${project.title}" telah dicatat oleh Dekan.`,
+      "ebimbingan_dean_decision",
+      ebimbinganHref(data.project_id),
     );
 
     return { decisionId: decision.id, executed: isImmediate };
@@ -1409,17 +1483,19 @@ export const executeDeanDecision = createServerFn({ method: "POST" })
       throw new Error("Keputusan belum mencapai tanggal efektif berlakunya.");
     }
 
-    await activateDecisionAssignments(gdb, decision, context.userId);
-    await writeAudit(
-      context.supabase,
-      context.userId,
-      "ebimbingan_decision_executed",
-      "dean_decisions",
-      decision.id,
-      {
-        project_id: decision.project_id,
-      },
-    );
+    const didActivate = await activateDecisionAssignments(gdb, decision, context.userId);
+    if (didActivate) {
+      await writeAudit(
+        context.supabase,
+        context.userId,
+        "ebimbingan_decision_executed",
+        "dean_decisions",
+        decision.id,
+        {
+          project_id: decision.project_id,
+        },
+      );
+    }
     return { executed: true };
   });
 
@@ -1443,16 +1519,18 @@ export const syncDueDeanDecisions = createServerFn({ method: "POST" })
     const dueRows = (pendingRows ?? []).filter((d) => isDeanDecisionDue(d, now));
     let activated = 0;
     for (const d of dueRows) {
-      await activateDecisionAssignments(gdb, d, context.userId);
-      await writeAudit(
-        context.supabase,
-        context.userId,
-        "ebimbingan_decision_executed",
-        "dean_decisions",
-        d.id,
-        { project_id: d.project_id, synced: true },
-      );
-      activated++;
+      const didActivate = await activateDecisionAssignments(gdb, d, context.userId);
+      if (didActivate) {
+        await writeAudit(
+          context.supabase,
+          context.userId,
+          "ebimbingan_decision_executed",
+          "dean_decisions",
+          d.id,
+          { project_id: d.project_id, synced: true },
+        );
+        activated++;
+      }
     }
     return { activated };
   });
@@ -1518,6 +1596,8 @@ export const cancelDeanDecision = createServerFn({ method: "POST" })
         [project.student_id, decision.pembimbing_1_id ?? "", decision.pembimbing_2_id ?? ""],
         "Keputusan Terjadwal Dibatalkan Dekan",
         `Keputusan ${decision.decision_number} dibatalkan sebelum berlaku efektif. Alasan: ${data.reason}`,
+        "ebimbingan_decision_cancelled",
+        ebimbinganHref(decision.project_id),
       );
     }
     return { cancelled: true };
@@ -1697,6 +1777,8 @@ export const uploadGuidanceDocument = createServerFn({ method: "POST" })
         [activeSupervisor.lecturer_id],
         "Dokumen Bimbingan Baru Diunggah",
         `Mahasiswa mengunggah "${data.title}" (Versi ${nextVersion}) pada Tahap ${data.stage_number}.`,
+        "ebimbingan_document_uploaded",
+        ebimbinganHref(data.project_id, data.stage_number),
       );
     }
 
@@ -1845,6 +1927,8 @@ export const createDocumentAnnotation = createServerFn({ method: "POST" })
         [projectRes.data.student_id],
         "Catatan Revisi Baru pada Dokumen",
         `Pembimbing ${doc.stage_number} menambahkan highlight & catatan revisi di "${doc.title}" (hal. ${data.page_number}).`,
+        "ebimbingan_annotation_added",
+        ebimbinganHref(doc.project_id, doc.stage_number as 1 | 2),
       );
     }
     return { annotation };
@@ -1977,6 +2061,8 @@ export const replyDocumentAnnotation = createServerFn({ method: "POST" })
         [recipient],
         `Tanggapan Revisi Tahap ${annCtx.doc.stage_number}`,
         `${reply.author_name} menanggapi catatan revisi pada "${annCtx.doc.title}" (hal. ${annCtx.ann.page_number}).`,
+        "ebimbingan_annotation_replied",
+        ebimbinganHref(annCtx.project.id, annCtx.doc.stage_number as 1 | 2),
       );
     }
 
@@ -2209,10 +2295,16 @@ export const validateGuidanceStage = createServerFn({ method: "POST" })
     });
     if (valErr) throw new Error("Validasi tahap gagal disimpan atau sudah pernah diproses.");
 
-    await gdb
+    const { data: stageUpdated, error: stageUpErr } = await gdb
       .from("guidance_stages")
       .update({ status: "validated", validated_at: nowIso, validated_by: context.userId })
-      .eq("id", currentStage.id);
+      .eq("id", currentStage.id)
+      .eq("status", "in_progress")
+      .select("id")
+      .maybeSingle();
+    if (stageUpErr || !stageUpdated) {
+      throw new Error("Status tahap sudah diperbarui sebelumnya.");
+    }
 
     if (data.stage_number === 1) {
       const stage2 = (stagesRes.data ?? [])
@@ -2304,8 +2396,12 @@ export const validateGuidanceStage = createServerFn({ method: "POST" })
       `${data.project_id.slice(0, 4)}S${data.stage_number}`,
     );
     const reportType = data.stage_number === 1 ? "stage_1" : "stage_2";
-    const p1Assign = (allAssignRes.data ?? []).find((a) => a.stage_number === 1);
-    const p2Assign = (allAssignRes.data ?? []).find((a) => a.stage_number === 2);
+    const p1Assign = (allAssignRes.data ?? []).find(
+      (a) => a.stage_number === 1 && isAssignmentActiveAt(a as SupervisorAssignmentRow),
+    );
+    const p2Assign = (allAssignRes.data ?? []).find(
+      (a) => a.stage_number === 2 && isAssignmentActiveAt(a as SupervisorAssignmentRow),
+    );
 
     const { data: report } = await gdb
       .from("guidance_reports")
@@ -2379,7 +2475,7 @@ export const validateGuidanceStage = createServerFn({ method: "POST" })
       },
     );
 
-    const p2Id = (allAssignRes.data ?? []).find((a) => a.stage_number === 2)?.lecturer_id;
+    const p2Id = p2Assign?.lecturer_id;
     await notifyUsers(
       context.supabase,
       [project.student_id, ...(data.stage_number === 1 && p2Id ? [p2Id] : [])],
@@ -2387,6 +2483,8 @@ export const validateGuidanceStage = createServerFn({ method: "POST" })
       data.stage_number === 1
         ? `Pembimbing 1 telah memvalidasi Tahap 1 untuk "${project.title}". Laporan Tahap 1 tersedia dan Tahap 2 telah dibuka.`
         : `Pembimbing 2 telah memvalidasi Tahap 2 untuk "${project.title}". Laporan Tahap 2 tersedia dan pengajuan Surat Keterangan Bimbingan terbuka.`,
+      "ebimbingan_stage_validated",
+      ebimbinganHref(data.project_id, data.stage_number === 1 ? 2 : undefined),
     );
 
     return { validated: true, report };
@@ -2533,6 +2631,8 @@ export const sendGuidanceMessage = createServerFn({ method: "POST" })
         [recipient],
         `Pesan Baru E-Bimbingan Tahap ${data.stage_number}`,
         data.body || `Mengirim lampiran ${attachmentName}`,
+        "ebimbingan_message",
+        ebimbinganHref(data.project_id, data.stage_number),
       );
     }
     return { message };
@@ -2713,6 +2813,8 @@ export const requestCompletionCertificate = createServerFn({ method: "POST" })
         superAdminIds,
         "Pengajuan Surat Keterangan Bimbingan",
         `${profiles.get(project.student_id)?.display_name || "Mahasiswa"} mengajukan Surat Keterangan Bimbingan (${docNumber}) untuk diverifikasi.`,
+        "ebimbingan_certificate_requested",
+        ebimbinganHref(data.project_id),
       );
     }
     return { report };
@@ -2844,7 +2946,7 @@ export const prepareCompletionCertificate = createServerFn({ method: "POST" })
       },
     };
 
-    const { error } = await gdb
+    const { data: updatedCert, error } = await gdb
       .from("guidance_reports")
       .update({
         document_number: data.document_number ?? report.document_number,
@@ -2854,8 +2956,12 @@ export const prepareCompletionCertificate = createServerFn({ method: "POST" })
         issued_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
-      .eq("id", report.id);
-    if (error) throw new Error("Status surat belum dapat diperbarui.");
+      .eq("id", report.id)
+      .eq("status", "draft")
+      .select("id")
+      .maybeSingle();
+    if (error || !updatedCert)
+      throw new Error("Status surat sudah diperbarui atau belum dapat disimpan.");
 
     await writeAudit(
       context.supabase,
@@ -2874,6 +2980,8 @@ export const prepareCompletionCertificate = createServerFn({ method: "POST" })
       [p1.lecturer_id, p2.lecturer_id, dean.user_id],
       "Pengesahan Manual Surat Keterangan Bimbingan",
       `Surat ${data.document_number ?? report.document_number} menunggu tanda tangan manual dan konfirmasi Anda.`,
+      "ebimbingan_certificate_prepared",
+      ebimbinganHref(report.project_id),
     );
     return { prepared: true };
   });
@@ -2894,7 +3002,7 @@ export const confirmCertificateSignature = createServerFn({ method: "POST" })
     const [reportRes, sigRes] = await Promise.all([
       gdb
         .from("guidance_reports")
-        .select("id,status,document_number")
+        .select("id,project_id,status,document_number")
         .eq("id", data.report_id)
         .maybeSingle(),
       gdb
@@ -2960,6 +3068,8 @@ export const confirmCertificateSignature = createServerFn({ method: "POST" })
         (superAdminRoles ?? []).map((r) => r.user_id),
         "Seluruh Tanda Tangan Surat Keterangan Lengkap",
         `Pembimbing 1, Pembimbing 2, dan Dekan telah mengonfirmasi tanda tangan untuk surat ${report.document_number}. Siap untuk unggah pindai & pengesahan final.`,
+        "ebimbingan_signature_confirmed",
+        ebimbinganHref(report.project_id),
       );
     }
 
@@ -3066,7 +3176,7 @@ export const finalizeCompletionCertificate = createServerFn({ method: "POST" })
     }
 
     const nowIso = new Date().toISOString();
-    const { error } = await gdb
+    const { data: updatedCert, error } = await gdb
       .from("guidance_reports")
       .update({
         status: "valid",
@@ -3075,8 +3185,11 @@ export const finalizeCompletionCertificate = createServerFn({ method: "POST" })
         admin_note: data.admin_note,
         updated_at: nowIso,
       })
-      .eq("id", report.id);
-    if (error) throw new Error("Surat belum dapat disahkan.");
+      .eq("id", report.id)
+      .in("status", ["pending_signatures", "scanned"])
+      .select("id")
+      .maybeSingle();
+    if (error || !updatedCert) throw new Error("Surat sudah disahkan atau dibatalkan sebelumnya.");
 
     await gdb
       .from("guidance_projects")
@@ -3106,6 +3219,8 @@ export const finalizeCompletionCertificate = createServerFn({ method: "POST" })
       [project?.student_id ?? "", ...signerIds],
       "Surat Keterangan Bimbingan Resmi Tersedia",
       `Surat ${report.document_number} telah sah, terarsip, dan siap diunduh.`,
+      "ebimbingan_certificate_finalized",
+      ebimbinganHref(report.project_id),
     );
     return { finalized: true };
   });
@@ -3333,6 +3448,8 @@ export const revokeGuidanceReport = createServerFn({ method: "POST" })
       [projRes.data?.student_id ?? "", ...(assignRes.data ?? []).map((a) => a.lecturer_id)],
       "Pembatalan Dokumen E-Bimbingan",
       `Dokumen ${report.document_number} dibatalkan oleh Super Admin. Alasan: ${data.reason}`,
+      "ebimbingan_report_revoked",
+      ebimbinganHref(report.project_id),
     );
 
     return { revoked: true };
@@ -3439,6 +3556,8 @@ export const sendGuidanceReminder = createServerFn({ method: "POST" })
       uniqueRecipients,
       data.title,
       `${data.message} (Proyek: ${proj.title})`,
+      "ebimbingan_reminder",
+      ebimbinganHref(proj.id),
     );
     await writeAudit(
       context.supabase,

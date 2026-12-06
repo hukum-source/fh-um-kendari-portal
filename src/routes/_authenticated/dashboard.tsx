@@ -231,7 +231,7 @@ function DashboardPage() {
     ebimbingan: state.canAccessEbimbingan,
   });
   const items = menuGroups.flatMap((item) => item.sections);
-  const { menu } = Route.useSearch();
+  const { menu, projectId, stage } = Route.useSearch();
   // Resolve deep links only against the current user's available sections.
   const activeItem = items.find((item) => item.key === menu) ?? items[0];
   const active = activeItem?.key ?? "overview";
@@ -731,7 +731,11 @@ function DashboardPage() {
               ) : active === "lecturers" && lecturerWorkspace ? (
                 <LecturerWorkspace initialData={lecturerWorkspace} />
               ) : active === "ebimbingan" && state.canAccessEbimbingan ? (
-                <EbimbinganWorkspace userId={state.userId} />
+                <EbimbinganWorkspace
+                  userId={state.userId}
+                  initialProjectId={projectId}
+                  initialStage={stage}
+                />
               ) : active === "profile" ? (
                 <ProfileEditor
                   profile={state.profile}

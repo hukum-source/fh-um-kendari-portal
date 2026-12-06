@@ -588,7 +588,7 @@ export function EbimbinganPdfReviewer({
                   <div
                     data-pdf-text=""
                     className={`pointer-events-none absolute inset-0 z-20 overflow-hidden leading-none opacity-95 [&_span]:absolute [&_span]:origin-top-left [&_span]:whitespace-pre [&_span]:text-transparent [&_span::selection]:bg-yellow-300/60 ${
-                      canAnnotate ? "select-text [&_span]:pointer-events-auto" : ""
+                      canParticipate ? "select-text [&_span]:pointer-events-auto" : ""
                     }`}
                   />
                 </div>
@@ -669,6 +669,12 @@ export function EbimbinganPdfReviewer({
               placeholder="Tuliskan catatan revisi dosen pada bagian ini…"
               value={commentInput}
               onChange={(e) => setCommentInput(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && commentInput.trim()) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
               required
             />
             <div className="flex justify-end gap-2">
@@ -676,7 +682,10 @@ export function EbimbinganPdfReviewer({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => setPendingSelection(null)}
+                onClick={() => {
+                  setPendingSelection(null);
+                  setCommentInput("");
+                }}
               >
                 Batal
               </Button>
@@ -755,6 +764,17 @@ export function EbimbinganPdfReviewer({
                           onChange={(e) =>
                             setReplyDrafts((prev) => ({ ...prev, [ann.id]: e.target.value }))
                           }
+                          onKeyDown={(e) => {
+                            if (
+                              e.key === "Enter" &&
+                              !e.shiftKey &&
+                              !busyAction &&
+                              (replyDrafts[ann.id] ?? "").trim()
+                            ) {
+                              e.preventDefault();
+                              void submitReply(ann.id);
+                            }
+                          }}
                         />
                         <Button
                           type="button"

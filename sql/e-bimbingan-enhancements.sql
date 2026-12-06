@@ -191,3 +191,149 @@ CREATE POLICY "Participants read own or project attachments" ON public.guidance_
     OR public.has_role(auth.uid(), 'super_admin')
     OR public.is_guidance_dean(auth.uid())
   );
+
+-- 8. Tighten guidance_projects UPDATE policy (student only while awaiting_assignment; Dean/Super Admin/active stage supervisor)
+DROP POLICY IF EXISTS "Authorized update guidance projects" ON public.guidance_projects;
+CREATE POLICY "Authorized update guidance projects" ON public.guidance_projects
+  FOR UPDATE TO authenticated
+  USING (
+    public.has_role(auth.uid(), 'super_admin')
+    OR public.is_guidance_dean(auth.uid())
+    OR (student_id = auth.uid() AND status = 'awaiting_assignment')
+    OR public.is_active_guidance_supervisor(auth.uid(), id, 1)
+    OR public.is_active_guidance_supervisor(auth.uid(), id, 2)
+  )
+  WITH CHECK (
+    public.has_role(auth.uid(), 'super_admin')
+    OR public.is_guidance_dean(auth.uid())
+    OR (student_id = auth.uid() AND status = 'awaiting_assignment')
+    OR public.is_active_guidance_supervisor(auth.uid(), id, 1)
+    OR public.is_active_guidance_supervisor(auth.uid(), id, 2)
+  );
+
+-- 9. Tighten guidance_reports INSERT/UPDATE/DELETE policies
+DROP POLICY IF EXISTS "Authorized manage guidance reports" ON public.guidance_reports;
+CREATE POLICY "Authorized insert guidance reports" ON public.guidance_reports
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    public.has_role(auth.uid(), 'super_admin')
+    OR public.is_guidance_dean(auth.uid())
+    OR (
+      report_type IN ('stage_1', 'stage_2')
+      AND stage_number IS NOT NULL
+      AND public.is_active_guidance_supervisor(auth.uid(), project_id, stage_number)
+    )
+    OR (
+      report_type = 'completion_certificate'
+      AND status = 'draft'
+      AND EXISTS (
+        SELECT 1 FROM public.guidance_projects gp
+        WHERE gp.id = project_id AND gp.student_id = auth.uid()
+      )
+    )
+  );
+
+CREATE POLICY "Admin or Dean updates guidance reports" ON public.guidance_reports
+  FOR UPDATE TO authenticated
+  USING (
+    public.has_role(auth.uid(), 'super_admin')
+    OR public.is_guidance_dean(auth.uid())
+  )
+  WITH CHECK (
+    public.has_role(auth.uid(), 'super_admin')
+    OR public.is_guidance_dean(auth.uid())
+  );
+
+CREATE POLICY "Super admin deletes guidance reports" ON public.guidance_reports
+  FOR DELETE TO authenticated
+  USING (public.has_role(auth.uid(), 'super_admin'));
+
+-- 10. Atomic document sequence allocation RPC to avoid numbering races
+CREATE OR REPLACE FUNCTION public.allocate_guidance_sequence_number(
+  _kind text,
+  _prefix text
+)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  caller_id uuid := auth.uid();
+  seq_field text;
+  tpl jsonb;
+  seq_num integer := 1;
+  pad_len integer := 3;
+  clean_prefix text;
+  ym text;
+  candidate text;
+  attempts integer := 0;
+BEGIN
+  IF caller_id IS NULL THEN
+    RAISE EXCEPTION 'Autentikasi diperlukan.';
+  END IF;
+
+  IF _kind = 'stage_1' THEN
+    seq_field := 'next_stage1_seq';
+  ELSIF _kind = 'stage_2' THEN
+    seq_field := 'next_stage2_seq';
+  ELSIF _kind = 'certificate' THEN
+    seq_field := 'next_certificate_seq';
+  ELSE
+    RAISE EXCEPTION 'Jenis penomoran tidak valid.';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtext('ebimbingan_seq_' || _kind));
+
+  SELECT value INTO tpl
+  FROM public.portal_settings
+  WHERE key = 'ebimbingan_templates';
+
+  IF tpl IS NULL THEN
+    tpl := '{}'::jsonb;
+  END IF;
+
+  BEGIN
+    seq_num := GREATEST(1, COALESCE((tpl->>seq_field)::integer, 1));
+  EXCEPTION WHEN OTHERS THEN
+    seq_num := 1;
+  END;
+
+  BEGIN
+    pad_len := LEAST(6, GREATEST(2, COALESCE((tpl->>'number_padding')::integer, 3)));
+  EXCEPTION WHEN OTHERS THEN
+    pad_len := 3;
+  END;
+
+  clean_prefix := regexp_replace(COALESCE(NULLIF(trim(_prefix), ''), 'EBIMB/FH-UMK'), '/+$', '');
+  ym := to_char(now() AT TIME ZONE 'UTC', 'YYYYMM');
+
+  LOOP
+    candidate := clean_prefix || '/' || ym || '/' || lpad(seq_num::text, pad_len, '0');
+    IF NOT EXISTS (
+      SELECT 1 FROM public.guidance_reports gr WHERE gr.document_number = candidate
+    ) THEN
+      EXIT;
+    END IF;
+    seq_num := seq_num + 1;
+    attempts := attempts + 1;
+    IF attempts >= 200 THEN
+      candidate := candidate || '-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 4));
+      EXIT;
+    END IF;
+  END LOOP;
+
+  tpl := jsonb_set(tpl, ARRAY[seq_field], to_jsonb(seq_num + 1), true);
+
+  INSERT INTO public.portal_settings (key, value, is_public)
+  VALUES ('ebimbingan_templates', tpl, false)
+  ON CONFLICT (key) DO UPDATE
+  SET value = EXCLUDED.value,
+      updated_at = now();
+
+  RETURN candidate;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.allocate_guidance_sequence_number(text, text) FROM public;
+GRANT EXECUTE ON FUNCTION public.allocate_guidance_sequence_number(text, text) TO authenticated, service_role;

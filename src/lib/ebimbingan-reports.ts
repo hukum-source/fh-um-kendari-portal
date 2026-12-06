@@ -71,6 +71,7 @@ export async function buildStageReportHtml(params: {
   const verifyUrl = `${origin}/verifikasi-bimbingan/${report.verification_code}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, { width: 120, margin: 1 });
   const stageNum = report.stage_number ?? (report.report_type === "stage_1" ? 1 : 2);
+  const cycleSuffix = report.cycle && report.cycle > 1 ? ` — Siklus ${report.cycle}` : "";
   const kop = letterheadHtml(letterhead, origin);
   const sessions = Array.isArray(snap["sessions"])
     ? (snap["sessions"] as Array<{ session_date?: string; topic?: string; notes?: string }>)
@@ -153,7 +154,7 @@ export async function buildStageReportHtml(params: {
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<title>Laporan Bimbingan Tahap ${stageNum} - ${esc(report.document_number)}</title>
+<title>Laporan Bimbingan Tahap ${stageNum}${cycleSuffix} - ${esc(report.document_number)}</title>
 <style>
   @page { size: A4; ${pageMarginCss}; }
   body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; color: #111; line-height: 1.45; margin: 0; }
@@ -184,7 +185,7 @@ export async function buildStageReportHtml(params: {
 ${kop}
 ${report.status === "revoked" ? `<div class="revoked-banner">DOKUMEN INI TELAH DIBATALKAN${report.admin_note ? ` — ${esc(report.admin_note)}` : ""}</div>` : ""}
 <div class="doc-title">
-  <h2>${esc(tpl.stage_report_title)} (Tahap ${stageNum})</h2>
+  <h2>${esc(tpl.stage_report_title)} (Tahap ${stageNum}${cycleSuffix})</h2>
   <p>Nomor: ${esc(report.document_number)}</p>
 </div>
 <table class="meta">

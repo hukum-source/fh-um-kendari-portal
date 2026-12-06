@@ -96,7 +96,7 @@ export const Route = createFileRoute("/layanan/$slug")({
 function ServicePagePending() {
   return (
     <main
-      className="mx-auto flex min-h-[65vh] max-w-portal items-center justify-center px-4 py-16"
+      className="mx-auto flex min-h-[65vh] max-w-public-page items-center justify-center px-3 py-16 sm:px-5"
       role="status"
       aria-live="polite"
     >
@@ -120,8 +120,8 @@ function ServicePage() {
   };
   const serviceKey = keys[slug];
   return (
-    <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-16">
+    <PortalShell portal={portal} wideContainer>
+      <main className="mx-auto min-h-[65vh] max-w-public-page px-3 py-10 sm:px-5 sm:py-16">
         <Button asChild variant="ghost" className="mb-8 px-0">
           <Link to="/">
             <ArrowLeft aria-hidden="true" /> Beranda

@@ -48,7 +48,7 @@ export const Route = createFileRoute("/tendik_/$slug")({
     };
   },
   notFoundComponent: () => (
-    <main className="mx-auto max-w-portal px-4 py-16">
+    <main className="mx-auto max-w-public-page px-3 py-16 sm:px-5">
       <h1 className="text-2xl font-bold">Profil tendik tidak ditemukan</h1>
       <Link to="/tendik" className="mt-4 inline-flex items-center gap-2 text-primary">
         <ArrowLeft className="size-4" />
@@ -57,7 +57,7 @@ export const Route = createFileRoute("/tendik_/$slug")({
     </main>
   ),
   errorComponent: () => (
-    <main className="mx-auto max-w-portal px-4 py-16">
+    <main className="mx-auto max-w-public-page px-3 py-16 sm:px-5">
       <h1 className="text-2xl font-bold">Profil belum dapat dimuat</h1>
       <Link to="/tendik" className="text-primary">
         Kembali ke direktori tendik
@@ -69,8 +69,8 @@ export const Route = createFileRoute("/tendik_/$slug")({
 function TendikDetail() {
   const { portal, person } = Route.useLoaderData();
   return (
-    <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 lg:px-8">
+    <PortalShell portal={portal} wideContainer>
+      <main className="mx-auto min-h-[65vh] max-w-public-page px-3 py-10 sm:px-5 lg:px-5">
         <Button asChild variant="ghost" className="px-0">
           <Link to="/tendik">
             <ArrowLeft className="size-4" />

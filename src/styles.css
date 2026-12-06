@@ -44,8 +44,10 @@
   --color-status-rejected: var(--status-rejected);
   --font-sans: var(--font-interface);
   --font-poppins: "Poppins", ui-sans-serif, system-ui, sans-serif;
-  /* Batas lebar konten portal pada layar besar. */
-  --container-portal: 1800px;
+  /* Batas lebar konten beranda & portal bawaan pada layar besar. */
+  --container-portal: 1280px;
+  /* Batas lebar halaman publik selain beranda yang diperlebar. */
+  --container-public-page: 1800px;
 }
 
 :root {

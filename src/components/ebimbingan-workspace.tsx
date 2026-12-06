@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Archive,
@@ -13,6 +13,7 @@ import {
   ClipboardCheck,
   Copy,
   Download,
+  Eye,
   FilePlus2,
   FileSpreadsheet,
   FileText,
@@ -31,6 +32,13 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -148,7 +156,30 @@ function parseDocTypes(raw: unknown): string[] {
   return ["Skripsi", "Proposal", "Hasil Penelitian", "Jurnal", "Legal Memorandum"];
 }
 
-export function EbimbinganWorkspace({ userId }: { userId: string }) {
+function parseGuidanceNotificationTarget(href: string | null | undefined): {
+  projectId: string;
+  stage?: 1 | 2;
+} | null {
+  if (!href || !href.includes("menu=ebimbingan")) return null;
+  const qIdx = href.indexOf("?");
+  if (qIdx < 0) return null;
+  const params = new URLSearchParams(href.slice(qIdx + 1));
+  const projectId = params.get("projectId")?.trim();
+  if (!projectId) return null;
+  const rawStage = params.get("stage");
+  const stage = rawStage === "1" ? 1 : rawStage === "2" ? 2 : undefined;
+  return { projectId, ...(stage ? { stage } : {}) };
+}
+
+export function EbimbinganWorkspace({
+  userId,
+  initialProjectId,
+  initialStage,
+}: {
+  userId: string;
+  initialProjectId?: string | undefined;
+  initialStage?: 1 | 2 | undefined;
+}) {
   const fetchOverview = useServerFn(getEbimbinganOverview);
   const fetchDetail = useServerFn(getGuidanceProjectDetail);
   const fetchLetterhead = useServerFn(getPrintableLetterhead);
@@ -199,6 +230,8 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ProjectDetailData | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState<{ title: string; html: string } | null>(null);
+  const deepLinkHandledRef = useRef("");
 
   // Create & Edit Project state (Student)
   const [newTitle, setNewTitle] = useState("");
@@ -315,7 +348,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
   }, [loadAll]);
 
   const loadDetail = useCallback(
-    async (projectId: string) => {
+    async (projectId: string, preferredStage?: 1 | 2) => {
       setLoadingDetail(true);
       setErrorMsg("");
       try {
@@ -328,6 +361,11 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
         setEditDocType(res.project.document_type);
         setEditAcadYear(res.project.academic_year);
 
+        const existingCert = res.reports.find(
+          (r) => r.report_type === "completion_certificate" && r.status !== "revoked",
+        );
+        setCertDocNum(existingCert?.document_number ?? "");
+
         const activeP1 = res.assignments.find(
           (a) => a.stage_number === 1 && isAssignmentActiveAt(a),
         );
@@ -338,12 +376,13 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
         const stage1Validated = res.stages.some(
           (s) => s.stage_number === 1 && s.status === "validated",
         );
-        const preferStage: 1 | 2 =
+        const autoStage: 1 | 2 =
           activeP2?.lecturer_id === userId && activeP1?.lecturer_id !== userId
             ? 2
             : stage2Unlocked && stage1Validated
               ? 2
               : 1;
+        const preferStage: 1 | 2 = preferredStage ?? autoStage;
         setActiveStageTab(preferStage);
         const stageVer = res.versions.find((v) =>
           res.documents.some((d) => d.id === v.document_id && d.stage_number === preferStage),
@@ -388,6 +427,25 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
       if (first) setRoleTab(first.key);
     }
   }, [availableRoleTabs, roleTab]);
+
+  useEffect(() => {
+    if (!overview?.schemaReady || !initialProjectId) return;
+    const targetKey = `${initialProjectId}:${initialStage ?? ""}`;
+    if (deepLinkHandledRef.current === targetKey) return;
+    const targetProj = overview.projects.find((p) => p.id === initialProjectId);
+    if (!targetProj) return;
+    deepLinkHandledRef.current = targetKey;
+    if (targetProj.student_id === userId && availableRoleTabs.some((t) => t.key === "student")) {
+      setRoleTab("student");
+    } else if (
+      (targetProj.myRoles.includes("pembimbing_1") ||
+        targetProj.myRoles.includes("pembimbing_2")) &&
+      availableRoleTabs.some((t) => t.key === "lecturer")
+    ) {
+      setRoleTab("lecturer");
+    }
+    void loadDetail(initialProjectId, initialStage);
+  }, [availableRoleTabs, initialProjectId, initialStage, loadDetail, overview, userId]);
 
   const filteredProjects = useMemo(() => {
     if (!overview) return [];
@@ -915,6 +973,19 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
     printHtmlDocument(html);
   }
 
+  async function handlePreviewStageReport(report: GuidanceReportRow) {
+    const html = await buildStageReportHtml({
+      report,
+      letterhead,
+      origin: window.location.origin,
+      templates: overview?.templates,
+    });
+    setPreviewDoc({
+      title: `Laporan Tahap ${report.stage_number ?? 1} — ${report.document_number}`,
+      html,
+    });
+  }
+
   async function handleDownloadStageReport(report: GuidanceReportRow) {
     const html = await buildStageReportHtml({
       report,
@@ -938,6 +1009,22 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
     printHtmlDocument(html);
   }
 
+  async function handlePreviewCertificate(report: GuidanceReportRow) {
+    if (!detail) return;
+    const sigs = detail.signatures.filter((s) => s.report_id === report.id);
+    const html = await buildCompletionCertificateHtml({
+      report,
+      signatures: sigs,
+      letterhead,
+      origin: window.location.origin,
+      templates: overview?.templates,
+    });
+    setPreviewDoc({
+      title: `Surat Keterangan Bimbingan — ${report.document_number}`,
+      html,
+    });
+  }
+
   async function handleDownloadCertificateDraft(report: GuidanceReportRow) {
     if (!detail) return;
     const sigs = detail.signatures.filter((s) => s.report_id === report.id);
@@ -954,8 +1041,8 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
     );
   }
 
-  function handlePrintControlCard() {
-    if (!detail) return;
+  function buildCurrentControlCardHtml(): string | null {
+    if (!detail) return null;
     const currentP1 = detail.assignments.find(
       (a) => a.stage_number === 1 && isAssignmentActiveAt(a),
     );
@@ -963,7 +1050,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
       (a) => a.stage_number === 2 && isAssignmentActiveAt(a),
     );
     const ovProj = overview?.projects.find((p) => p.id === detail.project.id);
-    const html = buildGuidanceControlCardHtml({
+    return buildGuidanceControlCardHtml({
       project: {
         ...detail.project,
         study_program_name: ovProj?.study_program_name ?? "Ilmu Hukum",
@@ -978,7 +1065,21 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
       letterhead,
       origin: window.location.origin,
     });
-    printHtmlDocument(html);
+  }
+
+  function handlePrintControlCard() {
+    const html = buildCurrentControlCardHtml();
+    if (html) printHtmlDocument(html);
+  }
+
+  function handlePreviewControlCard() {
+    const html = buildCurrentControlCardHtml();
+    if (html && detail) {
+      setPreviewDoc({
+        title: `Kartu Kontrol Bimbingan — ${detail.project.student_name}`,
+        html,
+      });
+    }
   }
 
   async function handleExportWorkbook() {
@@ -1265,6 +1366,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
 
     const stageRoom = detail.rooms.find((r) => r.stage_number === activeStageTab) ?? null;
     const roomMessages = stageRoom ? detail.messages.filter((m) => m.room_id === stageRoom.id) : [];
+    const ovProject = overview.projects.find((p) => p.id === detail.project.id);
 
     const stage1Reports = detail.reports.filter((r) => r.report_type === "stage_1");
     const stage2Reports = detail.reports.filter((r) => r.report_type === "stage_2");
@@ -1316,6 +1418,10 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={handlePreviewControlCard}>
+              <Eye className="size-3.5" />
+              Pratinjau
+            </Button>
             <Button type="button" variant="outline" size="sm" onClick={handlePrintControlCard}>
               <Printer className="size-3.5" />
               Kartu Kontrol
@@ -1519,10 +1625,22 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
           className="space-y-4"
         >
           <TabsList>
-            <TabsTrigger value="1">Tahap 1 (Pembimbing 1)</TabsTrigger>
+            <TabsTrigger value="1">
+              Tahap 1 (Pembimbing 1)
+              {ovProject && ovProject.unread_stage1_count > 0 && (
+                <Badge variant="destructive" className="ml-1.5 h-5 px-1.5 text-[10px]">
+                  {ovProject.unread_stage1_count}
+                </Badge>
+              )}
+            </TabsTrigger>
             <TabsTrigger value="2">
               {!s2Access.allowed && <Lock className="mr-1.5 size-3.5" />}
               Tahap 2 (Pembimbing 2)
+              {ovProject && ovProject.unread_stage2_count > 0 && (
+                <Badge variant="destructive" className="ml-1.5 h-5 px-1.5 text-[10px]">
+                  {ovProject.unread_stage2_count}
+                </Badge>
+              )}
             </TabsTrigger>
           </TabsList>
 
@@ -1943,6 +2061,15 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                           type="button"
                           size="sm"
                           variant="outline"
+                          onClick={() => void handlePreviewStageReport(rep)}
+                        >
+                          <Eye className="size-3.5" />
+                          Pratinjau
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
                           onClick={() => void handlePrintStageReport(rep)}
                         >
                           <Printer className="size-3.5" />
@@ -2060,6 +2187,15 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handlePreviewCertificate(completionCert)}
+                  >
+                    <Eye className="size-3.5" />
+                    Pratinjau
+                  </Button>
                   <Button
                     type="button"
                     size="sm"
@@ -2417,37 +2553,60 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
             </h3>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {overview.notifications.slice(0, 6).map((notif) => (
-              <div
-                key={notif.id}
-                className={`flex flex-col justify-between gap-2 rounded-lg border p-2.5 text-xs ${
-                  notif.read_at
-                    ? "bg-muted/10 text-muted-foreground"
-                    : "border-primary/30 bg-primary/5"
-                }`}
-              >
-                <div className="space-y-0.5">
-                  <p className="font-semibold text-foreground">{notif.title}</p>
-                  <p className="line-clamp-2 text-[11px]">{notif.body}</p>
+            {overview.notifications.slice(0, 6).map((notif) => {
+              const target = parseGuidanceNotificationTarget(notif.href);
+              return (
+                <div
+                  key={notif.id}
+                  className={`flex flex-col justify-between gap-2 rounded-lg border p-2.5 text-xs ${
+                    notif.read_at
+                      ? "bg-muted/10 text-muted-foreground"
+                      : "border-primary/30 bg-primary/5"
+                  }`}
+                >
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-foreground">{notif.title}</p>
+                    <p className="line-clamp-2 text-[11px]">{notif.body}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+                    <span>{fmtDateTime(notif.created_at)}</span>
+                    <div className="flex items-center gap-1">
+                      {target && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[10px]"
+                          onClick={() => {
+                            if (!notif.read_at) {
+                              void fnMarkNotifRead({ data: { id: notif.id } }).then(() =>
+                                loadAll(),
+                              );
+                            }
+                            void loadDetail(target.projectId, target.stage);
+                          }}
+                        >
+                          Buka
+                        </Button>
+                      )}
+                      {!notif.read_at && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-[10px]"
+                          onClick={() => {
+                            void fnMarkNotifRead({ data: { id: notif.id } }).then(() => loadAll());
+                          }}
+                        >
+                          Tandai Dibaca
+                        </Button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[10px]">
-                  <span>{fmtDateTime(notif.created_at)}</span>
-                  {!notif.read_at && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 px-2 text-[10px]"
-                      onClick={() => {
-                        void fnMarkNotifRead({ data: { id: notif.id } }).then(() => loadAll());
-                      }}
-                    >
-                      Tandai Dibaca
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -3116,11 +3275,34 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                     />
                   </div>
                 </div>
-                <div className="flex justify-end">
-                  <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
-                    Tetapkan Keputusan Dekan
-                  </Button>
-                </div>
+                {(() => {
+                  const chosen = overview.projects.find((p) => p.id === decProjectId);
+                  const effP1 = decKind === "replace_p2" ? chosen?.pembimbing_1?.user_id : decP1;
+                  const effP2 = decKind === "replace_p1" ? chosen?.pembimbing_2?.user_id : decP2;
+                  const hasDupSupervisors = Boolean(effP1 && effP2 && effP1 === effP2);
+                  return (
+                    <>
+                      {hasDupSupervisors && (
+                        <p
+                          role="alert"
+                          className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                        >
+                          Pembimbing 1 dan Pembimbing 2 tidak boleh berasal dari dosen yang sama.
+                        </p>
+                      )}
+                      <div className="flex justify-end">
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={busy || hasDupSupervisors}
+                          className="portal-gradient"
+                        >
+                          Tetapkan Keputusan Dekan
+                        </Button>
+                      </div>
+                    </>
+                  );
+                })()}
               </form>
             </TabsContent>
 
@@ -4419,6 +4601,9 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline">{p.document_type}</Badge>
                       <Badge>{projectStatusLabel[p.status] ?? p.status}</Badge>
+                      {p.unread_chat_count > 0 && (
+                        <Badge variant="destructive">{p.unread_chat_count} pesan baru</Badge>
+                      )}
                     </div>
                     <p className="font-semibold text-foreground">{p.title}</p>
                     <p className="text-xs text-muted-foreground">
@@ -4478,6 +4663,41 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
           </div>
         )}
       </section>
+
+      <Dialog open={Boolean(previewDoc)} onOpenChange={(open) => !open && setPreviewDoc(null)}>
+        <DialogContent className="max-w-5xl">
+          <DialogHeader>
+            <DialogTitle>{previewDoc?.title ?? "Pratinjau Dokumen"}</DialogTitle>
+            <DialogDescription>
+              Pratinjau dokumen cetak resmi E-Bimbingan sebelum dicetak atau diunduh.
+            </DialogDescription>
+          </DialogHeader>
+          {previewDoc && (
+            <div className="space-y-3">
+              <iframe
+                title={previewDoc.title}
+                srcDoc={previewDoc.html}
+                sandbox="allow-same-origin"
+                className="h-[72dvh] w-full rounded-lg border bg-white"
+              />
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => printHtmlDocument(previewDoc.html)}
+                >
+                  <Printer className="size-3.5" />
+                  Cetak PDF
+                </Button>
+                <Button type="button" size="sm" onClick={() => setPreviewDoc(null)}>
+                  Tutup
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

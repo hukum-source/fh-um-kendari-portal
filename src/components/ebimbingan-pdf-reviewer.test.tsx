@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type {
   AnnotationReplyRow,
   DocumentAnnotationRow,
   GuidanceDocumentVersionRow,
 } from "@/lib/ebimbingan-database";
+import { getGuidanceSignedUrl, replyDocumentAnnotation } from "@/lib/ebimbingan.functions";
 import { EbimbinganPdfReviewer } from "./ebimbingan-pdf-reviewer";
 
 vi.mock("@tanstack/react-start", () => ({
@@ -14,7 +15,7 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/lib/ebimbingan.functions", () => ({
   getGuidanceSignedUrl: vi.fn(async () => ({ url: "https://example.com/mock.docx" })),
   createDocumentAnnotation: vi.fn(),
-  replyDocumentAnnotation: vi.fn(),
+  replyDocumentAnnotation: vi.fn(async () => ({ reply: { id: "rep-new" } })),
   resolveDocumentAnnotation: vi.fn(),
 }));
 
@@ -72,7 +73,8 @@ const sampleReplies: AnnotationReplyRow[] = [
 ];
 
 describe("EbimbinganPdfReviewer", () => {
-  it("menampilkan filter anotasi revisi dan menyembunyikan ubah status saat tahap tervalidasi", () => {
+  it("menampilkan filter anotasi revisi, kirim balasan via Enter, dan sembunyikan ubah status saat tervalidasi", async () => {
+    const onChanged = vi.fn(async () => undefined);
     render(
       <EbimbinganPdfReviewer
         projectId="proj-1"
@@ -82,9 +84,15 @@ describe("EbimbinganPdfReviewer", () => {
         canAnnotate={false}
         canParticipate={true}
         stageValidated={true}
-        onChanged={async () => undefined}
+        onChanged={onChanged}
       />,
     );
+
+    await waitFor(() => {
+      expect(getGuidanceSignedUrl).toHaveBeenCalledWith({
+        data: { project_id: "proj-1", file_path: "proj-1/v2.docx" },
+      });
+    });
 
     expect(screen.getByText(/Versi 2 — bab1-revisi\.docx/)).toBeTruthy();
     expect(screen.getByText(/Fokuskan pada regulasi terbaru\./)).toBeTruthy();
@@ -95,6 +103,17 @@ describe("EbimbinganPdfReviewer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Terbuka (1)" }));
     expect(screen.getByText(/Fokuskan pada regulasi terbaru\./)).toBeTruthy();
     expect(screen.queryByText(/Tambahkan pendekatan perundang-undangan\./)).toBeNull();
+
+    const replyInput = screen.getByPlaceholderText("Tanggapi catatan ini…");
+    fireEvent.change(replyInput, { target: { value: "Siap Prof, sudah diperbarui." } });
+    fireEvent.keyDown(replyInput, { key: "Enter" });
+
+    await waitFor(() => {
+      expect(replyDocumentAnnotation).toHaveBeenCalledWith({
+        data: { annotation_id: "ann-1", body: "Siap Prof, sudah diperbarui." },
+      });
+    });
+    expect(onChanged).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Selesai (1)" }));
     expect(screen.getByText(/Tambahkan pendekatan perundang-undangan\./)).toBeTruthy();
