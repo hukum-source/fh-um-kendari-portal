@@ -37,6 +37,8 @@ import { HomeManager } from "@/components/home-manager";
 import { BannerManager } from "@/components/banner-manager";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { ActionMenu, copyText } from "@/components/action-menu";
+import { ImageUploadField } from "@/components/image-upload-field";
+import { PortalLogo } from "@/components/portal-logo";
 
 type Workspace = Awaited<ReturnType<typeof getCmsWorkspace>>;
 type PageRow = Workspace["pages"][number];
@@ -64,6 +66,7 @@ type MenuDraft = {
 };
 type SocialFormItem = { provider: SocialProvider; label: string; url: string; is_visible: boolean; sort_order: number };
 type IdentityDraft = {
+  logo_url: string;
   name: string;
   short_name: string;
   description: string;
@@ -113,6 +116,7 @@ function slugify(value: string) {
 function toIdentityDraft(identity: PortalIdentity | null): IdentityDraft {
   const providers: SocialProvider[] = ["facebook", "instagram", "tiktok", "youtube"];
   return {
+    logo_url: identity?.logo_url ?? "",
     name: identity?.name ?? "Fakultas Hukum Universitas Muhammadiyah Kendari",
     short_name: identity?.short_name ?? "FH UM Kendari",
     description: identity?.description ?? "",
@@ -296,6 +300,7 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
     try {
       await saveIdentity({
         data: {
+          logo_url: identityDraft.logo_url || null,
           name: identityDraft.name,
           short_name: identityDraft.short_name,
           description: identityDraft.description,
@@ -516,6 +521,11 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
 
       {activeSection === "identity" && (
         <div className="mt-6 grid max-w-3xl gap-5">
+          <fieldset className="grid gap-3 border-b pb-5">
+            <legend className="mb-3 font-semibold">Logo portal</legend>
+            <ImageUploadField id="identity-logo" label="Gambar logo" folder="home" value={identityDraft.logo_url} onChange={(url) => setIdentityDraft((current) => ({ ...current, logo_url: url ? new URL(url, window.location.origin).pathname : "" }))} />
+            {!identityDraft.logo_url && <div className="w-full max-w-80 rounded-md border bg-background p-3"><PortalLogo src={null} /></div>}
+          </fieldset>
           <div className="grid gap-2">
             <Label htmlFor="identity-name">Nama fakultas</Label>
             <Input id="identity-name" value={identityDraft.name} maxLength={160} onChange={(event) => setIdentityDraft((current) => ({ ...current, name: event.target.value }))} />

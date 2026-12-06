@@ -250,6 +250,7 @@ export const reorderNavigationItem = createServerFn({ method: "POST" })
   });
 
 const identityInputSchema = z.object({
+  logo_url: z.string().trim().max(2048).nullable().optional().transform((value) => value === undefined ? undefined : normalizeLink(value)),
   name: z.string().trim().min(1).max(160),
   short_name: z.string().trim().min(1).max(80),
   description: z.string().max(500),
@@ -276,6 +277,9 @@ export const updatePortalIdentity = createServerFn({ method: "POST" })
   .inputValidator((input) => identityInputSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertContentAdmin(context.supabase, context.userId);
+    if (data.logo_url && !/^\/api\/public\/media\/(home|news|pages|banners|inline)\/[0-9a-f-]{36}\.(png|jpe?g|webp|gif)$/i.test(data.logo_url)) {
+      throw new Error("Gunakan gambar unggahan untuk logo portal.");
+    }
     data.cta_url = normalizeLink(data.cta_url);
     safeHttpsUrl(data.cta_url?.startsWith("/") ? null : data.cta_url);
     const socialNames: Record<string, string> = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", x: "X", linkedin: "LinkedIn", whatsapp: "WhatsApp", threads: "Threads", custom: "media sosial" };
@@ -302,7 +306,7 @@ export const updatePortalIdentity = createServerFn({ method: "POST" })
       name: data.name,
       short_name: data.short_name,
       description: data.description,
-      logo_url: prior.logo_url ?? null,
+      logo_url: data.logo_url === undefined ? prior.logo_url ?? null : data.logo_url,
       contact_phone: data.contact_phone || null,
       contact_phone_visible: data.contact_phone_visible,
       contact_email: data.contact_email || null,

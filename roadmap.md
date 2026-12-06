@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Letakkan media sosial serta tombol masuk, CTA, keluar, dan dashboard di dasar sidebar publik dengan ukuran ringkas; diuji tanpa akun/dengan akun pada ponsel 411 dan 360 piksel.
+- [x] Tambahkan unggah/ganti logo di Identitas Portal, tampilkan logo tersimpan di seluruh laman; unggah/simpan/muat ulang dan akses publik diuji, logo semula dipulihkan dan berkas uji dibersihkan.
 - [x] Pulihkan gambar dan tautan media publik dari alamat pratinjau lama serta klien verifikasi surat; diuji tanpa akun pada ponsel/komputer, berkas tidak terbit dan template tetap ditolak; belum ada dokumen SK publik untuk uji unduhan nyata
 - [x] Tinjau 22 pilihan keamanan: 14 diperbaiki dan status diperbarui, 23 tes lulus; unduhan privat diuji melalui akun Mahasiswa dan aturan persuratan yang sudah ada ditegakkan pada penulisan langsung; satu pilihan lama tidak lagi aktif, temuan di luar pilihan tidak disentuh
 - [x] Periksa 13 temuan pilihan terbaru: dua sudah tidak berlaku, dibuktikan melalui kode/trigger aktif dan 10 tes akses; tandai keduanya selesai tanpa menyentuh temuan di luar pilihan

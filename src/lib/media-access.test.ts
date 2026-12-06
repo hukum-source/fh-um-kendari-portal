@@ -34,6 +34,14 @@ const owner = '00000000-0000-4000-8000-000000000002';
 const path = `news/${id}.jpg`;
 beforeEach(() => { state.tables = {}; });
 describe('Media publik mengikuti izin publikasi terbaru', () => {
+  it('membuka logo identitas tersimpan dan menutup logo yang telah diganti', async () => {
+    const logoPath = `home/${id}.png`;
+    const identity = { logo_url: `/api/public/media/${logoPath}` };
+    state.tables['portal_settings'] = [{ is_public: true, value: identity }];
+    expect(await publishedMedia(logoPath)).toBe(true);
+    identity.logo_url = '';
+    expect(await publishedMedia(logoPath)).toBe(false);
+  });
   it('menolak gambar draf, membuka yang terbit, lalu menolak ketika ditarik', async () => {
     const row = { id, status: 'draft', cover_image_url: `/media/${path}`, published_at: '2020-01-01T00:00:00Z' };
     state.tables['news_posts'] = [row];

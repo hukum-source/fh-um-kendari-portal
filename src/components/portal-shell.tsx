@@ -170,11 +170,11 @@ function AccountActions({ stacked = false }: { stacked?: boolean }) {
     await navigate({ to: "/auth", replace: true });
   }
   if (!ready) return <span className="text-sm text-muted-foreground" aria-live="polite">Memuat akun…</span>;
-  if (!session?.user) return <Button asChild size="sm" className={`portal-gradient rounded-lg text-primary-foreground lg:text-[13px] ${stacked ? "w-full" : ""}`}><Link to="/auth"><LogIn aria-hidden="true" /> Masuk</Link></Button>;
+  if (!session?.user) return <Button asChild size="sm" className={`portal-gradient rounded-lg text-primary-foreground lg:text-[13px] ${stacked ? "h-8 px-3 text-xs" : ""}`}><Link to="/auth"><LogIn aria-hidden="true" /> Masuk</Link></Button>;
   return (
-    <div className={stacked ? "grid grid-cols-2 gap-2" : "flex items-center gap-2"}>
-      <Button asChild size="sm" variant="outline" className="lg:text-[13px]"><Link to="/dashboard">Dashboard</Link></Button>
-      <Button size="sm" variant="ghost" className="lg:text-[13px]" onClick={() => void signOut()}>Keluar</Button>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button asChild size="sm" variant="outline" className={stacked ? "h-8 px-3 text-xs" : "lg:text-[13px]"}><Link to="/dashboard">Dashboard</Link></Button>
+      <Button size="sm" variant="ghost" className={stacked ? "h-8 px-3 text-xs" : "lg:text-[13px]"} onClick={() => void signOut()}>Keluar</Button>
     </div>
   );
 }
@@ -261,44 +261,43 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
           <div className="flex shrink-0 items-center lg:hidden">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <Button size="icon" variant="outline" className="h-9 w-9 sm:h-10 sm:w-10" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} aria-controls="mobile-primary-navigation" onClick={() => setMobileOpen((open) => !open)}>{mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}</Button>
-              <SheetContent id="mobile-primary-navigation" side="left" className="w-[min(88vw,22rem)] overflow-y-auto px-4 pb-6 pt-6" aria-describedby={undefined}>
-                <SheetHeader className="mb-5 border-b pb-4 pr-10 text-left">
+              <SheetContent id="mobile-primary-navigation" side="left" className="flex w-[min(88vw,22rem)] flex-col overflow-hidden px-4 pb-4 pt-6" aria-describedby={undefined}>
+                <SheetHeader className="shrink-0 border-b pb-4 pr-10 text-left">
                   <SheetTitle className="sr-only">Navigasi portal</SheetTitle>
                   <Link to="/" onClick={closeNavigation} className="block w-full min-w-0 text-left">
                     <PortalLogo />
                   </Link>
                 </SheetHeader>
-                <nav aria-label="Navigasi utama" onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) closeNavigation(); }}>
+                <nav className="min-h-0 flex-1 overflow-y-auto" aria-label="Navigasi utama" onClick={(event) => { if (event.target instanceof Element && event.target.closest("a")) closeNavigation(); }}>
                   <div className="flex flex-col gap-1">
                     {navigationTree.map((node) => <NavigationBranch key={node.item.id} node={node} />)}
                   </div>
                 </nav>
-                <div className="mt-5 border-t pt-4">
+                <div className="mt-auto shrink-0 space-y-3 border-t pt-3">
+                  <div className="flex flex-wrap items-center gap-2">
                   {ctaVisible && identity?.cta_url ? (
-                    <Button type="button" className="w-full bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => { closeNavigation(); void openContact(identity.cta_url ?? ""); }}>
+                    <Button type="button" size="sm" className="h-auto min-h-8 max-w-full whitespace-normal px-3 py-1.5 text-xs bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85" onClick={() => { closeNavigation(); void openContact(identity.cta_url ?? ""); }}>
                       {identity.cta_label || "Pendaftaran"}
                     </Button>
                   ) : (
-                    <Button asChild className="w-full bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85">
+                    <Button asChild size="sm" className="h-8 px-3 text-xs bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85">
                       <Link to="/auth" onClick={closeNavigation}>Pendaftaran</Link>
                     </Button>
                   )}
-                  <div className="mt-3 border-t pt-4">
                     <AccountActions stacked />
                   </div>
-                </div>
                 {socialLinks.length > 0 && (
-                  <div className="mt-5 border-t pt-4">
-                    <p className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Media sosial</p>
+                  <div aria-label="Media sosial" className="border-t pt-3">
                     <div className="flex flex-wrap gap-2">
                       {socialLinks.map((social, socialIndex) => (
-                        <a key={`${social.provider}-sidebar-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-10 items-center justify-center rounded-full border bg-muted/40 text-foreground/80 transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground">
+                        <a key={`${social.provider}-sidebar-${socialIndex}`} href={social.url ?? undefined} target="_blank" rel="noreferrer" title={social.label || socialProviderLabels[social.provider]} aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`} className="inline-flex size-8 items-center justify-center rounded-full border bg-muted/40 text-foreground/80 transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground [&_svg]:size-3.5">
                           <SocialMark provider={social.provider} />
                         </a>
                       ))}
                     </div>
                   </div>
                 )}
+                </div>
               </SheetContent>
             </Sheet>
           </div>
