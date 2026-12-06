@@ -26,7 +26,7 @@ export function NewsArticle({
 }) {
   const tags = news.tags ?? [];
   return (
-    <article className="mx-auto max-w-3xl">
+    <article className="mx-auto max-w-4xl">
       <p className="text-xs font-bold uppercase text-primary">{news.category || eyebrow}</p>
       <h1 className="mt-3 text-3xl font-bold leading-tight text-foreground sm:text-4xl">
         {news.title || "Judul belum diisi"}
