@@ -3,9 +3,9 @@ import type { Database } from '@/integrations/supabase/types';
 import type { CreateAccountInput } from './account-create-schema';
 
 /** Only call after verifying Super Admin on the authenticated client. */
-export async function provisionAccount(admin: SupabaseClient<Database>, data: CreateAccountInput, origin: string) {
+export async function provisionAccount(admin: SupabaseClient<Database>, data: CreateAccountInput) {
   const { data: created, error } = await admin.auth.admin.createUser({
-    email: data.email, password: data.password, email_confirm: false,
+    email: data.email, password: data.password, email_confirm: true,
     user_metadata: { display_name: data.displayName, nim: data.nim },
   });
   const user = created.user;
@@ -27,6 +27,6 @@ export async function provisionAccount(admin: SupabaseClient<Database>, data: Cr
     if (rollbackError) throw new Error('Akun dibuat tetapi peran belum lengkap. Periksa akun tersebut sebelum mencoba lagi.');
     throw new Error('Profil atau peran belum dapat disimpan; pembuatan akun dibatalkan. Pastikan NIM/NIDN/username belum dipakai.');
   }
-  const { error: emailError } = await admin.auth.resend({ type: 'signup', email: data.email, options: { emailRedirectTo: origin } });
-  return { account: { id: user.id, email: data.email, displayName: data.displayName, nim: data.nim, nidn: data.nidn, emailConfirmed: false, roles: data.roles }, confirmationSent: !emailError };
+  // Manual accounts skip email confirmation: the initial password is enough to sign in.
+  return { account: { id: user.id, email: data.email, displayName: data.displayName, nim: data.nim, nidn: data.nidn, emailConfirmed: true, roles: data.roles } };
 }

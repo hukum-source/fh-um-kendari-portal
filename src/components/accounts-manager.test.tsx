@@ -23,7 +23,7 @@ it('mengubah peran melalui Aksi akun dan mempertahankan pembacaan hasil', async 
   await waitFor(() => expect(within(dialog).getByRole('switch', { name: `Admin untuk ${account.displayName}` })).toBeChecked());
 });
 it('membuat akun manual dengan kata sandi awal dan peran yang dipilih', async () => {
-  save.mockResolvedValue({ account: { ...account, id: '00000000-0000-4000-8000-000000000002', nim: '2026001', nidn: '00112233', roles: ['admin'] }, confirmationSent: true });
+  save.mockResolvedValue({ account: { ...account, id: '00000000-0000-4000-8000-000000000002', nim: '2026001', nidn: '00112233', roles: ['admin'] } });
   render(<AccountsManager initialData={{ accounts: [account], currentUserId: account.id, limited: false }} />);
   fireEvent.click(screen.getByRole('button', { name: 'Tambah akun' }));
   const dialog = await screen.findByRole('dialog');

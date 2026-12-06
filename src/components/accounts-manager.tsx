@@ -120,10 +120,10 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
           <h2 id="accounts-title" className="text-lg font-bold text-foreground">Akun dan peran</h2>
           <p className="text-sm text-muted-foreground">Akun dikelompokkan per peran. Pemberian peran hanya untuk Super Admin.</p>
         </div>
-        <div className="ml-auto"><AccountCreateDialog onCreated={({ account, confirmationSent }) => {
+        <div className="ml-auto"><AccountCreateDialog onCreated={({ account }) => {
           setAccounts((current) => [account, ...current]);
           setTab(account.roles[0] ?? 'none'); setQuery(''); pager.setPage(1);
-          setMessage(confirmationSent ? 'Akun dibuat. Email konfirmasi dikirim; kata sandi awal dapat diganti nanti.' : 'Akun dibuat, tetapi email konfirmasi belum terkirim. Pengguna dapat meminta kirim ulang pada laman masuk.');
+          setMessage('Akun dibuat dan langsung dapat masuk dengan kata sandi awal; kata sandi dapat diganti nanti.');
         }} /></div>
       </div>
 

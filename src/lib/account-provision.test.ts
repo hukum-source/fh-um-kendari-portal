@@ -35,13 +35,13 @@ describe('pembuatan akun manual', () => {
     expect(parsed).toMatchObject({ nim: null, nidn: null, username: 'admin.uji' });
     expect(createAccountSchema.parse(parsed)).toEqual(parsed);
     const { admin, requests } = client();
-    await provisionAccount(admin, parsed, 'https://portal.example.invalid');
+    await provisionAccount(admin, parsed);
     expect(requests.find((r) => r.path === '/rest/v1/profiles' && r.method === 'PATCH')?.body).toEqual({ nim: null, nidn: null, username: 'admin.uji' });
   });
   it('menggunakan peran pilihan dan kata sandi awal tanpa melewati konfirmasi email', async () => {
     const { admin, requests } = client();
-    const result = await provisionAccount(admin, { ...data, roles: [...data.roles] }, 'https://portal.example.invalid');
-    expect(requests.find((r) => r.path === '/auth/v1/admin/users')?.body).toEqual({ email: data.email, password: data.password, email_confirm: false, user_metadata: { display_name: data.displayName, nim: data.nim } });
+    const result = await provisionAccount(admin, { ...data, roles: [...data.roles] });
+    expect(requests.find((r) => r.path === '/auth/v1/admin/users')?.body).toEqual({ email: data.email, password: data.password, email_confirm: true, user_metadata: { display_name: data.displayName, nim: data.nim } });
     expect(requests.find((r) => r.path === '/rest/v1/profiles' && r.method === 'PATCH')?.body).toEqual({ nim: '2026001', nidn: '00112233' });
     expect(result.account.nim).toBe('2026001');
     expect(result.account.nidn).toBe('00112233');
@@ -49,11 +49,12 @@ describe('pembuatan akun manual', () => {
     expect(requests.find((r) => r.path === '/rest/v1/user_roles' && r.method === 'POST')?.body).toEqual([{ user_id: uid, role: 'admin' }]);
     expect(requests.some((r) => r.path === '/rest/v1/user_roles' && r.method === 'DELETE')).toBe(true);
     expect(result).not.toHaveProperty('password');
-    expect(result.confirmationSent).toBe(true);
+    expect(result.account.emailConfirmed).toBe(true);
+    expect(requests.some((r) => r.path === '/auth/v1/resend')).toBe(false);
   });
   it('membatalkan akun baru jika penetapan peran gagal', async () => {
     const { admin, requests } = client(true);
-    await expect(provisionAccount(admin, { ...data, roles: [...data.roles] }, 'https://portal.example.invalid')).rejects.toThrow('dibatalkan');
+    await expect(provisionAccount(admin, { ...data, roles: [...data.roles] })).rejects.toThrow('dibatalkan');
     expect(requests.some((r) => r.path === `/auth/v1/admin/users/${uid}` && r.method === 'DELETE')).toBe(true);
     expect(requests.some((r) => r.path === '/auth/v1/resend')).toBe(false);
   });

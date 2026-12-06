@@ -72,8 +72,7 @@ export const createPortalAccount = createServerFn({ method: 'POST' })
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { provisionAccount } = await import('./account-provision.server');
-    const { getRequest } = await import('@tanstack/react-start/server');
-    return provisionAccount(supabaseAdmin, data, new URL(getRequest().url).origin);
+    return provisionAccount(supabaseAdmin, data);
   });
 
 export const setPortalAccountRole = createServerFn({ method: "POST" })
