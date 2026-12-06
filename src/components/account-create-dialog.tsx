@@ -195,7 +195,7 @@ export function AccountCreateDialog({ onCreated }: { onCreated: (result: Result)
                 type={visible ? "text" : "password"}
                 autoComplete="new-password"
                 required
-                minLength={8}
+                minLength={6}
                 maxLength={72}
                 disabled={busy}
                 value={form.password}
@@ -213,7 +213,7 @@ export function AccountCreateDialog({ onCreated }: { onCreated: (result: Result)
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Minimal 8 karakter; dapat berupa angka semua, huruf semua, atau campuran.
+              Minimal 6 karakter; dapat berupa angka semua, huruf semua, atau campuran.
             </p>
           </div>
           {error && (

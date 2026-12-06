@@ -589,12 +589,12 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
                   id="acc-pass"
                   type="text"
                   autoComplete="new-password"
-                  minLength={8}
+                  minLength={6}
                   maxLength={72}
                   required
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  placeholder="Minimal 8 karakter"
+                  placeholder="Minimal 6 karakter (angka, huruf, atau campuran)"
                 />
               </div>
               {dialogError && (
@@ -613,7 +613,7 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
                 </Button>
                 <Button
                   type="submit"
-                  disabled={busy || form.password.length < 8}
+                  disabled={busy || form.password.length < 6}
                   className="portal-gradient"
                 >
                   {busy && <LoaderCircle className="animate-spin" />} Simpan kata sandi

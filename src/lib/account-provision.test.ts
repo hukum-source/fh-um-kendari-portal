@@ -132,7 +132,7 @@ describe("pembuatan akun manual", () => {
   it("menolak pembuatan akun tanpa peran", () => {
     expect(createAccountSchema.safeParse({ ...data, username: "", roles: [] }).success).toBe(false);
   });
-  it.each(["12345678", "abcdefgh", "Campur123"])(
+  it.each(["123456", "12345678", "abcdefgh", "Campur123"])(
     "menerima kata sandi %s (angka penuh, huruf penuh, atau campuran)",
     (password) => {
       const parsed = createAccountSchema.safeParse({ ...data, password });
@@ -190,6 +190,7 @@ describe("pembuatan akun manual", () => {
     expect(createCalls[1]?.body).not.toHaveProperty("password");
     const hash = createCalls[1]?.body?.["password_hash"];
     expect(typeof hash).toBe("string");
+    expect(String(hash).startsWith("$2a$")).toBe(true);
     expect(await bcrypt.compare("12345678", String(hash))).toBe(true);
   });
 });

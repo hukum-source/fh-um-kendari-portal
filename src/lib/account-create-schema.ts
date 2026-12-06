@@ -33,7 +33,7 @@ export const createAccountSchema = z
       .nullable()
       .default("")
       .transform((value) => value?.toLowerCase() || null),
-    password: z.string().min(8, "Kata sandi minimal 8 karakter.").max(72),
+    password: z.string().min(6, "Kata sandi minimal 6 karakter.").max(72),
     roles: z
       .array(z.enum(accountRoles))
       .min(1, "Pilih setidaknya satu peran.")

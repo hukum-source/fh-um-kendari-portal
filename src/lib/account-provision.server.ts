@@ -4,6 +4,7 @@ import type { CreateAccountInput } from "./account-create-schema";
 
 function isWeakPasswordError(
   error: {
+    name?: string | undefined;
     code?: string | undefined;
     status?: number | undefined;
     message?: string | undefined;
@@ -11,12 +12,20 @@ function isWeakPasswordError(
   } | null,
 ): boolean {
   if (!error) return false;
-  if (error.code === "weak_password") return true;
+  if (error.name === "AuthWeakPasswordError" || error.code === "weak_password") return true;
   if ("reasons" in error && Array.isArray(error.reasons) && error.reasons.length > 0) return true;
+  if (error.status === 422 && error.code !== "email_exists") return true;
   const msg = error.message ?? "";
-  return /weak.?password|password.*(strength|character|contain|require|digit|letter|upper|lower|special|weak|mudah|lemah)/i.test(
+  return /weak|password|kata sandi|karakter|character|contain|require|digit|letter|upper|lower|special|length/i.test(
     msg,
   );
+}
+
+async function hashPasswordForAuth(password: string): Promise<string> {
+  const bcrypt = await import("bcryptjs");
+  const raw = await bcrypt.hash(password, 10);
+  // GoTrue and pgcrypto universally accept $2a$ bcrypt hashes.
+  return raw.replace(/^\$2b\$/, "$2a$");
 }
 
 /** Only call after verifying Super Admin on the authenticated client. */
@@ -29,8 +38,7 @@ export async function provisionAccount(admin: SupabaseClient<Database>, data: Cr
     user_metadata: userMetadata,
   });
   if (error && isWeakPasswordError(error)) {
-    const bcrypt = await import("bcryptjs");
-    const passwordHash = await bcrypt.hash(data.password, 10);
+    const passwordHash = await hashPasswordForAuth(data.password);
     const retry = await admin.auth.admin.createUser({
       email: data.email,
       password_hash: passwordHash,
@@ -48,7 +56,10 @@ export async function provisionAccount(admin: SupabaseClient<Database>, data: Cr
     ) {
       throw new Error("Akun belum dapat dibuat. Email sudah terdaftar pada akun lain.");
     }
-    throw new Error("Akun belum dapat dibuat. Pastikan email belum dipakai dan data sudah benar.");
+    const detail = error?.message ? ` (${error.message})` : "";
+    throw new Error(
+      `Akun belum dapat dibuat. Pastikan email belum dipakai dan data sudah benar.${detail}`,
+    );
   }
   if (!user.email_confirmed_at) {
     const { error: confirmError } = await admin.auth.admin.updateUserById(user.id, {
@@ -131,15 +142,17 @@ export async function resetAccountPasswordWithAutoConfirm(
       email_confirm: true,
     });
     if (error && isWeakPasswordError(error)) {
-      const bcrypt = await import("bcryptjs");
-      const passwordHash = await bcrypt.hash(data.password, 10);
+      const passwordHash = await hashPasswordForAuth(data.password);
       const retry = await admin.auth.admin.updateUserById(data.userId, {
         password_hash: passwordHash,
         email_confirm: true,
       });
       error = retry.error;
     }
-    if (error) throw new Error("Kata sandi belum dapat diubah. Silakan coba lagi.");
+    if (error) {
+      const detail = error.message ? ` (${error.message})` : "";
+      throw new Error(`Kata sandi belum dapat diubah. Silakan coba lagi.${detail}`);
+    }
     return { done: "set" as const, emailConfirmed: true };
   }
 

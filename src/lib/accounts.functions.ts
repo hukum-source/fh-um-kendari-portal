@@ -213,7 +213,7 @@ export const resetPortalAccountPassword = createServerFn({ method: "POST" })
         z.object({
           mode: z.literal("set"),
           userId: z.string().uuid(),
-          password: z.string().min(8, "Kata sandi minimal 8 karakter.").max(72),
+          password: z.string().min(6, "Kata sandi minimal 6 karakter.").max(72),
         }),
         z.object({
           mode: z.literal("email"),
