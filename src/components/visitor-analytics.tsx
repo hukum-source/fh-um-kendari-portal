@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { getVisitorAnalytics } from "@/lib/traffic.functions";
+import { getVisitorAnalytics } from "@/lib/traffic.functions";
 
 type Analytics = Awaited<ReturnType<typeof getVisitorAnalytics>>;
 
@@ -24,6 +26,35 @@ function Metric({ label, value, note }: { label: string; value: number; note?: s
 }
 
 export function VisitorAnalytics({ data }: { data: Analytics }) {
+  const load = useServerFn(getVisitorAnalytics);
+  const [liveData, setLiveData] = useState<Analytics>(data);
+
+  useEffect(() => {
+    setLiveData(data);
+  }, [data]);
+
+  useEffect(() => {
+    let alive = true;
+    let inFlight = false;
+    const tick = () => {
+      if (inFlight) return;
+      inFlight = true;
+      void load()
+        .then((next) => {
+          if (alive) setLiveData(next);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          inFlight = false;
+        });
+    };
+    const id = window.setInterval(tick, 10_000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [load]);
+
   return (
     <section aria-labelledby="visitor-analytics-title" className="space-y-6">
       <header>
@@ -35,18 +66,18 @@ export function VisitorAnalytics({ data }: { data: Analytics }) {
         </p>
       </header>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Total pengunjung" value={data.totalVisitors} />
+        <Metric label="Total pengunjung" value={liveData.totalVisitors} />
         <Metric
           label="Total kunjungan"
-          value={data.totalViews}
+          value={liveData.totalViews}
           note="Akumulasi halaman yang dibuka"
         />
         <Metric
           label="Pengunjung hari ini"
-          value={data.todayVisitors}
+          value={liveData.todayVisitors}
           note="Pengunjung unik hari ini"
         />
-        <Metric label="Sedang online" value={data.online} note="Aktif dalam 5 menit terakhir" />
+        <Metric label="Sedang online" value={liveData.online} note="Aktif dalam 5 menit terakhir" />
       </div>
       <article className="min-w-0 rounded-2xl border bg-card p-5 shadow-sm">
         <div className="mb-5">
@@ -57,7 +88,7 @@ export function VisitorAnalytics({ data }: { data: Analytics }) {
         </div>
         <div className="h-72 w-full min-w-0 overflow-hidden">
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-            <BarChart data={data.daily} margin={{ top: 8, right: 8, left: -16, bottom: 4 }}>
+            <BarChart data={liveData.daily} margin={{ top: 8, right: 8, left: -16, bottom: 4 }}>
               <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="label"
@@ -82,9 +113,9 @@ export function VisitorAnalytics({ data }: { data: Analytics }) {
           <p className="mt-1 text-xs text-muted-foreground">
             Peringkat 10 URL dengan kunjungan terbanyak.
           </p>
-          {data.topPages.length ? (
+          {liveData.topPages.length ? (
             <ol className="mt-4 space-y-3">
-              {data.topPages.map((page, index) => (
+              {liveData.topPages.map((page, index) => (
                 <li
                   key={page.path}
                   className="flex items-center justify-between gap-3 border-b pb-2 last:border-0"
@@ -112,9 +143,9 @@ export function VisitorAnalytics({ data }: { data: Analytics }) {
           <p className="mt-1 text-xs text-muted-foreground">
             Berdasarkan lokasi negara yang dikirim oleh penyedia jaringan.
           </p>
-          {data.countries.length ? (
+          {liveData.countries.length ? (
             <ol className="mt-4 space-y-3">
-              {data.countries.map((country, index) => (
+              {liveData.countries.map((country, index) => (
                 <li
                   key={country.code}
                   className="flex items-center justify-between gap-3 border-b pb-2 last:border-0"
@@ -140,7 +171,7 @@ export function VisitorAnalytics({ data }: { data: Analytics }) {
           )}
         </article>
       </div>
-      {data.truncated && (
+      {liveData.truncated && (
         <p
           role="status"
           className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-muted-foreground"

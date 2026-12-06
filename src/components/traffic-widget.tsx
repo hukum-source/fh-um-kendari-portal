@@ -23,14 +23,21 @@ export function TrafficWidget() {
 
   useEffect(() => {
     let alive = true;
-    const tick = () =>
+    let inFlight = false;
+    const tick = () => {
+      if (inFlight) return;
+      inFlight = true;
       void load()
         .then((s) => {
           if (alive) setSummary(s);
         })
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => {
+          inFlight = false;
+        });
+    };
     void record({ data: { path: pathname } }).then(tick, tick);
-    const id = window.setInterval(tick, 30000);
+    const id = window.setInterval(tick, 10_000);
     return () => {
       alive = false;
       window.clearInterval(id);
