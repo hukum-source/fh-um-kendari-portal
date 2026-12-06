@@ -16,8 +16,8 @@ export function PortalLoader({
   className?: string;
 }) {
   const dimensionClass =
-    size === "sm" ? "size-20" : size === "md" ? "size-28" : "size-36 sm:size-40";
-  const imagePaddingClass = size === "sm" ? "p-3" : size === "md" ? "p-4" : "p-5";
+    size === "sm" ? "size-14" : size === "md" ? "size-20" : "size-24 sm:size-28";
+  const imagePaddingClass = size === "sm" ? "p-2" : size === "md" ? "p-2.5" : "p-3";
 
   return (
     <div
@@ -25,7 +25,7 @@ export function PortalLoader({
       aria-live="polite"
       aria-label={label}
       className={cn(
-        "flex flex-col items-center justify-center gap-4 text-center",
+        "flex flex-col items-center justify-center gap-3 text-center",
         fullScreen ? "min-h-[65vh] px-4 py-16" : "py-8",
         className,
       )}
@@ -41,7 +41,7 @@ export function PortalLoader({
         <span aria-hidden="true" className="portal-loader-ring-red" />
         <div
           className={cn(
-            "relative z-10 flex size-[72%] items-center justify-center rounded-full bg-background/95 shadow-sm ring-1 ring-border/70",
+            "relative z-10 flex size-[76%] items-center justify-center rounded-full bg-background/95 shadow-sm ring-1 ring-border/60",
             imagePaddingClass,
           )}
         >

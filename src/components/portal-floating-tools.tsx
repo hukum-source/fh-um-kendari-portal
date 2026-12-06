@@ -4,7 +4,6 @@ import {
   Contrast,
   Eye,
   Link2,
-  MessageCircle,
   Moon,
   PauseCircle,
   RotateCcw,
@@ -49,6 +48,25 @@ const waTopics = [
   "Pendaftaran Mahasiswa Baru",
   "Konsultasi Akademik",
 ];
+
+export function WhatsAppIcon({ className = "size-5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      data-icon="whatsapp-official"
+      className={className}
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M12.04 2C6.51 2 2.02 6.49 2.02 12.02c0 1.77.46 3.49 1.34 5.01L2 22l5.1-1.34a9.98 9.98 0 0 0 4.94 1.3c5.53 0 10.02-4.49 10.02-10.02C22.06 6.49 17.57 2 12.04 2Zm0 18.14a8.12 8.12 0 0 1-4.14-1.13l-.3-.18-3.02.79.81-2.95-.2-.31a8.1 8.1 0 0 1-1.25-4.34c0-4.48 3.64-8.12 8.1-8.12s8.1 3.64 8.1 8.12-3.64 8.12-8.1 8.12Z"
+      />
+      <path d="M16.48 14.07c-.24-.12-1.44-.71-1.66-.79-.22-.08-.39-.12-.55.12-.16.24-.63.79-.77.95-.14.16-.28.18-.52.06-.24-.12-1.02-.38-1.95-1.2-.72-.64-1.21-1.43-1.35-1.67-.14-.24-.01-.37.11-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.55-1.32-.75-1.81-.2-.48-.4-.41-.55-.42h-.47c-.16 0-.42.06-.64.3-.22.24-.85.83-.85 2.02 0 1.19.87 2.34.99 2.5.12.16 1.71 2.61 4.14 3.66.58.25 1.03.4 1.38.51.58.18 1.11.16 1.53.1.47-.07 1.44-.59 1.64-1.16.2-.57.2-1.06.14-1.16-.06-.1-.22-.16-.46-.28Z" />
+    </svg>
+  );
+}
 
 export function ThemeToggleButton({ className }: { className?: string }) {
   const { theme, toggleTheme } = usePortalTheme();
@@ -109,10 +127,29 @@ export function PortalToolsProvider({
     <PortalToolsContext.Provider value={{ openTool, setOpenTool, waEnabled, openWaDialog }}>
       {children}
 
-      {/* Desktop floating dock for WhatsApp (wa.me) and Accessibility */}
+      {/* Desktop floating WhatsApp (wa.me) on bottom-left */}
+      {waEnabled && (
+        <aside
+          aria-label="Layanan WhatsApp cepat"
+          className="fixed bottom-5 left-5 z-50 hidden lg:flex"
+        >
+          <button
+            type="button"
+            onClick={() => (openTool === "wa" ? setOpenTool(null) : openWaDialog())}
+            aria-label="Chat WhatsApp (wa.me)"
+            aria-expanded={openTool === "wa"}
+            title="Chat WhatsApp (wa.me)"
+            className="flex size-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg ring-1 ring-black/10 transition-transform hover:-translate-y-0.5 hover:bg-[#1ebe5d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803d]"
+          >
+            <WhatsAppIcon className="size-6" />
+          </button>
+        </aside>
+      )}
+
+      {/* Desktop floating Accessibility button (red layer) on bottom-right */}
       <aside
-        aria-label="Alat bantu cepat"
-        className="fixed bottom-5 right-5 z-50 hidden flex-col items-end gap-3 lg:flex"
+        aria-label="Alat bantu aksesibilitas"
+        className="fixed bottom-5 right-5 z-50 hidden lg:flex"
       >
         <button
           type="button"
@@ -120,22 +157,10 @@ export function PortalToolsProvider({
           aria-label="Buka menu aksesibilitas"
           aria-expanded={openTool === "a11y"}
           title="Menu Aksesibilitas"
-          className="flex size-12 items-center justify-center rounded-full border bg-card text-foreground shadow-lg transition-transform hover:-translate-y-0.5 hover:border-primary hover:text-primary focus-visible:outline-2"
+          className="flex size-12 items-center justify-center rounded-full border border-white/20 bg-campus-red text-white shadow-lg transition-transform hover:-translate-y-0.5 hover:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-campus-red"
         >
           <Accessibility aria-hidden="true" className="size-5" />
         </button>
-        {waEnabled && (
-          <button
-            type="button"
-            onClick={() => (openTool === "wa" ? setOpenTool(null) : openWaDialog())}
-            aria-label="Chat WhatsApp (wa.me)"
-            aria-expanded={openTool === "wa"}
-            title="Chat WhatsApp (wa.me)"
-            className="flex size-12 items-center justify-center rounded-full bg-[#15803d] text-white shadow-lg transition-transform hover:-translate-y-0.5 hover:bg-[#166534] focus-visible:outline-2"
-          >
-            <MessageCircle aria-hidden="true" className="size-5" />
-          </button>
-        )}
       </aside>
 
       <Dialog
@@ -147,7 +172,7 @@ export function PortalToolsProvider({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <MessageCircle aria-hidden="true" className="size-5 text-[#15803d]" />
+              <WhatsAppIcon className="size-5 text-[#15803d]" />
               Layanan WhatsApp (wa.me)
             </DialogTitle>
             <DialogDescription>
@@ -206,7 +231,9 @@ export function PortalToolsProvider({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Accessibility aria-hidden="true" className="size-5 text-primary" />
+              <span className="flex size-7 items-center justify-center rounded-full bg-campus-red text-white">
+                <Accessibility aria-hidden="true" className="size-4" />
+              </span>
               Menu Aksesibilitas
             </DialogTitle>
             <DialogDescription>
@@ -313,7 +340,7 @@ export function ServiceWhatsAppButton({ serviceTitle }: { serviceTitle?: string 
       className="border-[#15803d]/40 text-[#15803d] hover:bg-[#15803d]/10 hover:text-[#166534] dark:border-[#4ade80]/40 dark:text-[#4ade80] dark:hover:bg-[#15803d]/20"
       onClick={() => openWaDialog(presetMessage)}
     >
-      <MessageCircle aria-hidden="true" className="size-4" />
+      <WhatsAppIcon className="size-4" />
       Tanya Admin via WhatsApp (wa.me)
     </Button>
   );
@@ -336,15 +363,14 @@ export function SidebarUtilityButtons({ onBeforeOpen }: { onBeforeOpen?: () => v
             openWaDialog();
           }}
         >
-          <MessageCircle aria-hidden="true" className="size-4 shrink-0" />
+          <WhatsAppIcon className="size-4 shrink-0" />
           WhatsApp
         </Button>
       )}
       <Button
         type="button"
         size="sm"
-        variant="outline"
-        className="h-9 justify-center gap-1.5 text-xs font-semibold"
+        className="h-9 justify-center gap-1.5 bg-campus-red text-xs font-semibold text-white hover:bg-primary"
         onClick={() => {
           onBeforeOpen?.();
           setOpenTool("a11y");

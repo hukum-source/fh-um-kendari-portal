@@ -105,9 +105,19 @@ describe("fitur tema, aksesibilitas, wa.me, akses cepat footer, dan logo loader"
       </PortalPreferencesProvider>,
     );
 
-    const desktopDock = screen.getByLabelText("Alat bantu cepat");
-    expect(desktopDock.className).toContain("hidden");
-    expect(desktopDock.className).toContain("lg:flex");
+    const waDock = screen.getByLabelText("Layanan WhatsApp cepat");
+    expect(waDock.className).toContain("hidden");
+    expect(waDock.className).toContain("lg:flex");
+    expect(waDock.className).toContain("left-5");
+    expect(waDock.className).toContain("bottom-5");
+    expect(waDock.querySelector('[data-icon="whatsapp-official"]')).toBeTruthy();
+
+    const a11yDock = screen.getByLabelText("Alat bantu aksesibilitas");
+    expect(a11yDock.className).toContain("hidden");
+    expect(a11yDock.className).toContain("lg:flex");
+    expect(a11yDock.className).toContain("right-5");
+    const a11yBtn = screen.getByRole("button", { name: /Buka menu aksesibilitas/i });
+    expect(a11yBtn.className).toContain("bg-campus-red");
 
     fireEvent.click(screen.getByRole("button", { name: /Chat WhatsApp \(wa\.me\)/i }));
     const waAnchor = await screen.findByRole("link", { name: /Lanjutkan ke WhatsApp/i });
@@ -149,10 +159,12 @@ describe("fitur tema, aksesibilitas, wa.me, akses cepat footer, dan logo loader"
     expect(quickNav.textContent).toContain("Dashboard Akun");
   });
 
-  it("PortalLoader menggunakan gambar logo lampiran dengan ring kuning dan merah bertabrakan", () => {
+  it("PortalLoader menggunakan gambar logo lampiran dengan ring kuning dan merah berukuran ringkas", () => {
     const { container } = render(<PortalLoader label="Memuat portal…" />);
     const logoImg = screen.getByAltText(/Logo Fakultas Hukum/i);
     expect(logoImg.getAttribute("src")).toBe("/assets/aistudio/logo__4__2bbbfe8e.png");
+    const stage = container.querySelector(".portal-loader-stage");
+    expect(stage?.className).toContain("size-24");
     expect(container.querySelector(".portal-loader-ring-yellow")).toBeTruthy();
     expect(container.querySelector(".portal-loader-ring-red")).toBeTruthy();
     expect(container.querySelector(".portal-loader-impact")).toBeTruthy();

@@ -897,73 +897,68 @@ html.a11y-reduce-motion *::after {
 }
 
 .portal-loader-ring-yellow {
-  border: 4px solid transparent;
+  border: 2.5px solid transparent;
   border-top-color: #facc15;
-  border-right-color: #f5b83f;
-  animation: logo-ring-yellow-collide 1.35s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  border-right-color: rgb(245 184 63 / 85%);
+  animation: logo-ring-yellow-collide 1.85s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform;
 }
 
 .portal-loader-ring-red {
-  inset: 6px;
-  border: 4px solid transparent;
+  inset: 4px;
+  border: 2.5px solid transparent;
   border-bottom-color: #dc2626;
-  border-left-color: #7a1113;
-  animation: logo-ring-red-collide 1.35s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  border-left-color: rgb(139 0 0 / 85%);
+  animation: logo-ring-red-collide 1.85s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform;
 }
 
 .portal-loader-impact {
-  inset: -4px;
+  inset: 1px;
   background: radial-gradient(
     circle,
-    rgb(250 204 21 / 0%) 56%,
-    rgb(250 204 21 / 28%) 64%,
-    rgb(220 38 38 / 26%) 70%,
-    rgb(220 38 38 / 0%) 76%
+    rgb(250 204 21 / 0%) 60%,
+    rgb(250 204 21 / 18%) 68%,
+    rgb(220 38 38 / 16%) 74%,
+    rgb(220 38 38 / 0%) 80%
   );
-  animation: logo-ring-impact 1.35s ease-in-out infinite;
+  animation: logo-ring-impact 1.85s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 @keyframes logo-ring-yellow-collide {
   0% {
-    transform: rotate(0deg) scale(1.04);
+    transform: rotate(0deg) scale(1.015);
   }
-  45% {
-    transform: rotate(175deg) scale(0.95);
-  }
-  55% {
-    transform: rotate(205deg) scale(1.05);
+  50% {
+    transform: rotate(180deg) scale(0.975);
   }
   100% {
-    transform: rotate(360deg) scale(1.04);
+    transform: rotate(360deg) scale(1.015);
   }
 }
 
 @keyframes logo-ring-red-collide {
   0% {
-    transform: rotate(360deg) scale(0.94);
+    transform: rotate(360deg) scale(0.975);
   }
-  45% {
-    transform: rotate(185deg) scale(1.05);
-  }
-  55% {
-    transform: rotate(155deg) scale(0.94);
+  50% {
+    transform: rotate(180deg) scale(1.015);
   }
   100% {
-    transform: rotate(0deg) scale(0.94);
+    transform: rotate(0deg) scale(0.975);
   }
 }
 
 @keyframes logo-ring-impact {
   0%,
-  35%,
-  70%,
   100% {
-    opacity: 0.25;
-    transform: scale(0.96);
+    opacity: 0.2;
+    transform: scale(0.98);
   }
   50% {
-    opacity: 0.95;
-    transform: scale(1.05);
+    opacity: 0.65;
+    transform: scale(1.02);
   }
 }
 

@@ -12,7 +12,6 @@ import {
   Eye,
   FilePlus2,
   LoaderCircle,
-  MessageCircle,
   Pencil,
   Save,
   Plus,
@@ -45,6 +44,7 @@ import { PaginationBar, usePagination } from "@/components/paged-list";
 import { ActionMenu, copyText } from "@/components/action-menu";
 import { ImageUploadField } from "@/components/image-upload-field";
 import { PortalLogo } from "@/components/portal-logo";
+import { WhatsAppIcon } from "@/components/portal-floating-tools";
 import { isValidWaPhone, normalizeWaPhone } from "@/lib/whatsapp";
 
 type Workspace = Awaited<ReturnType<typeof getCmsWorkspace>>;
@@ -915,7 +915,7 @@ export function CmsWorkspace({
           </label>
           <fieldset className="grid gap-4 rounded-xl border bg-muted/20 p-4 sm:p-5">
             <legend className="flex items-center gap-2 px-1 font-semibold text-foreground">
-              <MessageCircle aria-hidden="true" className="size-4 text-[#15803d]" />
+              <WhatsAppIcon className="size-4 text-[#15803d]" />
               Manajemen Kontak WhatsApp (wa.me) Layanan Publik
             </legend>
             <p className="text-xs text-muted-foreground">

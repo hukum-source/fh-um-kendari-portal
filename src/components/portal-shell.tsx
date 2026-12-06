@@ -46,6 +46,7 @@ import {
   PortalToolsProvider,
   SidebarUtilityButtons,
   ThemeToggleButton,
+  WhatsAppIcon,
 } from "@/components/portal-floating-tools";
 import type { PublicBroadcast } from "@/lib/announcements";
 
@@ -276,7 +277,7 @@ function SocialMark({ provider }: { provider: SocialProvider }) {
   if (provider === "tiktok") return <Music2 aria-hidden="true" />;
   if (provider === "x") return <Twitter aria-hidden="true" />;
   if (provider === "linkedin") return <Linkedin aria-hidden="true" />;
-  if (provider === "whatsapp") return <MessageCircle aria-hidden="true" />;
+  if (provider === "whatsapp") return <WhatsAppIcon />;
   if (provider === "threads") return <AtSign aria-hidden="true" />;
   return <Globe aria-hidden="true" />;
 }
