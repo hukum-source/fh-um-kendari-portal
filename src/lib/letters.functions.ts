@@ -366,6 +366,8 @@ const letterSchema = z
     direction: z.enum(["incoming", "outgoing"]),
     numbering_mode: z.enum(["manual", "automatic"]).default("manual"),
     numbering_scheme_id: z.string().trim().max(80).nullable().optional().default(null),
+    numbering_problem_code: z.string().trim().max(10).optional(),
+    numbering_echelon_code: z.string().trim().max(4).optional(),
     recipient_name: z.string().trim().max(200),
     recipient_identifier: z.string().trim().max(60),
     body: z.string().max(20000),
@@ -645,7 +647,14 @@ export const saveLetter = createServerFn({ method: "POST" })
   .inputValidator((input) => letterSchema.parse(input))
   .handler(async ({ data, context }) => {
     await assertCorrespondenceStaff(context.supabase, context.userId);
-    const { id, numbering_mode, numbering_scheme_id, ...fields } = data;
+    const {
+      id,
+      numbering_mode,
+      numbering_scheme_id,
+      numbering_problem_code,
+      numbering_echelon_code,
+      ...fields
+    } = data;
     if (fields.status === "issued" || fields.status === "revoked") {
       const [admin, superAdmin] = await Promise.all([
         context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
@@ -725,6 +734,10 @@ export const saveLetter = createServerFn({ method: "POST" })
         settingsClient,
         effectiveSchemeId,
         new Date(),
+        {
+          problem_code: numbering_problem_code,
+          echelon_code: numbering_echelon_code,
+        },
       );
       fields.letter_number = allocated.letterNumber;
       if (!fields.letter_type.trim()) {

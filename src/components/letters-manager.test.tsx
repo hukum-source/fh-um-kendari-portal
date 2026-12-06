@@ -170,8 +170,8 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
           file_path: "22222222-2222-4222-8222-222222222222.docx",
           fields: [],
           meta: {
-            letter_type: "Surat Undangan",
-            numbering_scheme_id: "surat-undangan",
+            letter_type: "Surat Hubungan Luar/Masyarakat",
+            numbering_scheme_id: "umum-j",
             default_subject: "Undangan Rapat Fakultas",
             default_signer_name: "Dr. Dekan Hukum",
             default_signer_title: "Dekan Fakultas Hukum",
@@ -403,13 +403,20 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
     const letterTypeInput = screen.getByLabelText(/^Jenis surat$/i) as HTMLInputElement;
     expect(letterTypeInput.value).toBe("Surat Tugas");
 
-    // Switch to Template Undangan Rapat and verify numbering scheme + letter_type follow automatically
+    // Verify dynamic Kode Pokok Masalah and Eselon selectors update preview
+    const problemSelect = screen.getByLabelText(/Kode pokok masalah/i) as HTMLSelectElement;
+    const echelonSelect = screen.getByLabelText(/Eselon pimpinan/i) as HTMLSelectElement;
+    fireEvent.change(problemSelect, { target: { value: "F" } });
+    fireEvent.change(echelonSelect, { target: { value: "3" } });
+    expect(screen.getByText(/001\/TGS\/II\.3\.AU-3\/FH\/F\//)).toBeTruthy();
+
+    // Switch to Template Undangan Rapat (umum-j) and verify numbering scheme + letter_type follow automatically
     fireEvent.change(templateSelect, {
       target: { value: "22222222-2222-4222-8222-222222222222" },
     });
-    expect(schemeSelect.value).toBe("surat-undangan");
-    expect(screen.getByText(/Mengikuti template: Penomoran Surat Undangan/i)).toBeTruthy();
-    expect(letterTypeInput.value).toBe("Surat Undangan");
+    expect(schemeSelect.value).toBe("umum-j");
+    expect(screen.getByText(/Mengikuti template: Surat Hubungan Luar\/Masyarakat/i)).toBeTruthy();
+    expect(letterTypeInput.value).toBe("Surat Hubungan Luar/Masyarakat");
   }, 15000);
 
   it("dapat menghubungkan template langsung dari Manajemen Penomoran Surat Keluar", async () => {

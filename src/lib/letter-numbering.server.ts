@@ -7,6 +7,7 @@ import {
   outgoingNumberingSchemesListSchema,
   resolvePeriodKey,
   templateMetaMapSchema,
+  type OutgoingNumberFormatOverrides,
   type OutgoingNumberingScheme,
   type TemplateMetaMap,
 } from "./outgoing-letter-config";
@@ -133,6 +134,7 @@ export async function allocateUniqueOutgoingNumber(
   db: DbClient,
   schemeId: string,
   now: Date = new Date(),
+  overrides?: OutgoingNumberFormatOverrides,
 ): Promise<{
   letterNumber: string;
   scheme: OutgoingNumberingScheme;
@@ -151,13 +153,13 @@ export async function allocateUniqueOutgoingNumber(
   const used = await collectUsedLetterNumbers(db, { direction: "outgoing" });
   const periodKey = resolvePeriodKey(scheme.reset_period, now);
   let seq = effectiveNextNumber(scheme, now);
-  let candidate = formatOutgoingNumber(scheme, seq, now);
+  let candidate = formatOutgoingNumber(scheme, seq, now, overrides);
   let guard = 0;
 
   while (used.has(normalizeLetterNumber(candidate)) && guard < 5000) {
     seq += 1;
     guard += 1;
-    candidate = formatOutgoingNumber(scheme, seq, now);
+    candidate = formatOutgoingNumber(scheme, seq, now, overrides);
   }
 
   if (used.has(normalizeLetterNumber(candidate))) {

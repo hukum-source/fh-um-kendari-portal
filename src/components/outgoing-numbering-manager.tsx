@@ -12,18 +12,23 @@ import {
   saveOutgoingNumberingSchemes,
 } from "@/lib/letters.functions";
 import {
+  DEFAULT_OUTGOING_NUMBERING_SCHEMES,
   previewNextOutgoingNumber,
+  UMK_ECHELON_OPTIONS,
+  UMK_PROBLEM_CODES,
   type OutgoingNumberingScheme,
   type OutgoingResetPeriod,
 } from "@/lib/outgoing-letter-config";
 
 const PATTERN_TOKENS = [
   { token: "{NO:3}", hint: "Urut 3 digit (001)" },
-  { token: "{KODE}", hint: "Kode jenis" },
-  { token: "{UNIT}", hint: "Kode unit" },
-  { token: "{ROMAWI_BULAN}", hint: "Bulan Romawi" },
-  { token: "{BULAN}", hint: "Bulan angka" },
-  { token: "{TAHUN}", hint: "Tahun 4 digit" },
+  { token: "{KODE}", hint: "Kode surat khusus (KEP, TGS, KET...)" },
+  { token: "{UNIT}", hint: "Kode unit (II.3.AU-{ESELON}/FH)" },
+  { token: "{ESELON}", hint: "Kode eselon (0, 1, 2, 3)" },
+  { token: "{MASALAH}", hint: "Kode pokok masalah (A-O)" },
+  { token: "{TAHUN}", hint: "Tahun takwim 4 digit" },
+  { token: "{ROMAWI_BULAN}", hint: "Bulan Romawi (opsional)" },
+  { token: "{BULAN}", hint: "Bulan angka (opsional)" },
 ];
 
 const RESET_LABELS: Record<OutgoingResetPeriod, string> = {
@@ -38,8 +43,10 @@ function makeBlankScheme(): OutgoingNumberingScheme {
     name: "",
     letter_type: "",
     code: "",
-    unit_code: "FH-UMK",
-    pattern: "{NO:3}/{KODE}/{UNIT}/{ROMAWI_BULAN}/{TAHUN}",
+    unit_code: "II.3.AU-{ESELON}/FH",
+    problem_code: "A",
+    echelon_code: "1",
+    pattern: "{NO:3}/{KODE}/{UNIT}/{MASALAH}/{TAHUN}",
     next_number: 1,
     reset_period: "yearly",
     last_period_key: "",
@@ -125,7 +132,9 @@ export function OutgoingNumberingManager({
       name: editing.name.trim(),
       letter_type: editing.letter_type.trim(),
       code: editing.code.trim(),
-      unit_code: editing.unit_code.trim() || "FH-UMK",
+      unit_code: editing.unit_code.trim() || "II.3.AU-{ESELON}/FH",
+      problem_code: (editing.problem_code ?? "A").trim() || "A",
+      echelon_code: (editing.echelon_code ?? "1").trim() || "1",
       pattern: editing.pattern.trim(),
       next_number: Math.max(1, Number(editing.next_number) || 1),
     };
@@ -232,6 +241,40 @@ export function OutgoingNumberingManager({
     await persist(next, `Nomor urut "${scheme.name}" direset ke 1.`);
   }
 
+  async function applyUmkStandards() {
+    if (
+      !(await confirmAction(
+        "Terapkan 23 jenis penomoran resmi Kode Persuratan UM Kendari (8 Surat Khusus + 15 Pokok Masalah A–O)?",
+        {
+          description:
+            "Skema dengan ID yang sama akan mempertahankan nomor urut berjalannya, sedangkan skema standar yang belum ada akan ditambahkan.",
+        },
+      ))
+    ) {
+      return;
+    }
+    const existingById = new Map(schemes.map((s) => [s.id, s]));
+    const standardIds = new Set(DEFAULT_OUTGOING_NUMBERING_SCHEMES.map((s) => s.id));
+    const mergedStandards = DEFAULT_OUTGOING_NUMBERING_SCHEMES.map((std) => {
+      const prev = existingById.get(std.id);
+      if (!prev) return std;
+      return {
+        ...std,
+        next_number: prev.next_number,
+        last_period_key: prev.last_period_key,
+        is_active: prev.is_active,
+      };
+    });
+    const customExtras = schemes.filter(
+      (s) => !standardIds.has(s.id) && !["surat-undangan", "surat-permohonan"].includes(s.id),
+    );
+    await persist(
+      [...mergedStandards, ...customExtras],
+      "23 jenis penomoran resmi Kode Persuratan UM Kendari berhasil diterapkan.",
+    );
+    setExpanded(true);
+  }
+
   return (
     <section className="rounded-2xl border bg-card p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -248,6 +291,15 @@ export function OutgoingNumberingManager({
           <Button type="button" size="sm" variant="outline" onClick={startNew}>
             <Plus className="size-4" />
             Tambah jenis penomoran
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void applyUmkStandards()}
+          >
+            Standar UM Kendari (23)
           </Button>
           <Button
             type="button"
@@ -321,9 +373,37 @@ export function OutgoingNumberingManager({
               <Input
                 value={editing.unit_code}
                 onChange={(e) => setEditing({ ...editing, unit_code: e.target.value })}
-                placeholder="FH-UMK"
+                placeholder="II.3.AU-{ESELON}/FH"
                 maxLength={40}
               />
+            </label>
+            <label className="grid gap-1 text-xs font-medium">
+              Kode eselon pimpinan (bawaan)
+              <select
+                value={editing.echelon_code ?? "1"}
+                onChange={(e) => setEditing({ ...editing, echelon_code: e.target.value })}
+                className="h-9 rounded-md border bg-background px-3 text-sm font-normal"
+              >
+                {UMK_ECHELON_OPTIONS.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.code} — {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium">
+              Kode pokok masalah (bawaan)
+              <select
+                value={editing.problem_code ?? "A"}
+                onChange={(e) => setEditing({ ...editing, problem_code: e.target.value })}
+                className="h-9 rounded-md border bg-background px-3 text-sm font-normal"
+              >
+                {UMK_PROBLEM_CODES.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.code} — {item.label}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="grid gap-1 text-xs font-medium">
               Nomor urut berikutnya
@@ -361,7 +441,7 @@ export function OutgoingNumberingManager({
               <Input
                 value={editing.pattern}
                 onChange={(e) => setEditing({ ...editing, pattern: e.target.value })}
-                placeholder="{NO:3}/{KODE}/{UNIT}/{ROMAWI_BULAN}/{TAHUN}"
+                placeholder="{NO:3}/{KODE}/{UNIT}/{MASALAH}/{TAHUN}"
                 maxLength={120}
               />
             </label>

@@ -42,6 +42,8 @@ import {
 import {
   DEFAULT_OUTGOING_NUMBERING_SCHEMES,
   previewNextOutgoingNumber,
+  UMK_ECHELON_OPTIONS,
+  UMK_PROBLEM_CODES,
   type ConfiguredTemplateField,
   type OutgoingNumberingScheme,
 } from "@/lib/outgoing-letter-config";
@@ -97,6 +99,8 @@ type InitialData = Awaited<ReturnType<typeof listLetters>>;
 type LetterForm = Omit<Letter, "id" | "code" | "issued_at" | "created_at"> & {
   numbering_mode: "manual" | "automatic";
   numbering_scheme_id: string | null;
+  numbering_problem_code: string;
+  numbering_echelon_code: string;
 };
 
 const blankForm: LetterForm = {
@@ -106,6 +110,8 @@ const blankForm: LetterForm = {
   direction: "incoming",
   numbering_mode: "manual",
   numbering_scheme_id: null,
+  numbering_problem_code: "A",
+  numbering_echelon_code: "1",
   recipient_name: "",
   recipient_identifier: "",
   body: "",
@@ -236,7 +242,12 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
     () => activeSchemes.find((s) => s.id === form.numbering_scheme_id) ?? null,
     [activeSchemes, form.numbering_scheme_id],
   );
-  const autoNumberPreview = selectedScheme ? previewNextOutgoingNumber(selectedScheme) : "";
+  const autoNumberPreview = selectedScheme
+    ? previewNextOutgoingNumber(selectedScheme, new Date(), {
+        problem_code: form.numbering_problem_code,
+        echelon_code: form.numbering_echelon_code,
+      })
+    : "";
 
   async function ensureLetterhead(): Promise<Letterhead | null> {
     if (letterhead) return letterhead;
@@ -341,6 +352,8 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
       direction: letter.direction,
       numbering_mode: "manual",
       numbering_scheme_id: null,
+      numbering_problem_code: "A",
+      numbering_echelon_code: "1",
       recipient_name: letter.recipient_name,
       recipient_identifier: letter.recipient_identifier,
       body: letter.body,
@@ -375,6 +388,14 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
             !editingId && !current.numbering_scheme_id
               ? (defaultScheme?.id ?? null)
               : current.numbering_scheme_id,
+          numbering_problem_code:
+            !editingId && !current.numbering_scheme_id
+              ? (defaultScheme?.problem_code ?? "A")
+              : current.numbering_problem_code,
+          numbering_echelon_code:
+            !editingId && !current.numbering_scheme_id
+              ? (defaultScheme?.echelon_code ?? "1")
+              : current.numbering_echelon_code,
           letter_type:
             !current.letter_type.trim() && defaultScheme
               ? defaultScheme.letter_type
@@ -423,6 +444,8 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
         numbering_mode:
           nextDirection === "outgoing" && linkedScheme ? "automatic" : current.numbering_mode,
         numbering_scheme_id: linkedScheme?.id ?? current.numbering_scheme_id,
+        numbering_problem_code: linkedScheme?.problem_code ?? current.numbering_problem_code,
+        numbering_echelon_code: linkedScheme?.echelon_code ?? current.numbering_echelon_code,
         subject:
           !current.subject.trim() || current.subject === prevDefaultSubject
             ? (tpl.meta?.default_subject ?? "")
@@ -647,39 +670,89 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
               </div>
 
               {form.numbering_mode === "automatic" ? (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1.5 text-sm font-medium">
-                    Jenis penomoran surat keluar
-                    <select
-                      value={form.numbering_scheme_id ?? ""}
-                      onChange={(event) => {
-                        const schemeId = event.target.value || null;
-                        const scheme = activeSchemes.find((s) => s.id === schemeId);
-                        setForm((current) => ({
-                          ...current,
-                          numbering_scheme_id: schemeId,
-                          letter_type: scheme?.letter_type ?? current.letter_type,
-                        }));
-                      }}
-                      className="h-10 rounded-md border bg-background px-3 font-normal"
-                    >
-                      <option value="">Pilih jenis penomoran…</option>
-                      {activeSchemes.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} ({previewNextOutgoingNumber(s)})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="grid gap-1.5 text-sm font-medium">
-                    <span>Pratinjau nomor otomatis</span>
-                    <div className="flex h-10 items-center gap-2 rounded-md border bg-background px-3 font-mono text-sm font-semibold text-primary">
-                      <Sparkles className="size-4 shrink-0" />
-                      <span className="truncate">
-                        {autoNumberPreview || "Pilih jenis penomoran terlebih dahulu"}
-                      </span>
+                <div className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      Jenis penomoran surat keluar
+                      <select
+                        value={form.numbering_scheme_id ?? ""}
+                        onChange={(event) => {
+                          const schemeId = event.target.value || null;
+                          const scheme = activeSchemes.find((s) => s.id === schemeId);
+                          setForm((current) => ({
+                            ...current,
+                            numbering_scheme_id: schemeId,
+                            numbering_problem_code:
+                              scheme?.problem_code ?? current.numbering_problem_code,
+                            numbering_echelon_code:
+                              scheme?.echelon_code ?? current.numbering_echelon_code,
+                            letter_type: scheme?.letter_type ?? current.letter_type,
+                          }));
+                        }}
+                        className="h-10 rounded-md border bg-background px-3 font-normal"
+                      >
+                        <option value="">Pilih jenis penomoran…</option>
+                        {activeSchemes.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} ({previewNextOutgoingNumber(s)})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="grid gap-1.5 text-sm font-medium">
+                      <span>Pratinjau nomor otomatis</span>
+                      <div className="flex h-10 items-center gap-2 rounded-md border bg-background px-3 font-mono text-sm font-semibold text-primary">
+                        <Sparkles className="size-4 shrink-0" />
+                        <span className="truncate">
+                          {autoNumberPreview || "Pilih jenis penomoran terlebih dahulu"}
+                        </span>
+                      </div>
                     </div>
                   </div>
+                  {selectedScheme &&
+                    (selectedScheme.pattern.includes("{MASALAH}") ||
+                      selectedScheme.pattern.includes("{ESELON}") ||
+                      selectedScheme.unit_code.includes("{ESELON}")) && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {selectedScheme.pattern.includes("{MASALAH}") && (
+                          <label className="grid gap-1.5 text-sm font-medium">
+                            Kode pokok masalah (A–O)
+                            <select
+                              value={form.numbering_problem_code}
+                              onChange={(event) =>
+                                update("numbering_problem_code", event.target.value)
+                              }
+                              className="h-10 rounded-md border bg-background px-3 font-normal"
+                            >
+                              {UMK_PROBLEM_CODES.map((item) => (
+                                <option key={item.code} value={item.code}>
+                                  {item.code} — {item.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                        {(selectedScheme.pattern.includes("{ESELON}") ||
+                          selectedScheme.unit_code.includes("{ESELON}")) && (
+                          <label className="grid gap-1.5 text-sm font-medium">
+                            Eselon pimpinan (0–3)
+                            <select
+                              value={form.numbering_echelon_code}
+                              onChange={(event) =>
+                                update("numbering_echelon_code", event.target.value)
+                              }
+                              className="h-10 rounded-md border bg-background px-3 font-normal"
+                            >
+                              {UMK_ECHELON_OPTIONS.map((item) => (
+                                <option key={item.code} value={item.code}>
+                                  {item.code} — {item.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                      </div>
+                    )}
                 </div>
               ) : (
                 <label className="grid gap-1.5 text-sm font-medium">

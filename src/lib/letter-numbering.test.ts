@@ -68,8 +68,8 @@ describe("penomoran terpadu anti-duplikasi untuk surat admin dan mahasiswa", () 
 
   it("melewati nomor yang sudah dipakai oleh admin atau mahasiswa pada alokasi otomatis", async () => {
     const db = createMockDb({
-      letters: [{ id: "l-1", letter_number: "001/SK/FH-UMK/XII/2026" }],
-      studentLetters: [{ id: "s-1", letter_number: "002/SK/FH-UMK/XII/2026" }],
+      letters: [{ id: "l-1", letter_number: "001/KET/II.3.AU-1/FH/B/2026" }],
+      studentLetters: [{ id: "s-1", letter_number: "002/KET/II.3.AU-1/FH/B/2026" }],
     });
 
     const allocated = await allocateUniqueOutgoingNumber(
@@ -78,9 +78,17 @@ describe("penomoran terpadu anti-duplikasi untuk surat admin dan mahasiswa", () 
       new Date("2026-12-06T08:00:00+08:00"),
     );
 
-    expect(allocated.letterNumber).toBe("003/SK/FH-UMK/XII/2026");
+    expect(allocated.letterNumber).toBe("003/KET/II.3.AU-1/FH/B/2026");
     const updatedScheme = allocated.updatedSchemes.find((s) => s.id === "surat-keterangan");
     expect(updatedScheme?.next_number).toBe(4);
+
+    const customAllocated = await allocateUniqueOutgoingNumber(
+      db,
+      "surat-tugas",
+      new Date("2026-12-06T08:00:00+08:00"),
+      { problem_code: "F", echelon_code: "3" },
+    );
+    expect(customAllocated.letterNumber).toBe("001/TGS/II.3.AU-3/FH/F/2026");
   });
 
   it("menolak nomor manual jika sudah digunakan oleh surat lain (admin atau mahasiswa)", async () => {
