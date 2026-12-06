@@ -24,6 +24,8 @@ import {
 } from "./letter-numbering.server";
 import { renderStudentLetter } from "./student-letter-document.server";
 import { createPublicPortalClient } from "./portal-data.server";
+import { notifyRecipients } from "./notifications.server";
+import { statusLabels, type ServiceStatus } from "./service-config";
 
 type DbClient = SupabaseClient<Database>;
 
@@ -329,6 +331,21 @@ export const updateRegisteredStudentLetter = createServerFn({ method: "POST" })
           }
         }
       }
+    }
+
+    if (
+      existing.status !== data.status ||
+      existing.admin_note !== data.admin_note ||
+      existing.letter_number !== data.letter_number
+    ) {
+      const statusText = statusLabels[data.status as ServiceStatus] ?? data.status;
+      await notifyRecipients(context.supabase, {
+        recipientIds: [existing.user_id],
+        title: `Pembaruan Surat Mahasiswa (${data.letter_number})`,
+        body: `${data.letter_type} berstatus ${statusText}.${data.admin_note ? ` Catatan: ${data.admin_note}` : ""}`,
+        href: "/dashboard?menu=student-letters",
+        notificationType: "student_letter",
+      });
     }
 
     return { saved: true };

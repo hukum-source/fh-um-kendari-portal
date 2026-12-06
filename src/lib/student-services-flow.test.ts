@@ -26,6 +26,8 @@ const state = vi.hoisted(() => ({
     service_catalog_submissions: [] as Array<Record<string, unknown>>,
     student_letters: [] as Array<Record<string, unknown>>,
     letters: [] as Array<Record<string, unknown>>,
+    notifications: [] as Array<Record<string, unknown>>,
+    user_roles: [] as Array<Record<string, unknown>>,
   },
   storage: new Map<string, Uint8Array>(),
 }));
@@ -34,7 +36,7 @@ type TableName = keyof typeof state.tables;
 
 function makeQuery(table: TableName, actorUserId: string | null) {
   let op: "select" | "insert" | "update" | "upsert" | "delete" = "select";
-  let payload: Record<string, unknown> | null = null;
+  let payload: Record<string, unknown> | Array<Record<string, unknown>> | null = null;
   const filters: Array<(row: Record<string, unknown>) => boolean> = [];
   let orderField: string | null = null;
   let orderAsc = true;
@@ -64,45 +66,56 @@ function makeQuery(table: TableName, actorUserId: string | null) {
   const exec = (): { data: unknown; error: null | { message: string } } => {
     const rows = state.tables[table];
     if (op === "insert" && payload) {
-      const id = (payload["id"] as string) || crypto.randomUUID();
-      const now = new Date().toISOString();
-      const codePrefix =
-        table === "service_requests"
-          ? "LYN-"
-          : table === "service_catalog_submissions"
-            ? "KST-"
-            : "";
-      const nextRow: Record<string, unknown> = {
-        admin_note: "",
-        result_value: "",
-        result_file_path: null,
-        result_template_id: null,
-        reviewed_at: null,
-        archived_at: null,
-        archived_by: null,
-        created_at: now,
-        updated_at: now,
-        ...(codePrefix ? { code: `${codePrefix}${rows.length + 1}` } : {}),
-        ...payload,
-        id,
-      };
-      rows.push(nextRow);
-      return { data: [{ ...nextRow }], error: null };
+      const items = Array.isArray(payload) ? payload : [payload];
+      const inserted: Array<Record<string, unknown>> = [];
+      for (const item of items) {
+        const id = (item["id"] as string) || crypto.randomUUID();
+        const now = new Date().toISOString();
+        const codePrefix =
+          table === "service_requests"
+            ? "LYN-"
+            : table === "service_catalog_submissions"
+              ? "KST-"
+              : "";
+        const nextRow: Record<string, unknown> = {
+          admin_note: "",
+          result_value: "",
+          result_file_path: null,
+          result_template_id: null,
+          reviewed_at: null,
+          archived_at: null,
+          archived_by: null,
+          created_at: now,
+          updated_at: now,
+          ...(codePrefix ? { code: `${codePrefix}${rows.length + 1}` } : {}),
+          ...item,
+          id,
+        };
+        rows.push(nextRow);
+        inserted.push({ ...nextRow });
+      }
+      return { data: inserted, error: null };
     }
 
     if (op === "upsert" && payload) {
-      const key = payload["key"];
-      const existingIndex = rows.findIndex((r) => r["key"] === key);
-      if (existingIndex >= 0) {
-        rows[existingIndex] = { ...rows[existingIndex], ...payload };
-        return { data: [{ ...rows[existingIndex] }], error: null };
+      const items = Array.isArray(payload) ? payload : [payload];
+      const upserted: Array<Record<string, unknown>> = [];
+      for (const item of items) {
+        const key = item["key"];
+        const existingIndex = key !== undefined ? rows.findIndex((r) => r["key"] === key) : -1;
+        if (existingIndex >= 0) {
+          rows[existingIndex] = { ...rows[existingIndex], ...item };
+          upserted.push({ ...rows[existingIndex]! });
+        } else {
+          const nextRow = { id: crypto.randomUUID(), ...item };
+          rows.push(nextRow);
+          upserted.push(nextRow);
+        }
       }
-      const nextRow = { ...payload };
-      rows.push(nextRow);
-      return { data: [nextRow], error: null };
+      return { data: upserted, error: null };
     }
 
-    if (op === "update" && payload) {
+    if (op === "update" && payload && !Array.isArray(payload)) {
       const updated: Array<Record<string, unknown>> = [];
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i]!;
@@ -141,7 +154,7 @@ function makeQuery(table: TableName, actorUserId: string | null) {
 
   const builder: Record<string, unknown> = {
     select: () => builder,
-    insert: (row: Record<string, unknown>) => {
+    insert: (row: Record<string, unknown> | Array<Record<string, unknown>>) => {
       op = "insert";
       payload = row;
       return builder;
@@ -151,7 +164,7 @@ function makeQuery(table: TableName, actorUserId: string | null) {
       payload = row;
       return builder;
     },
-    upsert: (row: Record<string, unknown>) => {
+    upsert: (row: Record<string, unknown> | Array<Record<string, unknown>>) => {
       op = "upsert";
       payload = row;
       return builder;
@@ -347,6 +360,10 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
       nim: "22101001",
       study_program_id: programId,
     });
+    state.tables.user_roles.push(
+      { user_id: studentId, role: "student" },
+      { user_id: adminId, role: "admin" },
+    );
   });
 
   it("layanan bawaan manual: pengajuan -> perlu revisi -> kirim ulang -> tinjau -> unggah PDF hasil -> unduh mahasiswa", async () => {
@@ -474,6 +491,16 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
     expect(download.filename).toBe(`hasil-layanan-${submitted.id}.pdf`);
     expect(download.mime).toBe("application/pdf");
     expect(atob(download.base64)).toContain("%PDF-1.4");
+
+    const adminNotifs = state.tables.notifications.filter((n) => n["recipient_id"] === adminId);
+    const studentNotifs = state.tables.notifications.filter((n) => n["recipient_id"] === studentId);
+    expect(adminNotifs.some((n) => String(n["title"]).includes("Pengajuan baru"))).toBe(true);
+    expect(adminNotifs.some((n) => String(n["title"]).includes("Revisi"))).toBe(true);
+    expect(studentNotifs.some((n) => String(n["title"]).includes("perlu revisi"))).toBe(true);
+    expect(studentNotifs.some((n) => String(n["title"]).includes("sedang ditinjau"))).toBe(true);
+    expect(studentNotifs.some((n) => String(n["title"]).includes("Hasil layanan tersedia"))).toBe(
+      true,
+    );
   });
 
   it("layanan bawaan dengan template otomatis: pengajuan langsung menerbitkan hasil Word dan dapat diunduh", async () => {
@@ -806,5 +833,19 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
     const xml = new PizZip(outBytes).file("word/document.xml")?.asText() ?? "";
     expect(xml).toContain("Andi Pratama");
     expect(xml).toContain("VII");
+
+    const adminLetterNotifs = state.tables.notifications.filter(
+      (n) => n["recipient_id"] === adminId && n["notification_type"] === "student_letter",
+    );
+    const studentLetterNotifs = state.tables.notifications.filter(
+      (n) => n["recipient_id"] === studentId && n["notification_type"] === "student_letter",
+    );
+    expect(
+      adminLetterNotifs.some((n) => String(n["title"]).includes("Pengajuan Surat Aktif Kuliah")),
+    ).toBe(true);
+    expect(
+      studentLetterNotifs.some((n) => String(n["title"]).includes("Surat Aktif Kuliah disetujui")),
+    ).toBe(true);
+    expect(studentLetterNotifs.some((n) => String(n["title"]).includes("diterbitkan"))).toBe(true);
   });
 });

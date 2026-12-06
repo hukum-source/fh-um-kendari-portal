@@ -15,6 +15,7 @@ import { catalogClient } from "./service-catalog-database";
 import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canUploadServiceResult, validateResultUpload } from "./service-result-upload";
+import { notifyRecipients } from "./notifications.server";
 async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
   const [a, s] = await Promise.all([
     db.rpc("has_role", { _user_id: userId, _role: "admin" }),
@@ -164,11 +165,11 @@ export const uploadServiceResult = createServerFn({ method: "POST" })
       data.kind === "builtin"
         ? context.supabase
             .from("service_requests")
-            .select("student_id,status,result_file_path")
+            .select("student_id,status,result_file_path,title")
             .eq("id", data.id)
         : catalogClient(context.supabase)
             .from("service_catalog_submissions")
-            .select("student_id,status,result_file_path")
+            .select("student_id,status,result_file_path,service_title,code")
             .eq("id", data.id);
     const row = await read.maybeSingle();
     if (
@@ -231,6 +232,26 @@ export const uploadServiceResult = createServerFn({ method: "POST" })
         status: "approved",
         note: payload.admin_note,
       });
+
+    const rowData = row.data as {
+      student_id: string;
+      title?: string;
+      service_title?: string;
+      code?: string;
+    };
+    const itemTitle =
+      rowData.title ||
+      (rowData.service_title
+        ? `${rowData.service_title}${rowData.code ? ` (${rowData.code})` : ""}`
+        : "Layanan Mahasiswa");
+    await notifyRecipients(context.supabase, {
+      recipientIds: [rowData.student_id],
+      title: `Hasil layanan tersedia: ${itemTitle}`,
+      body: `Dokumen hasil untuk pengajuan "${itemTitle}" telah diunggah petugas dan berstatus Disetujui. Silakan unduh melalui menu Pengajuan Layanan.`,
+      href: "/dashboard?menu=services",
+      notificationType: "service_request",
+    });
+
     return { saved: true, result_file_path: path };
   });
 export const listMyCustomSubmissions = createServerFn({ method: "GET" })

@@ -8,6 +8,7 @@ import { resolvePortalRole, roleCanManageContent } from "./access-rules";
 import { getLecturerCategory, isLecturerCategory, sortLecturersAlphabetically } from "./lecturer";
 import { getSupabaseAdmin } from "./supabase-admin.server";
 import type { ScholarSyncInfo } from "./google-scholar.server";
+import { notifyRecipients } from "./notifications.server";
 
 export type { ScholarSyncInfo };
 
@@ -337,6 +338,21 @@ export const reviewLecturerProfile = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (result.error) throw new Error("Hasil peninjauan belum dapat disimpan.");
+    if (result.data.user_id) {
+      await notifyRecipients(context.supabase, {
+        recipientIds: [result.data.user_id],
+        title:
+          data.action === "publish"
+            ? "Profil dosen disetujui & terbit"
+            : "Profil dosen perlu revisi",
+        body:
+          data.action === "publish"
+            ? `Profil "${result.data.full_name}" telah ditinjau dan dipublikasikan.`
+            : `Profil "${result.data.full_name}" memerlukan revisi.${data.note ? ` Catatan: ${data.note}` : ""}`,
+        href: "/dashboard?menu=lecturers",
+        notificationType: "lecturer_review",
+      });
+    }
     return result.data;
   });
 
@@ -554,6 +570,26 @@ export const reviewAcademicEntry = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (result.error) throw new Error("Hasil peninjauan belum dapat disimpan.");
+    const ownerProfile = await context.supabase
+      .from("lecturer_profiles")
+      .select("user_id")
+      .eq("id", result.data.lecturer_id)
+      .maybeSingle();
+    if (ownerProfile.data?.user_id) {
+      await notifyRecipients(context.supabase, {
+        recipientIds: [ownerProfile.data.user_id],
+        title:
+          data.action === "publish"
+            ? "Entri akademik disetujui & terbit"
+            : "Entri akademik perlu revisi",
+        body:
+          data.action === "publish"
+            ? `"${result.data.title}" telah ditinjau dan dipublikasikan.`
+            : `"${result.data.title}" memerlukan revisi.${data.note ? ` Catatan: ${data.note}` : ""}`,
+        href: "/dashboard?menu=lecturers",
+        notificationType: "lecturer_review",
+      });
+    }
     return result.data;
   });
 

@@ -23,6 +23,8 @@ import {
   writeNumberingSchemes,
 } from "./letter-numbering.server";
 import type { OutgoingNumberingScheme } from "./outgoing-letter-config";
+import { notifyRecipients, notifyStaffRoles } from "./notifications.server";
+import { statusLabels, type ServiceStatus } from "./service-config";
 
 const settingsKey = "active_student_letter";
 const bucket = "student-letter-results";
@@ -222,6 +224,16 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
         .select("id")
         .single();
       if (saved.error) throw new Error("Pengajuan surat belum dapat dikirim.");
+      const studentTag = profile.data.nim?.trim()
+        ? `${profile.data.display_name} (NIM ${profile.data.nim.trim()})`
+        : profile.data.display_name;
+      await notifyStaffRoles(context.supabase, ["admin", "super_admin"], {
+        excludeUserId: context.userId,
+        title: "Pengajuan Surat Aktif Kuliah baru",
+        body: `${studentTag} mengajukan Surat Keterangan Aktif Kuliah (${number}). Menunggu peninjauan petugas.`,
+        href: "/dashboard?menu=services",
+        notificationType: "student_letter",
+      });
       return { id: saved.data.id, automatic: false };
     }
 
@@ -302,6 +314,25 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
     if (updatedSchemes) {
       await writeNumberingSchemes(supabaseAdmin, updatedSchemes, context.userId);
     }
+    const studentTag = profile.data.nim?.trim()
+      ? `${profile.data.display_name} (NIM ${profile.data.nim.trim()})`
+      : profile.data.display_name;
+    await Promise.all([
+      notifyRecipients(context.supabase, {
+        recipientIds: [context.userId],
+        title: `${letterType} diterbitkan`,
+        body: `Surat nomor ${number} berhasil diterbitkan otomatis dan siap diunduh.`,
+        href: "/dashboard?menu=student-letters",
+        notificationType: "student_letter",
+      }),
+      notifyStaffRoles(context.supabase, ["admin", "super_admin"], {
+        excludeUserId: context.userId,
+        title: `${letterType} terbit otomatis`,
+        body: `${studentTag} menerbitkan ${letterType} (${number}).`,
+        href: "/dashboard?menu=services",
+        notificationType: "student_letter",
+      }),
+    ]);
     return { id: row.data.id, automatic: true };
   });
 
@@ -438,5 +469,19 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
     if (updatedSchemes) {
       await writeNumberingSchemes(supabaseAdmin, updatedSchemes, context.userId);
     }
+    const statusText = statusLabels[data.status as ServiceStatus] ?? data.status;
+    const reviewTitle =
+      data.status === "in_review"
+        ? "Surat Aktif Kuliah sedang ditinjau"
+        : data.status === "approved"
+          ? "Surat Aktif Kuliah disetujui"
+          : "Surat Aktif Kuliah ditolak";
+    await notifyRecipients(context.supabase, {
+      recipientIds: [row.data.user_id],
+      title: reviewTitle,
+      body: `Pengajuan surat (${nextNumber}) berstatus ${statusText}.${data.note ? ` Catatan: ${data.note}` : ""}`,
+      href: "/dashboard?menu=student-letters",
+      notificationType: "student_letter",
+    });
     return { saved: true, letter_number: nextNumber };
   });

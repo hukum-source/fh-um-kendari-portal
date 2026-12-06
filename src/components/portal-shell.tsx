@@ -47,6 +47,8 @@ import {
 } from "@/lib/portal-navigation";
 import { PortalLogo } from "@/components/portal-logo";
 import { BroadcastTicker } from "@/components/broadcast-ticker";
+import { NotificationBell } from "@/components/notification-bell";
+import { listPublicActiveBroadcasts } from "@/lib/announcements.functions";
 import {
   PortalToolsProvider,
   SidebarUtilityButtons,
@@ -336,6 +338,7 @@ function AccountActions({ stacked = false }: { stacked?: boolean }) {
     );
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {!stacked && <NotificationBell userId={session.user.id} />}
       <Button
         asChild
         size="sm"
@@ -383,6 +386,56 @@ export function PortalShell({
     desktop.addEventListener("change", closeNavigation);
     return () => desktop.removeEventListener("change", closeNavigation);
   }, [closeNavigation]);
+  const [liveBroadcasts, setLiveBroadcasts] = useState<PublicBroadcast[]>(portal.broadcasts ?? []);
+  useEffect(() => {
+    setLiveBroadcasts(portal.broadcasts ?? []);
+  }, [portal.broadcasts]);
+  useEffect(() => {
+    let active = true;
+    const refreshBroadcasts = async () => {
+      try {
+        const res = await listPublicActiveBroadcasts();
+        if (active && Array.isArray(res?.broadcasts)) {
+          setLiveBroadcasts(res.broadcasts);
+        }
+      } catch {
+        /* Keep existing broadcasts when offline or during test mocks. */
+      }
+    };
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        void refreshBroadcasts();
+      }
+    };
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshBroadcasts();
+      }
+    }, 60_000);
+    const channel = supabase
+      .channel("public-broadcasts-sync")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "announcements",
+        },
+        () => {
+          void refreshBroadcasts();
+        },
+      )
+      .subscribe();
+    return () => {
+      active = false;
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.clearInterval(intervalId);
+      void supabase.removeChannel(channel);
+    };
+  }, []);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const identity = portal.identity;
@@ -636,7 +689,7 @@ export function PortalShell({
             </div>
           </div>
           <div aria-hidden="true" className="header-accent" />
-          <BroadcastTicker items={portal.broadcasts ?? []} />
+          <BroadcastTicker items={liveBroadcasts} />
         </header>
 
         <Dialog open={searchOpen} onOpenChange={setSearchOpen}>

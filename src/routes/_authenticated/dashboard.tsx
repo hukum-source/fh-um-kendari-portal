@@ -188,6 +188,58 @@ function DashboardPage() {
   const dashboardRouter = useRouter();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [liveBroadcasts, setLiveBroadcasts] = useState(activeBroadcasts);
+
+  useEffect(() => {
+    setLiveBroadcasts(activeBroadcasts);
+  }, [activeBroadcasts]);
+
+  useEffect(() => {
+    let mounted = true;
+    const refreshBroadcasts = async () => {
+      try {
+        const res = await listMyActiveBroadcasts();
+        if (mounted && Array.isArray(res?.broadcasts)) {
+          setLiveBroadcasts(res.broadcasts);
+        }
+      } catch {
+        /* Keep existing broadcasts when offline. */
+      }
+    };
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        void refreshBroadcasts();
+      }
+    };
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshBroadcasts();
+      }
+    }, 60_000);
+    const channel = supabase
+      .channel(`dashboard-broadcasts-${state.userId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "announcements",
+        },
+        () => {
+          void refreshBroadcasts();
+        },
+      )
+      .subscribe();
+    return () => {
+      mounted = false;
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.clearInterval(intervalId);
+      void supabase.removeChannel(channel);
+    };
+  }, [state.userId]);
 
   async function signOut() {
     await queryClient.cancelQueries();
@@ -449,7 +501,7 @@ function DashboardPage() {
           </span>
         </div>
         <div aria-hidden="true" className="portal-gradient h-px" />
-        <BroadcastTicker items={activeBroadcasts} variant="dashboard" />
+        <BroadcastTicker items={liveBroadcasts} variant="dashboard" />
       </header>
 
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>

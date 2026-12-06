@@ -5,6 +5,8 @@ import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePortalRole } from "./access-rules";
 import { announcementSchema, type PublicBroadcast } from "./announcements";
+import { notifyAnnouncementRecipients } from "./notifications.server";
+import { createPublicPortalClient } from "./portal-data.server";
 import { getSupabaseAdmin } from "./supabase-admin.server";
 
 async function assertAnnouncementStaff(supabase: SupabaseClient<Database>, userId: string) {
@@ -53,6 +55,23 @@ export const listMyActiveBroadcasts = createServerFn({ method: "GET" })
     return { broadcasts: data };
   });
 
+export const listPublicActiveBroadcasts = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ broadcasts: PublicBroadcast[] }> => {
+    const reader = (await getSupabaseAdmin()) ?? createPublicPortalClient();
+    if (!reader) return { broadcasts: [] };
+    const { data, error } = await reader
+      .from("announcements")
+      .select("id,title,body,audience_roles,published_at,created_at")
+      .eq("status", "published")
+      .contains("audience_roles", ["public"])
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (error || !data) return { broadcasts: [] };
+    return { broadcasts: data };
+  },
+);
+
 export const saveAnnouncement = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => announcementSchema.parse(input))
@@ -72,6 +91,9 @@ export const saveAnnouncement = createServerFn({ method: "POST" })
           .select("*")
           .single();
     if (result.error || !result.data) throw new Error("Pengumuman belum dapat disimpan.");
+    if (result.data.status === "published") {
+      await notifyAnnouncementRecipients(context.supabase, result.data);
+    }
     return { announcement: result.data };
   });
 
@@ -93,7 +115,7 @@ export const getMyNotifications = createServerFn({ method: "GET" })
       .select("id,title,body,href,read_at,created_at,notification_type")
       .eq("recipient_id", context.userId)
       .order("created_at", { ascending: false })
-      .limit(30);
+      .limit(50);
     if (error) throw new Error("Notifikasi belum dapat dimuat.");
     return { notifications: data ?? [] };
   });

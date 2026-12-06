@@ -10,11 +10,13 @@ import { editServiceRequestSchema, validateAdminRequest } from "./service-admin-
 import { normalizeLink } from "@/lib/link-normalize";
 import { generateServiceResult, resultBucket } from "./service-result.server";
 import { resultRoute } from "./service-result-schema";
+import { getUserDisplayLabel, notifyRecipients, notifyStaffRoles } from "./notifications.server";
 import {
   isPlagiarismAttempt,
   reviewTransitions,
   serviceKeys,
   serviceStatuses,
+  statusLabels,
   type ServiceKey,
   type ServiceStatus,
 } from "@/lib/service-config";
@@ -311,6 +313,37 @@ export const submitServiceRequest = createServerFn({ method: "POST" })
           ? "Revisi dikirim mahasiswa."
           : "Pengajuan dibuat.",
     });
+
+    const studentLabel = await getUserDisplayLabel(context.supabase, context.userId);
+    if (output) {
+      await Promise.all([
+        notifyRecipients(context.supabase, {
+          recipientIds: [context.userId],
+          title: `Hasil ${config.label} tersedia`,
+          body: `Pengajuan "${title}" disetujui otomatis dan dokumen hasil siap diunduh.`,
+          href: "/dashboard?menu=services",
+          notificationType: "service_request",
+        }),
+        notifyStaffRoles(context.supabase, ["admin", "super_admin"], {
+          excludeUserId: context.userId,
+          title: `Pengajuan ${config.label} (terbit otomatis)`,
+          body: `${studentLabel} mengajukan "${title}". Dokumen hasil diterbitkan otomatis.`,
+          href: "/dashboard?menu=services",
+          notificationType: "service_request",
+        }),
+      ]);
+    } else {
+      await notifyStaffRoles(context.supabase, ["admin", "super_admin"], {
+        excludeUserId: context.userId,
+        title: data.id ? `Revisi ${config.label}` : `Pengajuan baru: ${config.label}`,
+        body: data.id
+          ? `${studentLabel} mengirim ulang revisi untuk "${title}".`
+          : `${studentLabel} mengajukan "${title}". Menunggu peninjauan petugas.`,
+        href: "/dashboard?menu=services",
+        notificationType: "service_request",
+      });
+    }
+
     return { id, status, automatic: Boolean(output) };
   });
 
@@ -331,7 +364,7 @@ export const reviewServiceRequest = createServerFn({ method: "POST" })
       throw new Error("Akses ditolak.");
     const { data: current, error: readError } = await context.supabase
       .from("service_requests")
-      .select("status,student_id")
+      .select("status,student_id,service,title")
       .eq("id", data.id)
       .maybeSingle();
     if (readError || !current) throw new Error("Pengajuan tidak ditemukan.");
@@ -359,6 +392,33 @@ export const reviewServiceRequest = createServerFn({ method: "POST" })
       status: data.status,
       note: data.note,
     });
+
+    const serviceKey = current.service as ServiceKey;
+    const settings = await readBuiltinSettings(context.supabase, serviceKey).catch(() => null);
+    const serviceLabel = settings?.label ?? serviceKey;
+    const titlePrefix =
+      data.status === "in_review"
+        ? "Pengajuan sedang ditinjau"
+        : data.status === "revision"
+          ? "Pengajuan perlu revisi"
+          : data.status === "approved"
+            ? "Pengajuan disetujui"
+            : data.status === "rejected"
+              ? "Pengajuan ditolak"
+              : "Pembaruan proses pengajuan";
+    const bodyParts = [
+      `"${current.title}" berstatus ${statusLabels[data.status] ?? data.status}.`,
+      data.result_value ? `Hasil: ${data.result_value}.` : "",
+      data.note ? `Catatan: ${data.note}` : "",
+    ].filter(Boolean);
+    await notifyRecipients(context.supabase, {
+      recipientIds: [current.student_id],
+      title: `${titlePrefix}: ${serviceLabel}`,
+      body: bodyParts.join(" "),
+      href: "/dashboard?menu=services",
+      notificationType: "service_request",
+    });
+
     return { saved: true };
   });
 
@@ -480,7 +540,7 @@ export const editServiceRequest = createServerFn({ method: "POST" })
       throw new Error("Akses ditolak.");
     const { data: current, error: readError } = await context.supabase
       .from("service_requests")
-      .select("service,status")
+      .select("service,status,student_id")
       .eq("id", data.id)
       .maybeSingle();
     if (readError || !current) throw new Error("Pengajuan tidak ditemukan.");
@@ -500,6 +560,13 @@ export const editServiceRequest = createServerFn({ method: "POST" })
       actor_id: context.userId,
       status: current.status,
       note: "Data pengajuan diperbarui Admin.",
+    });
+    await notifyRecipients(context.supabase, {
+      recipientIds: [current.student_id],
+      title: `Pembaruan data pengajuan: ${config.label}`,
+      body: `Data pengajuan "${payload.title}" telah diperbarui oleh Admin.`,
+      href: "/dashboard?menu=services",
+      notificationType: "service_request",
     });
     return { saved: true, ...payload };
   });

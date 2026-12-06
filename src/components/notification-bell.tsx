@@ -41,12 +41,24 @@ export function NotificationBell({ userId }: { userId: string }) {
 
   useEffect(() => {
     void refresh();
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    };
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    }, 30_000);
     const channel = supabase
       .channel(`notifications-${userId}`)
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "notifications",
           filter: `recipient_id=eq.${userId}`,
@@ -57,6 +69,9 @@ export function NotificationBell({ userId }: { userId: string }) {
       )
       .subscribe();
     return () => {
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.clearInterval(intervalId);
       void supabase.removeChannel(channel);
     };
   }, [refresh, userId]);
@@ -133,9 +148,14 @@ export function NotificationBell({ userId }: { userId: string }) {
         type="button"
         size="icon"
         variant="outline"
+        className="dark:border-[#303441] dark:bg-[#171A26] dark:text-[#F5F5F5] dark:hover:border-[#EAB83F]/60 dark:hover:bg-[#1D202C] dark:hover:text-[#EAB83F]"
         aria-label={`Notifikasi, ${unread} belum dibaca`}
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          const nextOpen = !open;
+          setOpen(nextOpen);
+          if (nextOpen) void refresh();
+        }}
       >
         <Bell aria-hidden="true" className="size-4" />
         {unread > 0 && (
@@ -217,7 +237,7 @@ export function NotificationBell({ userId }: { userId: string }) {
                 return (
                   <div
                     key={item.id}
-                    className={`flex items-start gap-2 border-b px-3 py-3 transition-colors hover:bg-muted/60 ${isRead ? "" : "bg-primary/5"}`}
+                    className={`flex items-start gap-2 border-b px-3 py-3 transition-colors hover:bg-muted/60 ${isRead ? "" : "bg-primary/5 dark:bg-[#B92735]/15"}`}
                   >
                     <div className="pt-1">
                       {isRead ? (
@@ -231,16 +251,23 @@ export function NotificationBell({ userId }: { userId: string }) {
                       ) : (
                         <span
                           aria-hidden="true"
-                          className="mt-1 block size-2.5 rounded-full bg-primary"
+                          className="mt-1 block size-2.5 rounded-full bg-primary dark:bg-[#EAB83F]"
                           title="Belum dibaca"
                         />
                       )}
                     </div>
                     <a
                       href={item.href}
-                      onClick={() => {
-                        if (!item.read_at) void markRead(item.id);
+                      onClick={(event) => {
                         setOpen(false);
+                        if (!item.read_at) {
+                          event.preventDefault();
+                          void markRead(item.id)
+                            .catch(() => undefined)
+                            .finally(() => {
+                              window.location.assign(item.href);
+                            });
+                        }
                       }}
                       className="min-w-0 flex-1"
                     >

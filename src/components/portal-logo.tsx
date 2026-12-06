@@ -24,7 +24,7 @@ export function PortalLogo({ className, src }: { className?: string; src?: strin
           }
         }}
         className={cn(
-          "block h-auto max-h-10 sm:max-h-12 w-auto max-w-full object-contain object-left dark:rounded-lg dark:bg-[#F5F5F5] dark:px-2.5 dark:py-1 dark:shadow-xs dark:ring-1 dark:ring-[#D5A832]/40",
+          "block h-auto max-h-10 sm:max-h-12 w-auto max-w-full object-contain object-left",
           className,
         )}
       />
