@@ -19,6 +19,7 @@ import {
   Mail,
   Megaphone,
   Newspaper,
+  Package,
   Settings,
   UserRound,
   Users,
@@ -48,6 +49,7 @@ export type DashboardSection =
   | "identity"
   | "accounts"
   | "ebimbingan"
+  | "inventory"
   | "profile"
   | "traffic"
   | "audit"
@@ -62,7 +64,7 @@ export type DashboardMenuGroup = DashboardMenuItem & { sections: DashboardMenuIt
 
 export function dashboardMenu(
   role: PortalRole | null,
-  available: { accounts: boolean; lecturer: boolean; ebimbingan?: boolean },
+  available: { accounts: boolean; lecturer: boolean; ebimbingan?: boolean; inventory?: boolean },
 ) {
   const groups: DashboardMenuGroup[] = [];
   function add(
@@ -95,6 +97,11 @@ export function dashboardMenu(
     if (available.ebimbingan) {
       add("Operasional Harian", "E-Bimbingan Tugas Akhir", BookOpenCheck, [
         ["ebimbingan", "E-Bimbingan Tugas Akhir", BookOpenCheck],
+      ]);
+    }
+    if (available.inventory) {
+      add("Operasional Harian", "Inventaris Kampus", Package, [
+        ["inventory", "Inventaris Kampus", Package],
       ]);
     }
     add("Operasional Harian", "Persuratan", Mail, [
@@ -169,6 +176,11 @@ export function dashboardMenu(
         ["ebimbingan", "E-Bimbingan Tugas Akhir", BookOpenCheck],
       ]);
     }
+  }
+  if (!roleCanManageContent(role) && available.inventory) {
+    add(role === "tendik" ? "Administrasi" : "Akses Khusus", "Inventaris Kampus", Package, [
+      ["inventory", "Inventaris Kampus", Package],
+    ]);
   }
   if (role) add("Akun Saya", "Profil Akun", UserRound, [["profile", "Profil Akun", UserRound]]);
   return groups;

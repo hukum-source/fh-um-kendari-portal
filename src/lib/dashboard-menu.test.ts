@@ -96,4 +96,16 @@ describe("susunan dashboard sesuai peran", () => {
   it("tidak menambah modul pada akun tanpa peran", () => {
     expect(dashboardMenu(null, available).map((item) => item.key)).toEqual(["overview"]);
   });
+
+  it("menampilkan menu Inventaris Kampus hanya jika available.inventory bernilai true", () => {
+    const tendikNoInv = dashboardMenu("tendik", available).flatMap((g) =>
+      g.sections.map((s) => s.key),
+    );
+    expect(tendikNoInv).not.toContain("inventory");
+
+    const tendikWithInv = dashboardMenu("tendik", { ...available, inventory: true }).flatMap((g) =>
+      g.sections.map((s) => s.key),
+    );
+    expect(tendikWithInv).toContain("inventory");
+  });
 });

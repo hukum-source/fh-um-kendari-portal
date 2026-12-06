@@ -72,6 +72,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PortalLogo } from "@/components/portal-logo";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { EbimbinganWorkspace } from "@/components/ebimbingan-workspace";
+import { InventoryWorkspace } from "@/components/inventory-workspace";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: parseDashboardSearch,
@@ -239,6 +240,7 @@ function DashboardPage() {
     accounts: Boolean(accounts),
     lecturer: Boolean(lecturerWorkspace),
     ebimbingan: canOpenEbimbingan,
+    inventory: state.canAccessInventory,
   });
   const items = menuGroups.flatMap((item) => item.sections);
   const { menu, projectId, stage } = Route.useSearch();
@@ -761,6 +763,8 @@ function DashboardPage() {
                   initialProjectId={projectId}
                   initialStage={stage}
                 />
+              ) : active === "inventory" && state.canAccessInventory ? (
+                <InventoryWorkspace />
               ) : active === "profile" ? (
                 <ProfileEditor
                   profile={state.profile}

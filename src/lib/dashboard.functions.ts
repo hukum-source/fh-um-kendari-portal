@@ -20,6 +20,8 @@ import {
 } from "./student-profile-rules";
 import { ensureStudyProgramsList, resolveStudyProgramIdForSave } from "./study-programs.server";
 import { getSupabaseAdmin } from "./supabase-admin.server";
+import { inventoryClient } from "./inventory-database";
+import { isInventorySchemaMissingError, resolveInventoryAccess } from "./inventory-rules";
 
 export type { PortalRole } from "./access-rules";
 
@@ -59,6 +61,7 @@ export const getDashboardState = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
     const gdb = guidanceClient(context.supabase);
+    const idb = inventoryClient(context.supabase);
     const [
       profileResult,
       rolesResult,
@@ -66,6 +69,7 @@ export const getDashboardState = createServerFn({ method: "GET" })
       deanPermResult,
       supAssignResult,
       activationResult,
+      inventoryPermResult,
     ] = await Promise.all([
       context.supabase
         .from("profiles")
@@ -89,6 +93,11 @@ export const getDashboardState = createServerFn({ method: "GET" })
         .select("value")
         .eq("key", "ebimbingan_activation")
         .maybeSingle(),
+      idb
+        .from("inventory_permissions")
+        .select("role,unit_id,is_active")
+        .eq("user_id", context.userId)
+        .eq("is_active", true),
     ]);
 
     const studyPrograms = studyProgramsResult.data;
@@ -130,12 +139,27 @@ export const getDashboardState = createServerFn({ method: "GET" })
       }
     }
 
+    const inventorySchemaMissing = isInventorySchemaMissingError(inventoryPermResult.error);
+    const canAccessInventory = inventorySchemaMissing
+      ? roles.includes("super_admin")
+      : inventoryPermResult.error
+        ? false
+        : resolveInventoryAccess({
+            roles,
+            permissions: (inventoryPermResult.data ?? []).map((p) => ({
+              role: p.role,
+              unit_id: p.unit_id,
+              is_active: p.is_active,
+            })),
+          }).canAccess;
+
     return {
       userId: context.userId,
       email: typeof email === "string" ? email : "",
       role,
       canAccessEbimbingan,
       ebimbinganEnabled: moduleEnabled,
+      canAccessInventory,
       profile: profileResult.data ? { ...profileResult.data, semester } : null,
       studyPrograms: await ensureStudyProgramsList(studyPrograms ?? []),
     };
