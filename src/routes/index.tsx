@@ -1,6 +1,9 @@
+import { useCallback, useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { HomeContent } from "@/components/home-content";
 import { PortalShell } from "@/components/portal-shell";
+import { useRealtimeNews } from "@/hooks/use-realtime-news";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { getPublicHomeContent } from "@/lib/public-content.functions";
 
@@ -40,7 +43,21 @@ export const Route = createFileRoute("/")({
 });
 
 function IndexPage() {
-  const { portal, content } = Route.useLoaderData();
+  const { portal, content: initialContent } = Route.useLoaderData();
+  const [content, setContent] = useState(initialContent);
+  const fetchHomeContent = useServerFn(getPublicHomeContent);
+
+  useEffect(() => {
+    setContent(initialContent);
+  }, [initialContent]);
+
+  const refreshHome = useCallback(async () => {
+    const next = await fetchHomeContent();
+    setContent(next);
+  }, [fetchHomeContent]);
+
+  useRealtimeNews(refreshHome, { pollIntervalMs: 15_000 });
+
   return (
     <PortalShell portal={portal}>
       <HomeContent content={content} />

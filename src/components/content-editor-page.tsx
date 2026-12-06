@@ -1,4 +1,5 @@
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
+import { notifyNewsUpdated } from "@/hooks/use-realtime-news";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -151,14 +152,29 @@ export function ContentEditorPage({
       setDraft((current) => ({
         ...current,
         id: saved.id,
+        title: saved.title,
         slug: saved.slug,
+        summary: saved.summary,
         body: saved.body,
+        cover_image_url: saved.cover_image_url,
         status: saved.status,
         published_at: saved.published_at,
       }));
       if (saved.published_at) {
         setCustomTime(true);
         setPublishInput(toWitaInputValue(saved.published_at));
+      } else {
+        setCustomTime(false);
+        setPublishInput("");
+      }
+      if (isNews) {
+        notifyNewsUpdated({ action: status, id: saved.id, slug: saved.slug });
+        await navigate({
+          to: "/dashboard",
+          search: { menu: "news" },
+          replace: true,
+        });
+        return;
       }
       const future = saved.published_at && new Date(saved.published_at).getTime() > Date.now();
       setMessage({
@@ -172,7 +188,7 @@ export function ContentEditorPage({
       });
       if (!draft.id) {
         await navigate({
-          to: isNews ? "/dashboard/berita/tulis" : "/dashboard/laman/tulis",
+          to: "/dashboard/laman/tulis",
           search: { id: saved.id },
           replace: true,
         });

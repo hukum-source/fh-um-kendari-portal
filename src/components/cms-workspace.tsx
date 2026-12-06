@@ -1,6 +1,6 @@
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -242,6 +242,9 @@ export function CmsWorkspace({
   onSectionChange: (section: SectionKey) => void;
 }) {
   const [workspace, setWorkspace] = useState(initialData);
+  useEffect(() => {
+    setWorkspace(initialData);
+  }, [initialData]);
   const activeSection = section;
   const navigate = useNavigate();
   const pagePager = usePagination(workspace.pages, 10);

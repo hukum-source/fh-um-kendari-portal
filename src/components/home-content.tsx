@@ -917,8 +917,8 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         {!featuredNews ? (
           <EmptyState>Belum ada berita yang dipublikasikan.</EmptyState>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
-            <article className="featured-news group relative min-h-[26rem] overflow-hidden rounded-2xl bg-campus-dark">
+          <div className={`grid gap-6 ${otherNews.length > 0 ? "lg:grid-cols-2 lg:gap-8" : ""}`}>
+            <article className="featured-news group relative min-h-[24rem] overflow-hidden rounded-2xl bg-campus-dark">
               {featuredNews.cover_image_url && (
                 <img
                   src={featuredNews.cover_image_url}
@@ -926,57 +926,80 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                   className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-campus-dark via-campus-dark/45 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
+              <div className="absolute inset-0 bg-gradient-to-t from-campus-dark via-campus-dark/50 to-transparent" />
+              <div className="relative flex h-full min-h-[24rem] flex-col justify-end p-6 sm:p-8">
                 {featuredNews.published_at && (
                   <time
                     dateTime={featuredNews.published_at}
-                    className="flex items-center gap-2 text-xs text-campus-dark-foreground/70"
+                    className="flex items-center gap-2 text-xs text-campus-dark-foreground/75"
                   >
                     <CalendarDays aria-hidden="true" className="size-4" />
                     {formatWitaDate(featuredNews.published_at)}
                   </time>
                 )}
-                <h3 className="mt-3 text-2xl font-extrabold leading-8 text-campus-dark-foreground">
-                  <Link to="/berita/$slug" params={{ slug: featuredNews.slug }}>
+                <h3 className="mt-2.5 text-xl font-extrabold leading-7 text-campus-dark-foreground sm:text-2xl sm:leading-8">
+                  <Link
+                    to="/berita/$slug"
+                    params={{ slug: featuredNews.slug }}
+                    className="after:absolute after:inset-0 focus-visible:outline-none"
+                  >
                     {featuredNews.title}
                   </Link>
                 </h3>
+                {featuredNews.summary && (
+                  <p className="mt-2 line-clamp-2 text-sm leading-6 text-campus-dark-foreground/80">
+                    {featuredNews.summary}
+                  </p>
+                )}
               </div>
             </article>
-            <div className="grid gap-4">
-              {otherNews.map((item) => (
-                <article key={item.id} className="news-list-card flex gap-4 rounded-xl bg-card p-3">
-                  {item.cover_image_url ? (
-                    <img
-                      src={item.cover_image_url}
-                      alt=""
-                      className="h-24 w-28 shrink-0 rounded-lg object-cover sm:h-28 sm:w-36"
-                    />
-                  ) : (
-                    <span className="flex h-24 w-28 shrink-0 items-center justify-center rounded-lg bg-muted text-primary sm:h-28 sm:w-36">
-                      <Newspaper aria-hidden="true" />
-                    </span>
-                  )}
-                  <div className="min-w-0 self-center">
-                    {item.published_at && (
-                      <time
-                        dateTime={item.published_at}
-                        className="flex items-center gap-2 text-xs text-muted-foreground"
-                      >
-                        <CalendarDays aria-hidden="true" className="size-3.5" />
-                        {formatWitaDate(item.published_at)}
-                      </time>
+            {otherNews.length > 0 && (
+              <div className="grid content-start gap-3.5">
+                {otherNews.map((item) => (
+                  <article
+                    key={item.id}
+                    className="news-list-card relative flex items-center gap-4 rounded-xl bg-card p-2.5 transition-colors hover:bg-muted/40"
+                  >
+                    {item.cover_image_url ? (
+                      <img
+                        src={item.cover_image_url}
+                        alt=""
+                        className="h-20 w-24 shrink-0 rounded-lg object-cover sm:h-24 sm:w-32"
+                      />
+                    ) : (
+                      <span className="flex h-20 w-24 shrink-0 items-center justify-center rounded-lg bg-muted text-primary sm:h-24 sm:w-32">
+                        <Newspaper aria-hidden="true" />
+                      </span>
                     )}
-                    <h3 className="mt-2 line-clamp-3 text-sm font-bold leading-6 text-foreground">
-                      <Link to="/berita/$slug" params={{ slug: item.slug }}>
-                        {item.title}
-                      </Link>
-                    </h3>
-                  </div>
-                </article>
-              ))}
-            </div>
+                    <div className="min-w-0 flex-1">
+                      {item.published_at && (
+                        <time
+                          dateTime={item.published_at}
+                          className="flex items-center gap-1.5 text-xs text-muted-foreground"
+                        >
+                          <CalendarDays aria-hidden="true" className="size-3.5" />
+                          {formatWitaDate(item.published_at)}
+                        </time>
+                      )}
+                      <h3 className="mt-1.5 line-clamp-2 text-sm font-bold leading-5 text-foreground">
+                        <Link
+                          to="/berita/$slug"
+                          params={{ slug: item.slug }}
+                          className="after:absolute after:inset-0 hover:text-primary"
+                        >
+                          {item.title}
+                        </Link>
+                      </h3>
+                      {item.summary && (
+                        <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
+                          {item.summary}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </Section>

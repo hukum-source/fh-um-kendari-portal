@@ -1,8 +1,11 @@
+import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Newspaper } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NewsArticle } from "@/components/news-article";
 import { PortalShell } from "@/components/portal-shell";
+import { useRealtimeNews } from "@/hooks/use-realtime-news";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { getPublishedNews } from "@/lib/public-content.functions";
 
@@ -52,7 +55,25 @@ export const Route = createFileRoute("/berita_/$slug")({
 });
 
 function NewsDetailPage() {
-  const { portal, news, error } = Route.useLoaderData();
+  const { portal, news: initialNews, error: initialError } = Route.useLoaderData();
+  const { slug } = Route.useParams();
+  const [news, setNews] = useState(initialNews);
+  const [error, setError] = useState(initialError);
+  const fetchNewsDetail = useServerFn(getPublishedNews);
+
+  useEffect(() => {
+    setNews(initialNews);
+    setError(initialError);
+  }, [initialNews, initialError]);
+
+  const refreshDetail = useCallback(async () => {
+    const next = await fetchNewsDetail({ data: { slug } });
+    setNews(next.news);
+    setError(next.error);
+  }, [fetchNewsDetail, slug]);
+
+  useRealtimeNews(refreshDetail, { pollIntervalMs: 15_000 });
+
   return (
     <PortalShell portal={portal}>
       <main className="mx-auto min-h-[65vh] max-w-6xl px-4 py-10 sm:px-6 sm:py-14">

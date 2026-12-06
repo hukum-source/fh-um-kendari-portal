@@ -73,6 +73,10 @@ export const saveNewsPost = createServerFn({ method: "POST" })
       previousPublishedAt = current.published_at;
     }
     const now = new Date().toISOString();
+    const effectivePreviousPublishedAt =
+      previousPublishedAt && new Date(previousPublishedAt).getTime() <= new Date(now).getTime()
+        ? previousPublishedAt
+        : null;
     const values = {
       title: data.title,
       slug: data.slug,
@@ -86,7 +90,7 @@ export const saveNewsPost = createServerFn({ method: "POST" })
       status: data.status,
       published_at: resolvePublicationTime(
         data.status,
-        previousPublishedAt,
+        effectivePreviousPublishedAt,
         now,
         data.published_at ? new Date(data.published_at).toISOString() : null,
       ),
@@ -108,6 +112,53 @@ export const saveNewsPost = createServerFn({ method: "POST" })
     if (result.error)
       throw new Error("Berita belum dapat disimpan. Pastikan alamat berita belum digunakan.");
     return result.data;
+  });
+
+export const listAdminNews = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    const { data, error } = await context.supabase
+      .from("news_posts")
+      .select("*")
+      .order("updated_at", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw new Error("Daftar berita belum dapat dimuat.");
+    return data ?? [];
+  });
+
+export const setNewsStatus = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) =>
+    z.object({ id: z.string().uuid(), status: z.enum(["draft", "published"]) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await assertContentAdmin(context.supabase, context.userId);
+    const { data: current, error: currentError } = await context.supabase
+      .from("news_posts")
+      .select("published_at")
+      .eq("id", data.id)
+      .single();
+    if (currentError) throw new Error("Berita tidak ditemukan atau akses ditolak.");
+    const now = new Date().toISOString();
+    const effectivePrevious =
+      current.published_at && new Date(current.published_at).getTime() <= new Date(now).getTime()
+        ? current.published_at
+        : null;
+    const { data: updated, error } = await context.supabase
+      .from("news_posts")
+      .update({
+        status: data.status,
+        published_at: resolvePublicationTime(data.status, effectivePrevious, now, null),
+        updated_by: context.userId,
+        updated_at: now,
+      })
+      .eq("id", data.id)
+      .select("*")
+      .single();
+    if (error || !updated) throw new Error("Status berita belum dapat diperbarui.");
+    return updated;
   });
 
 export const deleteNewsPost = createServerFn({ method: "POST" })
