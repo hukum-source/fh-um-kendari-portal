@@ -139,21 +139,40 @@ export function VisitorAnalytics({ data }: { data: Analytics }) {
           )}
         </article>
         <article className="min-w-0 rounded-2xl border bg-card p-5 shadow-sm">
-          <h3 className="font-bold">Negara asal pengunjung</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-bold">Semua negara asal pengunjung</h3>
+            {liveData.countries.length > 0 && (
+              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                {liveData.countries.length} negara
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-xs text-muted-foreground">
             Berdasarkan lokasi negara yang dikirim oleh penyedia jaringan.
           </p>
           {liveData.countries.length ? (
-            <ol className="mt-4 space-y-3">
+            <ol className="mt-4 max-h-96 space-y-3 overflow-y-auto pr-1">
               {liveData.countries.map((country, index) => (
                 <li
                   key={country.code}
                   className="flex items-center justify-between gap-3 border-b pb-2 last:border-0"
                 >
-                  <span className="flex min-w-0 flex-1 items-center gap-3 text-sm">
-                    <span className="w-5 shrink-0 text-xs font-bold text-muted-foreground">
+                  <span className="flex min-w-0 flex-1 items-center gap-2.5 text-sm">
+                    <span className="w-6 shrink-0 text-xs font-bold text-muted-foreground">
                       {index + 1}.
                     </span>
+                    {/^[A-Z]{2}$/.test(country.code) ? (
+                      <img
+                        src={`https://flagcdn.com/w40/${country.code.toLowerCase()}.png`}
+                        alt=""
+                        width={20}
+                        height={15}
+                        loading="lazy"
+                        className="h-[15px] w-5 shrink-0 rounded-[2px] object-cover"
+                      />
+                    ) : (
+                      <span aria-hidden="true">🌐</span>
+                    )}
                     <span className="truncate">{countryName(country.code)}</span>
                     <span className="text-xs text-muted-foreground">({country.code})</span>
                   </span>

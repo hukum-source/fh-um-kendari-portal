@@ -10,6 +10,7 @@ import {
   Copy,
   Download,
   FilePlus2,
+  FileSpreadsheet,
   FileText,
   History,
   Lock,
@@ -19,6 +20,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Trash2,
   Upload,
   UserCheck,
   Users,
@@ -35,8 +37,10 @@ import { EbimbinganPdfReviewer } from "@/components/ebimbingan-pdf-reviewer";
 import type { GuidanceReportRow } from "@/lib/ebimbingan-database";
 import {
   buildCompletionCertificateHtml,
+  buildGuidanceControlCardHtml,
   buildStageReportHtml,
   downloadHtmlDocument,
+  exportGuidanceMonitoringWorkbook,
   printHtmlDocument,
 } from "@/lib/ebimbingan-reports";
 import {
@@ -46,6 +50,7 @@ import {
   DEFAULT_GUIDANCE_TEMPLATES,
   formatSequentialGuidanceNumber,
   isAssignmentActiveAt,
+  isDeanDecisionDue,
   normalizeTemplatesConfig,
   resolveStageAccess,
   type GuidanceStageRecord,
@@ -55,6 +60,7 @@ import {
   cancelDeanDecision,
   confirmCertificateSignature,
   createGuidanceProject,
+  deleteGuidanceSession,
   executeDeanDecision,
   finalizeCompletionCertificate,
   getEbimbinganAuditLogs,
@@ -69,15 +75,18 @@ import {
   saveGuidanceTemplates,
   sendGuidanceReminder,
   setDeanPermission,
+  syncDueDeanDecisions,
   updateGuidanceProjectTitle,
   updateGuidanceSettings,
   uploadGuidanceDocument,
   uploadScannedCertificate,
   validateGuidanceStage,
+  withdrawGuidanceProject,
 } from "@/lib/ebimbingan.functions";
 import { filePayload } from "@/lib/file-payload";
 import type { Letterhead } from "@/lib/letterhead";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
+import { markNotificationRead } from "@/lib/announcements.functions";
 
 type OverviewData = Awaited<ReturnType<typeof getEbimbinganOverview>>;
 type ProjectDetailData = Awaited<ReturnType<typeof getGuidanceProjectDetail>>;
@@ -139,8 +148,10 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
 
   const fnCreateProject = useServerFn(createGuidanceProject);
   const fnUpdateProject = useServerFn(updateGuidanceProjectTitle);
+  const fnWithdrawProject = useServerFn(withdrawGuidanceProject);
   const fnIssueDecision = useServerFn(issueDeanDecision);
   const fnExecuteDecision = useServerFn(executeDeanDecision);
+  const fnSyncDueDecisions = useServerFn(syncDueDeanDecisions);
   const fnCancelDecision = useServerFn(cancelDeanDecision);
   const fnSetDeanPerm = useServerFn(setDeanPermission);
   const fnUpdateSettings = useServerFn(updateGuidanceSettings);
@@ -148,6 +159,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
   const fnSendReminder = useServerFn(sendGuidanceReminder);
   const fnUploadDoc = useServerFn(uploadGuidanceDocument);
   const fnRecordSession = useServerFn(recordGuidanceSession);
+  const fnDeleteSession = useServerFn(deleteGuidanceSession);
   const fnValidateStage = useServerFn(validateGuidanceStage);
   const fnRequestCert = useServerFn(requestCompletionCertificate);
   const fnPrepareCert = useServerFn(prepareCompletionCertificate);
@@ -157,6 +169,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
   const fnRevokeReport = useServerFn(revokeGuidanceReport);
   const fnFetchAuditLogs = useServerFn(getEbimbinganAuditLogs);
   const fnGetSignedUrl = useServerFn(getGuidanceSignedUrl);
+  const fnMarkNotifRead = useServerFn(markNotificationRead);
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
   const [letterhead, setLetterhead] = useState<Letterhead | null>(null);
@@ -170,6 +183,10 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
   const [adminStatusFilter, setAdminStatusFilter] = useState("all");
   const [lecturerFilter, setLecturerFilter] = useState<"all" | "p1" | "p2" | "completed">("all");
   const [decisionFilter, setDecisionFilter] = useState<"all" | "replacements">("all");
+  const [deanReportFilter, setDeanReportFilter] = useState<"all" | "valid" | "pending">("all");
+  const [certStatusFilter, setCertStatusFilter] = useState<
+    "all" | "draft" | "pending_signatures" | "scanned" | "valid" | "revoked"
+  >("all");
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ProjectDetailData | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -296,10 +313,32 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
         setDetail(res);
         setSelectedProjectId(projectId);
         setEditingProject(false);
+        setUpMode("new");
         setEditTitle(res.project.title);
         setEditDocType(res.project.document_type);
         setEditAcadYear(res.project.academic_year);
-        const latestVer = res.versions[0];
+
+        const activeP1 = res.assignments.find(
+          (a) => a.stage_number === 1 && isAssignmentActiveAt(a),
+        );
+        const activeP2 = res.assignments.find(
+          (a) => a.stage_number === 2 && isAssignmentActiveAt(a),
+        );
+        const stage2Unlocked = resolveStageAccess(res.stages as GuidanceStageRecord[], 2).allowed;
+        const stage1Validated = res.stages.some(
+          (s) => s.stage_number === 1 && s.status === "validated",
+        );
+        const preferStage: 1 | 2 =
+          activeP2?.lecturer_id === userId && activeP1?.lecturer_id !== userId
+            ? 2
+            : stage2Unlocked && stage1Validated
+              ? 2
+              : 1;
+        setActiveStageTab(preferStage);
+        const stageVer = res.versions.find((v) =>
+          res.documents.some((d) => d.id === v.document_id && d.stage_number === preferStage),
+        );
+        const latestVer = stageVer ?? res.versions[0];
         if (latestVer) setSelectedVersionId(latestVer.id);
         else setSelectedVersionId(null);
       } catch (err) {
@@ -308,7 +347,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
         setLoadingDetail(false);
       }
     },
-    [fetchDetail],
+    [fetchDetail, userId],
   );
 
   const availableRoleTabs = useMemo(() => {
@@ -422,6 +461,29 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
     }
   }
 
+  async function handleWithdrawProject(projectId: string, title: string) {
+    const ok = await confirmAction("Tarik Pengajuan Proyek Bimbingan?", {
+      description: `Pengajuan "${title}" akan dihapus karena belum ada penetapan pembimbing oleh Dekan.`,
+      confirmLabel: "Tarik Pengajuan",
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnWithdrawProject({ data: { project_id: projectId } });
+      setDetail(null);
+      setSelectedProjectId(null);
+      setStatusMsg("Pengajuan proyek awal berhasil ditarik.");
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Pengajuan proyek gagal ditarik.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleIssueDecision(event: React.FormEvent) {
     event.preventDefault();
     if (!decProjectId) {
@@ -479,6 +541,25 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
       await refreshBoth();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Keputusan belum dapat dieksekusi.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSyncDueDecisions() {
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      const res = await fnSyncDueDecisions();
+      setStatusMsg(
+        res.activated > 0
+          ? `${res.activated} keputusan Dekan terjadwal telah diaktifkan.`
+          : "Belum ada keputusan terjadwal yang memasuki tanggal efektif.",
+      );
+      await refreshBoth();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Sinkronisasi keputusan gagal.");
     } finally {
       setBusy(false);
     }
@@ -693,17 +774,52 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
     }
   }
 
+  async function handleDeleteSession(sessionId: string, topic: string) {
+    if (!detail) return;
+    const ok = await confirmAction("Hapus Catatan Sesi Konsultasi?", {
+      description: `Catatan sesi "${topic}" akan dihapus dari riwayat tahap berjalan.`,
+      confirmLabel: "Hapus Sesi",
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnDeleteSession({ data: { session_id: sessionId } });
+      setStatusMsg("Catatan sesi konsultasi berhasil dihapus.");
+      await loadDetail(detail.project.id);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Catatan sesi belum dapat dihapus.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleValidateStage() {
     if (!detail) return;
     if (!valSummary.trim()) {
       setErrorMsg("Isi ringkasan hasil validasi tahap terlebih dahulu.");
       return;
     }
+    const stageDocIds = new Set(
+      detail.documents.filter((d) => d.stage_number === activeStageTab).map((d) => d.id),
+    );
+    const stageVersionIds = new Set(
+      detail.versions.filter((v) => stageDocIds.has(v.document_id)).map((v) => v.id),
+    );
+    const openAnnCount = detail.annotations.filter(
+      (a) => stageVersionIds.has(a.version_id) && a.status === "open",
+    ).length;
+
     const ok = await confirmAction(`Validasi Penyelesaian Tahap ${activeStageTab}?`, {
       description:
-        activeStageTab === 1
+        (openAnnCount > 0
+          ? `Perhatian: masih ada ${openAnnCount} catatan revisi berstatus Terbuka pada Tahap ${activeStageTab}. `
+          : "") +
+        (activeStageTab === 1
           ? "Laporan Tahap 1 akan diterbitkan secara otomatis dan Tahap 2 (Pembimbing 2) akan dibuka."
-          : "Laporan Tahap 2 akan diterbitkan secara otomatis dan mahasiswa dapat mengajukan Surat Keterangan Bimbingan.",
+          : "Laporan Tahap 2 akan diterbitkan secara otomatis dan mahasiswa dapat mengajukan Surat Keterangan Bimbingan."),
       confirmLabel: `Validasi Tahap ${activeStageTab}`,
       destructive: false,
     });
@@ -763,6 +879,43 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
       templates: overview?.templates,
     });
     printHtmlDocument(html);
+  }
+
+  function handlePrintControlCard() {
+    if (!detail) return;
+    const currentP1 = detail.assignments.find(
+      (a) => a.stage_number === 1 && isAssignmentActiveAt(a),
+    );
+    const currentP2 = detail.assignments.find(
+      (a) => a.stage_number === 2 && isAssignmentActiveAt(a),
+    );
+    const ovProj = overview?.projects.find((p) => p.id === detail.project.id);
+    const html = buildGuidanceControlCardHtml({
+      project: {
+        ...detail.project,
+        study_program_name: ovProj?.study_program_name ?? "Ilmu Hukum",
+      },
+      pembimbing1Name: currentP1?.lecturer_name ?? "Belum ditetapkan",
+      pembimbing2Name: currentP2?.lecturer_name ?? "Belum ditetapkan",
+      sessions: detail.sessions,
+      documents: detail.documents,
+      versions: detail.versions,
+      annotations: detail.annotations,
+      decisions: detail.decisions,
+      letterhead,
+      origin: window.location.origin,
+    });
+    printHtmlDocument(html);
+  }
+
+  async function handleExportWorkbook() {
+    if (!overview) return;
+    await exportGuidanceMonitoringWorkbook({
+      projects: overview.projects,
+      workloads: overview.lecturerWorkloads,
+      reports: overview.reports,
+    });
+    setStatusMsg("Rekap E-Bimbingan (.xlsx) berhasil diunduh.");
   }
 
   async function handleRequestCertificate() {
@@ -1090,16 +1243,35 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={handlePrintControlCard}>
+              <Printer className="size-3.5" />
+              Kartu Kontrol
+            </Button>
             {isOwnerStudent && detail.project.status === "awaiting_assignment" && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setEditingProject((v) => !v)}
-              >
-                <Pencil className="size-3.5" />
-                {editingProject ? "Batal Ubah" : "Ubah Judul / Jenis"}
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditingProject((v) => !v)}
+                >
+                  <Pencil className="size-3.5" />
+                  {editingProject ? "Batal Ubah" : "Ubah Judul / Jenis"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive"
+                  disabled={busy}
+                  onClick={() =>
+                    void handleWithdrawProject(detail.project.id, detail.project.title)
+                  }
+                >
+                  <Trash2 className="size-3.5" />
+                  Tarik Pengajuan
+                </Button>
+              </>
             )}
             <Button
               type="button"
@@ -1235,6 +1407,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
           onValueChange={(val) => {
             const next = val === "2" ? 2 : 1;
             setActiveStageTab(next);
+            setUpMode("new");
             const firstVer = detail.versions.find((v) =>
               detail.documents.some((d) => d.id === v.document_id && d.stage_number === next),
             );
@@ -1370,6 +1543,58 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                     </div>
                   </div>
 
+                  {(() => {
+                    const stageVerIds = new Set(stageVersions.map((v) => v.id));
+                    const openStageAnns = detail.annotations.filter(
+                      (a) => stageVerIds.has(a.version_id) && a.status === "open",
+                    );
+                    const earlierOpenAnns = selectedVersion
+                      ? openStageAnns.filter((a) => {
+                          const v = stageVersions.find((sv) => sv.id === a.version_id);
+                          return (
+                            v &&
+                            v.document_id === selectedVersion.document_id &&
+                            v.version_number < selectedVersion.version_number
+                          );
+                        })
+                      : [];
+                    if (openStageAnns.length === 0) return null;
+                    return (
+                      <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50/70 p-3 text-xs dark:bg-amber-950/20">
+                        <p className="font-bold text-amber-900 dark:text-amber-200">
+                          Catatan Revisi Belum Selesai pada Tahap {activeStageTab} (
+                          {openStageAnns.length})
+                        </p>
+                        {earlierOpenAnns.length > 0 && (
+                          <p className="text-[11px] text-amber-900/90 dark:text-amber-200/90">
+                            Terdapat {earlierOpenAnns.length} catatan terbuka dari versi lebih awal
+                            pada dokumen ini yang perlu diperiksa kesesuaiannya di versi{" "}
+                            {selectedVersion?.version_number}.
+                          </p>
+                        )}
+                        <div className="flex flex-wrap gap-1.5">
+                          {openStageAnns.slice(0, 6).map((ann) => {
+                            const ver = stageVersions.find((v) => v.id === ann.version_id);
+                            return (
+                              <Button
+                                key={ann.id}
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 bg-background text-[11px]"
+                                onClick={() => setSelectedVersionId(ann.version_id)}
+                              >
+                                v{ver?.version_number ?? 1} Hal. {ann.page_number}:{" "}
+                                {ann.comment.slice(0, 32)}
+                                {ann.comment.length > 32 ? "…" : ""}
+                              </Button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {selectedVersion ? (
                     <EbimbinganPdfReviewer
                       projectId={detail.project.id}
@@ -1452,11 +1677,28 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                       ) : (
                         stageSessions.map((s) => (
                           <div key={s.id} className="rounded-lg border p-2.5 text-xs">
-                            <div className="flex justify-between font-semibold">
+                            <div className="flex items-start justify-between gap-2 font-semibold">
                               <span>{s.topic}</span>
-                              <span className="text-muted-foreground">
-                                {fmtDateTime(s.session_date)}
-                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-muted-foreground">
+                                  {fmtDateTime(s.session_date)}
+                                </span>
+                                {s.recorded_by === userId &&
+                                  isActiveStageSupervisor &&
+                                  currentStageRow?.status !== "validated" && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="ghost"
+                                      aria-label={`Hapus sesi ${s.topic}`}
+                                      className="h-6 w-6 p-0 text-destructive"
+                                      disabled={busy}
+                                      onClick={() => void handleDeleteSession(s.id, s.topic)}
+                                    >
+                                      <Trash2 className="size-3.5" />
+                                    </Button>
+                                  )}
+                              </div>
                             </div>
                             {s.notes && <p className="mt-1 text-muted-foreground">{s.notes}</p>}
                             <p className="mt-1 text-[10px] text-muted-foreground">
@@ -1708,11 +1950,30 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                     <p className="font-bold text-primary">Kontrol Pengesahan Super Admin</p>
                     {completionCert.status === "draft" && (
                       <div className="space-y-2 rounded-md border bg-background/80 p-2.5">
-                        <p className="font-semibold">
-                          Verifikasi Kelengkapan Administrasi Pengajuan Surat
-                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-semibold">
+                            Verifikasi Kelengkapan Administrasi Pengajuan Surat
+                          </p>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-2 text-[11px]"
+                            onClick={() =>
+                              setCertCheckedItems([
+                                ...(overview.templates?.admin_checklist_items ??
+                                  DEFAULT_GUIDANCE_TEMPLATES.admin_checklist_items),
+                              ])
+                            }
+                          >
+                            Centang Semua
+                          </Button>
+                        </div>
                         <div className="space-y-1">
-                          {(overview.templates?.admin_checklist_items ?? []).map((item) => {
+                          {(
+                            overview.templates?.admin_checklist_items ??
+                            DEFAULT_GUIDANCE_TEMPLATES.admin_checklist_items
+                          ).map((item) => {
                             const checked = certCheckedItems.includes(item);
                             return (
                               <label key={item} className="flex items-start gap-2 text-[11px]">
@@ -1965,6 +2226,52 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
         </div>
       </div>
 
+      {/* E-Bimbingan Notifications Feed */}
+      {overview.notifications.length > 0 && (
+        <div className="space-y-2 rounded-2xl border bg-card p-4">
+          <div className="flex items-center justify-between">
+            <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-primary">
+              <Bell className="size-3.5" />
+              Notifikasi E-Bimbingan ({overview.notifications.filter((n) => !n.read_at).length}{" "}
+              belum dibaca)
+            </h3>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {overview.notifications.slice(0, 6).map((notif) => (
+              <div
+                key={notif.id}
+                className={`flex flex-col justify-between gap-2 rounded-lg border p-2.5 text-xs ${
+                  notif.read_at
+                    ? "bg-muted/10 text-muted-foreground"
+                    : "border-primary/30 bg-primary/5"
+                }`}
+              >
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-foreground">{notif.title}</p>
+                  <p className="line-clamp-2 text-[11px]">{notif.body}</p>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[10px]">
+                  <span>{fmtDateTime(notif.created_at)}</span>
+                  {!notif.read_at && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-[10px]"
+                      onClick={() => {
+                        void fnMarkNotifRead({ data: { id: notif.id } }).then(() => loadAll());
+                      }}
+                    >
+                      Tandai Dibaca
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Selected Project Workspace */}
       {loadingDetail ? (
         <div className="flex items-center gap-2 rounded-xl border bg-card p-6 text-sm text-muted-foreground">
@@ -2016,6 +2323,147 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                   <p className="mt-1 text-2xl font-extrabold text-primary">{kpi.val}</p>
                 </div>
               ))}
+            </div>
+          )}
+
+          {overview.projects.some((p) => p.student_id === userId) && (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="space-y-2.5 rounded-2xl border bg-card p-4">
+                <h3 className="flex items-center gap-2 text-sm font-bold">
+                  <UserCheck className="size-4 text-primary" />
+                  Informasi Dosen Pembimbing &amp; Status Tahapan
+                </h3>
+                <div className="space-y-2">
+                  {overview.projects
+                    .filter((p) => p.student_id === userId)
+                    .map((p) => {
+                      const s1Done = p.stages.some(
+                        (s) => s.stage_number === 1 && s.status === "validated",
+                      );
+                      const s2Done = p.stages.some(
+                        (s) => s.stage_number === 2 && s.status === "validated",
+                      );
+                      return (
+                        <div key={p.id} className="space-y-1.5 rounded-xl border p-3 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="font-bold line-clamp-1">{p.title}</p>
+                            <Badge variant="outline">
+                              {projectStatusLabel[p.status] ?? p.status}
+                            </Badge>
+                          </div>
+                          <p className="text-muted-foreground">
+                            <strong>Pembimbing 1 (Tahap 1):</strong>{" "}
+                            {p.pembimbing_1
+                              ? `${p.pembimbing_1.name}${p.pembimbing_1.nidn ? ` (${p.pembimbing_1.nidn})` : ""}`
+                              : "Menunggu penetapan Dekan"}{" "}
+                            • {s1Done ? "Tervalidasi" : "Belum selesai"}
+                          </p>
+                          <p className="text-muted-foreground">
+                            <strong>Pembimbing 2 (Tahap 2):</strong>{" "}
+                            {p.pembimbing_2
+                              ? `${p.pembimbing_2.name}${p.pembimbing_2.nidn ? ` (${p.pembimbing_2.nidn})` : ""}`
+                              : "Menunggu penetapan Dekan"}{" "}
+                            • {s2Done ? "Tervalidasi" : s1Done ? "Terbuka" : "Terkunci"}
+                          </p>
+                          <div className="pt-1">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void loadDetail(p.id)}
+                            >
+                              Buka Ruang Bimbingan
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+
+              <div className="space-y-2.5 rounded-2xl border bg-card p-4">
+                <h3 className="flex items-center gap-2 text-sm font-bold">
+                  <Award className="size-4 text-campus-gold" />
+                  Riwayat Laporan Bimbingan &amp; Surat Keterangan Resmi
+                </h3>
+                {(() => {
+                  const myReports = overview.reports.filter((r) =>
+                    overview.projects.some((p) => p.id === r.project_id && p.student_id === userId),
+                  );
+                  if (myReports.length === 0) {
+                    return (
+                      <p className="py-4 text-xs text-muted-foreground">
+                        Laporan Tahap 1, Laporan Tahap 2, dan Surat Keterangan Bimbingan akan tampil
+                        di sini setelah diterbitkan.
+                      </p>
+                    );
+                  }
+                  return (
+                    <div className="max-h-72 space-y-2 overflow-y-auto">
+                      {myReports.map((rep) => (
+                        <div
+                          key={rep.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold">
+                              {rep.document_number} (
+                              {rep.report_type === "completion_certificate"
+                                ? "Surat Keterangan"
+                                : `Laporan Tahap ${rep.stage_number ?? 1}`}
+                              )
+                            </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {certStatusLabel[rep.status] ?? rep.status} • Kode QR{" "}
+                              {rep.verification_code}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {rep.report_type !== "completion_certificate" && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void handlePrintStageReport(rep)}
+                              >
+                                <Printer className="size-3.5" />
+                                Cetak PDF
+                              </Button>
+                            )}
+                            {rep.report_type === "completion_certificate" &&
+                              rep.signed_file_path &&
+                              rep.status === "valid" && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  className="portal-gradient"
+                                  onClick={() =>
+                                    void handleDownloadSignedCert(
+                                      rep.project_id,
+                                      rep.signed_file_path as string,
+                                      rep.document_number,
+                                    )
+                                  }
+                                >
+                                  <Download className="size-3.5" />
+                                  Unduh Surat Sah
+                                </Button>
+                              )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => void loadDetail(rep.project_id)}
+                            >
+                              Detail
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
             </div>
           )}
 
@@ -2131,36 +2579,114 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
             </div>
           </div>
 
-          {overview.reports.length > 0 && (
-            <div className="space-y-2 rounded-2xl border bg-card p-4">
-              <h3 className="text-sm font-bold">
-                Riwayat Laporan Bimbingan &amp; Pengesahan Surat ({overview.reports.length})
-              </h3>
-              <div className="grid gap-2 md:grid-cols-2">
-                {overview.reports.slice(0, 8).map((rep) => (
-                  <div
-                    key={rep.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold">{rep.document_number}</p>
-                      <p className="truncate text-muted-foreground">
-                        {rep.student_name} • {certStatusLabel[rep.status] ?? rep.status}
-                      </p>
+          {(() => {
+            const supervisedProjects = overview.projects.filter(
+              (p) => p.myRoles.includes("pembimbing_1") || p.myRoles.includes("pembimbing_2"),
+            );
+            const supervisedIds = new Set(supervisedProjects.map((p) => p.id));
+            const actionItems = supervisedProjects
+              .map((p) => {
+                const stats = overview.documentStats.find((ds) => ds.project_id === p.id);
+                return { project: p, stats };
+              })
+              .filter(
+                ({ project, stats }) =>
+                  (stats && (stats.version_count > 0 || stats.open_annotations > 0)) ||
+                  project.status === "stage_1" ||
+                  project.status === "stage_2",
+              );
+            const lecturerReports = overview.reports.filter((rep) =>
+              supervisedIds.has(rep.project_id),
+            );
+            return (
+              <>
+                {actionItems.length > 0 && (
+                  <div className="space-y-2 rounded-2xl border bg-card p-4">
+                    <h3 className="flex items-center gap-2 text-sm font-bold">
+                      <ClipboardCheck className="size-4 text-primary" />
+                      Antrean Tindak Lanjut Pembimbing ({actionItems.length})
+                    </h3>
+                    <div className="grid gap-2 md:grid-cols-2">
+                      {actionItems.slice(0, 6).map(({ project, stats }) => (
+                        <div
+                          key={project.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5 text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-bold">{project.student_name}</p>
+                            <p className="truncate text-muted-foreground">{project.title}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {stats
+                                ? `${stats.doc_count} dokumen • ${stats.version_count} versi • ${stats.open_annotations} revisi terbuka`
+                                : (projectStatusLabel[project.status] ?? project.status)}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void loadDetail(project.id)}
+                          >
+                            Tinjau
+                          </Button>
+                        </div>
+                      ))}
                     </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void loadDetail(rep.project_id)}
-                    >
-                      Buka
-                    </Button>
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
+                )}
+
+                {lecturerReports.length > 0 && (
+                  <div className="space-y-2 rounded-2xl border bg-card p-4">
+                    <h3 className="text-sm font-bold">
+                      Riwayat Laporan Bimbingan &amp; Pengesahan Surat ({lecturerReports.length})
+                    </h3>
+                    <div className="grid gap-2 md:grid-cols-2">
+                      {lecturerReports.slice(0, 8).map((rep) => (
+                        <div
+                          key={rep.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold">
+                              {rep.document_number} (
+                              {rep.report_type === "completion_certificate"
+                                ? "Surat Keterangan"
+                                : `Laporan Tahap ${rep.stage_number ?? 1}`}
+                              )
+                            </p>
+                            <p className="truncate text-muted-foreground">
+                              {rep.student_name} • {certStatusLabel[rep.status] ?? rep.status}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {rep.report_type !== "completion_certificate" && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void handlePrintStageReport(rep)}
+                              >
+                                <Printer className="size-3.5" />
+                                Cetak
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void loadDetail(rep.project_id)}
+                            >
+                              Buka
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </div>
       )}
 
@@ -2192,6 +2718,31 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                 <p className="mt-1 text-2xl font-extrabold text-primary">{kpi.val}</p>
               </div>
             ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              {overview.decisions.some((d) => isDeanDecisionDue(d)) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void handleSyncDueDecisions()}
+                >
+                  Aktifkan Keputusan Jatuh Tempo (
+                  {overview.decisions.filter((d) => isDeanDecisionDue(d)).length})
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleExportWorkbook()}
+              >
+                <FileSpreadsheet className="size-3.5" />
+                Unduh Rekap Excel (.xlsx)
+              </Button>
+            </div>
           </div>
 
           <Tabs defaultValue="assign" className="space-y-4">
@@ -2291,6 +2842,19 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                     />
                   </div>
                 </div>
+
+                {(() => {
+                  const chosen = overview.projects.find((p) => p.id === decProjectId);
+                  if (!chosen) return null;
+                  return (
+                    <div className="rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+                      Penugasan aktif saat ini — <strong>P1:</strong>{" "}
+                      {chosen.pembimbing_1?.name ?? "Belum ditetapkan"} • <strong>P2:</strong>{" "}
+                      {chosen.pembimbing_2?.name ?? "Belum ditetapkan"} (Status:{" "}
+                      {projectStatusLabel[chosen.status] ?? chosen.status})
+                    </div>
+                  );
+                })()}
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   {decKind !== "replace_p2" && (
@@ -2469,50 +3033,115 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
 
             <TabsContent value="monitoring" className="space-y-4">
               <div className="space-y-3 rounded-2xl border bg-card p-5">
-                <h3 className="text-sm font-bold">
-                  Pemeriksaan Laporan Bimbingan &amp; Pengesahan Surat Keterangan (
-                  {overview.reports.length})
-                </h3>
-                {overview.reports.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">
-                    Belum ada laporan tahapan atau surat keterangan bimbingan.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {overview.reports.map((rep) => (
-                      <div
-                        key={rep.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold">
+                    Pemeriksaan Laporan, Pengesahan &amp; Arsip Dokumen Disahkan (
+                    {overview.reports.length})
+                  </h3>
+                  <div className="flex flex-wrap gap-1">
+                    {(
+                      [
+                        { key: "all", label: "Semua Dokumen" },
+                        { key: "valid", label: "Riwayat Dokumen Disahkan" },
+                        { key: "pending", label: "Menunggu Pengesahan" },
+                      ] as const
+                    ).map((df) => (
+                      <Button
+                        key={df.key}
+                        type="button"
+                        size="sm"
+                        variant={deanReportFilter === df.key ? "default" : "outline"}
+                        onClick={() => setDeanReportFilter(df.key)}
                       >
-                        <div>
-                          <p className="font-bold">
-                            {rep.document_number} (
-                            {rep.report_type === "completion_certificate"
-                              ? "Surat Keterangan"
-                              : `Laporan Tahap ${rep.stage_number ?? 1}`}
-                            )
-                          </p>
-                          <p className="text-muted-foreground">
-                            {rep.student_name} — {rep.project_title}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant={rep.status === "valid" ? "default" : "secondary"}>
-                            {certStatusLabel[rep.status] ?? rep.status}
-                          </Badge>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => void loadDetail(rep.project_id)}
-                          >
-                            Periksa &amp; Sahkan
-                          </Button>
-                        </div>
-                      </div>
+                        {df.label}
+                      </Button>
                     ))}
                   </div>
-                )}
+                </div>
+                {(() => {
+                  const visibleReports = overview.reports.filter((rep) => {
+                    if (deanReportFilter === "valid") return rep.status === "valid";
+                    if (deanReportFilter === "pending") {
+                      return (
+                        rep.status === "draft" ||
+                        rep.status === "pending_signatures" ||
+                        rep.status === "scanned"
+                      );
+                    }
+                    return true;
+                  });
+                  if (visibleReports.length === 0) {
+                    return (
+                      <p className="text-xs text-muted-foreground">
+                        Tidak ada laporan tahapan atau surat keterangan pada filter ini.
+                      </p>
+                    );
+                  }
+                  return (
+                    <div className="space-y-2">
+                      {visibleReports.map((rep) => (
+                        <div
+                          key={rep.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"
+                        >
+                          <div>
+                            <p className="font-bold">
+                              {rep.document_number} (
+                              {rep.report_type === "completion_certificate"
+                                ? "Surat Keterangan"
+                                : `Laporan Tahap ${rep.stage_number ?? 1}`}
+                              )
+                            </p>
+                            <p className="text-muted-foreground">
+                              {rep.student_name} — {rep.project_title}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant={rep.status === "valid" ? "default" : "secondary"}>
+                              {certStatusLabel[rep.status] ?? rep.status}
+                            </Badge>
+                            {rep.report_type !== "completion_certificate" && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void handlePrintStageReport(rep)}
+                              >
+                                <Printer className="size-3.5" />
+                                Cetak
+                              </Button>
+                            )}
+                            {rep.signed_file_path && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  void handleDownloadSignedCert(
+                                    rep.project_id,
+                                    rep.signed_file_path as string,
+                                    rep.document_number,
+                                  )
+                                }
+                              >
+                                <Download className="size-3.5" />
+                                PDF Final
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void loadDetail(rep.project_id)}
+                            >
+                              Periksa &amp; Sahkan
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="space-y-3 rounded-2xl border bg-card p-5">
@@ -2577,6 +3206,29 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
             ))}
           </div>
 
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {overview.decisions.some((d) => isDeanDecisionDue(d)) && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => void handleSyncDueDecisions()}
+              >
+                Aktifkan Keputusan Jatuh Tempo (
+                {overview.decisions.filter((d) => isDeanDecisionDue(d)).length})
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void handleExportWorkbook()}
+            >
+              <FileSpreadsheet className="size-3.5" />
+              Unduh Rekap Excel (.xlsx)
+            </Button>
+          </div>
+
           <Tabs defaultValue="monitoring" className="space-y-4">
             <TabsList className="flex flex-wrap h-auto gap-1">
               <TabsTrigger value="monitoring">Monitoring &amp; Dokumen</TabsTrigger>
@@ -2621,6 +3273,7 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                         <th className="p-2">Judul &amp; Jenis</th>
                         <th className="p-2">Pembimbing 1</th>
                         <th className="p-2">Pembimbing 2</th>
+                        <th className="p-2">Tahapan</th>
                         <th className="p-2">Status</th>
                         <th className="p-2 text-right">Aksi</th>
                       </tr>
@@ -2630,37 +3283,56 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                         .filter(
                           (p) => adminStatusFilter === "all" || p.status === adminStatusFilter,
                         )
-                        .map((p) => (
-                          <tr key={p.id} className="border-b">
-                            <td className="p-2">
-                              <p className="font-semibold">{p.student_name}</p>
-                              <p className="text-[11px] text-muted-foreground">
-                                {p.student_nim ?? "-"}
-                              </p>
-                            </td>
-                            <td className="p-2 max-w-xs">
-                              <p className="font-medium line-clamp-2">{p.title}</p>
-                              <p className="text-[11px] text-muted-foreground">{p.document_type}</p>
-                            </td>
-                            <td className="p-2">{p.pembimbing_1?.name ?? "-"}</td>
-                            <td className="p-2">{p.pembimbing_2?.name ?? "-"}</td>
-                            <td className="p-2">
-                              <Badge variant="outline">
-                                {projectStatusLabel[p.status] ?? p.status}
-                              </Badge>
-                            </td>
-                            <td className="p-2 text-right">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() => void loadDetail(p.id)}
-                              >
-                                Buka
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
+                        .map((p) => {
+                          const s1Ok = p.stages.some(
+                            (s) => s.stage_number === 1 && s.status === "validated",
+                          );
+                          const s2Ok = p.stages.some(
+                            (s) => s.stage_number === 2 && s.status === "validated",
+                          );
+                          return (
+                            <tr key={p.id} className="border-b">
+                              <td className="p-2">
+                                <p className="font-semibold">{p.student_name}</p>
+                                <p className="text-[11px] text-muted-foreground">
+                                  {p.student_nim ?? "-"}
+                                </p>
+                              </td>
+                              <td className="p-2 max-w-xs">
+                                <p className="font-medium line-clamp-2">{p.title}</p>
+                                <p className="text-[11px] text-muted-foreground">
+                                  {p.document_type}
+                                </p>
+                              </td>
+                              <td className="p-2">{p.pembimbing_1?.name ?? "-"}</td>
+                              <td className="p-2">{p.pembimbing_2?.name ?? "-"}</td>
+                              <td className="p-2 text-[11px]">
+                                <span className={s1Ok ? "text-emerald-700 font-semibold" : ""}>
+                                  T1: {s1Ok ? "Selesai" : "Proses"}
+                                </span>{" "}
+                                •{" "}
+                                <span className={s2Ok ? "text-emerald-700 font-semibold" : ""}>
+                                  T2: {s2Ok ? "Selesai" : s1Ok ? "Aktif" : "Terkunci"}
+                                </span>
+                              </td>
+                              <td className="p-2">
+                                <Badge variant="outline">
+                                  {projectStatusLabel[p.status] ?? p.status}
+                                </Badge>
+                              </td>
+                              <td className="p-2 text-right">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => void loadDetail(p.id)}
+                                >
+                                  Buka
+                                </Button>
+                              </td>
+                            </tr>
+                          );
+                        })}
                     </tbody>
                   </table>
                 </div>
@@ -2796,6 +3468,39 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
                   </table>
                 </div>
               </div>
+
+              <div className="space-y-3 rounded-2xl border bg-card p-5">
+                <h3 className="text-sm font-bold">
+                  Data Pembimbing Aktif Per Mahasiswa ({overview.projects.length} Proyek)
+                </h3>
+                <div className="overflow-x-auto max-h-80 overflow-y-auto">
+                  <table className="w-full border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b bg-muted/40 text-left">
+                        <th className="p-2">Mahasiswa</th>
+                        <th className="p-2">Judul Tugas Akhir</th>
+                        <th className="p-2">Pembimbing 1</th>
+                        <th className="p-2">Pembimbing 2</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {overview.projects.map((p) => (
+                        <tr key={p.id} className="border-b">
+                          <td className="p-2">
+                            <p className="font-medium">{p.student_name}</p>
+                            <p className="text-[11px] text-muted-foreground">
+                              {p.student_nim ?? "-"}
+                            </p>
+                          </td>
+                          <td className="p-2 max-w-xs line-clamp-2">{p.title}</td>
+                          <td className="p-2">{p.pembimbing_1?.name ?? "Belum ditetapkan"}</td>
+                          <td className="p-2">{p.pembimbing_2?.name ?? "Belum ditetapkan"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </TabsContent>
 
             <TabsContent value="decisions" className="rounded-2xl border bg-card p-5 space-y-3">
@@ -2913,63 +3618,124 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
             </TabsContent>
 
             <TabsContent value="certificates" className="rounded-2xl border bg-card p-5 space-y-3">
-              <h3 className="text-sm font-bold">
-                Daftar Pengajuan Surat Keterangan, Verifikasi &amp; Laporan
-              </h3>
-              {overview.reports.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  Belum ada laporan atau surat keterangan.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {overview.reports.map((rep) => (
-                    <div
-                      key={rep.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold">
+                  Daftar Pengajuan Surat Keterangan, Verifikasi &amp; Laporan (
+                  {overview.reports.length})
+                </h3>
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      { key: "all", label: "Semua" },
+                      { key: "draft", label: "Draf / Verifikasi" },
+                      { key: "pending_signatures", label: "Menunggu 3 TTD" },
+                      { key: "scanned", label: "Pindai Diunggah" },
+                      { key: "valid", label: "Sah & Terarsip" },
+                      { key: "revoked", label: "Dibatalkan" },
+                    ] as const
+                  ).map((cf) => (
+                    <Button
+                      key={cf.key}
+                      type="button"
+                      size="sm"
+                      variant={certStatusFilter === cf.key ? "default" : "outline"}
+                      onClick={() => setCertStatusFilter(cf.key)}
                     >
-                      <div>
-                        <p className="font-bold">
-                          {rep.document_number} (
-                          {rep.report_type === "completion_certificate"
-                            ? "Surat Keterangan"
-                            : `Laporan Tahap ${rep.stage_number ?? 1}`}
-                          )
-                        </p>
-                        <p className="text-muted-foreground">
-                          {rep.student_name} — {rep.project_title}
-                        </p>
-                        <p className="text-muted-foreground">
-                          Kode QR: {rep.verification_code} • Status:{" "}
-                          {certStatusLabel[rep.status] ?? rep.status}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => void loadDetail(rep.project_id)}
-                        >
-                          Kelola &amp; Verifikasi
-                        </Button>
-                        {rep.status !== "revoked" && (
+                      {cf.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              {(() => {
+                const filteredReps = overview.reports.filter(
+                  (rep) => certStatusFilter === "all" || rep.status === certStatusFilter,
+                );
+                if (filteredReps.length === 0) {
+                  return (
+                    <p className="text-xs text-muted-foreground">
+                      Tidak ada laporan atau surat keterangan pada status ini.
+                    </p>
+                  );
+                }
+                return (
+                  <div className="space-y-2">
+                    {filteredReps.map((rep) => (
+                      <div
+                        key={rep.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold">
+                            {rep.document_number} (
+                            {rep.report_type === "completion_certificate"
+                              ? "Surat Keterangan"
+                              : `Laporan Tahap ${rep.stage_number ?? 1}`}
+                            )
+                          </p>
+                          <p className="text-muted-foreground">
+                            {rep.student_name} — {rep.project_title}
+                          </p>
+                          <p className="text-muted-foreground">
+                            Kode QR: {rep.verification_code} • Status:{" "}
+                            {certStatusLabel[rep.status] ?? rep.status}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {rep.report_type !== "completion_certificate" && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void handlePrintStageReport(rep)}
+                            >
+                              <Printer className="size-3.5" />
+                              Cetak PDF
+                            </Button>
+                          )}
+                          {rep.signed_file_path && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                void handleDownloadSignedCert(
+                                  rep.project_id,
+                                  rep.signed_file_path as string,
+                                  rep.document_number,
+                                )
+                              }
+                            >
+                              <Download className="size-3.5" />
+                              Unduh PDF Final
+                            </Button>
+                          )}
                           <Button
                             type="button"
                             size="sm"
-                            variant="ghost"
-                            className="text-destructive"
-                            disabled={busy}
-                            onClick={() => void handleRevokeReport(rep.id, rep.document_number)}
+                            variant="outline"
+                            onClick={() => void loadDetail(rep.project_id)}
                           >
-                            <Ban className="size-3.5" />
-                            Batalkan
+                            Kelola &amp; Verifikasi
                           </Button>
-                        )}
+                          {rep.status !== "revoked" && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="text-destructive"
+                              disabled={busy}
+                              onClick={() => void handleRevokeReport(rep.id, rep.document_number)}
+                            >
+                              <Ban className="size-3.5" />
+                              Batalkan
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                    ))}
+                  </div>
+                );
+              })()}
             </TabsContent>
 
             <TabsContent value="templates" className="rounded-2xl border bg-card p-5">
@@ -3427,36 +4193,46 @@ export function EbimbinganWorkspace({ userId }: { userId: string }) {
           </p>
         ) : (
           <div className="space-y-2.5">
-            {filteredProjects.map((p) => (
-              <div
-                key={p.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 transition-colors hover:bg-muted/20"
-              >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline">{p.document_type}</Badge>
-                    <Badge>{projectStatusLabel[p.status] ?? p.status}</Badge>
-                  </div>
-                  <p className="font-semibold text-foreground">{p.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Mahasiswa: <strong>{p.student_name}</strong>{" "}
-                    {p.student_nim ? `(${p.student_nim})` : ""} • Prodi: {p.study_program_name}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    P1: {p.pembimbing_1?.name ?? "Belum ditetapkan"} • P2:{" "}
-                    {p.pembimbing_2?.name ?? "Belum ditetapkan"}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={selectedProjectId === p.id ? "default" : "outline"}
-                  onClick={() => void loadDetail(p.id)}
+            {filteredProjects.map((p) => {
+              const stats = overview.documentStats.find((ds) => ds.project_id === p.id);
+              return (
+                <div
+                  key={p.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 transition-colors hover:bg-muted/20"
                 >
-                  Buka Ruang Bimbingan
-                </Button>
-              </div>
-            ))}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline">{p.document_type}</Badge>
+                      <Badge>{projectStatusLabel[p.status] ?? p.status}</Badge>
+                    </div>
+                    <p className="font-semibold text-foreground">{p.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Mahasiswa: <strong>{p.student_name}</strong>{" "}
+                      {p.student_nim ? `(${p.student_nim})` : ""} • Prodi: {p.study_program_name}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      P1: {p.pembimbing_1?.name ?? "Belum ditetapkan"} • P2:{" "}
+                      {p.pembimbing_2?.name ?? "Belum ditetapkan"}
+                      {stats && stats.doc_count > 0
+                        ? ` • ${stats.doc_count} dokumen (${stats.version_count} versi)${
+                            stats.open_annotations > 0
+                              ? ` • ${stats.open_annotations} revisi terbuka`
+                              : ""
+                          }`
+                        : ""}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={selectedProjectId === p.id ? "default" : "outline"}
+                    onClick={() => void loadDetail(p.id)}
+                  >
+                    Buka Ruang Bimbingan
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { BACKUP_TABLES, EBIMBINGAN_BACKUP_TABLES, FROZEN_EBIMBINGAN_TABLES } from "./backup";
 import { dashboardMenu } from "./dashboard-menu";
 import type { GuidanceReportRow } from "./ebimbingan-database";
-import { buildCompletionCertificateHtml, buildStageReportHtml } from "./ebimbingan-reports";
+import {
+  buildCompletionCertificateHtml,
+  buildGuidanceControlCardHtml,
+  buildGuidanceWorkbookGroups,
+  buildStageReportHtml,
+} from "./ebimbingan-reports";
 import {
   canAccessEbimbinganModule,
   canCancelDeanDecision,
@@ -11,14 +16,18 @@ import {
   computeUnreadMessageCount,
   extractReadByIds,
   formatSequentialGuidanceNumber,
+  HIGHLIGHT_COLOR_OPTIONS,
   isAssignmentActiveAt,
+  isDeanDecisionDue,
   isPermissionCurrentlyValid,
   isSchemaMissingError,
+  normalizeHighlightColor,
   normalizeTemplatesConfig,
   resolveStageAccess,
   sanitizeVerificationView,
   validateAnnotationMutation,
   validateCertificateChecklist,
+  validateDocumentStageOwnership,
   validateGuidanceUpload,
   validateSupervisorPair,
   type GuidanceStageRecord,
@@ -529,5 +538,152 @@ describe("template, penomoran, pembatalan jadwal Dekan, checklist, anotasi & tan
     expect(html).toContain("Prof. Dr. Dekan Uji");
     expect(html).toContain("SURAT KETERANGAN INI TELAH DIBATALKAN");
     expect(html).toContain("Nomor surat diperbaiki");
+  });
+});
+
+describe("kartu kontrol, ekspor excel, warna sorotan, keputusan jatuh tempo & kepemilikan dokumen", () => {
+  it("menormalisasi warna sorotan anotasi dan memvalidasi kepemilikan tahap dokumen", () => {
+    expect(HIGHLIGHT_COLOR_OPTIONS.length).toBeGreaterThanOrEqual(3);
+    expect(normalizeHighlightColor("#FDA4AF")).toBe("#fda4af");
+    expect(normalizeHighlightColor("#93c5fd")).toBe("#93c5fd");
+    expect(normalizeHighlightColor("#000000")).toBe("#fde047");
+    expect(normalizeHighlightColor(undefined)).toBe("#fde047");
+
+    expect(
+      validateDocumentStageOwnership({ project_id: "proj-1", stage_number: 1 }, "proj-1", 1),
+    ).toBeNull();
+    expect(
+      validateDocumentStageOwnership({ project_id: "proj-1", stage_number: 2 }, "proj-1", 1),
+    ).toBeTruthy();
+    expect(
+      validateDocumentStageOwnership({ project_id: "proj-2", stage_number: 1 }, "proj-1", 1),
+    ).toBeTruthy();
+    expect(validateDocumentStageOwnership(null, "proj-1", 1)).toBeTruthy();
+  });
+
+  it("mendeteksi keputusan Dekan yang sudah jatuh tempo efektif", () => {
+    const now = new Date("2026-12-06T12:00:00Z");
+    expect(
+      isDeanDecisionDue({ approval_status: "approved", effective_at: "2026-12-06T11:00:00Z" }, now),
+    ).toBe(true);
+    expect(
+      isDeanDecisionDue({ approval_status: "approved", effective_at: "2026-12-08T00:00:00Z" }, now),
+    ).toBe(false);
+    expect(
+      isDeanDecisionDue({ approval_status: "executed", effective_at: "2026-12-01T00:00:00Z" }, now),
+    ).toBe(false);
+  });
+
+  it("merender HTML Kartu Kontrol Bimbingan dan menyusun 3 sheet workbook monitoring", () => {
+    const html = buildGuidanceControlCardHtml({
+      project: {
+        id: "proj-1",
+        title: "Efektivitas Perlindungan Konsumen <Digital>",
+        document_type: "Skripsi",
+        academic_year: "2026/2027",
+        status: "stage_2",
+        student_name: "Andi Pratama",
+        student_nim: "0022101001",
+        study_program_name: "S1 Ilmu Hukum",
+        created_at: "2026-10-01T00:00:00Z",
+      },
+      pembimbing1Name: "Dr. Budi Santoso",
+      pembimbing2Name: "Dr. Rina Wijaya",
+      sessions: [
+        {
+          stage_number: 1,
+          session_date: "2026-10-15T00:00:00Z",
+          topic: "Penyempurnaan Bab I",
+          notes: "Perjelas rumusan masalah",
+          recorder_name: "Dr. Budi Santoso",
+        },
+        {
+          stage_number: 2,
+          session_date: "2026-11-20T00:00:00Z",
+          topic: "Metodologi Empiris",
+          notes: "Lengkapi data responden",
+          recorder_name: "Dr. Rina Wijaya",
+        },
+      ],
+      documents: [{ id: "doc-1", stage_number: 1, title: "Draft Bab 1", category: "naskah" }],
+      versions: [
+        {
+          id: "ver-1",
+          document_id: "doc-1",
+          version_number: 1,
+          file_name: "bab1.pdf",
+          created_at: "2026-10-10T00:00:00Z",
+        },
+      ],
+      annotations: [
+        { version_id: "ver-1", status: "open" },
+        { version_id: "ver-1", status: "resolved" },
+      ],
+      decisions: [
+        {
+          decision_number: "SK/DEKAN/001",
+          decision_kind: "initial",
+          p1_name: "Dr. Budi Santoso",
+          p2_name: "Dr. Rina Wijaya",
+          effective_at: "2026-10-02T00:00:00Z",
+          approval_status: "executed",
+        },
+      ],
+      letterhead: null,
+      origin: "https://fh.umkendari.ac.id",
+    });
+
+    expect(html).toContain("Kartu Kontrol Bimbingan Tugas Akhir");
+    expect(html).toContain("Efektivitas Perlindungan Konsumen &lt;Digital&gt;");
+    expect(html).toContain("Penyempurnaan Bab I");
+    expect(html).toContain("Metodologi Empiris");
+    expect(html).toContain("SK/DEKAN/001");
+    expect(html).toContain("<strong>Catatan Revisi Terbuka:</strong> 1 poin");
+    expect(html).toContain("<strong>Catatan Revisi Selesai:</strong> 1 poin");
+
+    const groups = buildGuidanceWorkbookGroups({
+      projects: [
+        {
+          student_name: "Andi Pratama",
+          student_nim: "0022101001",
+          study_program_name: "S1 Ilmu Hukum",
+          document_type: "Skripsi",
+          academic_year: "2026/2027",
+          title: "Efektivitas Perlindungan Konsumen",
+          status: "stage_2",
+          pembimbing_1: { name: "Dr. Budi Santoso" },
+          pembimbing_2: { name: "Dr. Rina Wijaya" },
+        },
+      ],
+      workloads: [
+        {
+          display_name: "Dr. Budi Santoso",
+          nidn: "0901018001",
+          p1_count: 3,
+          p2_count: 1,
+          total_active: 4,
+        },
+      ],
+      reports: [
+        {
+          document_number: "LAP-B1/FH-UMK/202612/001",
+          report_type: "stage_1",
+          student_name: "Andi Pratama",
+          project_title: "Efektivitas Perlindungan Konsumen",
+          status: "valid",
+          verification_code: "abcdef1234567890",
+          issued_at: "2026-12-01T00:00:00Z",
+        },
+      ],
+    });
+
+    expect(groups.map((g) => g.name)).toEqual([
+      "Proyek Bimbingan",
+      "Beban Dosen",
+      "Laporan dan Surat",
+    ]);
+    expect(groups[0]?.rows[0]?.[2]).toBe("0022101001");
+    expect(groups[1]?.rows[0]?.[5]).toBe("4");
+    expect(groups[2]?.rows[0]?.[1]).toBe("LAP-B1/FH-UMK/202612/001");
   });
 });

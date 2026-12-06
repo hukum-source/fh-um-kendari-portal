@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Highlighter,
   LoaderCircle,
@@ -18,7 +20,11 @@ import type {
   DocumentAnnotationRow,
   GuidanceDocumentVersionRow,
 } from "@/lib/ebimbingan-database";
-import type { NormalizedRect } from "@/lib/ebimbingan-rules";
+import {
+  HIGHLIGHT_COLOR_OPTIONS,
+  normalizeHighlightColor,
+  type NormalizedRect,
+} from "@/lib/ebimbingan-rules";
 import {
   createDocumentAnnotation,
   getGuidanceSignedUrl,
@@ -71,6 +77,14 @@ function fmtTime(value: string) {
   }).format(new Date(value));
 }
 
+function highlightOverlayRgba(hex: string | null | undefined, resolved: boolean): string {
+  if (resolved) return "rgba(134, 239, 172, 0.35)";
+  const norm = normalizeHighlightColor(hex);
+  if (norm === "#fda4af") return "rgba(253, 164, 175, 0.45)";
+  if (norm === "#93c5fd") return "rgba(147, 197, 253, 0.45)";
+  return "rgba(253, 224, 71, 0.48)";
+}
+
 export function EbimbinganPdfReviewer({
   projectId,
   version,
@@ -103,14 +117,22 @@ export function EbimbinganPdfReviewer({
   const [errorMsg, setErrorMsg] = useState("");
   const [scale, setScale] = useState(1.1);
   const [pages, setPages] = useState<RenderedPageInfo[]>([]);
+  const [activePage, setActivePage] = useState(1);
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | null>(null);
   const [annFilter, setAnnFilter] = useState<"all" | "open" | "resolved">("all");
   const [pendingSelection, setPendingSelection] = useState<PendingSelection | null>(null);
+  const [highlightColor, setHighlightColor] = useState<string>("#fde047");
   const [commentInput, setCommentInput] = useState("");
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [busyAction, setBusyAction] = useState(false);
 
   const pageRefs = useRef<Record<number, HTMLDivElement | null>>({});
+
+  function jumpToPage(pageNumber: number) {
+    const clamped = Math.max(1, Math.min(pages.length || 1, pageNumber));
+    setActivePage(clamped);
+    pageRefs.current[clamped]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   const versionAnnotations = useMemo(
     () => annotations.filter((a) => a.version_id === version.id),
@@ -128,6 +150,7 @@ export function EbimbinganPdfReviewer({
 
   function focusAnnotationPage(ann: DocumentAnnotationRow) {
     setSelectedAnnotationId(ann.id);
+    setActivePage(ann.page_number);
     const pageEl = pageRefs.current[ann.page_number];
     pageEl?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
@@ -136,6 +159,7 @@ export function EbimbinganPdfReviewer({
     let active = true;
     setSignedUrl(null);
     setPages([]);
+    setActivePage(1);
     setPendingSelection(null);
     setErrorMsg("");
 
@@ -241,6 +265,45 @@ export function EbimbinganPdfReviewer({
     };
   }, [isPdf, scale, signedUrl]);
 
+  function findAnnotationAtPoint(
+    pageNumber: number,
+    clientX: number,
+    clientY: number,
+  ): DocumentAnnotationRow | null {
+    const wrapper = pageRefs.current[pageNumber];
+    if (!wrapper) return null;
+    const box = wrapper.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return null;
+    const nx = (clientX - box.left) / box.width;
+    const ny = (clientY - box.top) / box.height;
+    const tol = 0.004;
+    const pageAnns = versionAnnotations.filter((a) => a.page_number === pageNumber);
+    for (const ann of pageAnns) {
+      const rects = parseRects(ann.rects);
+      if (
+        rects.some(
+          (r) =>
+            nx >= r.x - tol &&
+            nx <= r.x + r.width + tol &&
+            ny >= r.y - tol &&
+            ny <= r.y + r.height + tol,
+        )
+      ) {
+        return ann;
+      }
+    }
+    return null;
+  }
+
+  function handlePageClick(pageNumber: number, event: React.MouseEvent<HTMLDivElement>) {
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+    const hit = findAnnotationAtPoint(pageNumber, event.clientX, event.clientY);
+    if (hit) {
+      setSelectedAnnotationId(hit.id);
+    }
+  }
+
   function handlePageMouseUp(pageNumber: number) {
     if (!canAnnotate) return;
     const sel = window.getSelection();
@@ -287,6 +350,7 @@ export function EbimbinganPdfReviewer({
           selected_text: pendingSelection.selectedText,
           rects: pendingSelection.rects,
           comment: commentInput.trim(),
+          highlight_color: highlightColor,
         },
       });
       setPendingSelection(null);
@@ -371,7 +435,45 @@ export function EbimbinganPdfReviewer({
                 : "Klik highlight kuning pada dokumen untuk melihat komentar revisi terkait."}
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isPdf && pages.length > 1 && (
+              <div className="flex items-center gap-1 rounded-md border bg-background px-1.5 py-0.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 w-6 p-0"
+                  aria-label="Halaman sebelumnya"
+                  disabled={activePage <= 1}
+                  onClick={() => jumpToPage(activePage - 1)}
+                >
+                  <ChevronLeft className="size-3.5" />
+                </Button>
+                <select
+                  aria-label="Pilih halaman PDF"
+                  value={activePage}
+                  onChange={(e) => jumpToPage(Number(e.target.value))}
+                  className="h-6 bg-transparent text-xs font-semibold outline-none"
+                >
+                  {pages.map((p) => (
+                    <option key={p.pageNumber} value={p.pageNumber}>
+                      Hal. {p.pageNumber} / {pages.length}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 w-6 p-0"
+                  aria-label="Halaman berikutnya"
+                  disabled={activePage >= pages.length}
+                  onClick={() => jumpToPage(activePage + 1)}
+                >
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              </div>
+            )}
             {isPdf && (
               <>
                 <Button
@@ -439,6 +541,7 @@ export function EbimbinganPdfReviewer({
                   ref={(el) => {
                     pageRefs.current[page.pageNumber] = el;
                   }}
+                  onClick={(e) => handlePageClick(page.pageNumber, e)}
                   onMouseUp={() => handlePageMouseUp(page.pageNumber)}
                   style={{ width: page.width, height: page.height }}
                   className="relative mx-auto overflow-hidden bg-white shadow"
@@ -463,10 +566,10 @@ export function EbimbinganPdfReviewer({
                             top: `${r.y * 100}%`,
                             width: `${r.width * 100}%`,
                             height: `${r.height * 100}%`,
-                            backgroundColor:
-                              ann.status === "resolved"
-                                ? "rgba(134, 239, 172, 0.35)"
-                                : "rgba(253, 224, 71, 0.48)",
+                            backgroundColor: highlightOverlayRgba(
+                              ann.highlight_color,
+                              ann.status === "resolved",
+                            ),
                           }}
                           className={`pointer-events-auto absolute rounded-[2px] border-b-2 text-left transition-all ${
                             isSelected
@@ -484,7 +587,9 @@ export function EbimbinganPdfReviewer({
                   {/* Selectable text layer */}
                   <div
                     data-pdf-text=""
-                    className="absolute inset-0 z-20 select-text overflow-hidden leading-none opacity-95 [&_span]:absolute [&_span]:origin-top-left [&_span]:whitespace-pre [&_span]:text-transparent [&_span::selection]:bg-yellow-300/60"
+                    className={`pointer-events-none absolute inset-0 z-20 overflow-hidden leading-none opacity-95 [&_span]:absolute [&_span]:origin-top-left [&_span]:whitespace-pre [&_span]:text-transparent [&_span::selection]:bg-yellow-300/60 ${
+                      canAnnotate ? "select-text [&_span]:pointer-events-auto" : ""
+                    }`}
                   />
                 </div>
               );
@@ -537,6 +642,28 @@ export function EbimbinganPdfReviewer({
             <blockquote className="max-h-20 overflow-y-auto border-l-2 border-amber-500 pl-2 text-xs italic text-foreground">
               “{pendingSelection.selectedText}”
             </blockquote>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-muted-foreground">Warna:</span>
+              {HIGHLIGHT_COLOR_OPTIONS.map((opt) => (
+                <button
+                  key={opt.hex}
+                  type="button"
+                  title={opt.label}
+                  onClick={() => setHighlightColor(opt.hex)}
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium transition ${
+                    highlightColor === opt.hex
+                      ? "border-foreground bg-background shadow-xs"
+                      : "border-transparent bg-background/60 opacity-80 hover:opacity-100"
+                  }`}
+                >
+                  <span
+                    className="inline-block size-2.5 rounded-full border border-black/20"
+                    style={{ backgroundColor: opt.hex }}
+                  />
+                  {opt.label.split(" ")[0]}
+                </button>
+              ))}
+            </div>
             <Textarea
               rows={3}
               placeholder="Tuliskan catatan revisi dosen pada bagian ini…"
@@ -589,7 +716,15 @@ export function EbimbinganPdfReviewer({
                       {ann.status === "resolved" ? "Selesai" : "Terbuka"}
                     </Badge>
                   </div>
-                  <blockquote className="rounded bg-yellow-200/60 px-2 py-1 italic text-slate-900">
+                  <blockquote
+                    className="rounded px-2 py-1 italic text-slate-900"
+                    style={{
+                      backgroundColor: highlightOverlayRgba(
+                        ann.highlight_color,
+                        ann.status === "resolved",
+                      ),
+                    }}
+                  >
                     “{ann.selected_text}”
                   </blockquote>
                   <p className="whitespace-pre-wrap text-foreground">{ann.comment}</p>

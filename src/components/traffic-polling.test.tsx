@@ -139,4 +139,77 @@ describe("polling statistik pengunjung real time setiap 10 detik", () => {
 
     unmount();
   });
+
+  it("menampilkan seluruh negara pengunjung pada widget publik dan dashboard tanpa memotong daftar", async () => {
+    const manyCountries = [
+      "ID",
+      "MY",
+      "SG",
+      "US",
+      "JP",
+      "AU",
+      "GB",
+      "DE",
+      "FR",
+      "NL",
+      "SA",
+      "AE",
+      "KR",
+      "CN",
+      "IN",
+      "TH",
+      "VN",
+      "PH",
+      "BN",
+      "TR",
+      "EG",
+      "CA",
+      "BR",
+    ].map((code, idx) => ({ code, visitors: 100 - idx }));
+
+    summaryMock.mockResolvedValueOnce({
+      online: 2,
+      today: 5,
+      total: 1000,
+      startingTotal: 900,
+      todayViews: 10,
+      countries: manyCountries,
+      available: true,
+    });
+
+    const { container, unmount: unmountWidget } = render(<TrafficWidget />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(container.querySelectorAll("ul li")).toHaveLength(manyCountries.length);
+    unmountWidget();
+
+    const {
+      container: dashContainer,
+      getByText,
+      unmount: unmountDash,
+    } = render(
+      <VisitorAnalytics
+        data={{
+          available: true,
+          totalViews: 500,
+          totalVisitors: 1000,
+          measuredVisitors: 100,
+          startingTotal: 30243,
+          todayViews: 20,
+          todayVisitors: 10,
+          online: 5,
+          daily: [{ date: "2026-12-05", label: "05 Des", views: 20, visitors: 10 }],
+          topPages: [],
+          countries: manyCountries,
+          truncated: false,
+        }}
+      />,
+    );
+    expect(getByText("23 negara")).toBeTruthy();
+    expect(dashContainer.querySelectorAll("ol li")).toHaveLength(manyCountries.length);
+    expect(getByText("(BR)")).toBeTruthy();
+    unmountDash();
+  });
 });

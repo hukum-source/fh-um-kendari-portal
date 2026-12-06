@@ -13,6 +13,7 @@ import {
   type Letterhead,
 } from "./letterhead";
 import { deliverFile } from "./file-download";
+import { workbook } from "./report-workbook";
 
 function esc(value: string) {
   return value.replace(
@@ -386,4 +387,275 @@ export function printHtmlDocument(html: string) {
 export async function downloadHtmlDocument(html: string, filename: string) {
   const blob = new Blob([html], { type: "text/html;charset=utf-8" });
   await deliverFile(blob, filename);
+}
+
+export function buildGuidanceControlCardHtml(params: {
+  project: {
+    id: string;
+    title: string;
+    document_type: string;
+    academic_year: string;
+    status: string;
+    student_name: string;
+    student_nim: string | null;
+    study_program_name?: string | undefined;
+    created_at: string;
+  };
+  pembimbing1Name: string;
+  pembimbing2Name: string;
+  sessions: readonly {
+    stage_number: number;
+    session_date: string;
+    topic: string;
+    notes: string;
+    recorder_name: string;
+  }[];
+  documents: readonly {
+    id: string;
+    stage_number: number;
+    title: string;
+    category: string;
+  }[];
+  versions: readonly {
+    id: string;
+    document_id: string;
+    version_number: number;
+    file_name: string;
+    created_at: string;
+  }[];
+  annotations: readonly {
+    version_id: string;
+    status: string;
+  }[];
+  decisions: readonly {
+    decision_number: string;
+    decision_kind: string;
+    p1_name: string | null;
+    p2_name: string | null;
+    effective_at: string;
+    approval_status: string;
+  }[];
+  letterhead: Letterhead | null;
+  origin: string;
+}): string {
+  const { project, letterhead, origin } = params;
+  const kop = letterheadHtml(letterhead, origin);
+  const s1Sessions = params.sessions.filter((s) => s.stage_number === 1);
+  const s2Sessions = params.sessions.filter((s) => s.stage_number === 2);
+
+  const renderSessionRows = (list: typeof params.sessions) =>
+    list.length > 0
+      ? list
+          .map(
+            (s, i) =>
+              `<tr><td style="text-align:center">${i + 1}</td><td>${esc(fmtDateOnly(s.session_date))}</td><td>${esc(s.topic)}</td><td>${esc(s.notes || "-")}</td><td>${esc(s.recorder_name)}</td></tr>`,
+          )
+          .join("")
+      : `<tr><td colspan="5" style="text-align:center;color:#666">Belum ada sesi konsultasi tercatat.</td></tr>`;
+
+  const decisionRows =
+    params.decisions.length > 0
+      ? params.decisions
+          .map(
+            (d, i) =>
+              `<tr><td style="text-align:center">${i + 1}</td><td>${esc(d.decision_number)}</td><td>${esc(d.decision_kind)}</td><td>P1: ${esc(d.p1_name ?? "-")} / P2: ${esc(d.p2_name ?? "-")}</td><td>${esc(fmtDateOnly(d.effective_at))}</td><td>${esc(d.approval_status)}</td></tr>`,
+          )
+          .join("")
+      : `<tr><td colspan="6" style="text-align:center;color:#666">Belum ada keputusan penetapan pembimbing.</td></tr>`;
+
+  const openAnn = params.annotations.filter((a) => a.status === "open").length;
+  const resolvedAnn = params.annotations.filter((a) => a.status === "resolved").length;
+
+  return `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Kartu Kontrol E-Bimbingan - ${esc(project.student_name)}</title>
+<style>
+  @page { size: A4; ${pageMarginCss}; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 11pt; color: #111; line-height: 1.45; margin: 0; }
+  ${letterheadCss}
+  ${documentFooterCss}
+  .doc-title { text-align: center; margin: 10px 0 14px; }
+  .doc-title h2 { font-size: 13pt; margin: 0; text-transform: uppercase; text-decoration: underline; }
+  .doc-title p { font-size: 10.5pt; margin: 4px 0 0; }
+  table.meta { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+  table.meta td { padding: 3px 6px; vertical-align: top; }
+  table.meta td:first-child { width: 28%; font-weight: 700; }
+  table.meta td:nth-child(2) { width: 3%; }
+  h3.sec { font-size: 11pt; margin: 14px 0 6px; text-transform: uppercase; border-bottom: 1px solid #333; padding-bottom: 2px; }
+  table.grid { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10pt; }
+  table.grid th, table.grid td { border: 1px solid #444; padding: 4px 6px; vertical-align: top; }
+  table.grid th { background: #f3f4f6; text-align: left; }
+  .summary { display: flex; gap: 16px; margin-bottom: 10px; font-size: 10pt; }
+  .summary div { border: 1px solid #444; padding: 6px 10px; flex: 1; background: #fafafa; }
+  .sign-row { display: flex; justify-content: space-between; margin-top: 24px; page-break-inside: avoid; }
+  .sign-col { width: 44%; }
+  .sign-space { height: 52px; }
+</style>
+</head>
+<body>
+${kop}
+<div class="doc-title">
+  <h2>Kartu Kontrol Bimbingan Tugas Akhir</h2>
+  <p>Sistem E-Bimbingan Fakultas Hukum Universitas Muhammadiyah Kendari</p>
+</div>
+<table class="meta">
+  <tr><td>Nama Mahasiswa</td><td>:</td><td>${esc(project.student_name)}</td></tr>
+  <tr><td>NIM</td><td>:</td><td>${esc(project.student_nim ?? "-")}</td></tr>
+  <tr><td>Program Studi</td><td>:</td><td>${esc(project.study_program_name ?? "Ilmu Hukum")}</td></tr>
+  <tr><td>Jenis / TA</td><td>:</td><td>${esc(project.document_type)}${project.academic_year ? ` (${esc(project.academic_year)})` : ""}</td></tr>
+  <tr><td>Judul Tugas Akhir</td><td>:</td><td>${esc(project.title)}</td></tr>
+  <tr><td>Pembimbing 1 (Tahap 1)</td><td>:</td><td>${esc(params.pembimbing1Name)}</td></tr>
+  <tr><td>Pembimbing 2 (Tahap 2)</td><td>:</td><td>${esc(params.pembimbing2Name)}</td></tr>
+  <tr><td>Status Proyek</td><td>:</td><td><strong>${esc(project.status)}</strong></td></tr>
+</table>
+
+<div class="summary">
+  <div><strong>Dokumen Diunggah:</strong> ${params.documents.length} judul (${params.versions.length} versi)</div>
+  <div><strong>Catatan Revisi Terbuka:</strong> ${openAnn} poin</div>
+  <div><strong>Catatan Revisi Selesai:</strong> ${resolvedAnn} poin</div>
+</div>
+
+<h3 class="sec">Riwayat Sesi Konsultasi Tahap 1 — Pembimbing 1 (${s1Sessions.length} Sesi)</h3>
+<table class="grid">
+  <thead><tr><th style="width:6%;text-align:center">No</th><th style="width:18%">Tanggal</th><th style="width:28%">Topik</th><th>Catatan</th><th style="width:18%">Pencatat</th></tr></thead>
+  <tbody>${renderSessionRows(s1Sessions)}</tbody>
+</table>
+
+<h3 class="sec">Riwayat Sesi Konsultasi Tahap 2 — Pembimbing 2 (${s2Sessions.length} Sesi)</h3>
+<table class="grid">
+  <thead><tr><th style="width:6%;text-align:center">No</th><th style="width:18%">Tanggal</th><th style="width:28%">Topik</th><th>Catatan</th><th style="width:18%">Pencatat</th></tr></thead>
+  <tbody>${renderSessionRows(s2Sessions)}</tbody>
+</table>
+
+<h3 class="sec">Riwayat Keputusan Penetapan &amp; Pergantian Pembimbing</h3>
+<table class="grid">
+  <thead><tr><th style="width:6%;text-align:center">No</th><th style="width:18%">Nomor SK</th><th style="width:16%">Jenis</th><th>Pembimbing</th><th style="width:16%">Efektif</th><th style="width:12%">Status</th></tr></thead>
+  <tbody>${decisionRows}</tbody>
+</table>
+
+<div class="sign-row">
+  <div class="sign-col">
+    <div>Mengetahui,</div>
+    <div>Pembimbing 1,</div>
+    <div class="sign-space"></div>
+    <div><strong><u>${esc(params.pembimbing1Name)}</u></strong></div>
+  </div>
+  <div class="sign-col">
+    <div>Kendari, ${esc(fmtDateOnly(new Date().toISOString()))}</div>
+    <div>Pembimbing 2,</div>
+    <div class="sign-space"></div>
+    <div><strong><u>${esc(params.pembimbing2Name)}</u></strong></div>
+  </div>
+</div>
+</body>
+</html>`;
+}
+
+export function buildGuidanceWorkbookGroups(input: {
+  projects: readonly {
+    student_name: string;
+    student_nim: string | null;
+    study_program_name: string;
+    document_type: string;
+    academic_year: string;
+    title: string;
+    status: string;
+    pembimbing_1: { name: string } | null;
+    pembimbing_2: { name: string } | null;
+  }[];
+  workloads: readonly {
+    display_name: string;
+    nidn: string | null;
+    p1_count: number;
+    p2_count: number;
+    total_active: number;
+  }[];
+  reports: readonly {
+    document_number: string;
+    report_type: string;
+    student_name: string;
+    project_title: string;
+    status: string;
+    verification_code: string;
+    issued_at: string | null;
+  }[];
+}) {
+  return [
+    {
+      name: "Proyek Bimbingan",
+      headers: [
+        "No",
+        "Nama Mahasiswa",
+        "NIM",
+        "Program Studi",
+        "Judul Tugas Akhir",
+        "Jenis",
+        "TA",
+        "Pembimbing 1",
+        "Pembimbing 2",
+        "Status",
+      ],
+      rows: input.projects.map((p, idx) => [
+        String(idx + 1),
+        p.student_name,
+        p.student_nim ?? "-",
+        p.study_program_name,
+        p.title,
+        p.document_type,
+        p.academic_year || "-",
+        p.pembimbing_1?.name ?? "-",
+        p.pembimbing_2?.name ?? "-",
+        p.status,
+      ]),
+    },
+    {
+      name: "Beban Dosen",
+      headers: ["No", "Nama Dosen", "NIDN", "Aktif Tahap 1", "Aktif Tahap 2", "Total Aktif"],
+      rows: input.workloads.map((w, idx) => [
+        String(idx + 1),
+        w.display_name,
+        w.nidn ?? "-",
+        String(w.p1_count),
+        String(w.p2_count),
+        String(w.total_active),
+      ]),
+    },
+    {
+      name: "Laporan dan Surat",
+      headers: [
+        "No",
+        "Nomor Dokumen",
+        "Jenis",
+        "Mahasiswa",
+        "Judul Proyek",
+        "Status",
+        "Kode QR",
+        "Tanggal Terbit",
+      ],
+      rows: input.reports.map((r, idx) => [
+        String(idx + 1),
+        r.document_number,
+        r.report_type,
+        r.student_name,
+        r.project_title,
+        r.status,
+        r.verification_code,
+        r.issued_at ?? "-",
+      ]),
+    },
+  ];
+}
+
+export async function exportGuidanceMonitoringWorkbook(
+  input: Parameters<typeof buildGuidanceWorkbookGroups>[0],
+) {
+  const groups = buildGuidanceWorkbookGroups(input);
+  const bytes = workbook(groups);
+  const blob = new Blob([bytes], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const stamp = new Date().toISOString().slice(0, 10);
+  await deliverFile(blob, `Rekap-EBimbingan-${stamp}.xlsx`);
 }

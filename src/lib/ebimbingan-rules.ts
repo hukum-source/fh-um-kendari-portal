@@ -425,3 +425,39 @@ export function computeUnreadMessageCount(
   }
   return count;
 }
+
+export const HIGHLIGHT_COLOR_OPTIONS = [
+  { hex: "#fde047", label: "Kuning (Revisi Umum)" },
+  { hex: "#fda4af", label: "Merah Muda (Perbaikan Penting)" },
+  { hex: "#93c5fd", label: "Biru (Saran & Referensi)" },
+] as const;
+
+const ALLOWED_HIGHLIGHT_HEX = new Set<string>(HIGHLIGHT_COLOR_OPTIONS.map((o) => o.hex));
+
+export function normalizeHighlightColor(color: string | null | undefined): string {
+  if (typeof color === "string" && ALLOWED_HIGHLIGHT_HEX.has(color.toLowerCase())) {
+    return color.toLowerCase();
+  }
+  return "#fde047";
+}
+
+export function isDeanDecisionDue(
+  decision: { approval_status: string; effective_at: string },
+  now = new Date(),
+): boolean {
+  if (decision.approval_status !== "approved") return false;
+  const eff = new Date(decision.effective_at).getTime();
+  return Number.isFinite(eff) && eff <= now.getTime();
+}
+
+export function validateDocumentStageOwnership(
+  doc: { project_id: string; stage_number: number } | null | undefined,
+  projectId: string,
+  stageNumber: 1 | 2,
+): string | null {
+  if (!doc) return "Dokumen target tidak ditemukan.";
+  if (doc.project_id !== projectId || doc.stage_number !== stageNumber) {
+    return "Dokumen target tidak sesuai dengan proyek atau tahap bimbingan aktif.";
+  }
+  return null;
+}

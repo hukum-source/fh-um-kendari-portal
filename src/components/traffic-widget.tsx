@@ -74,11 +74,14 @@ export function TrafficWidget() {
         ))}
       </dl>
       <div className="mt-4 border-t border-white/10 pt-3">
-        <p className="text-[11px] opacity-75">Negara pengunjung (30 hari terakhir)</p>
+        <p className="text-[11px] opacity-75">
+          Semua negara pengunjung (30 hari terakhir
+          {summary?.countries.length ? ` · ${summary.countries.length} negara` : ""})
+        </p>
         {summary && summary.countries.length === 0 ? (
           <p className="mt-1 text-xs opacity-60">Belum ada data negara.</p>
         ) : (
-          <ul className="mt-2 flex flex-wrap gap-2">
+          <ul className="mt-2 flex max-h-56 flex-wrap gap-2 overflow-y-auto pr-1">
             {summary?.countries.map((c) => (
               <li
                 key={c.code}
