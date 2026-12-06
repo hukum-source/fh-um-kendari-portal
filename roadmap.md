@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Audit integrasi E-Bimbingan: akun/peran, menu, tabel induk, notifikasi, arsip surat, penyimpanan privat dan batas akses diperiksa tanpa mengubah aplikasi atau data.
+- [x] Susun rancangan E-Bimbingan, menu per kewenangan, penambahan tabel dan rencana migrasi aman untuk persetujuan.
+- [ ] Implementasikan dan uji E-Bimbingan setelah rancangan disetujui; aktivasi kewenangan Dekan menunggu penentuan akun oleh pemilik.
 - [x] Rapikan sidebar tiap peran; gabungkan layanan/form, Dosen/Tendik, persuratan/kop, konten dan tampilan portal; tautan dan akses tetap, 11 tes lulus serta menu Mahasiswa/Admin/Dosen/Tendik diuji langsung pada komputer dan ponsel; data uji dibersihkan.
 - [x] Sinkronkan foto akun dengan profil Dosen/Tendik dan tampilan Mahasiswa tanpa mengubah penerbitan atau hak akses; unggah akun, foto privat Dosen, direktori Tendik, dan penghapusan bersama diuji; data/berkas contoh dibersihkan.
 - [x] Foto yang sudah tersedia mengisi lokasi lain pada akun yang sama; tidak ada perbedaan foto pada profil Dosen/Tendik terhubung setelah penyesuaian.
