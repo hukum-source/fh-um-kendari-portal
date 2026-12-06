@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Search, ArrowLeft, CalendarDays, MapPin } from "lucide-react";
+import { Search, CalendarDays, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublishedAgendas } from "@/lib/public-content.functions";
 import { formatWitaDateTime } from "@/lib/portal-dates";
 import { PaginationBar, usePagination } from "@/components/paged-list";
+import { PublicPageShell } from "@/components/public-page-shell";
 
 export const Route = createFileRoute("/agenda")({
   loader: async () => {
@@ -40,19 +40,18 @@ function AgendaArchivePage() {
   );
   const upcoming = filtered.filter((item) => item.starts_at >= now);
   const past = filtered.filter((item) => item.starts_at < now).reverse();
+
   return (
-    <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-        <Button asChild variant="ghost" className="mb-8 px-0">
-          <Link to="/">
-            <ArrowLeft aria-hidden="true" /> Beranda
-          </Link>
-        </Button>
-        <p className="text-xs font-bold uppercase text-primary">Jadwal fakultas</p>
-        <h1 className="mt-3 text-3xl font-bold text-foreground sm:text-4xl">Daftar Agenda</h1>
-        <p className="mt-3 text-muted-foreground">Seluruh waktu ditampilkan dalam WITA.</p>
+    <PublicPageShell
+      portal={portal}
+      title="Daftar Agenda"
+      summary="Jadwal kegiatan, seminar, yudisium, dan acara akademik Fakultas Hukum. Seluruh waktu ditampilkan dalam WITA."
+      icon={CalendarDays}
+      heroVisual="https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1800&q=85"
+    >
+      <div className="space-y-6">
         {agendas.length > 0 && (
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-y py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-sm">
             <div className="relative w-full sm:max-w-sm">
               <Search
                 aria-hidden="true"
@@ -67,33 +66,33 @@ function AgendaArchivePage() {
                 onChange={(event) => setSearch(event.target.value)}
               />
             </div>
-            <p role="status" className="text-sm text-muted-foreground">
+            <p role="status" className="text-sm font-semibold text-muted-foreground">
               {filtered.length} agenda
             </p>
           </div>
         )}
         {agendas.length > 0 && filtered.length === 0 && (
-          <p className="py-8 text-sm text-muted-foreground">
+          <p className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-sm">
             Tidak ada agenda yang sesuai dengan pencarian.
           </p>
         )}
         {error && (
           <div
             role="alert"
-            className="mt-8 border-l-2 border-destructive bg-muted px-5 py-4 text-sm text-muted-foreground"
+            className="rounded-2xl border border-destructive/25 bg-card px-5 py-4 text-sm text-muted-foreground shadow-sm"
           >
             {error}
           </div>
         )}
         {!error && agendas.length === 0 && (
-          <div className="mt-8 border-l-2 border-primary/30 bg-muted/50 px-5 py-6 text-muted-foreground">
+          <div className="rounded-2xl border bg-card px-6 py-12 text-center text-muted-foreground shadow-sm">
             Belum ada agenda yang dipublikasikan.
           </div>
         )}
         {upcoming.length > 0 && <AgendaSection title="Agenda mendatang" items={upcoming} />}
         {past.length > 0 && <AgendaSection title="Agenda selesai" items={past} />}
-      </main>
-    </PortalShell>
+      </div>
+    </PublicPageShell>
   );
 }
 
@@ -103,18 +102,18 @@ function AgendaSection({ title, items }: { title: string; items: AgendaItems }) 
   const pager = usePagination(items, 10);
   return (
     <section
-      className="mt-10"
+      className="space-y-4 rounded-2xl border bg-card p-6 shadow-sm"
       aria-labelledby={title === "Agenda mendatang" ? "agenda-mendatang" : "agenda-selesai"}
     >
       <h2
         id={title === "Agenda mendatang" ? "agenda-mendatang" : "agenda-selesai"}
-        className="text-xl font-semibold text-foreground"
+        className="text-xl font-bold text-foreground"
       >
         {title}
       </h2>
-      <div className="mt-4 divide-y border-y">
+      <div className="divide-y">
         {pager.pageItems.map((item) => (
-          <article key={item.id} className="grid gap-4 py-5 sm:grid-cols-[auto_minmax(0,1fr)]">
+          <article key={item.id} className="grid gap-4 py-4 sm:grid-cols-[auto_minmax(0,1fr)]">
             <CalendarDays aria-hidden="true" className="mt-1 size-5 text-primary" />
             <div>
               <h3 className="text-lg font-semibold text-foreground">
@@ -122,11 +121,11 @@ function AgendaSection({ title, items }: { title: string; items: AgendaItems }) 
                   {item.title}
                 </Link>
               </h3>
-              <time dateTime={item.starts_at} className="mt-2 block text-sm text-muted-foreground">
+              <time dateTime={item.starts_at} className="mt-1 block text-sm text-muted-foreground">
                 {formatWitaDateTime(item.starts_at)}
               </time>
               {item.location && (
-                <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+                <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground">
                   <MapPin aria-hidden="true" className="size-4" />
                   {item.location}
                 </p>

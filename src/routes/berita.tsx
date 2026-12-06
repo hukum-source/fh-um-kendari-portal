@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Search, ArrowLeft, ArrowRight, Newspaper } from "lucide-react";
+import { Search, ArrowRight, Newspaper } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublishedNews } from "@/lib/public-content.functions";
 import { formatWitaDate } from "@/lib/portal-dates";
 import { PaginationBar, usePagination } from "@/components/paged-list";
+import { PublicPageShell } from "@/components/public-page-shell";
 
 export const Route = createFileRoute("/berita")({
   loader: async () => {
@@ -41,21 +41,18 @@ function NewsArchivePage() {
     `${item.title} ${item.summary ?? ""}`.toLocaleLowerCase("id-ID").includes(query),
   );
   const pager = usePagination(filtered, 9);
+
   return (
-    <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-        <Button asChild variant="ghost" className="mb-8 px-0">
-          <Link to="/">
-            <ArrowLeft aria-hidden="true" /> Beranda
-          </Link>
-        </Button>
-        <p className="text-xs font-bold uppercase text-primary">Informasi fakultas</p>
-        <h1 className="mt-3 text-3xl font-bold text-foreground sm:text-4xl">Arsip Berita</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          Berita yang telah diterbitkan oleh pengelola Fakultas Hukum UM Kendari.
-        </p>
+    <PublicPageShell
+      portal={portal}
+      title="Arsip Berita"
+      summary="Informasi, pengumuman, dan berita terbaru seputar kegiatan akademik dan kemahasiswaan Fakultas Hukum."
+      icon={Newspaper}
+      heroVisual="https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1800&q=85"
+    >
+      <div className="space-y-6">
         {news.length > 0 && (
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-y py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-sm">
             <div className="relative w-full sm:max-w-sm">
               <Search
                 aria-hidden="true"
@@ -70,31 +67,30 @@ function NewsArchivePage() {
                 onChange={(event) => setSearch(event.target.value)}
               />
             </div>
-            <p role="status" className="text-sm text-muted-foreground">
+            <p role="status" className="text-sm font-semibold text-muted-foreground">
               {filtered.length} berita
             </p>
           </div>
         )}
         {news.length > 0 && filtered.length === 0 && (
-          <p className="py-8 text-sm text-muted-foreground">
+          <p className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-sm">
             Tidak ada berita yang sesuai dengan pencarian.
           </p>
         )}
         {error && (
           <div
             role="alert"
-            className="mt-8 border-l-2 border-destructive bg-muted px-5 py-4 text-sm text-muted-foreground"
+            className="rounded-2xl border border-destructive/25 bg-card px-5 py-4 text-sm text-muted-foreground shadow-sm"
           >
             {error}
           </div>
         )}
         {!error && news.length === 0 && (
-          <div className="mt-8 flex items-center gap-3 border-l-2 border-primary/30 bg-muted/50 px-5 py-6 text-muted-foreground">
-            <Newspaper aria-hidden="true" className="size-5 text-primary" />
-            <p>Belum ada berita yang dipublikasikan.</p>
+          <div className="rounded-2xl border bg-card px-6 py-12 text-center text-muted-foreground shadow-sm">
+            Belum ada berita yang dipublikasikan.
           </div>
         )}
-        <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {pager.pageItems.map((item) => (
             <article key={item.id} className="portal-card flex flex-col bg-card">
               {item.cover_image_url && (
@@ -137,7 +133,7 @@ function NewsArchivePage() {
           }}
           label="berita"
         />
-      </main>
-    </PortalShell>
+      </div>
+    </PublicPageShell>
   );
 }

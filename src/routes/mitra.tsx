@@ -3,9 +3,9 @@ import { Input } from "@/components/ui/input";
 import { createFileRoute } from "@tanstack/react-router";
 import { Search, Building2, ExternalLink, FileText, Handshake } from "lucide-react";
 import { PaginationBar, usePagination } from "@/components/paged-list";
-import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublicPartners } from "@/lib/partners.functions";
+import { PublicPageShell } from "@/components/public-page-shell";
 
 export const Route = createFileRoute("/mitra")({
   loader: async () => {
@@ -42,18 +42,18 @@ function PartnersPage() {
     `${item.name} ${item.cooperation_type ?? ""}`.toLocaleLowerCase("id-ID").includes(query),
   );
   const pager = usePagination(filtered, 15);
+
   return (
-    <PortalShell portal={portal}>
-      <main className="mx-auto min-h-[65vh] max-w-portal px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-        <div className="mb-8">
-          <p className="text-xs font-bold uppercase  text-primary">Kerja sama</p>
-          <h1 className="mt-2 flex items-center gap-3 text-3xl font-extrabold  sm:text-4xl">
-            <Handshake className="size-8 text-campus-gold" /> Mitra Fakultas
-          </h1>
-          <div className="mt-4 h-1 w-14 rounded-full bg-campus-red" />
-        </div>
+    <PublicPageShell
+      portal={portal}
+      title="Mitra Kerja Sama"
+      summary="Daftar institusi, lembaga, dan instansi yang menjalin kerja sama tridharma perguruan tinggi dengan Fakultas Hukum Universitas Muhammadiyah Kendari."
+      icon={Handshake}
+      heroVisual="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1800&q=85"
+    >
+      <div className="space-y-6">
         {partners.length > 0 && (
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-y py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 shadow-sm">
             <div className="relative w-full sm:max-w-sm">
               <Search
                 aria-hidden="true"
@@ -68,13 +68,13 @@ function PartnersPage() {
                 onChange={(event) => setSearch(event.target.value)}
               />
             </div>
-            <p role="status" className="text-sm text-muted-foreground">
-              {filtered.length} mitra
+            <p role="status" className="text-sm font-semibold text-muted-foreground">
+              {filtered.length} mitra ditemukan
             </p>
           </div>
         )}
         {partners.length > 0 && filtered.length === 0 && (
-          <p className="py-8 text-sm text-muted-foreground">
+          <p className="rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-sm">
             Tidak ada mitra yang sesuai dengan pencarian.
           </p>
         )}
@@ -82,20 +82,20 @@ function PartnersPage() {
           {error ? (
             <p className="p-8 text-center text-muted-foreground">{error}</p>
           ) : partners.length === 0 ? (
-            <p className="p-10 text-center text-muted-foreground">
+            <p className="p-12 text-center text-muted-foreground">
               Belum ada data mitra yang dipublikasikan.
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[800px] text-sm">
+              <table className="w-full min-w-[760px] text-sm">
                 <thead className="portal-gradient text-primary-foreground">
                   <tr>
                     <th className="w-14 px-4 py-3 text-left">No</th>
-                    <th className="w-28 px-4 py-3 text-left">Logo</th>
+                    <th className="w-24 px-4 py-3 text-left">Logo</th>
                     <th className="px-4 py-3 text-left">Nama Instansi</th>
                     <th className="px-4 py-3 text-left">Jenis & Tingkat</th>
                     <th className="px-4 py-3 text-left">Implementasi</th>
-                    <th className="w-40 px-4 py-3 text-left">Dokumen SK</th>
+                    <th className="w-36 px-4 py-3 text-left">Dokumen SK</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -110,10 +110,10 @@ function PartnersPage() {
                             src={p.logo_url}
                             alt={`Logo ${p.name}`}
                             loading="lazy"
-                            className="size-16 rounded-lg border bg-background object-contain p-1"
+                            className="size-14 rounded-lg border bg-background object-contain p-1"
                           />
                         ) : (
-                          <span className="flex size-16 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                          <span className="flex size-14 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                             <Building2 className="size-6" />
                           </span>
                         )}
@@ -169,7 +169,7 @@ function PartnersPage() {
           }}
           label="mitra"
         />
-      </main>
-    </PortalShell>
+      </div>
+    </PublicPageShell>
   );
 }
