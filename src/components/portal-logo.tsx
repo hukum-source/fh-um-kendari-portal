@@ -13,6 +13,7 @@ export function PortalLogo({ className, src }: { className?: string; src?: strin
   return (
     <>
       <img
+        key={source}
         src={source}
         alt="Universitas Muhammadiyah Kendari — Fakultas Hukum"
         decoding="async"
@@ -22,7 +23,10 @@ export function PortalLogo({ className, src }: { className?: string; src?: strin
             event.currentTarget.src = "/logo-fh-umkendari.webp";
           }
         }}
-        className={cn("block h-auto max-h-20 w-4/5 object-contain object-left", className)}
+        className={cn(
+          "block h-auto max-h-16 sm:max-h-20 w-auto max-w-full object-contain object-left",
+          className,
+        )}
       />
       {text.name && (
         <span className="mt-1 block line-clamp-2 break-words text-sm font-semibold leading-snug">

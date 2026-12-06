@@ -77,23 +77,40 @@ describe("fitur tema, aksesibilitas, wa.me, akses cepat footer, dan logo loader"
   });
 
   it("tombol mode gelap dan terang pada header mengganti class dark dan menyimpan preferensi", () => {
-    render(
-      <PortalPreferencesProvider>
-        <PortalShell portal={samplePortal}>
-          <main>Isi</main>
-        </PortalShell>
-      </PortalPreferencesProvider>,
-    );
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(prefers-color-scheme: dark)",
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    try {
+      render(
+        <PortalPreferencesProvider>
+          <PortalShell portal={samplePortal}>
+            <main>Isi</main>
+          </PortalShell>
+        </PortalPreferencesProvider>,
+      );
 
-    const toggle = screen.getByRole("button", { name: /Aktifkan mode gelap/i });
-    fireEvent.click(toggle);
-    expect(document.documentElement.classList.contains("dark")).toBe(true);
-    expect(localStorage.getItem("fh-theme")).toBe("dark");
+      expect(document.documentElement.classList.contains("dark")).toBe(false);
 
-    const lightToggle = screen.getByRole("button", { name: /Aktifkan mode terang/i });
-    fireEvent.click(lightToggle);
-    expect(document.documentElement.classList.contains("dark")).toBe(false);
-    expect(localStorage.getItem("fh-theme")).toBe("light");
+      const toggle = screen.getByRole("button", { name: /Aktifkan mode gelap/i });
+      fireEvent.click(toggle);
+      expect(document.documentElement.classList.contains("dark")).toBe(true);
+      expect(localStorage.getItem("fh-theme")).toBe("dark");
+
+      const lightToggle = screen.getByRole("button", { name: /Aktifkan mode terang/i });
+      fireEvent.click(lightToggle);
+      expect(document.documentElement.classList.contains("dark")).toBe(false);
+      expect(localStorage.getItem("fh-theme")).toBe("light");
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 
   it("ikon mengapung wa.me dan aksesibilitas tersedia di desktop serta di sidebar menu pada mode mobile", async () => {

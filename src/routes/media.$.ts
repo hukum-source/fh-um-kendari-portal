@@ -16,9 +16,22 @@ export const Route = createFileRoute("/media/$")({
         if (!client) return new Response("Not found", { status: 404 });
         const { data, error } = await client.storage.from("content-media").download(path);
         if (error || !data) return new Response("Not found", { status: 404 });
+        const ext = path.split(".").pop()?.toLowerCase();
+        const inferredMime =
+          ext === "png"
+            ? "image/png"
+            : ext === "webp"
+              ? "image/webp"
+              : ext === "gif"
+                ? "image/gif"
+                : ext === "jpg" || ext === "jpeg"
+                  ? "image/jpeg"
+                  : "application/octet-stream";
+        const contentType =
+          data.type && data.type !== "application/octet-stream" ? data.type : inferredMime;
         return new Response(data, {
           headers: {
-            "Content-Type": data.type || "application/octet-stream",
+            "Content-Type": contentType,
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
           },

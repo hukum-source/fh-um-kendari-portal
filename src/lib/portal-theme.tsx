@@ -72,11 +72,7 @@ export function PortalPreferencesProvider({ children }: { children: ReactNode })
   useEffect(() => {
     try {
       const storedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-      const resolvedTheme: ThemeMode =
-        storedTheme === "dark" ||
-        (storedTheme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches)
-          ? "dark"
-          : "light";
+      const resolvedTheme: ThemeMode = storedTheme === "dark" ? "dark" : "light";
       setThemeState(resolvedTheme);
       applyThemeToDocument(resolvedTheme);
     } catch {

@@ -26,7 +26,7 @@ export function NewsArticle({
 }) {
   const tags = news.tags ?? [];
   return (
-    <article>
+    <article className="mx-auto max-w-3xl">
       <p className="text-xs font-bold uppercase text-primary">{news.category || eyebrow}</p>
       <h1 className="mt-3 text-3xl font-bold leading-tight text-foreground sm:text-4xl">
         {news.title || "Judul belum diisi"}
@@ -54,7 +54,7 @@ export function NewsArticle({
           <img
             src={news.cover_image_url}
             alt={news.cover_caption || ""}
-            className="mx-auto h-auto max-h-[48rem] w-auto max-w-full rounded-xl object-contain"
+            className="mx-auto h-auto max-h-[34rem] w-auto max-w-full rounded-xl object-contain"
           />
           {news.cover_caption && (
             <figcaption className="mt-2 text-sm italic text-muted-foreground">

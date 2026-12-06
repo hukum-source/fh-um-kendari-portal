@@ -259,6 +259,7 @@ export function CmsWorkspace({
   async function refreshWorkspace() {
     const refreshed = await loadWorkspace();
     setWorkspace(refreshed);
+    return refreshed;
   }
 
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
@@ -385,7 +386,8 @@ export function CmsWorkspace({
           })),
         },
       });
-      await refreshWorkspace();
+      const refreshed = await refreshWorkspace();
+      setIdentityDraft(toIdentityDraft(refreshed.identity));
       setMessage("Identitas portal tersimpan.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Identitas portal belum dapat disimpan.");

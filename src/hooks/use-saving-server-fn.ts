@@ -14,7 +14,7 @@ export function useSavingServerFn<T extends (...args: any[]) => Promise<any>>(fn
   return useCallback(
     (async (...args: Parameters<T>) => {
       const result = await call(...args);
-      void router.invalidate();
+      await router.invalidate();
       return result;
     }) as T,
     [call, router],

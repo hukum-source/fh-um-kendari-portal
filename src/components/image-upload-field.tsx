@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, LoaderCircle, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -27,6 +27,36 @@ export function ImageUploadField({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [qualityNote, setQualityNote] = useState<string | null>(null);
+  const [localPreview, setLocalPreview] = useState<{ forUrl: string; objectUrl: string } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    return () => {
+      if (localPreview) URL.revokeObjectURL(localPreview.objectUrl);
+    };
+  }, [localPreview]);
+
+  const normalizedValuePath = (() => {
+    if (!value) return "";
+    try {
+      return new URL(value, "http://localhost").pathname;
+    } catch {
+      return value;
+    }
+  })();
+
+  const activeLocalPreview = (() => {
+    if (!localPreview || !normalizedValuePath) return null;
+    try {
+      const targetPath = new URL(localPreview.forUrl, "http://localhost").pathname;
+      return targetPath === normalizedValuePath ? localPreview.objectUrl : null;
+    } catch {
+      return localPreview.forUrl === value ? localPreview.objectUrl : null;
+    }
+  })();
+
+  const previewSrc = activeLocalPreview || value;
 
   async function pick(file: File | undefined) {
     if (!file) return;
@@ -36,6 +66,10 @@ export function ImageUploadField({
     try {
       const dims = await readImageDimensions(file);
       const url = await uploadContentImage(file, folder);
+      const objectUrl = typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : "";
+      if (objectUrl) {
+        setLocalPreview({ forUrl: url, objectUrl });
+      }
       onChange(url);
       if (dims) {
         const longEdge = Math.max(dims.width, dims.height);
@@ -70,11 +104,12 @@ export function ImageUploadField({
       {value ? (
         <div className="space-y-2">
           <img
-            src={value}
+            key={previewSrc}
+            src={previewSrc}
             alt=""
             className={
               originalPreview
-                ? "h-auto max-h-32 w-full max-w-md object-contain object-left"
+                ? "h-auto max-h-32 w-auto max-w-full rounded-lg border bg-card/60 p-2 object-contain object-left"
                 : "aspect-video w-full max-w-md rounded-xl border bg-muted/40 object-contain"
             }
           />
@@ -103,6 +138,7 @@ export function ImageUploadField({
                 disabled={busy}
                 onClick={() => {
                   setQualityNote(null);
+                  setLocalPreview(null);
                   onChange("");
                 }}
               >

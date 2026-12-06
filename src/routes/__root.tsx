@@ -133,7 +133,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              'try{var t=localStorage.getItem("fh-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme:dark)").matches))document.documentElement.classList.add("dark")}catch(e){}',
+              'try{var t=localStorage.getItem("fh-theme");if(t==="dark")document.documentElement.classList.add("dark")}catch(e){}',
           }}
         />
       </head>
