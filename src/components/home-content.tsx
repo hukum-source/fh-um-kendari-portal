@@ -215,7 +215,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       {current.media_url && (
         <div
           data-hero-media="true"
-          className="relative h-[28svh] min-h-[10rem] max-h-[14rem] w-full overflow-hidden bg-campus-dark sm:h-[34svh] sm:min-h-[12.5rem] sm:max-h-[18rem] lg:h-[36svh] lg:min-h-[13rem] lg:max-h-[21rem]"
+          className="relative h-[28svh] min-h-[10rem] max-h-[14rem] w-full overflow-hidden bg-campus-dark sm:h-[34svh] sm:min-h-[12.5rem] sm:max-h-[18rem] lg:h-[52svh] lg:min-h-[22rem] lg:max-h-[32rem]"
         >
           <img
             key={current.id}
