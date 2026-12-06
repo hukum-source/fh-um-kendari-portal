@@ -1,8 +1,8 @@
+import { dashboardMenu, type DashboardSection } from "@/lib/dashboard-menu";
 import { dashboardSearchFor, parseDashboardSearch } from "@/lib/dashboard-search";
 import { createFileRoute, Link, useNavigate, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { UserRound as UserRoundIcon, DatabaseBackup, Handshake } from "lucide-react";
 import { AuditLog } from "@/components/audit-log";
 import { BackupManager } from "@/components/backup-manager";
 import { VisitorAnalytics } from "@/components/visitor-analytics";
@@ -17,27 +17,12 @@ import {
   Search,
   ArrowUpRight,
   ChevronRight,
-  History,
-  Activity,
-  CalendarDays,
-  ClipboardList,
-  FileText,
   Globe,
-  GraduationCap,
-  Info,
-  Image,
-  LayoutList,
-  LayoutTemplate,
-  Megaphone,
-  Mail,
   LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Newspaper,
   UserRound,
-  Users,
-  type LucideIcon,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -156,54 +141,14 @@ function DashboardPage() {
   const canManageAnnouncements = isContentAdmin || state.role === "tendik";
   const canManageCorrespondence = isContentAdmin || state.role === "tendik";
   const isSuperAdmin = state.role === "super_admin";
-  type DashSection = SectionKey | "student-letters" | "tendik" | "service-catalog" | "accounts" | "profile" | "overview" | "lecturers" | "services" | "announcements" | "letters" | "files" | "audit" | "letterhead" | "backup" | "partners" | "traffic";
-  const items: Array<{ key: DashSection; label: string; icon: LucideIcon; group: string }> = isContentAdmin
-    ? [
-        { key: "overview", label: "Beranda", icon: LayoutTemplate, group: "Utama" },
-        { key: "services", label: "Layanan Mahasiswa", icon: ClipboardList, group: "Akademik & Layanan" },
-        { key: "service-catalog", label: "Form Layanan", icon: ClipboardList, group: "Akademik & Layanan" },
-        { key: "lecturers", label: "Dosen", icon: GraduationCap, group: "Akademik & Layanan" },
-        { key: "tendik", label: "Tenaga Kependidikan", icon: Users, group: "Akademik & Layanan" },
-        { key: "files", label: "Penyimpanan Berkas", icon: FileText, group: "Akademik & Layanan" },
-        { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone, group: "Komunikasi" },
-        { key: "letters", label: "Persuratan Internal", icon: Mail, group: "Komunikasi" },
-        { key: "letterhead", label: "Kop Surat & Ekspor", icon: FileText, group: "Komunikasi" },
-        { key: "partners", label: "Mitra Kerja Sama", icon: Handshake, group: "Konten Portal" },
-        { key: "home", label: "Pengelolaan Portal", icon: Globe, group: "Konten Portal" },
-        { key: "pages", label: "Laman", icon: FileText, group: "Konten Portal" },
-        { key: "news", label: "Berita", icon: Newspaper, group: "Konten Portal" },
-        { key: "agendas", label: "Agenda", icon: CalendarDays, group: "Konten Portal" },
-        { key: "banners", label: "Banner", icon: Image, group: "Konten Portal" },
-        { key: "navigation", label: "Menu Navigasi", icon: LayoutList, group: "Konten Portal" },
-        { key: "identity", label: "Identitas Portal", icon: Info, group: "Konten Portal" },
-        { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
-        ...(isSuperAdmin && accounts ? [{ key: "accounts" as const, label: "Akun & Peran", icon: Users, group: "Akun" }] : []),
-        ...(isSuperAdmin ? [{ key: "traffic" as const, label: "Statistik Pengunjung", icon: Activity, group: "Akun" }] : []),
-        ...(isSuperAdmin ? [{ key: "audit" as const, label: "Log Aktivitas", icon: History, group: "Akun" }] : []),
-        ...(isSuperAdmin ? [{ key: "backup" as const, label: "Cadangan & Pemulihan", icon: DatabaseBackup, group: "Akun" }] : []),
-      ]
-    : state.role === "tendik"
-      ? [
-          { key: "overview", label: "Ringkasan", icon: Info, group: "Utama" },
-          { key: "files", label: "Penyimpanan Berkas", icon: FileText, group: "Akademik & Layanan" },
-          { key: "announcements", label: "Pengumuman & Broadcast", icon: Megaphone, group: "Komunikasi" },
-          { key: "letters", label: "Persuratan Internal", icon: Mail, group: "Komunikasi" },
-          { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
-        ]
-      : state.role
-      ? [
-          { key: "overview", label: "Ringkasan", icon: Info, group: "Utama" },
-          { key: "files", label: "Penyimpanan Berkas", icon: FileText, group: "Akademik" },
-          ...(state.role === "student" ? [{ key: "services" as const, label: "Layanan Saya", icon: ClipboardList, group: "Akademik" }] : []),
-          ...(state.role === "student" ? [{ key: "student-letters" as const, label: "Surat Aktif Kuliah", icon: FileText, group: "Akademik" }] : []),
-          ...(state.role === "lecturer" && lecturerWorkspace ? [{ key: "lecturers" as const, label: "Profil Akademik", icon: GraduationCap, group: "Akademik" }] : []),
-          { key: "profile", label: "Profil Akun", icon: UserRound, group: "Akun" },
-        ]
-      : [{ key: "overview", label: "Ringkasan", icon: Info, group: "Utama" }];
+  type DashSection = DashboardSection;
+  const menuGroups = dashboardMenu(state.role, { accounts: Boolean(accounts), lecturer: Boolean(lecturerWorkspace) });
+  const items = menuGroups.flatMap(item => item.sections);
   const { menu } = Route.useSearch();
   // Resolve deep links only against the current user's available sections.
   const activeItem = items.find((item) => item.key === menu) ?? items[0];
   const active = activeItem?.key ?? "overview";
+  const activeGroup = menuGroups.find(item => item.sections.some(section => section.key === active));
   const [menuOpen, setMenuOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -217,7 +162,7 @@ function DashboardPage() {
   }
   const activeLabel = activeItem?.label ?? "Dashboard";
   const filteredMenu = items.filter(item => `${item.label} ${item.group}`.toLocaleLowerCase("id-ID").includes(menuQuery.trim().toLocaleLowerCase("id-ID")));
-  const quickItems = items.filter(item => item.key !== "overview" && item.key !== "profile").slice(0, 4);
+  const quickItems = menuGroups.filter(item => item.key !== "overview" && item.key !== "profile").slice(0, 4);
   function openSection(key: DashSection) {
     if (!items.some((item) => item.key === key)) return;
     if (key !== active || (menu && menu !== key)) {
@@ -245,34 +190,36 @@ function DashboardPage() {
   function SidebarNav({ icons = false }: { icons?: boolean }) {
     return (
       <nav aria-label="Menu dashboard" className="flex flex-col gap-1">
-        {items.map(({ key, label, icon: Icon, group }, index) => (
+        {menuGroups.map(({ key, label, icon: Icon, group, sections }, index) => (
           <div key={key}>
-            {index === 0 || items[index - 1]?.group !== group ? (
+            {index === 0 || menuGroups[index - 1]?.group !== group ? (
               icons
                 ? <div aria-hidden="true" className="mx-2 my-2 border-t" />
                 : <p className={`px-3 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground/75 ${index === 0 ? "pt-2" : ""}`}>{group}</p>
             ) : null}
-            <button
+            <Button
               type="button"
-              title={icons ? label : undefined}
-              aria-current={active === key ? "page" : undefined}
-              onClick={() => openSection(key)}
-              className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-all duration-150 ${icons ? "justify-center px-1" : ""} ${
-                active === key
-                  ? "portal-gradient text-primary-foreground shadow-sm"
+              variant="ghost"
+              title={label}
+              aria-current={activeGroup?.key === key ? "page" : undefined}
+              onClick={() => openSection(sections.some(section => section.key === active) ? active : key)}
+              className={`group relative flex h-auto min-h-11 w-full items-center justify-start gap-3 rounded-md px-3 py-2 text-left text-[13px] font-medium transition-colors ${icons ? "justify-center px-1" : ""} ${
+                activeGroup?.key === key
+                  ? "portal-gradient text-primary-foreground shadow-sm hover:bg-primary hover:text-primary-foreground"
                   : "text-muted-foreground hover:bg-primary/5 hover:text-primary"
               }`}
             >
-              {active === key ? <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-campus-gold" /> : null}
+              {activeGroup?.key === key ? <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-campus-gold" /> : null}
               <span
                 className={`flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
-                  active === key ? "bg-primary-foreground/15 text-campus-gold" : "bg-muted/80 text-primary group-hover:bg-campus-gold/20"
+                  activeGroup?.key === key ? "bg-primary-foreground/15 text-campus-gold" : "bg-muted/80 text-primary group-hover:bg-campus-gold/20"
                 }`}
               >
                 <Icon aria-hidden="true" className="size-4" />
               </span>
-              <span className={icons ? "sr-only" : "min-w-0 whitespace-normal leading-5"}>{label}</span>
-            </button>
+              <span className={icons ? "sr-only" : "min-w-0 flex-1 whitespace-normal leading-5"}>{label}</span>
+              {!icons && sections.length > 1 && <ChevronRight aria-hidden="true" className="size-3 shrink-0 opacity-60" />}
+            </Button>
           </div>
         ))}
         <div className="my-3 border-t" />
@@ -284,15 +231,16 @@ function DashboardPage() {
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/80 text-primary"><Globe aria-hidden="true" className="size-4" /></span>
           <span className={icons ? "sr-only" : undefined}>Laman publik</span>
         </Link>
-        <button
+        <Button
           type="button"
-          title={icons ? "Keluar" : undefined}
+          variant="ghost"
+          title="Keluar"
           onClick={() => void signOut()}
-          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive ${icons ? "justify-center px-1" : ""}`}
+          className={`flex h-auto w-full items-center justify-start gap-3 rounded-md px-3 py-2 text-left text-[13px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive ${icons ? "justify-center px-1" : ""}`}
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted/80"><LogOut aria-hidden="true" className="size-4" /></span>
           <span className={icons ? "sr-only" : undefined}>Keluar</span>
-        </button>
+        </Button>
       </nav>
     );
   }
@@ -362,14 +310,13 @@ function DashboardPage() {
               <PortalLogo className={compact ? "w-full" : ""} />
             </Link>
             {!compact && <>
-              <div className="mb-4 flex items-center justify-between rounded-xl border bg-muted/50 px-3 py-3">
+              <div className="mb-4 flex items-center justify-between border-b px-3 pb-3">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Masuk sebagai</p>
                   <p className="mt-0.5 text-sm font-bold text-primary">{roleLabel}</p>
                 </div>
                 <Button variant="ghost" size="icon" aria-label="Cari menu sidebar" title="Cari menu" onClick={() => { setMenuQuery(""); setSearchOpen(true); }}><Search /></Button>
               </div>
-              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Menu</p>
             </>}
             <SidebarNav icons={compact} />
             {sidebarAccount(compact)}
@@ -379,11 +326,12 @@ function DashboardPage() {
         <main id="dashboard-content" tabIndex={-1} className="dashboard-shell min-w-0 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-portal">
             <header className="border-b pb-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span className="flex items-center gap-2">Dashboard <ChevronRight className="size-3" aria-hidden="true" /> {activeItem?.group}</span><span>{todayLabel}</span></div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span className="flex flex-wrap items-center gap-2">Dashboard <ChevronRight className="size-3" aria-hidden="true" /> {activeGroup?.group}{activeGroup && activeGroup.sections.length > 1 && <><ChevronRight className="size-3" aria-hidden="true" />{activeGroup.label}</>}</span><span>{todayLabel}</span></div>
               <h1 className="mt-3 text-2xl font-bold text-foreground">{activeLabel}</h1>
               {active === "overview" && <p className="mt-2 text-sm text-muted-foreground">Selamat datang{state.profile?.display_name ? `, ${state.profile.display_name}` : ""}.</p>}
             </header>
             {active === "overview" && quickItems.length > 0 && <nav aria-label="Akses cepat dashboard" className="grid gap-3 pt-5 sm:grid-cols-2 xl:grid-cols-4">{quickItems.map(({ key, label, icon: Icon }) => <Button key={key} variant="outline" className="h-auto min-h-16 justify-start gap-3 whitespace-normal bg-card px-4 py-3 text-left" onClick={() => openSection(key)}><Icon className="size-5 shrink-0 text-primary" /><span className="flex-1">{label}</span><ArrowUpRight className="size-4 shrink-0 text-muted-foreground" /></Button>)}</nav>}
+          {activeGroup && activeGroup.sections.length > 1 && <nav aria-label={`Bagian ${activeGroup.label}`} className="flex flex-wrap gap-1 border-b py-3">{activeGroup.sections.map(({ key, label, icon: Icon }) => <Button key={key} variant={active === key ? "secondary" : "ghost"} aria-current={active === key ? "page" : undefined} onClick={() => openSection(key)} className={`h-auto min-h-9 min-w-0 whitespace-normal text-left ${active === key ? "text-primary" : "text-muted-foreground"}`}><Icon aria-hidden="true" className="size-4 shrink-0" /><span>{label}</span></Button>)}</nav>}
           <div className="dashboard-panel dashboard-module portal-reveal" key={active}>
           {isContentAdmin && cmsSection ? (
             workspace ? (

@@ -21,13 +21,13 @@ describe("susunan dashboard sesuai peran", () => {
     expect(menu.flatMap(item => item.sections.map(section => section.key))).not.toContain("accounts");
     expect(new Set(menu.flatMap(item => item.sections.map(section => section.key))).size).toBe(18);
   });
-  it("conserve tous les modules système du super admin sans doublon", () => {
+  it("mempertahankan modul sistem super admin tanpa duplikasi", () => {
     const keys = dashboardMenu("super_admin", available).flatMap(item => item.sections.map(section => section.key));
     expect(keys).toEqual(expect.arrayContaining(["accounts", "traffic", "audit", "backup"]));
     expect(new Set(keys).size).toBe(22);
     expect(keys.length).toBe(22);
   });
-  it("n'ajoute aucun module pour un compte sans rôle", () => {
+  it("tidak menambah modul pada akun tanpa peran", () => {
     expect(dashboardMenu(null, available).map(item => item.key)).toEqual(["overview"]);
   });
 });
