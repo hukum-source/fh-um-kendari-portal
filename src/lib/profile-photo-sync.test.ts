@@ -21,6 +21,17 @@ beforeEach(async () => {
 });
 afterAll(async () => { await db?.close(); });
 describe('satu foto per akun termasuk mahasiswa, dosen, dan tendik', () => {
+  it('foto direktori lama mengisi akun dan lokasi lain yang kosong', async () => {
+    await db.exec('ALTER TABLE public.tendik_profiles DISABLE TRIGGER tendik_sync_photo;');
+    await db.query('UPDATE public.tendik_profiles SET photo_url=$1 WHERE user_id=$2', [photo, uid]);
+    await db.exec('ALTER TABLE public.tendik_profiles ENABLE TRIGGER tendik_sync_photo;');
+    const migration = readFileSync('drizzle/migrations/0045_sync_linked_profile_photos.sql', 'utf8');
+    const start = migration.indexOf('WITH existing AS');
+    if (start < 0) throw new Error('Backfill foto tidak ditemukan');
+    await db.exec(migration.slice(start));
+    expect((await db.query('SELECT photo_url FROM public.profiles WHERE user_id=$1', [uid])).rows).toEqual([{ photo_url: photo }]);
+    expect((await db.query('SELECT photo_url FROM public.lecturer_profiles WHERE user_id=$1', [uid])).rows).toEqual([{ photo_url: photo }]);
+  });
   it.each(['profiles', 'lecturer_profiles', 'tendik_profiles'])('perubahan melalui %s tersimpan pada semua profil akun yang sama', async table => {
     await db.query(`UPDATE public.${table} SET photo_url=$1 WHERE user_id=$2`, [photo, uid]);
     for (const target of ['profiles', 'lecturer_profiles', 'tendik_profiles']) {
