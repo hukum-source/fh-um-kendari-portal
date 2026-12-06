@@ -18,9 +18,11 @@ import {
   isDeanDecisionDue,
   isPermissionCurrentlyValid,
   isSchemaMissingError,
+  isTimestampAtOrBeforeCutoff,
   normalizeHighlightColor,
   normalizeTemplatesConfig,
   resolveStageAccess,
+  resolveStageReadCutoff,
   validateAnnotationMutation,
   validateCertificateChecklist,
   validateCertificateTransition,
@@ -53,7 +55,7 @@ type ProfileBrief = {
 
 async function readUserContext(db: SupabaseClient<Database>, userId: string) {
   const gdb = guidanceClient(db);
-  const [rolesRes, permRes, assignRes] = await Promise.all([
+  const [rolesRes, permRes, assignRes, actRes] = await Promise.all([
     db.from("user_roles").select("role").eq("user_id", userId),
     gdb
       .from("guidance_permissions")
@@ -64,17 +66,22 @@ async function readUserContext(db: SupabaseClient<Database>, userId: string) {
       .from("supervisor_assignments")
       .select("id,project_id,stage_number,lecturer_id,is_active,effective_from,effective_to")
       .eq("lecturer_id", userId),
+    db.from("portal_settings").select("value").eq("key", "ebimbingan_activation").maybeSingle(),
   ]);
-
-  if (permRes.error && isSchemaMissingError(permRes.error)) {
-    return { schemaReady: false as const };
-  }
-  if (assignRes.error && isSchemaMissingError(assignRes.error)) {
-    return { schemaReady: false as const };
-  }
 
   const roles = (rolesRes.data ?? []).map((r) => r.role) as PortalRole[];
   const isSuperAdmin = roles.includes("super_admin");
+  const moduleEnabled = Boolean(
+    (actRes.data?.value as { enabled?: boolean } | null | undefined)?.enabled,
+  );
+
+  if (permRes.error && isSchemaMissingError(permRes.error)) {
+    return { schemaReady: false as const, isSuperAdmin, moduleEnabled };
+  }
+  if (assignRes.error && isSchemaMissingError(assignRes.error)) {
+    return { schemaReady: false as const, isSuperAdmin, moduleEnabled };
+  }
+
   const isLecturer = roles.includes("lecturer");
   const isStudent = roles.includes("student");
   const now = new Date();
@@ -91,7 +98,14 @@ async function readUserContext(db: SupabaseClient<Database>, userId: string) {
     isStudent,
     hasSupervisorAssignment,
     assignments,
-    canAccess: canAccessEbimbinganModule({ roles, isDean, hasSupervisorAssignment }),
+    moduleEnabled,
+    canAccess: canAccessEbimbinganModule({
+      roles,
+      isDean,
+      hasSupervisorAssignment,
+      schemaReady: true,
+      moduleEnabled,
+    }),
   };
 }
 
@@ -200,6 +214,7 @@ async function recordGuidanceAttachment(
 }
 
 const TEMPLATES_SETTING_KEY = "ebimbingan_templates";
+const ACTIVATION_SETTING_KEY = "ebimbingan_activation";
 
 async function readTemplatesConfig(db: SupabaseClient<Database>): Promise<GuidanceTemplatesConfig> {
   const admin = await getSupabaseAdmin();
@@ -454,12 +469,13 @@ export const getEbimbinganOverview = createServerFn({ method: "GET" })
     if (!ctx.schemaReady) {
       return {
         schemaReady: false as const,
+        moduleEnabled: ctx.moduleEnabled,
         capabilities: {
-          isSuperAdmin: false,
+          isSuperAdmin: ctx.isSuperAdmin,
           isDean: false,
           isLecturer: false,
           isStudent: false,
-          canAccess: false,
+          canAccess: ctx.isSuperAdmin,
         },
         settings: null,
         templates: DEFAULT_GUIDANCE_TEMPLATES,
@@ -489,6 +505,7 @@ export const getEbimbinganOverview = createServerFn({ method: "GET" })
     if (!ctx.canAccess) {
       return {
         schemaReady: true as const,
+        moduleEnabled: ctx.moduleEnabled,
         capabilities: {
           isSuperAdmin: ctx.isSuperAdmin,
           isDean: ctx.isDean,
@@ -841,6 +858,7 @@ export const getEbimbinganOverview = createServerFn({ method: "GET" })
 
     return {
       schemaReady: true as const,
+      moduleEnabled: ctx.moduleEnabled,
       capabilities: {
         isSuperAdmin: ctx.isSuperAdmin,
         isDean: ctx.isDean,
@@ -927,14 +945,36 @@ export const getGuidanceProjectDetail = createServerFn({ method: "GET" })
     if (!project) throw new Error("Proyek bimbingan tidak ditemukan.");
 
     const assignments = assignmentsRes.data ?? [];
-    const isParticipant =
-      ctx.isSuperAdmin ||
-      ctx.isDean ||
-      project.student_id === context.userId ||
-      assignments.some((a) => a.lecturer_id === context.userId);
+    const now = new Date();
+    const myAssignments = assignments.filter((a) => a.lecturer_id === context.userId);
+    const isPrivilegedOrStudent =
+      ctx.isSuperAdmin || ctx.isDean || project.student_id === context.userId;
+    const s1Cutoff = resolveStageReadCutoff({
+      isPrivilegedOrStudent,
+      assignments: myAssignments as SupervisorAssignmentRow[],
+      projectId: data.projectId,
+      stageNumber: 1,
+      now,
+    });
+    const s2Cutoff = resolveStageReadCutoff({
+      isPrivilegedOrStudent,
+      assignments: myAssignments as SupervisorAssignmentRow[],
+      projectId: data.projectId,
+      stageNumber: 2,
+      now,
+    });
+    const isParticipant = isPrivilegedOrStudent || s1Cutoff.allowed || s2Cutoff.allowed;
     if (!isParticipant) throw new Error("Anda tidak memiliki akses ke proyek bimbingan ini.");
 
-    const docIds = (docsRes.data ?? []).map((d) => d.id);
+    const stageCutoffFor = (stageNum: number) => (stageNum === 2 ? s2Cutoff : s1Cutoff);
+
+    const visibleDocuments = (docsRes.data ?? []).filter((d) => {
+      const c = stageCutoffFor(d.stage_number);
+      return c.allowed && isTimestampAtOrBeforeCutoff(d.created_at, c.cutoffIso);
+    });
+    const visibleDocMap = new Map(visibleDocuments.map((d) => [d.id, d]));
+
+    const docIds = visibleDocuments.map((d) => d.id);
     const versionsRes = docIds.length
       ? await gdb
           .from("guidance_document_versions")
@@ -943,7 +983,17 @@ export const getGuidanceProjectDetail = createServerFn({ method: "GET" })
           .order("version_number", { ascending: false })
       : { data: [], error: null };
 
-    const versionIds = (versionsRes.data ?? []).map((v) => v.id);
+    const visibleVersions = (versionsRes.data ?? []).filter((v) => {
+      const doc = visibleDocMap.get(v.document_id);
+      if (!doc) return false;
+      const c = stageCutoffFor(doc.stage_number);
+      return c.allowed && isTimestampAtOrBeforeCutoff(v.created_at, c.cutoffIso);
+    });
+    const visibleVersionDocMap = new Map(
+      visibleVersions.map((v) => [v.id, visibleDocMap.get(v.document_id)!]),
+    );
+
+    const versionIds = visibleVersions.map((v) => v.id);
     const annotationsRes = versionIds.length
       ? await gdb
           .from("document_annotations")
@@ -953,7 +1003,17 @@ export const getGuidanceProjectDetail = createServerFn({ method: "GET" })
           .order("created_at", { ascending: true })
       : { data: [], error: null };
 
-    const annotationIds = (annotationsRes.data ?? []).map((a) => a.id);
+    const visibleAnnotations = (annotationsRes.data ?? []).filter((a) => {
+      const doc = visibleVersionDocMap.get(a.version_id);
+      if (!doc) return false;
+      const c = stageCutoffFor(doc.stage_number);
+      return c.allowed && isTimestampAtOrBeforeCutoff(a.created_at, c.cutoffIso);
+    });
+    const visibleAnnDocMap = new Map(
+      visibleAnnotations.map((a) => [a.id, visibleVersionDocMap.get(a.version_id)!]),
+    );
+
+    const annotationIds = visibleAnnotations.map((a) => a.id);
     const repliesRes = annotationIds.length
       ? await gdb
           .from("annotation_replies")
@@ -962,7 +1022,18 @@ export const getGuidanceProjectDetail = createServerFn({ method: "GET" })
           .order("created_at", { ascending: true })
       : { data: [], error: null };
 
-    const roomIds = (roomsRes.data ?? []).map((r) => r.id);
+    const visibleReplies = (repliesRes.data ?? []).filter((r) => {
+      const doc = visibleAnnDocMap.get(r.annotation_id);
+      if (!doc) return false;
+      const c = stageCutoffFor(doc.stage_number);
+      return c.allowed && isTimestampAtOrBeforeCutoff(r.created_at, c.cutoffIso);
+    });
+
+    const visibleRooms = (roomsRes.data ?? []).filter(
+      (r) => stageCutoffFor(r.stage_number).allowed,
+    );
+    const visibleRoomMap = new Map(visibleRooms.map((r) => [r.id, r]));
+    const roomIds = visibleRooms.map((r) => r.id);
     const messagesRes = roomIds.length
       ? await gdb
           .from("guidance_messages")
@@ -972,21 +1043,64 @@ export const getGuidanceProjectDetail = createServerFn({ method: "GET" })
           .limit(500)
       : { data: [], error: null };
 
+    const visibleMessages = (messagesRes.data ?? []).filter((m) => {
+      const room = visibleRoomMap.get(m.room_id);
+      if (!room) return false;
+      const c = stageCutoffFor(room.stage_number);
+      return c.allowed && isTimestampAtOrBeforeCutoff(m.created_at, c.cutoffIso);
+    });
+
+    const visibleSessions = (sessionsRes.data ?? []).filter((s) => {
+      const c = stageCutoffFor(s.stage_number);
+      return c.allowed && isTimestampAtOrBeforeCutoff(s.created_at, c.cutoffIso);
+    });
+    const visibleValidations = (validationsRes.data ?? []).filter((v) => {
+      const c = stageCutoffFor(v.stage_number);
+      return c.allowed && isTimestampAtOrBeforeCutoff(v.validated_at, c.cutoffIso);
+    });
+
     const reportIds = (reportsRes.data ?? []).map((r) => r.id);
     const sigsRes = reportIds.length
       ? await gdb.from("guidance_report_signatures").select("*").in("report_id", reportIds)
       : { data: [], error: null };
+    const allSignatures = sigsRes.data ?? [];
+
+    const hasActiveAssignOnProject = myAssignments.some((a) =>
+      isAssignmentActiveAt(a as SupervisorAssignmentRow, now),
+    );
+    const visibleReports = (reportsRes.data ?? []).filter((r) => {
+      if (r.report_type === "stage_1") {
+        return s1Cutoff.allowed && isTimestampAtOrBeforeCutoff(r.created_at, s1Cutoff.cutoffIso);
+      }
+      if (r.report_type === "stage_2") {
+        return s2Cutoff.allowed && isTimestampAtOrBeforeCutoff(r.created_at, s2Cutoff.cutoffIso);
+      }
+      return (
+        isPrivilegedOrStudent ||
+        hasActiveAssignOnProject ||
+        allSignatures.some((s) => s.report_id === r.id && s.signer_user_id === context.userId)
+      );
+    });
+    const visibleReportIds = new Set(visibleReports.map((r) => r.id));
+    const visibleSignatures = allSignatures.filter((s) => visibleReportIds.has(s.report_id));
+
+    const visibleDecisions = (decisionsRes.data ?? []).filter(
+      (d) =>
+        isPrivilegedOrStudent ||
+        d.approval_status === "executed" ||
+        new Date(d.effective_at).getTime() <= now.getTime(),
+    );
 
     const profileIds = [
       project.student_id,
       ...assignments.map((a) => a.lecturer_id),
-      ...(decisionsRes.data ?? []).flatMap((d) => [
+      ...visibleDecisions.flatMap((d) => [
         d.decided_by,
         d.pembimbing_1_id ?? "",
         d.pembimbing_2_id ?? "",
       ]),
-      ...(sessionsRes.data ?? []).map((s) => s.recorded_by),
-      ...(validationsRes.data ?? []).map((v) => v.lecturer_id),
+      ...visibleSessions.map((s) => s.recorded_by),
+      ...visibleValidations.map((v) => v.lecturer_id),
     ];
     const profiles = await readProfilesMap(context.supabase, profileIds);
 
@@ -996,7 +1110,7 @@ export const getGuidanceProjectDetail = createServerFn({ method: "GET" })
         student_name: profiles.get(project.student_id)?.display_name || "Mahasiswa",
         student_nim: profiles.get(project.student_id)?.nim ?? null,
       },
-      decisions: (decisionsRes.data ?? []).map((d) => ({
+      decisions: visibleDecisions.map((d) => ({
         ...d,
         p1_name: d.pembimbing_1_id
           ? profiles.get(d.pembimbing_1_id)?.display_name || "Dosen"
@@ -1012,22 +1126,22 @@ export const getGuidanceProjectDetail = createServerFn({ method: "GET" })
         lecturer_nidn: profiles.get(a.lecturer_id)?.nidn ?? null,
       })),
       stages: stagesRes.data ?? [],
-      documents: docsRes.data ?? [],
-      versions: versionsRes.data ?? [],
-      annotations: annotationsRes.data ?? [],
-      replies: repliesRes.data ?? [],
-      sessions: (sessionsRes.data ?? []).map((s) => ({
+      documents: visibleDocuments,
+      versions: visibleVersions,
+      annotations: visibleAnnotations,
+      replies: visibleReplies,
+      sessions: visibleSessions.map((s) => ({
         ...s,
         recorder_name: profiles.get(s.recorded_by)?.display_name || "Dosen",
       })),
-      validations: (validationsRes.data ?? []).map((v) => ({
+      validations: visibleValidations.map((v) => ({
         ...v,
         lecturer_name: profiles.get(v.lecturer_id)?.display_name || "Dosen",
       })),
-      rooms: roomsRes.data ?? [],
-      messages: messagesRes.data ?? [],
-      reports: reportsRes.data ?? [],
-      signatures: sigsRes.data ?? [],
+      rooms: visibleRooms,
+      messages: visibleMessages,
+      reports: visibleReports,
+      signatures: visibleSignatures,
     };
   });
 
@@ -1045,6 +1159,8 @@ export const createGuidanceProject = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ctx = await readUserContext(context.supabase, context.userId);
     if (!ctx.schemaReady) throw new Error("Tabel E-Bimbingan belum dipasang di database.");
+    if (!ctx.canAccess)
+      throw new Error("Menu modul E-Bimbingan Tugas Akhir belum diaktifkan untuk pengguna umum.");
     if (!ctx.isStudent)
       throw new Error("Hanya akun mahasiswa yang dapat mengajukan proyek bimbingan.");
 
@@ -1272,6 +1388,34 @@ export const saveGuidanceTemplates = createServerFn({ method: "POST" })
     return { saved: true };
   });
 
+export const setEbimbinganActivation = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) => z.object({ enabled: z.boolean() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const ctx = await readUserContext(context.supabase, context.userId);
+    if (!ctx.schemaReady || !ctx.isSuperAdmin) {
+      throw new Error("Hanya Super Admin yang dapat mengaktifkan atau menonaktifkan menu modul.");
+    }
+    const admin = await getSupabaseAdmin();
+    const writer = admin ?? context.supabase;
+    const { error } = await writer.from("portal_settings").upsert({
+      key: ACTIVATION_SETTING_KEY,
+      value: { enabled: data.enabled } as unknown as NonNullable<Json>,
+      is_public: true,
+      updated_by: context.userId,
+    });
+    if (error) throw new Error("Status aktivasi E-Bimbingan belum dapat disimpan.");
+    await writeAudit(
+      context.supabase,
+      context.userId,
+      "ebimbingan_activation_updated",
+      "portal_settings",
+      ACTIVATION_SETTING_KEY,
+      { enabled: data.enabled },
+    );
+    return { enabled: data.enabled };
+  });
+
 export const issueDeanDecision = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) =>
@@ -1308,10 +1452,15 @@ export const issueDeanDecision = createServerFn({ method: "POST" })
     const gdb = guidanceClient(context.supabase);
     const { data: project } = await gdb
       .from("guidance_projects")
-      .select("id,student_id,title")
+      .select("id,student_id,title,status")
       .eq("id", data.project_id)
       .maybeSingle();
     if (!project) throw new Error("Proyek bimbingan tidak ditemukan.");
+    if (project.status === "archived") {
+      throw new Error(
+        "Proyek yang sudah diarsipkan harus dipulihkan terlebih dahulu sebelum mengubah pembimbing.",
+      );
+    }
 
     const { data: activeAssignments } = await gdb
       .from("supervisor_assignments")
@@ -1495,6 +1644,24 @@ export const executeDeanDecision = createServerFn({ method: "POST" })
           project_id: decision.project_id,
         },
       );
+      const { data: project } = await gdb
+        .from("guidance_projects")
+        .select("student_id,title")
+        .eq("id", decision.project_id)
+        .maybeSingle();
+      await notifyUsers(
+        context.supabase,
+        [
+          project?.student_id ?? "",
+          decision.pembimbing_1_id ?? "",
+          decision.pembimbing_2_id ?? "",
+          decision.decided_by,
+        ],
+        "Keputusan Pembimbing Mulai Berlaku Efektif",
+        `Keputusan ${decision.decision_number} untuk "${project?.title ?? "Proyek Tugas Akhir"}" telah diaktifkan.`,
+        "ebimbingan_decision_executed",
+        ebimbinganHref(decision.project_id),
+      );
     }
     return { executed: true };
   });
@@ -1528,6 +1695,24 @@ export const syncDueDeanDecisions = createServerFn({ method: "POST" })
           "dean_decisions",
           d.id,
           { project_id: d.project_id, synced: true },
+        );
+        const { data: project } = await gdb
+          .from("guidance_projects")
+          .select("student_id,title")
+          .eq("id", d.project_id)
+          .maybeSingle();
+        await notifyUsers(
+          context.supabase,
+          [
+            project?.student_id ?? "",
+            d.pembimbing_1_id ?? "",
+            d.pembimbing_2_id ?? "",
+            d.decided_by,
+          ],
+          "Keputusan Pembimbing Terjadwal Diaktifkan",
+          `Keputusan ${d.decision_number} untuk "${project?.title ?? "Proyek Tugas Akhir"}" telah memasuki tanggal efektif dan diaktifkan.`,
+          "ebimbingan_decision_executed",
+          ebimbinganHref(d.project_id),
         );
         activated++;
       }
@@ -1622,7 +1807,8 @@ export const uploadGuidanceDocument = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const ctx = await readUserContext(context.supabase, context.userId);
-    if (!ctx.schemaReady) throw new Error("Tabel E-Bimbingan belum dipasang.");
+    if (!ctx.schemaReady || !ctx.canAccess)
+      throw new Error("Modul E-Bimbingan belum aktif atau tidak dapat diakses.");
     const gdb = guidanceClient(context.supabase);
 
     const [projectRes, stagesRes, settingsRes, assignmentsRes] = await Promise.all([
@@ -1804,12 +1990,106 @@ export const getGuidanceSignedUrl = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!project) throw new Error("Proyek tidak ditemukan.");
 
-    const isAllowed =
-      ctx.isSuperAdmin ||
-      ctx.isDean ||
-      project.student_id === context.userId ||
-      ctx.assignments.some((a) => a.project_id === data.project_id);
-    if (!isAllowed) throw new Error("Anda tidak berwenang mengakses berkas ini.");
+    const rel = data.file_path.slice(`${data.project_id}/`.length);
+    const now = new Date();
+    const isPrivileged = ctx.isSuperAdmin || ctx.isDean;
+    const isOwnerStudent = project.student_id === context.userId;
+
+    if (!isPrivileged) {
+      const myAssigns = ctx.assignments.filter((a) => a.project_id === data.project_id);
+      const s1Cutoff = resolveStageReadCutoff({
+        isPrivilegedOrStudent: isOwnerStudent,
+        assignments: myAssigns as SupervisorAssignmentRow[],
+        projectId: data.project_id,
+        stageNumber: 1,
+        now,
+      });
+      const s2Cutoff = resolveStageReadCutoff({
+        isPrivilegedOrStudent: isOwnerStudent,
+        assignments: myAssigns as SupervisorAssignmentRow[],
+        projectId: data.project_id,
+        stageNumber: 2,
+        now,
+      });
+      if (!isOwnerStudent && !s1Cutoff.allowed && !s2Cutoff.allowed) {
+        throw new Error("Anda tidak berwenang mengakses berkas ini.");
+      }
+
+      if (rel.startsWith("certificates/")) {
+        const { data: validCert } = await gdb
+          .from("guidance_reports")
+          .select("id,status")
+          .eq("project_id", data.project_id)
+          .eq("signed_file_path", data.file_path)
+          .eq("status", "valid")
+          .maybeSingle();
+        if (!validCert) {
+          throw new Error(
+            "Berkas pindai surat keterangan hanya tersedia untuk unduhan setelah status dinyatakan sah.",
+          );
+        }
+        if (
+          !isOwnerStudent &&
+          !myAssigns.some((a) => isAssignmentActiveAt(a as SupervisorAssignmentRow, now))
+        ) {
+          throw new Error("Anda tidak berwenang mengakses berkas surat keterangan ini.");
+        }
+      } else if (rel.startsWith("decisions/")) {
+        if (!isOwnerStudent) {
+          const { data: decRow } = await gdb
+            .from("dean_decisions")
+            .select("approval_status,effective_at")
+            .eq("project_id", data.project_id)
+            .eq("decision_file_path", data.file_path)
+            .maybeSingle();
+          const decActive =
+            decRow &&
+            (decRow.approval_status === "executed" ||
+              new Date(decRow.effective_at).getTime() <= now.getTime());
+          if (!decActive) {
+            throw new Error("Lampiran keputusan yang belum berlaku tidak dapat diakses.");
+          }
+        }
+      } else if (rel.startsWith("1/") || rel.startsWith("2/")) {
+        if (!isOwnerStudent) {
+          const targetStage = rel.startsWith("2/") ? 2 : 1;
+          const cutoff = targetStage === 2 ? s2Cutoff : s1Cutoff;
+          if (!cutoff.allowed) {
+            throw new Error("Anda tidak berwenang mengakses berkas tahap ini.");
+          }
+          const { data: verRow } = await gdb
+            .from("guidance_document_versions")
+            .select("created_at")
+            .eq("file_path", data.file_path)
+            .maybeSingle();
+          if (!verRow || !isTimestampAtOrBeforeCutoff(verRow.created_at, cutoff.cutoffIso)) {
+            throw new Error(
+              "Berkas diunggah setelah masa penugasan pembimbing pada tahap ini berakhir.",
+            );
+          }
+        }
+      } else if (rel.startsWith("chat-1/") || rel.startsWith("chat-2/")) {
+        if (!isOwnerStudent) {
+          const targetStage = rel.startsWith("chat-2/") ? 2 : 1;
+          const cutoff = targetStage === 2 ? s2Cutoff : s1Cutoff;
+          if (!cutoff.allowed) {
+            throw new Error("Anda tidak berwenang mengakses lampiran chat tahap ini.");
+          }
+          const { data: msgRow } = await gdb
+            .from("guidance_messages")
+            .select("created_at")
+            .eq("attachment_path", data.file_path)
+            .maybeSingle();
+          if (!msgRow || !isTimestampAtOrBeforeCutoff(msgRow.created_at, cutoff.cutoffIso)) {
+            throw new Error(
+              "Lampiran chat dikirim setelah masa penugasan pembimbing pada tahap ini berakhir.",
+            );
+          }
+        }
+      } else {
+        throw new Error("Jalur berkas tidak dikenali.");
+      }
+    }
 
     const admin = await getSupabaseAdmin();
     const storageClient = admin ?? context.supabase;
@@ -2281,19 +2561,28 @@ export const validateGuidanceStage = createServerFn({ method: "POST" })
     );
     if (!currentStage) throw new Error("Data tahap tidak ditemukan.");
     if (currentStage.status === "validated") throw new Error("Tahap ini sudah divalidasi.");
+    if (currentStage.status !== "in_progress") {
+      throw new Error("Tahap tidak sedang dalam status aktif untuk divalidasi.");
+    }
 
     const nowIso = new Date().toISOString();
-    const { error: valErr } = await gdb.from("guidance_validations").insert({
-      project_id: data.project_id,
-      stage_number: data.stage_number,
-      cycle: stageAccess.currentCycle,
-      lecturer_id: context.userId,
-      assignment_id: activeAssign.id,
-      result: "approved",
-      summary: data.summary,
-      validated_at: nowIso,
-    });
-    if (valErr) throw new Error("Validasi tahap gagal disimpan atau sudah pernah diproses.");
+    const { data: insertedVal, error: valErr } = await gdb
+      .from("guidance_validations")
+      .insert({
+        project_id: data.project_id,
+        stage_number: data.stage_number,
+        cycle: stageAccess.currentCycle,
+        lecturer_id: context.userId,
+        assignment_id: activeAssign.id,
+        result: "approved",
+        summary: data.summary,
+        validated_at: nowIso,
+      })
+      .select("id")
+      .single();
+    if (valErr || !insertedVal) {
+      throw new Error("Validasi tahap gagal disimpan atau sudah pernah diproses.");
+    }
 
     const { data: stageUpdated, error: stageUpErr } = await gdb
       .from("guidance_stages")
@@ -2303,6 +2592,10 @@ export const validateGuidanceStage = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (stageUpErr || !stageUpdated) {
+      const admin = await getSupabaseAdmin();
+      if (admin) {
+        await guidanceClient(admin).from("guidance_validations").delete().eq("id", insertedVal.id);
+      }
       throw new Error("Status tahap sudah diperbarui sebelumnya.");
     }
 
@@ -2513,6 +2806,10 @@ export const sendGuidanceMessage = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    const ctx = await readUserContext(context.supabase, context.userId);
+    if (!ctx.schemaReady || !ctx.canAccess) {
+      throw new Error("Modul E-Bimbingan belum aktif atau tidak dapat diakses.");
+    }
     const gdb = guidanceClient(context.supabase);
     const [projectRes, stagesRes, assignRes, roomRes, profileRes] = await Promise.all([
       gdb
@@ -2701,6 +2998,10 @@ export const requestCompletionCertificate = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ project_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    const ctx = await readUserContext(context.supabase, context.userId);
+    if (!ctx.schemaReady || !ctx.canAccess) {
+      throw new Error("Modul E-Bimbingan belum aktif atau tidak dapat diakses.");
+    }
     const gdb = guidanceClient(context.supabase);
     const [projectRes, stagesRes, assignRes, settingsRes, existingRes] = await Promise.all([
       gdb.from("guidance_projects").select("*").eq("id", data.project_id).maybeSingle(),
@@ -3300,6 +3601,10 @@ export const updateGuidanceProjectTitle = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    const ctx = await readUserContext(context.supabase, context.userId);
+    if (!ctx.schemaReady || !ctx.canAccess) {
+      throw new Error("Modul E-Bimbingan belum aktif atau tidak dapat diakses.");
+    }
     const gdb = guidanceClient(context.supabase);
     const { data: project } = await gdb
       .from("guidance_projects")
@@ -3341,6 +3646,10 @@ export const withdrawGuidanceProject = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ project_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    const ctx = await readUserContext(context.supabase, context.userId);
+    if (!ctx.schemaReady || !ctx.canAccess) {
+      throw new Error("Modul E-Bimbingan belum aktif atau tidak dapat diakses.");
+    }
     const gdb = guidanceClient(context.supabase);
     const { data: project } = await gdb
       .from("guidance_projects")

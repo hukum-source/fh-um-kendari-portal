@@ -25,26 +25,37 @@ export const getDashboardState = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
     const gdb = guidanceClient(context.supabase);
-    const [profileResult, rolesResult, studyProgramsResult, deanPermResult, supAssignResult] =
-      await Promise.all([
-        context.supabase
-          .from("profiles")
-          .select("display_name,username,nim,nidn,study_program_id,bio,nim_verified,photo_url")
-          .eq("user_id", context.userId)
-          .maybeSingle(),
-        context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
-        context.supabase
-          .from("study_programs")
-          .select("id,name,degree")
-          .eq("is_active", true)
-          .order("sort_order"),
-        gdb
-          .from("guidance_permissions")
-          .select("is_active,valid_from,valid_until")
-          .eq("user_id", context.userId)
-          .eq("permission_type", "dekan"),
-        gdb.from("supervisor_assignments").select("id").eq("lecturer_id", context.userId).limit(1),
-      ]);
+    const [
+      profileResult,
+      rolesResult,
+      studyProgramsResult,
+      deanPermResult,
+      supAssignResult,
+      activationResult,
+    ] = await Promise.all([
+      context.supabase
+        .from("profiles")
+        .select("display_name,username,nim,nidn,study_program_id,bio,nim_verified,photo_url")
+        .eq("user_id", context.userId)
+        .maybeSingle(),
+      context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
+      context.supabase
+        .from("study_programs")
+        .select("id,name,degree")
+        .eq("is_active", true)
+        .order("sort_order"),
+      gdb
+        .from("guidance_permissions")
+        .select("is_active,valid_from,valid_until")
+        .eq("user_id", context.userId)
+        .eq("permission_type", "dekan"),
+      gdb.from("supervisor_assignments").select("id").eq("lecturer_id", context.userId).limit(1),
+      context.supabase
+        .from("portal_settings")
+        .select("value")
+        .eq("key", "ebimbingan_activation")
+        .maybeSingle(),
+    ]);
 
     const studyPrograms = studyProgramsResult.data;
     const programsError = studyProgramsResult.error;
@@ -61,10 +72,15 @@ export const getDashboardState = createServerFn({ method: "GET" })
       ? false
       : (deanPermResult.data ?? []).some((p) => isPermissionCurrentlyValid(p));
     const hasSupervisorAssignment = schemaMissing ? false : (supAssignResult.data ?? []).length > 0;
+    const moduleEnabled = Boolean(
+      (activationResult.data?.value as { enabled?: boolean } | null | undefined)?.enabled,
+    );
     const canAccessEbimbingan = canAccessEbimbinganModule({
       roles,
       isDean,
       hasSupervisorAssignment,
+      schemaReady: !schemaMissing,
+      moduleEnabled,
     });
 
     return {

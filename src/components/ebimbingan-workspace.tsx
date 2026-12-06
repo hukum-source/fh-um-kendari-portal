@@ -62,6 +62,7 @@ import {
   canRequestCompletionCertificate,
   DEFAULT_GUIDANCE_TEMPLATES,
   formatSequentialGuidanceNumber,
+  getDefaultAcademicYear,
   isAssignmentActiveAt,
   isDeanDecisionDue,
   normalizeTemplatesConfig,
@@ -89,6 +90,7 @@ import {
   saveGuidanceTemplates,
   sendGuidanceReminder,
   setDeanPermission,
+  setEbimbinganActivation,
   syncDueDeanDecisions,
   updateGuidanceProjectTitle,
   updateGuidanceSettings,
@@ -193,6 +195,7 @@ export function EbimbinganWorkspace({
   const fnSyncDueDecisions = useServerFn(syncDueDeanDecisions);
   const fnCancelDecision = useServerFn(cancelDeanDecision);
   const fnSetDeanPerm = useServerFn(setDeanPermission);
+  const fnSetActivation = useServerFn(setEbimbinganActivation);
   const fnUpdateSettings = useServerFn(updateGuidanceSettings);
   const fnSaveTemplates = useServerFn(saveGuidanceTemplates);
   const fnSendReminder = useServerFn(sendGuidanceReminder);
@@ -218,6 +221,7 @@ export function EbimbinganWorkspace({
   const [busy, setBusy] = useState(false);
 
   const [roleTab, setRoleTab] = useState<RoleTab>("student");
+  const roleTabInitRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [projectPage, setProjectPage] = useState(1);
   const [adminStatusFilter, setAdminStatusFilter] = useState("all");
@@ -236,7 +240,7 @@ export function EbimbinganWorkspace({
   // Create & Edit Project state (Student)
   const [newTitle, setNewTitle] = useState("");
   const [newDocType, setNewDocType] = useState("Skripsi");
-  const [newAcadYear, setNewAcadYear] = useState("2025/2026");
+  const [newAcadYear, setNewAcadYear] = useState(() => getDefaultAcademicYear());
   const [editingProject, setEditingProject] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editDocType, setEditDocType] = useState("Skripsi");
@@ -332,10 +336,13 @@ export function EbimbinganWorkspace({
         setTplChecklistRaw(norm.admin_checklist_items.join("\n"));
       }
 
-      if (ov.capabilities.isSuperAdmin) setRoleTab((prev) => prev || "super_admin");
-      else if (ov.capabilities.isDean) setRoleTab("dekan");
-      else if (ov.capabilities.isLecturer) setRoleTab("lecturer");
-      else if (ov.capabilities.isStudent) setRoleTab("student");
+      if (!roleTabInitRef.current) {
+        roleTabInitRef.current = true;
+        if (ov.capabilities.isSuperAdmin) setRoleTab("super_admin");
+        else if (ov.capabilities.isDean) setRoleTab("dekan");
+        else if (ov.capabilities.isLecturer) setRoleTab("lecturer");
+        else if (ov.capabilities.isStudent) setRoleTab("student");
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Modul E-Bimbingan belum dapat dimuat.");
     } finally {
@@ -726,6 +733,38 @@ export function EbimbinganWorkspace({
       await loadAll();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Kewenangan Dekan gagal diperbarui.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleToggleActivation(nextEnabled: boolean) {
+    const ok = await confirmAction(
+      nextEnabled
+        ? "Aktifkan Menu E-Bimbingan untuk Mahasiswa & Dosen?"
+        : "Nonaktifkan Menu Publik E-Bimbingan?",
+      {
+        description: nextEnabled
+          ? "Setelah diaktifkan, seluruh Mahasiswa dan Dosen dapat melihat menu E-Bimbingan Tugas Akhir di dashboard mereka."
+          : "Menu E-Bimbingan akan disembunyikan sementara dari Mahasiswa dan Dosen tanpa menghapus tabel maupun data bimbingan.",
+        confirmLabel: nextEnabled ? "Aktifkan untuk Umum" : "Nonaktifkan Menu",
+        destructive: !nextEnabled,
+      },
+    );
+    if (!ok) return;
+    setBusy(true);
+    setErrorMsg("");
+    setStatusMsg("");
+    try {
+      await fnSetActivation({ data: { enabled: nextEnabled } });
+      setStatusMsg(
+        nextEnabled
+          ? "Menu E-Bimbingan Tugas Akhir sekarang aktif untuk Mahasiswa & Dosen."
+          : "Menu E-Bimbingan Tugas Akhir dinonaktifkan untuk umum (tetap tersedia bagi Super Admin & Dekan).",
+      );
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Status aktivasi modul gagal diperbarui.");
     } finally {
       setBusy(false);
     }
@@ -1289,6 +1328,13 @@ export function EbimbinganWorkspace({
   }
 
   if (overview && !overview.schemaReady) {
+    if (!overview.capabilities.isSuperAdmin) {
+      return (
+        <div role="alert" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+          Modul E-Bimbingan Tugas Akhir belum diaktifkan oleh Super Admin.
+        </div>
+      );
+    }
     return (
       <section className="space-y-4 rounded-2xl border bg-card p-6">
         <div className="flex items-start gap-3">
@@ -1301,7 +1347,12 @@ export function EbimbinganWorkspace({
               <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
                 /sql/e-bimbingan-migration.sql
               </code>{" "}
-              pada Supabase SQL Editor proyek ini, lalu tetapkan akun Dekan melalui Super Admin.
+              diikuti{" "}
+              <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                /sql/e-bimbingan-enhancements.sql
+              </code>{" "}
+              pada Supabase SQL Editor proyek ini, tetapkan akun Dekan, lalu aktifkan menu modul
+              untuk Mahasiswa dan Dosen.
             </p>
             <div className="flex flex-wrap gap-2 pt-2">
               <Button
@@ -1313,7 +1364,20 @@ export function EbimbinganWorkspace({
                 }}
               >
                 <Copy className="size-4" />
-                Salin Jalur Skrip SQL
+                Salin Jalur Skrip Utama
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void navigator.clipboard?.writeText("/sql/e-bimbingan-enhancements.sql");
+                  setStatusMsg(
+                    "Jalur berkas pengamanan disalin: /sql/e-bimbingan-enhancements.sql",
+                  );
+                }}
+              >
+                <Copy className="size-4" />
+                Salin Jalur Skrip Pengamanan
               </Button>
               <Button type="button" className="portal-gradient" onClick={() => void loadAll()}>
                 <RefreshCw className="size-4" />
@@ -2843,7 +2907,7 @@ export function EbimbinganWorkspace({
                 <Input
                   value={newAcadYear}
                   onChange={(e) => setNewAcadYear(e.target.value)}
-                  placeholder="2025/2026"
+                  placeholder={getDefaultAcademicYear()}
                 />
               </div>
             </div>
@@ -3568,27 +3632,53 @@ export function EbimbinganWorkspace({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {overview.decisions.some((d) => isDeanDecisionDue(d)) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card p-4">
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-bold">Status Aktivasi Menu Umum</p>
+                <Badge variant={overview.moduleEnabled ? "default" : "secondary"}>
+                  {overview.moduleEnabled
+                    ? "Aktif untuk Mahasiswa & Dosen"
+                    : "Belum Aktif untuk Umum (Hanya Super Admin & Dekan)"}
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Pastikan akun Dekan telah ditetapkan dan uji coba selesai sebelum mengaktifkan menu
+                E-Bimbingan bagi seluruh Mahasiswa &amp; Dosen.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 size="sm"
+                variant={overview.moduleEnabled ? "destructive" : "default"}
+                className={overview.moduleEnabled ? "" : "portal-gradient"}
                 disabled={busy}
-                onClick={() => void handleSyncDueDecisions()}
+                onClick={() => void handleToggleActivation(!overview.moduleEnabled)}
               >
-                Aktifkan Keputusan Jatuh Tempo (
-                {overview.decisions.filter((d) => isDeanDecisionDue(d)).length})
+                {overview.moduleEnabled ? "Nonaktifkan Menu Umum" : "Aktifkan untuk Umum"}
               </Button>
-            )}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => void handleExportWorkbook()}
-            >
-              <FileSpreadsheet className="size-3.5" />
-              Unduh Rekap Excel (.xlsx)
-            </Button>
+              {overview.decisions.some((d) => isDeanDecisionDue(d)) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void handleSyncDueDecisions()}
+                >
+                  Aktifkan Keputusan Jatuh Tempo (
+                  {overview.decisions.filter((d) => isDeanDecisionDue(d)).length})
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleExportWorkbook()}
+              >
+                <FileSpreadsheet className="size-3.5" />
+                Unduh Rekap Excel (.xlsx)
+              </Button>
+            </div>
           </div>
 
           <Tabs defaultValue="monitoring" className="space-y-4">
@@ -3984,16 +4074,19 @@ export function EbimbinganWorkspace({
                               SK PDF
                             </Button>
                           )}
-                          {d.approval_status === "approved" && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              disabled={busy}
-                              onClick={() => void handleExecuteDecision(d.id)}
-                            >
-                              Aktifkan Penugasan
-                            </Button>
-                          )}
+                          {d.approval_status === "approved" &&
+                            (isDeanDecisionDue(d) ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => void handleExecuteDecision(d.id)}
+                              >
+                                Aktifkan Penugasan
+                              </Button>
+                            ) : (
+                              <Badge variant="outline">Terjadwal (Belum Efektif)</Badge>
+                            ))}
                           <Button
                             type="button"
                             size="sm"

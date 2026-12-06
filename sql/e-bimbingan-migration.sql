@@ -350,17 +350,26 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT CASE
-    WHEN _stage = 1 THEN EXISTS (
-      SELECT 1 FROM public.guidance_stages gs
-      WHERE gs.project_id = _project_id AND gs.stage_number = 1 AND gs.status IN ('in_progress', 'validated')
-    )
-    WHEN _stage = 2 THEN EXISTS (
-      SELECT 1 FROM public.guidance_stages gs1
-      WHERE gs1.project_id = _project_id AND gs1.stage_number = 1 AND gs1.status = 'validated'
-    ) AND EXISTS (
-      SELECT 1 FROM public.guidance_stages gs2
-      WHERE gs2.project_id = _project_id AND gs2.stage_number = 2 AND gs2.status IN ('in_progress', 'validated')
-    )
+    WHEN _stage = 1 THEN COALESCE((
+      SELECT gs.status IN ('in_progress', 'validated')
+      FROM public.guidance_stages gs
+      WHERE gs.project_id = _project_id AND gs.stage_number = 1
+      ORDER BY gs.cycle DESC
+      LIMIT 1
+    ), false)
+    WHEN _stage = 2 THEN COALESCE((
+      SELECT gs1.status = 'validated'
+      FROM public.guidance_stages gs1
+      WHERE gs1.project_id = _project_id AND gs1.stage_number = 1
+      ORDER BY gs1.cycle DESC
+      LIMIT 1
+    ), false) AND COALESCE((
+      SELECT gs2.status IN ('in_progress', 'validated')
+      FROM public.guidance_stages gs2
+      WHERE gs2.project_id = _project_id AND gs2.stage_number = 2
+      ORDER BY gs2.cycle DESC
+      LIMIT 1
+    ), false)
     ELSE false
   END;
 $$;
@@ -692,20 +701,27 @@ CREATE POLICY "Participants read report signatures" ON public.guidance_report_si
     )
   );
 
-CREATE POLICY "Authorized insert or confirm report signatures" ON public.guidance_report_signatures
-  FOR ALL TO authenticated
+CREATE POLICY "Admin or Dean inserts report signatures" ON public.guidance_report_signatures
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    public.has_role(auth.uid(), 'super_admin')
+    OR public.is_guidance_dean(auth.uid())
+  );
+
+CREATE POLICY "Signer or Super Admin confirms report signatures" ON public.guidance_report_signatures
+  FOR UPDATE TO authenticated
   USING (
-    EXISTS (
-      SELECT 1 FROM public.guidance_reports gr
-      WHERE gr.id = report_id AND public.is_guidance_participant(auth.uid(), gr.project_id)
-    )
+    signer_user_id = auth.uid()
+    OR public.has_role(auth.uid(), 'super_admin')
   )
   WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.guidance_reports gr
-      WHERE gr.id = report_id AND public.is_guidance_participant(auth.uid(), gr.project_id)
-    )
+    signer_user_id = auth.uid()
+    OR public.has_role(auth.uid(), 'super_admin')
   );
+
+CREATE POLICY "Super Admin deletes report signatures" ON public.guidance_report_signatures
+  FOR DELETE TO authenticated
+  USING (public.has_role(auth.uid(), 'super_admin'));
 
 -- 15. Private storage bucket for E-Bimbingan documents
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

@@ -64,7 +64,17 @@ export function canAccessEbimbinganModule(input: {
   roles: readonly PortalRole[];
   isDean: boolean;
   hasSupervisorAssignment: boolean;
+  schemaReady?: boolean;
+  moduleEnabled?: boolean;
 }): boolean {
+  const schemaReady = input.schemaReady ?? true;
+  const moduleEnabled = input.moduleEnabled ?? true;
+  if (!schemaReady) {
+    return input.roles.includes("super_admin");
+  }
+  if (!moduleEnabled) {
+    return input.roles.includes("super_admin") || input.isDean;
+  }
   if (input.isDean || input.hasSupervisorAssignment) return true;
   return input.roles.some((r) => r === "super_admin" || r === "lecturer" || r === "student");
 }
@@ -508,4 +518,65 @@ export function validateCertificateTransition(
 
 export function canArchiveGuidanceProject(status: string): boolean {
   return status === "certified" || status === "completed";
+}
+
+export function resolveStageReadCutoff(input: {
+  isPrivilegedOrStudent: boolean;
+  assignments: readonly Pick<
+    SupervisorAssignmentRecord,
+    "project_id" | "stage_number" | "is_active" | "effective_from" | "effective_to"
+  >[];
+  projectId: string;
+  stageNumber: 1 | 2;
+  now?: Date;
+}): { allowed: boolean; cutoffIso: string | null } {
+  if (input.isPrivilegedOrStudent) {
+    return { allowed: true, cutoffIso: null };
+  }
+  const now = input.now ?? new Date();
+  const stageAssigns = input.assignments.filter(
+    (a) => a.project_id === input.projectId && a.stage_number === input.stageNumber,
+  );
+  if (stageAssigns.length === 0) {
+    return { allowed: false, cutoffIso: null };
+  }
+  if (stageAssigns.some((a) => isAssignmentActiveAt(a, now))) {
+    return { allowed: true, cutoffIso: null };
+  }
+  let maxEndMs: number | null = null;
+  let maxEndIso: string | null = null;
+  for (const a of stageAssigns) {
+    if (!a.effective_to) continue;
+    const startMs = new Date(a.effective_from).getTime();
+    const endMs = new Date(a.effective_to).getTime();
+    if (Number.isNaN(endMs)) continue;
+    if (!Number.isNaN(startMs) && startMs > endMs) continue;
+    if (!Number.isNaN(startMs) && startMs > now.getTime()) continue;
+    if (maxEndMs === null || endMs > maxEndMs) {
+      maxEndMs = endMs;
+      maxEndIso = a.effective_to;
+    }
+  }
+  if (!maxEndIso) {
+    return { allowed: false, cutoffIso: null };
+  }
+  return { allowed: true, cutoffIso: maxEndIso };
+}
+
+export function isTimestampAtOrBeforeCutoff(
+  timestamp: string | null | undefined,
+  cutoffIso: string | null,
+): boolean {
+  if (!cutoffIso) return true;
+  if (!timestamp) return false;
+  const ts = new Date(timestamp).getTime();
+  const cutoff = new Date(cutoffIso).getTime();
+  if (Number.isNaN(ts) || Number.isNaN(cutoff)) return false;
+  return ts <= cutoff;
+}
+
+export function getDefaultAcademicYear(now = new Date()): string {
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  return month >= 7 ? `${year}/${year + 1}` : `${year - 1}/${year}`;
 }

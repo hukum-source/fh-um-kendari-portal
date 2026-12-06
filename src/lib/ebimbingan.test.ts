@@ -18,14 +18,17 @@ import {
   computeUnreadMessageCount,
   extractReadByIds,
   formatSequentialGuidanceNumber,
+  getDefaultAcademicYear,
   HIGHLIGHT_COLOR_OPTIONS,
   isAssignmentActiveAt,
   isDeanDecisionDue,
   isPermissionCurrentlyValid,
   isSchemaMissingError,
+  isTimestampAtOrBeforeCutoff,
   normalizeHighlightColor,
   normalizeTemplatesConfig,
   resolveStageAccess,
+  resolveStageReadCutoff,
   sanitizeVerificationView,
   validateAnnotationMutation,
   validateCertificateChecklist,
@@ -739,5 +742,117 @@ describe("kartu kontrol, ekspor excel, warna sorotan, keputusan jatuh tempo & ke
     expect(canArchiveGuidanceProject("stage_1")).toBe(false);
     expect(canArchiveGuidanceProject("stage_2")).toBe(false);
     expect(canArchiveGuidanceProject("archived")).toBe(false);
+  });
+
+  it("membatasi visibilitas menu E-Bimbingan saat skema belum terpasang atau modul belum diaktifkan untuk umum", () => {
+    expect(
+      canAccessEbimbinganModule({
+        roles: ["student"],
+        isDean: false,
+        hasSupervisorAssignment: false,
+        schemaReady: false,
+        moduleEnabled: false,
+      }),
+    ).toBe(false);
+    expect(
+      canAccessEbimbinganModule({
+        roles: ["super_admin"],
+        isDean: false,
+        hasSupervisorAssignment: false,
+        schemaReady: false,
+        moduleEnabled: false,
+      }),
+    ).toBe(true);
+    expect(
+      canAccessEbimbinganModule({
+        roles: ["student"],
+        isDean: false,
+        hasSupervisorAssignment: false,
+        schemaReady: true,
+        moduleEnabled: false,
+      }),
+    ).toBe(false);
+    expect(
+      canAccessEbimbinganModule({
+        roles: ["lecturer"],
+        isDean: false,
+        hasSupervisorAssignment: true,
+        schemaReady: true,
+        moduleEnabled: false,
+      }),
+    ).toBe(false);
+    expect(
+      canAccessEbimbinganModule({
+        roles: ["lecturer"],
+        isDean: true,
+        hasSupervisorAssignment: false,
+        schemaReady: true,
+        moduleEnabled: false,
+      }),
+    ).toBe(true);
+    expect(
+      canAccessEbimbinganModule({
+        roles: ["student"],
+        isDean: false,
+        hasSupervisorAssignment: false,
+        schemaReady: true,
+        moduleEnabled: true,
+      }),
+    ).toBe(true);
+  });
+
+  it("membatasi riwayat baca pembimbing lama hingga batas effective_to dan menolak penugasan mendatang", () => {
+    const now = new Date("2026-12-06T00:00:00Z");
+    const assignments = [
+      {
+        project_id: "proj-1",
+        stage_number: 1 as const,
+        is_active: false,
+        effective_from: "2026-10-01T00:00:00Z",
+        effective_to: "2026-11-15T12:00:00Z",
+      },
+      {
+        project_id: "proj-1",
+        stage_number: 2 as const,
+        is_active: true,
+        effective_from: "2026-12-20T00:00:00Z",
+        effective_to: null,
+      },
+    ];
+
+    const s1 = resolveStageReadCutoff({
+      isPrivilegedOrStudent: false,
+      assignments,
+      projectId: "proj-1",
+      stageNumber: 1,
+      now,
+    });
+    expect(s1).toEqual({ allowed: true, cutoffIso: "2026-11-15T12:00:00Z" });
+    expect(isTimestampAtOrBeforeCutoff("2026-11-10T08:00:00Z", s1.cutoffIso)).toBe(true);
+    expect(isTimestampAtOrBeforeCutoff("2026-11-15T12:00:01Z", s1.cutoffIso)).toBe(false);
+
+    const s2 = resolveStageReadCutoff({
+      isPrivilegedOrStudent: false,
+      assignments,
+      projectId: "proj-1",
+      stageNumber: 2,
+      now,
+    });
+    expect(s2).toEqual({ allowed: false, cutoffIso: null });
+
+    const studentAccess = resolveStageReadCutoff({
+      isPrivilegedOrStudent: true,
+      assignments: [],
+      projectId: "proj-1",
+      stageNumber: 2,
+      now,
+    });
+    expect(studentAccess).toEqual({ allowed: true, cutoffIso: null });
+    expect(isTimestampAtOrBeforeCutoff("2026-12-05T00:00:00Z", studentAccess.cutoffIso)).toBe(true);
+  });
+
+  it("menghitung tahun akademik bawaan sesuai bulan berjalan", () => {
+    expect(getDefaultAcademicYear(new Date("2026-12-06T00:00:00Z"))).toBe("2026/2027");
+    expect(getDefaultAcademicYear(new Date("2026-03-15T00:00:00Z"))).toBe("2025/2026");
   });
 });
