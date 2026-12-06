@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createPublicPortalClient } from "./portal-data.server";
+import { sortLecturersAlphabetically } from "./lecturer";
 import { publicLecturerPhoto } from "./lecturer-photo-path";
 
 const slugSchema = z
@@ -31,11 +32,11 @@ export const listPublicLecturers = createServerFn({ method: "GET" }).handler(asy
       .eq("status", "published")
       .eq("is_active", true)
       .order("full_name")
-      .limit(200),
+      .limit(500),
     publicPrograms(client),
   ]);
-  const lecturers = await Promise.all(
-    (profilesResult.data ?? []).map(async (profile) => ({
+  const lecturers = sortLecturersAlphabetically(
+    (profilesResult.data ?? []).map((profile) => ({
       ...profile,
       photo_url: publicLecturerPhoto(profile),
       program: profile.study_program_id ? (programs.get(profile.study_program_id) ?? null) : null,

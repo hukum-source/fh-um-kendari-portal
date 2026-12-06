@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePortalRole, roleCanManageContent } from "./access-rules";
-import { isLecturerCategory } from "./lecturer";
+import { isLecturerCategory, sortLecturersAlphabetically } from "./lecturer";
 import { getSupabaseAdmin } from "./supabase-admin.server";
 
 async function isReviewer(supabase: SupabaseClient<Database>) {
@@ -63,7 +63,7 @@ export const getLecturerWorkspace = createServerFn({ method: "GET" })
     if (!reviewer) profilesQuery = profilesQuery.eq("user_id", context.userId);
     const profilesResult = await profilesQuery;
     if (profilesResult.error) throw new Error("Direktori dosen belum dapat dimuat.");
-    const profiles = profilesResult.data ?? [];
+    const profiles = sortLecturersAlphabetically(profilesResult.data ?? []);
     const profileIds = profiles.map((profile) => profile.id);
     const entriesResult = profileIds.length
       ? await context.supabase

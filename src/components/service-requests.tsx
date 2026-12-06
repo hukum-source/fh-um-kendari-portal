@@ -537,7 +537,7 @@ export function StudentServices({
         <h3 className="mb-3 text-sm font-semibold text-foreground">
           Pilih layanan yang ingin diajukan
         </h3>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3">
           {(publicService ? [publicService] : serviceKeys)
             .filter(
               (key) => servicesReady && settings.find((item) => item.service === key)?.enabled,
@@ -549,13 +549,13 @@ export function StudentServices({
                   key={key}
                   type="button"
                   onClick={() => start(key)}
-                  className="group flex items-start gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md"
+                  className="group flex items-start gap-2.5 rounded-2xl border bg-card p-3 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md sm:gap-3 sm:p-4"
                 >
-                  <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl">
-                    <Icon className="size-5 text-campus-gold" aria-hidden="true" />
+                  <span className="portal-gradient flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-10">
+                    <Icon className="size-4 text-campus-gold sm:size-5" aria-hidden="true" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block font-semibold text-foreground">
+                    <span className="block text-sm font-semibold text-foreground sm:text-base">
                       {serviceConfig[key].label}
                     </span>
                     <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary">
@@ -571,13 +571,15 @@ export function StudentServices({
                 key={service.id}
                 type="button"
                 onClick={() => setActiveCustomForm(service)}
-                className="group flex items-start gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md"
+                className="group flex items-start gap-2.5 rounded-2xl border bg-card p-3 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md sm:gap-3 sm:p-4"
               >
-                <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl">
-                  <FileText className="size-5 text-campus-gold" aria-hidden="true" />
+                <span className="portal-gradient flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-10">
+                  <FileText className="size-4 text-campus-gold sm:size-5" aria-hidden="true" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block font-semibold text-foreground">{service.title}</span>
+                  <span className="block text-sm font-semibold text-foreground sm:text-base">
+                    {service.title}
+                  </span>
                   <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary">
                     <Plus className="size-3" /> Ajukan
                   </span>

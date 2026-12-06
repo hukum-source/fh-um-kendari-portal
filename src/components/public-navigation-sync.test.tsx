@@ -171,7 +171,34 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
                 sort_order: 0,
               },
             ],
-            quick_access: [],
+            quick_access: [
+              {
+                id: "qa-1",
+                section: "quick_access",
+                title: "SIMAK UMK",
+                subtitle: null,
+                body: null,
+                value: null,
+                media_url: null,
+                link_url: "https://simak.example.invalid",
+                link_label: null,
+                lecturer_slug: null,
+                sort_order: 0,
+              },
+              {
+                id: "qa-2",
+                section: "quick_access",
+                title: "E-Jurnal Hukum",
+                subtitle: null,
+                body: null,
+                value: null,
+                media_url: null,
+                link_url: "https://jurnal.example.invalid",
+                link_label: null,
+                lecturer_slug: null,
+                sort_order: 1,
+              },
+            ],
             dean_welcome: [],
             program_leaders: [],
             about: [],
@@ -181,7 +208,20 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
           news: [],
           agendas: [],
           banners: [],
-          builtinServices: [],
+          builtinServices: [
+            {
+              service: "judul_skripsi",
+              label: "Pengajuan Judul Skripsi",
+              description: "Layanan pengajuan judul skripsi mahasiswa.",
+              enabled: true,
+            },
+            {
+              service: "cek_plagiasi",
+              label: "Pengajuan Cek Plagiasi",
+              description: "Layanan pemeriksaan tingkat kesamaan naskah.",
+              enabled: true,
+            },
+          ],
           customServices: [],
           error: null,
         }}
@@ -189,8 +229,10 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
     );
 
     const hero = screen.getByRole("region", { name: "Sorotan fakultas" });
-    const imageWrapper = hero.querySelector(".aspect-\\[16\\/10\\]");
+    const imageWrapper = hero.querySelector("[data-hero-media]");
     expect(imageWrapper).toBeTruthy();
+    expect(imageWrapper?.className).toContain("h-[28svh]");
+    expect(imageWrapper?.className).toContain("lg:h-[36svh]");
     expect(hero.querySelector(".hero-image")?.className).not.toContain("sm:absolute");
     expect(
       within(hero).getByRole("heading", { name: "Kuliah Umum Hukum Konstitusi" }),
@@ -205,5 +247,26 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
     expect(container.querySelector(".hero-image")?.getAttribute("src")).toBe(
       "https://example.com/hero.jpg",
     );
+
+    const servicesSection = container.querySelector("#layanan");
+    const servicesGrid = servicesSection?.querySelector("[data-services-grid='two-column']");
+    expect(servicesGrid).toBeTruthy();
+    const serviceLinks = servicesGrid?.querySelectorAll("a") ?? [];
+    expect(serviceLinks.length).toBeGreaterThan(0);
+    for (const link of serviceLinks) {
+      expect(link.className).toContain("w-[calc(50%-0.375rem)]");
+      expect(link.className).toContain("sm:w-[calc(50%-0.625rem)]");
+    }
+    const quickSection = container.querySelector("#akses");
+    const quickSlider = quickSection?.querySelector("[data-quick-access-slider='partner-style']");
+    expect(quickSlider).toBeTruthy();
+    expect(quickSlider?.className).toContain("partner-viewport");
+    expect(quickSlider?.querySelector(".partner-track-animated")).toBeTruthy();
+    const quickCards = quickSlider?.querySelectorAll(".quick-access-card") ?? [];
+    expect(quickCards.length).toBe(4);
+    for (const card of quickCards) {
+      expect(card.className).toContain("aspect-square");
+      expect(card.className).toContain("w-44");
+    }
   });
 });

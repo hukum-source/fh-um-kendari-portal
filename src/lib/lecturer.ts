@@ -129,3 +129,33 @@ export function canSetReviewStatus(status: ReviewStatus, isReviewer: boolean) {
   if (status === "needs_revision") return isReviewer;
   return true;
 }
+
+const FRONT_TITLES_PATTERN =
+  /^(?:(?:assoc\.?\s*prof|prof|drs|dra|dr|ir|k\.?\s*h|hj|h|ustd?|tgk)(?:\.\s*|\s+))+/i;
+
+export function lecturerAlphabeticalKey(fullName: string): string {
+  const trimmed = fullName.trim().replace(/\s+/g, " ");
+  let stripped = trimmed;
+  while (FRONT_TITLES_PATTERN.test(stripped)) {
+    const next = stripped.replace(FRONT_TITLES_PATTERN, "").trim();
+    if (!next || next === stripped) break;
+    stripped = next;
+  }
+  return stripped || trimmed;
+}
+
+export function compareLecturerNames(a: string, b: string): number {
+  const primary = lecturerAlphabeticalKey(a).localeCompare(lecturerAlphabeticalKey(b), "id-ID", {
+    sensitivity: "base",
+  });
+  if (primary !== 0) return primary;
+  return a.trim().localeCompare(b.trim(), "id-ID", { sensitivity: "base" });
+}
+
+export function sortLecturersAlphabetically<T extends { full_name: string }>(
+  items: readonly T[],
+): T[] {
+  return [...items].sort((first, second) =>
+    compareLecturerNames(first.full_name, second.full_name),
+  );
+}

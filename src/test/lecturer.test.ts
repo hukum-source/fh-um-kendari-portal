@@ -3,7 +3,9 @@ import {
   canSetReviewStatus,
   entryDetails,
   isLecturerCategory,
+  lecturerAlphabeticalKey,
   lecturerCategories,
+  sortLecturersAlphabetically,
 } from "@/lib/lecturer";
 
 describe("direktori akademik dosen", () => {
@@ -37,5 +39,31 @@ describe("direktori akademik dosen", () => {
 
   it("hanya membaca rincian teks yang aman ditampilkan", () => {
     expect(entryDetails({ role: "Ketua", year: 2026 })).toEqual({ role: "Ketua" });
+  });
+
+  it("mengurutkan dosen sesuai abjad Indonesia tanpa terganggu huruf kapital atau gelar depan", () => {
+    expect(lecturerAlphabeticalKey("Prof. Dr. H. Ahmad Fauzi, S.H., M.H.")).toBe(
+      "Ahmad Fauzi, S.H., M.H.",
+    );
+    expect(lecturerAlphabeticalKey("Drajat Wijaya, S.H.")).toBe("Drajat Wijaya, S.H.");
+    expect(lecturerAlphabeticalKey("Irwan Syah, M.H.")).toBe("Irwan Syah, M.H.");
+
+    const sorted = sortLecturersAlphabetically([
+      { full_name: "zulkifli, S.H., M.H." },
+      { full_name: "Prof. Dr. Citra Dewi, S.H., M.H." },
+      { full_name: "Drajat Wijaya, S.H." },
+      { full_name: "Dr. Budi Santoso, S.H., M.H." },
+      { full_name: "H. Ahmad Fauzi, S.H., M.H." },
+      { full_name: "andi pratama, S.H." },
+    ]);
+
+    expect(sorted.map((item) => item.full_name)).toEqual([
+      "H. Ahmad Fauzi, S.H., M.H.",
+      "andi pratama, S.H.",
+      "Dr. Budi Santoso, S.H., M.H.",
+      "Prof. Dr. Citra Dewi, S.H., M.H.",
+      "Drajat Wijaya, S.H.",
+      "zulkifli, S.H., M.H.",
+    ]);
   });
 });

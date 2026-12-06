@@ -294,7 +294,8 @@
   animation: partner-scroll 36s linear infinite;
 }
 
-.partner-viewport:hover .partner-track-animated {
+.partner-viewport:hover .partner-track-animated,
+.partner-viewport:focus-within .partner-track-animated {
   animation-play-state: paused;
 }
 

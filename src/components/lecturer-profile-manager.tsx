@@ -15,7 +15,7 @@ import {
   reviewLecturerProfile,
   saveLecturerProfile,
 } from "@/lib/lecturer.functions";
-import { reviewStatusLabels, type ReviewStatus } from "@/lib/lecturer";
+import { reviewStatusLabels, sortLecturersAlphabetically, type ReviewStatus } from "@/lib/lecturer";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { ownsLecturerPhoto } from "@/lib/lecturer-photo-path";
@@ -200,7 +200,12 @@ export function LecturerProfileManager({
         previousPath !== uploadedPath
       )
         await supabase.storage.from("lecturer-photos").remove([previousPath]);
-      onProfilesChange([saved, ...profiles.filter((profile) => profile.id !== saved.id)]);
+      onProfilesChange(
+        sortLecturersAlphabetically([
+          saved,
+          ...profiles.filter((profile) => profile.id !== saved.id),
+        ]),
+      );
       onSelect(saved.id);
       setDraft(toDraft(saved));
       setPhotoFile(null);

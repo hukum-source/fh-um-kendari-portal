@@ -4,6 +4,7 @@ import { Search, UsersRound } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublicLecturers } from "@/lib/lecturer-public.functions";
+import { sortLecturersAlphabetically } from "@/lib/lecturer";
 import { PersonProfileCard } from "@/components/person-profile-card";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { PublicPageShell } from "@/components/public-page-shell";
@@ -41,14 +42,22 @@ function LecturerDirectoryPage() {
     new Map(
       lecturers.filter((item) => item.program).map((item) => [item.program?.id, item.program]),
     ).values(),
+  ).sort((a, b) =>
+    `${a?.degree ?? ""} ${a?.name ?? ""}`.localeCompare(
+      `${b?.degree ?? ""} ${b?.name ?? ""}`,
+      "id-ID",
+      { sensitivity: "base" },
+    ),
   );
   const query = search.trim().toLowerCase();
-  const filtered = lecturers.filter((item) => {
-    const matchesQuery =
-      !query ||
-      `${item.full_name} ${item.expertise} ${item.nidn ?? ""}`.toLowerCase().includes(query);
-    return matchesQuery && (!program || item.program?.id === program);
-  });
+  const filtered = sortLecturersAlphabetically(
+    lecturers.filter((item) => {
+      const matchesQuery =
+        !query ||
+        `${item.full_name} ${item.expertise} ${item.nidn ?? ""}`.toLowerCase().includes(query);
+      return matchesQuery && (!program || item.program?.id === program);
+    }),
+  );
   const pager = usePagination(filtered, 9);
 
   return (
