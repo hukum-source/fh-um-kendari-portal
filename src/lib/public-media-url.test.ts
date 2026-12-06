@@ -8,6 +8,15 @@ describe('Media publik menggunakan alamat situs yang sedang dibuka', () => {
   it('memulihkan gambar dari alamat editor lama', () => {
     expect(normalizePublicMediaText(old)).toBe(current);
   });
+  it.each([
+    '/media/',
+    'https://f87f2c3a-1035-4fb3-acbf-cc792d715133.lovableproject.com/media/',
+    'https://id-preview--f87f2c3a-1035-4fb3-acbf-cc792d715133.lovable.app/api/public/media/',
+    'https://kendari-law-hub.lovable.app/api/public/media/',
+  ])('menggunakan logo unggahan pada situs aktif dari %s', (prefix) => {
+    const logoPath = 'home/78ee20c7-85ba-40d5-b72b-ae714561e734.png';
+    expect(normalizePublicMediaText(`${prefix}${logoPath}`)).toBe(`/api/public/media/${logoPath}`);
+  });
   it('memulihkan media dan tautan pada HTML dokumen publik', () => {
     expect(normalizePublicMediaText(`<a href="${old}"><img src="/media/${path}"></a>`)).toBe(`<a href="${current}"><img src="${current}"></a>`);
   });

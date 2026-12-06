@@ -2,10 +2,11 @@ import logo from '@/assets/umkendari-fakultas-hukum-logo.png.asset.json';
 import { cn } from '@/lib/utils';
 import { useLoaderData } from '@tanstack/react-router';
 import { brandText } from '@/lib/portal-brand';
+import { normalizePublicMediaText } from '@/lib/public-media-url';
 
 export function PortalLogo({ className, src }: { className?: string; src?: string | null }) {
   const data = useLoaderData({ from: '__root__' });
-  const source = (src === undefined ? data.portal.identity?.logo_url : src) || logo.url;
+  const source = normalizePublicMediaText((src === undefined ? data.portal.identity?.logo_url : src) || logo.url);
   const text = brandText(data.portal.identity);
   return <>
     <img src={source} alt="Universitas Muhammadiyah Kendari — Fakultas Hukum" className={cn('block h-auto max-h-20 w-4/5 object-contain object-left', className)} />
