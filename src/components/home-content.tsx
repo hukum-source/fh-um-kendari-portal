@@ -622,17 +622,7 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
         </div>
       </div>
       {shouldSlide && (
-        <div className="mt-4 flex items-center justify-center gap-3">
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            aria-label="Akses cepat sebelumnya"
-            onClick={goPrev}
-            className="size-9 rounded-full border-border/80 bg-card shadow-xs hover:border-primary/40 hover:bg-primary hover:text-primary-foreground"
-          >
-            <ChevronLeft aria-hidden="true" className="size-4" />
-          </Button>
+        <div className="mt-4 flex items-center justify-center">
           <div className="flex items-center gap-1.5" aria-label="Pilih slide akses cepat">
             {items.map((item, index) => (
               <button
@@ -649,16 +639,6 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
               />
             ))}
           </div>
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            aria-label="Akses cepat berikutnya"
-            onClick={goNext}
-            className="size-9 rounded-full border-border/80 bg-card shadow-xs hover:border-primary/40 hover:bg-primary hover:text-primary-foreground"
-          >
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </Button>
         </div>
       )}
     </div>

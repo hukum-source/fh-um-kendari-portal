@@ -364,10 +364,21 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
         within(quickSection as HTMLElement).getAllByText("Tracer Study").length,
       ).toBeGreaterThanOrEqual(1);
 
-      const nextButton = within(quickSection as HTMLElement).getByRole("button", {
-        name: "Akses cepat berikutnya",
+      expect(
+        within(quickSection as HTMLElement).queryByRole("button", {
+          name: "Akses cepat sebelumnya",
+        }),
+      ).toBeNull();
+      expect(
+        within(quickSection as HTMLElement).queryByRole("button", {
+          name: "Akses cepat berikutnya",
+        }),
+      ).toBeNull();
+
+      const secondDot = within(quickSection as HTMLElement).getByRole("button", {
+        name: "Tampilkan akses cepat 2: E-Jurnal Hukum",
       });
-      fireEvent.click(nextButton);
+      fireEvent.click(secondDot);
       expect(quickSlider?.getAttribute("data-active-index")).toBe("1");
 
       act(() => {
