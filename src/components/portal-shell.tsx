@@ -376,7 +376,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
         Ke isi halaman
       </a>
       <div className="portal-gradient text-primary-foreground">
-        <div className="flex flex-col gap-1 py-1 pl-6 pr-4 text-[11px] md:flex-row md:items-center md:justify-between lg:pl-[max(2rem,calc((100%_-_var(--container-portal,1200px))/2_+_2rem))]">
+        <div className="flex flex-col gap-1 py-1 pl-6 pr-4 text-[11px] md:flex-row md:items-center md:justify-between lg:pl-[max(2rem,calc((100%_-_var(--container-portal,1440px))/2_+_2rem))]">
           <div className="hidden flex-wrap items-center gap-x-5 gap-y-1 sm:flex">
             <a
               className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground"

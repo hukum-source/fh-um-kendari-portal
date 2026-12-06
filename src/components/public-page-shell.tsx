@@ -119,7 +119,7 @@ export function PublicPageShell({
             >
               <ArrowLeft aria-hidden="true" className="size-4" /> Beranda
             </Link>
-            <div className="mt-9 max-w-3xl">
+            <div className="mt-9 max-w-5xl">
               <div className="mb-5 flex size-12 items-center justify-center rounded-2xl border border-campus-gold/35 bg-campus-gold/10 text-campus-gold">
                 <Icon aria-hidden="true" className="size-6" />
               </div>
@@ -130,7 +130,7 @@ export function PublicPageShell({
                 {title}
               </h1>
               {summary && (
-                <p className="mt-5 max-w-2xl text-sm leading-7 text-campus-dark-foreground/75 sm:text-base">
+                <p className="mt-5 max-w-4xl text-sm leading-7 text-campus-dark-foreground/75 sm:text-base">
                   {summary}
                 </p>
               )}
@@ -139,7 +139,7 @@ export function PublicPageShell({
           </div>
         </section>
 
-        <div className="mx-auto grid max-w-portal gap-8 px-4 pt-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:px-8 lg:pt-12">
+        <div className="mx-auto grid max-w-portal gap-6 px-4 pt-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_16rem] lg:px-8 lg:pt-12">
           <div className="min-w-0">{children}</div>
 
           <aside className="grid content-start gap-5">

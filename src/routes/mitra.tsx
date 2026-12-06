@@ -145,7 +145,7 @@ function PartnersPage() {
                           {p.description || "Nasional"}
                         </span>
                       </td>
-                      <td className="max-w-[240px] px-3 py-2.5 font-normal text-muted-foreground">
+                      <td className="px-3 py-2.5 font-normal text-muted-foreground">
                         {p.notes || "—"}
                       </td>
                       <td className="px-3 py-2.5 text-center">

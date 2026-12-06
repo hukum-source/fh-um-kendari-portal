@@ -93,7 +93,7 @@ function PublicPage() {
               )}
             </div>
           )}
-          <div className="px-5 py-7 sm:px-9 sm:py-10 lg:px-12">
+          <div className="px-5 py-7 sm:px-8 sm:py-9 lg:px-10">
             <div className="mb-6 flex items-center gap-3">
               <span className="h-1 w-9 rounded-full bg-campus-red" />
               <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
@@ -124,7 +124,7 @@ function PublicPage() {
           <h2 className="mt-2 text-xl font-bold text-foreground">
             Informasi resmi belum diterbitkan
           </h2>
-          <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">
+          <p className="mt-3 max-w-4xl text-sm leading-7 text-muted-foreground">
             Kerangka halaman ini sudah tersedia. Pengelola Fakultas Hukum dapat melengkapi narasi,
             foto, dokumen, dan informasi resmi melalui Dashboard → Laman. Halaman akan menampilkan
             banner dan materi visual setelah konten diunggah.

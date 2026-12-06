@@ -539,7 +539,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         {!dean ? (
           <EmptyState>Profil dan sambutan Dekan belum tersedia.</EmptyState>
         ) : (
-          <article className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl border border-campus-gold/25 bg-card shadow-[0_24px_70px_-38px_rgba(20,30,50,0.35)]">
+          <article className="relative mx-auto max-w-portal overflow-hidden rounded-3xl border border-campus-gold/25 bg-card shadow-[0_24px_70px_-38px_rgba(20,30,50,0.35)]">
             <div className="absolute inset-x-0 top-0 h-1.5 portal-gradient" />
             <div className="grid md:grid-cols-[minmax(16rem,0.78fr)_minmax(0,1.55fr)]">
               <div className="relative flex flex-col items-center justify-center overflow-hidden bg-muted/55 px-6 pb-8 pt-10 text-center sm:px-10 md:py-12">
@@ -601,7 +601,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                   aria-hidden="true"
                   className="absolute right-7 top-7 size-16 text-campus-gold/20 sm:right-10 sm:top-9 sm:size-20"
                 />
-                <div className="relative max-w-3xl">
+                <div className="relative max-w-none">
                   <p className="mb-5 text-xs font-bold uppercase tracking-[0.2em] text-primary">
                     Sambutan Dekan
                   </p>
@@ -641,7 +641,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         {home.program_leaders.length === 0 ? (
           <EmptyState dark>Profil pimpinan fakultas dan program studi belum tersedia.</EmptyState>
         ) : (
-          <div className="mx-auto flex max-w-5xl flex-wrap justify-center gap-4 sm:gap-6">
+          <div className="mx-auto flex max-w-portal flex-wrap justify-center gap-4 sm:gap-6">
             {home.program_leaders.map((item) => (
               <article
                 key={item.id}
