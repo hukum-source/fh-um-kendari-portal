@@ -1,7 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
-import { BACKUP_TABLES, type BackupFile } from "./backup";
+import {
+  BACKUP_TABLES,
+  EBIMBINGAN_BACKUP_TABLES,
+  FROZEN_EBIMBINGAN_TABLES,
+  type BackupFile,
+} from "./backup";
+import { isSchemaMissingError } from "./ebimbingan-rules";
 
 async function assertSuperAdmin(
   supabase: {
@@ -39,6 +45,26 @@ export const exportBackup = createServerFn({ method: "POST" })
         if ((data ?? []).length < 1000) break;
       }
       tables[name] = rows;
+    }
+    for (const { name } of EBIMBINGAN_BACKUP_TABLES) {
+      const rows: unknown[] = [];
+      let missing = false;
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabaseAdmin
+          .from(name as "profiles")
+          .select("*")
+          .range(from, from + 999);
+        if (error) {
+          if (isSchemaMissingError(error)) {
+            missing = true;
+            break;
+          }
+          throw new Error(`Tabel ${name} belum dapat dicadangkan.`);
+        }
+        rows.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
+      }
+      if (!missing) tables[name] = rows;
     }
     const file: BackupFile = {
       app: "portal-fh-umk",
@@ -129,6 +155,43 @@ export const restoreBackup = createServerFn({ method: "POST" })
           const { error: rowError } = await supabaseAdmin
             .from(name as "profiles")
             .upsert(row as never, { onConflict: key });
+          if (rowError) failed++;
+          else restored++;
+        }
+      }
+      report.push({ table: name, restored, failed });
+    }
+    for (const { name, key } of EBIMBINGAN_BACKUP_TABLES) {
+      let rows = data.tables[name] ?? [];
+      if (!rows.length) continue;
+      const cols = (await supabaseAdmin.rpc(
+        "backup_table_columns" as never,
+        { _table: name } as never,
+      )) as unknown as { data: string[] | null; error: unknown };
+      if (cols.error || !cols.data?.length) {
+        report.push({ table: name, restored: 0, failed: rows.length });
+        continue;
+      }
+      const allowed = new Set(cols.data);
+      rows = rows.map((row) =>
+        Object.fromEntries(Object.entries(row).filter(([k]) => allowed.has(k))),
+      );
+      const ignoreDuplicates = FROZEN_EBIMBINGAN_TABLES.has(name);
+      let restored = 0,
+        failed = 0;
+      for (let i = 0; i < rows.length; i += 200) {
+        const chunk = rows.slice(i, i + 200);
+        const { error } = await supabaseAdmin
+          .from(name as "profiles")
+          .upsert(chunk as never, { onConflict: key, ignoreDuplicates });
+        if (!error) {
+          restored += chunk.length;
+          continue;
+        }
+        for (const row of chunk) {
+          const { error: rowError } = await supabaseAdmin
+            .from(name as "profiles")
+            .upsert(row as never, { onConflict: key, ignoreDuplicates });
           if (rowError) failed++;
           else restored++;
         }

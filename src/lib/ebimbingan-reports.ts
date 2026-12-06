@@ -70,6 +70,27 @@ export async function buildStageReportHtml(params: {
   const documents = Array.isArray(snap["documents"])
     ? (snap["documents"] as Array<{ title?: string; category?: string; created_at?: string }>)
     : [];
+  const versions = Array.isArray(snap["versions"])
+    ? (snap["versions"] as Array<{
+        document_title?: string;
+        version_number?: number;
+        file_name?: string;
+        note?: string;
+        created_at?: string;
+      }>)
+    : [];
+  const annotations = Array.isArray(snap["annotations"])
+    ? (snap["annotations"] as Array<{
+        document_title?: string;
+        version_number?: number;
+        page_number?: number;
+        selected_text?: string;
+        comment?: string;
+        status?: string;
+        author_name?: string;
+        replies?: Array<{ author_name?: string; body?: string; created_at?: string }>;
+      }>)
+    : [];
 
   const sessionRows =
     sessions.length > 0
@@ -91,6 +112,35 @@ export async function buildStageReportHtml(params: {
           .join("")
       : `<tr><td colspan="4" style="text-align:center;color:#555">Belum ada dokumen tercatat.</td></tr>`;
 
+  const versionRows =
+    versions.length > 0
+      ? versions
+          .map(
+            (v, idx) =>
+              `<tr><td style="text-align:center">${idx + 1}</td><td>${esc(v.document_title ?? "-")} (v${v.version_number ?? 1})</td><td>${esc(v.file_name ?? "-")}</td><td>${esc(v.note || "-")}</td><td>${esc(fmtDateOnly(v.created_at))}</td></tr>`,
+          )
+          .join("")
+      : "";
+
+  const annotationRows =
+    annotations.length > 0
+      ? annotations
+          .map((a, idx) => {
+            const repliesHtml =
+              Array.isArray(a.replies) && a.replies.length > 0
+                ? `<div style="margin-top:4px;padding-left:8px;border-left:2px solid #9ca3af;font-size:9.5pt">${a.replies
+                    .map(
+                      (r) =>
+                        `<div><strong>${esc(r.author_name ?? "Tanggapan")}:</strong> ${esc(r.body ?? "")}</div>`,
+                    )
+                    .join("")}</div>`
+                : "";
+            const statusText = a.status === "resolved" ? "Selesai" : "Terbuka";
+            return `<tr><td style="text-align:center">${idx + 1}</td><td>${esc(a.document_title ?? "-")} (v${a.version_number ?? 1})<br>Hal. ${a.page_number ?? 1}</td><td><span style="background:#fef08a;padding:1px 3px">"${esc(a.selected_text ?? "")}"</span></td><td><strong>${esc(a.author_name ?? "Dosen")}:</strong> ${esc(a.comment ?? "")}${repliesHtml}</td><td style="text-align:center">${statusText}</td></tr>`;
+          })
+          .join("")
+      : "";
+
   return `<!doctype html>
 <html lang="id">
 <head>
@@ -101,6 +151,7 @@ export async function buildStageReportHtml(params: {
   body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; color: #111; line-height: 1.45; margin: 0; }
   ${letterheadCss}
   ${documentFooterCss}
+  .revoked-banner { border: 2px solid #b91c1c; color: #b91c1c; text-align: center; padding: 6px; font-weight: 700; margin-bottom: 10px; font-size: 10.5pt; }
   .doc-title { text-align: center; margin: 10px 0 14px; }
   .doc-title h2 { font-size: 13pt; margin: 0; text-transform: uppercase; text-decoration: underline; }
   .doc-title p { font-size: 11pt; margin: 4px 0 0; }
@@ -122,6 +173,7 @@ export async function buildStageReportHtml(params: {
 </head>
 <body>
 ${kop}
+${report.status === "revoked" ? `<div class="revoked-banner">DOKUMEN INI TELAH DIBATALKAN${report.admin_note ? ` — ${esc(report.admin_note)}` : ""}</div>` : ""}
 <div class="doc-title">
   <h2>Laporan Hasil Bimbingan Tugas Akhir (Tahap ${stageNum})</h2>
   <p>Nomor: ${esc(report.document_number)}</p>
@@ -133,7 +185,7 @@ ${kop}
   <tr><td>Jenis Tugas Akhir</td><td>:</td><td>${esc(snapStr(snap, "document_type", "Skripsi"))}</td></tr>
   <tr><td>Judul Tugas Akhir</td><td>:</td><td>${esc(snapStr(snap, "title"))}</td></tr>
   <tr><td>Dosen Pembimbing ${stageNum}</td><td>:</td><td>${esc(snapStr(snap, "supervisor_name"))} (NIDN: ${esc(snapStr(snap, "supervisor_nidn"))})</td></tr>
-  <tr><td>Status Penyelesaian Tahap ${stageNum}</td><td>:</td><td><strong>TERVALIDASI / SELESAI</strong></td></tr>
+  <tr><td>Status Penyelesaian Tahap ${stageNum}</td><td>:</td><td><strong>${report.status === "revoked" ? "DIBATALKAN" : "TERVALIDASI / SELESAI"}</strong></td></tr>
   <tr><td>Tanggal Validasi</td><td>:</td><td>${esc(fmtWita(snapStr(snap, "validated_at", report.issued_at ?? "")))}</td></tr>
 </table>
 
@@ -151,6 +203,26 @@ ${kop}
   <thead><tr><th style="width:7%;text-align:center">No</th><th>Judul Dokumen</th><th style="width:22%">Kategori</th><th style="width:22%">Tanggal Unggah</th></tr></thead>
   <tbody>${docRows}</tbody>
 </table>
+
+${
+  versionRows
+    ? `<h3 class="sec">Riwayat Versi Dokumen (${versions.length} Versi)</h3>
+<table class="grid">
+  <thead><tr><th style="width:7%;text-align:center">No</th><th style="width:25%">Dokumen &amp; Versi</th><th style="width:24%">Nama Berkas</th><th>Catatan Versi</th><th style="width:18%">Tanggal</th></tr></thead>
+  <tbody>${versionRows}</tbody>
+</table>`
+    : ""
+}
+
+${
+  annotationRows
+    ? `<h3 class="sec">Catatan Revisi Dosen &amp; Tanggapan (${annotations.length} Catatan)</h3>
+<table class="grid">
+  <thead><tr><th style="width:6%;text-align:center">No</th><th style="width:20%">Lokasi</th><th style="width:26%">Teks Disorot</th><th>Catatan &amp; Tanggapan</th><th style="width:12%;text-align:center">Status</th></tr></thead>
+  <tbody>${annotationRows}</tbody>
+</table>`
+    : ""
+}
 
 <div class="sign-area">
   <div class="qr-box">

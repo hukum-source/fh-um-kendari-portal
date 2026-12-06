@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { BACKUP_TABLES, EBIMBINGAN_BACKUP_TABLES, FROZEN_EBIMBINGAN_TABLES } from "./backup";
 import { dashboardMenu } from "./dashboard-menu";
+import type { GuidanceReportRow } from "./ebimbingan-database";
+import { buildStageReportHtml } from "./ebimbingan-reports";
 import {
   canAccessEbimbinganModule,
   canFinalizeCompletionCertificate,
@@ -263,5 +266,90 @@ describe("pengesahan Surat Keterangan Bimbingan (3 tanda tangan + scan) & verifi
     expect(sanitizeVerificationView({ hideNim: false, studentNim: "22101001" })).toBe("22101001");
     expect(isSchemaMissingError({ code: "42P01" })).toBe(true);
     expect(isSchemaMissingError({ code: "PGRST205" })).toBe(true);
+  });
+
+  it("menjaga urutan parent-first pada backup E-Bimbingan serta menandai tabel histori beku", () => {
+    const names = EBIMBINGAN_BACKUP_TABLES.map((t) => t.name);
+    expect(names.indexOf("guidance_projects")).toBeLessThan(names.indexOf("dean_decisions"));
+    expect(names.indexOf("dean_decisions")).toBeLessThan(names.indexOf("supervisor_assignments"));
+    expect(names.indexOf("guidance_documents")).toBeLessThan(
+      names.indexOf("guidance_document_versions"),
+    );
+    expect(names.indexOf("guidance_document_versions")).toBeLessThan(
+      names.indexOf("document_annotations"),
+    );
+    expect(names.indexOf("guidance_reports")).toBeLessThan(
+      names.indexOf("guidance_report_signatures"),
+    );
+    expect(FROZEN_EBIMBINGAN_TABLES.has("dean_decisions")).toBe(true);
+    expect(FROZEN_EBIMBINGAN_TABLES.has("guidance_reports")).toBe(true);
+    expect(BACKUP_TABLES.some((t) => (t.name as string) === "guidance_projects")).toBe(false);
+  });
+
+  it("merender riwayat versi dokumen dan anotasi revisi pada HTML laporan tahapan", async () => {
+    const report: GuidanceReportRow = {
+      id: "rep-1",
+      project_id: "proj-1",
+      report_type: "stage_1",
+      stage_number: 1,
+      cycle: 1,
+      document_number: "LAP-B1/FH-UMK/202606/PROJ1",
+      verification_code: "abcdef1234567890abcdef1234567890",
+      snapshot: {
+        title: "Perlindungan Hukum Konsumen Digital",
+        document_type: "Skripsi",
+        student_name: "Andi Pratama",
+        student_nim: "22101001",
+        study_program: "S1 Ilmu Hukum",
+        supervisor_name: "Dr. Budi Santoso",
+        supervisor_nidn: "0901018001",
+        validation_summary: "Layak dilanjutkan ke Tahap 2.",
+        validated_at: "2026-06-01T10:00:00Z",
+        sessions: [],
+        documents: [{ title: "Bab I-III", category: "naskah", created_at: "2026-05-10T00:00:00Z" }],
+        versions: [
+          {
+            document_title: "Bab I-III",
+            version_number: 2,
+            file_name: "bab1-3-v2.pdf",
+            note: "Perbaikan rumusan masalah",
+            created_at: "2026-05-20T00:00:00Z",
+          },
+        ],
+        annotations: [
+          {
+            document_title: "Bab I-III",
+            version_number: 1,
+            page_number: 3,
+            selected_text: "Rumusan masalah belum fokus",
+            comment: "Sempitkan ruang lingkup ke UU PDP",
+            status: "resolved",
+            author_name: "Dr. Budi Santoso",
+            replies: [{ author_name: "Andi Pratama", body: "Sudah diperbaiki pada v2." }],
+          },
+        ],
+      },
+      status: "valid",
+      draft_file_path: null,
+      signed_file_path: null,
+      admin_note: "",
+      issued_by: "lec-1",
+      verified_by: "lec-1",
+      issued_at: "2026-06-01T10:00:00Z",
+      verified_at: "2026-06-01T10:00:00Z",
+      created_at: "2026-06-01T10:00:00Z",
+      updated_at: "2026-06-01T10:00:00Z",
+    };
+
+    const html = await buildStageReportHtml({
+      report,
+      letterhead: null,
+      origin: "https://fh.umkendari.ac.id",
+    });
+    expect(html).toContain("Riwayat Versi Dokumen (1 Versi)");
+    expect(html).toContain("bab1-3-v2.pdf");
+    expect(html).toContain("Catatan Revisi Dosen &amp; Tanggapan (1 Catatan)");
+    expect(html).toContain("Sempitkan ruang lingkup ke UU PDP");
+    expect(html).toContain("Sudah diperbaiki pada v2.");
   });
 });
