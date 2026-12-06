@@ -332,6 +332,18 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
     expect(quickSlider).toBeTruthy();
     const quickCards = quickSlider?.querySelectorAll(".quick-access-card") ?? [];
     expect(quickCards.length).toBe(4);
+    const quickLinks = quickSlider?.querySelectorAll(".quick-access-link") ?? [];
+    expect(quickLinks.length).toBe(4);
+    for (const link of quickLinks) {
+      expect(link.className).toContain("w-[calc(50%-0.375rem)]");
+      expect(link.className).toContain("sm:w-[calc(50%-0.625rem)]");
+      expect(link.className).toContain("lg:flex-1");
+    }
+    for (const card of quickCards) {
+      expect(card.className).toContain("service-card");
+      expect(card.className).toContain("min-h-[12rem]");
+      expect(card.className).toContain("sm:min-h-[13.5rem]");
+    }
     expect(
       within(quickSection as HTMLElement).getByText(
         "Portal akademik mahasiswa dan dosen Universitas Muhammadiyah Kendari.",

@@ -409,7 +409,7 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
 
   return (
     <div data-quick-access-slider="four-per-screen" className="w-full">
-      <div className="flex flex-wrap justify-center gap-4 lg:gap-5">
+      <div className="mx-auto flex max-w-4xl flex-wrap justify-center gap-3 sm:gap-5 lg:max-w-none lg:flex-nowrap lg:items-stretch lg:overflow-x-auto">
         {visibleItems.map((item) => {
           const Icon = quickAccessIcon(item.title);
           const description = quickAccessDescription(item);
@@ -418,16 +418,16 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
             <ContentLink
               key={item.id}
               item={item}
-              className="quick-access-link group block w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(25%-0.9375rem)]"
+              className="quick-access-link group w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.625rem)] lg:w-auto lg:min-w-[13rem] lg:max-w-md lg:flex-1"
             >
-              <article className="quick-access-card relative flex h-full min-h-[13.5rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-5 text-left shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:border-primary/40 group-hover:shadow-lg">
+              <article className="quick-access-card service-card relative flex h-full min-h-[12rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:border-primary/40 group-hover:shadow-lg sm:min-h-[13.5rem] sm:p-6">
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-0 top-0 h-1 portal-gradient opacity-85 transition-opacity group-hover:opacity-100"
                 />
                 <div className="flex items-start justify-between gap-3">
                   {item.media_url ? (
-                    <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/30 p-1.5">
+                    <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/60 bg-muted/30 p-1.5 sm:size-12">
                       <img
                         src={item.media_url}
                         alt={item.title}
@@ -435,19 +435,19 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
                       />
                     </span>
                   ) : (
-                    <span className="portal-gradient flex size-12 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md ring-1 ring-campus-gold/30 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105">
-                      <Icon aria-hidden="true" className="size-6 text-campus-gold" />
+                    <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md ring-1 ring-campus-gold/30 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105 sm:size-12">
+                      <Icon aria-hidden="true" className="size-5 text-campus-gold sm:size-6" />
                     </span>
                   )}
                 </div>
-                <h3 className="mt-4 line-clamp-2 text-base font-bold leading-snug text-foreground transition-colors group-hover:text-primary">
+                <h3 className="mt-3 text-sm font-bold leading-snug text-foreground transition-colors group-hover:text-primary sm:mt-4 sm:text-base">
                   {item.title}
                 </h3>
                 <p className="mt-1.5 line-clamp-3 text-xs leading-5 text-muted-foreground">
                   {description}
                 </p>
                 {item.link_url && (
-                  <span className="mt-auto flex items-center justify-between border-t border-border/60 pt-3.5 text-xs font-semibold text-primary">
+                  <span className="mt-auto flex items-center justify-between border-t border-border/60 pt-3 text-xs font-semibold text-primary sm:pt-3.5">
                     <span>{item.link_label?.trim() || "Buka tautan"}</span>
                     {isExternal ? (
                       <ExternalLink

@@ -588,18 +588,18 @@ function DashboardPage() {
             {active === "overview" && quickItems.length > 0 && (
               <nav
                 aria-label="Akses cepat dashboard"
-                className="grid gap-3 pt-5 sm:grid-cols-2 xl:grid-cols-4"
+                className="grid grid-cols-2 gap-2.5 pt-5 sm:gap-3 xl:grid-cols-4"
               >
                 {quickItems.map(({ key, label, icon: Icon }) => (
                   <Button
                     key={key}
                     variant="outline"
-                    className="h-auto min-h-16 justify-start gap-3 whitespace-normal bg-card px-4 py-3 text-left"
+                    className="h-auto min-h-14 justify-start gap-2 whitespace-normal bg-card px-3 py-2.5 text-left text-xs sm:min-h-16 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
                     onClick={() => openSection(key)}
                   >
-                    <Icon className="size-5 shrink-0 text-primary" />
-                    <span className="flex-1">{label}</span>
-                    <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" />
+                    <Icon className="size-4 shrink-0 text-primary sm:size-5" />
+                    <span className="min-w-0 flex-1">{label}</span>
+                    <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground sm:size-4" />
                   </Button>
                 ))}
               </nav>
