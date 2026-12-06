@@ -31,6 +31,7 @@ export type DashboardSection =
   | "student-letters"
   | "lecturers"
   | "tendik"
+  | "students"
   | "files"
   | "announcements"
   | "letters"
@@ -92,6 +93,9 @@ export function dashboardMenu(
     add("Akademik & Administrasi", "Dosen & Tendik", GraduationCap, [
       ["lecturers", "Dosen", GraduationCap],
       ["tendik", "Tenaga Kependidikan", Users],
+    ]);
+    add("Akademik & Administrasi", "Data Mahasiswa", GraduationCap, [
+      ["students", "Data Mahasiswa", GraduationCap],
     ]);
     add("Akademik & Administrasi", "Persuratan", Mail, [
       ["letters", "Surat Internal", Mail],

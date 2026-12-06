@@ -1,0 +1,105 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { updateMock, deleteMock } = vi.hoisted(() => ({
+  updateMock: vi.fn(),
+  deleteMock: vi.fn(),
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ invalidate: vi.fn() }),
+}));
+
+vi.mock("@tanstack/react-start", () => ({
+  useServerFn: (fn: unknown) => {
+    if (fn === updateMyProfile) return updateMock;
+    if (fn === deleteMyAccount) return deleteMock;
+    return vi.fn();
+  },
+}));
+
+vi.mock("@/lib/dashboard.functions", () => ({
+  updateMyProfile: Symbol("updateMyProfile"),
+}));
+
+vi.mock("@/lib/accounts.functions", () => ({
+  deleteMyAccount: Symbol("deleteMyAccount"),
+}));
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: { signOut: vi.fn() },
+    storage: {
+      from: () => ({
+        upload: vi.fn(),
+        getPublicUrl: () => ({ data: { publicUrl: "" } }),
+      }),
+    },
+  },
+}));
+
+vi.mock("@/components/account-security", () => ({
+  AccountSecurity: () => null,
+}));
+
+vi.mock("@/components/profile-photo", () => ({
+  ProfilePhoto: ({ alt }: { alt: string }) => <img alt={alt} />,
+}));
+
+import { deleteMyAccount } from "@/lib/accounts.functions";
+import { updateMyProfile } from "@/lib/dashboard.functions";
+import { ProfileEditor } from "./profile-editor";
+
+describe("ProfileEditor untuk mahasiswa", () => {
+  beforeEach(() => {
+    updateMock.mockReset().mockResolvedValue({ saved: true });
+  });
+
+  it("mengunci nama lengkap dan NIM untuk mahasiswa namun langsung menyimpan data diri lain", async () => {
+    render(
+      <ProfileEditor
+        userId="22222222-2222-4222-8222-222222222222"
+        role="student"
+        profile={{
+          display_name: "Siti Rahmawati",
+          username: "siti",
+          nim: "22101010",
+          nidn: null,
+          study_program_id: "11111111-1111-4111-8111-111111111111",
+          bio: "Bio awal",
+          nim_verified: true,
+          photo_url: null,
+        }}
+        studyPrograms={[
+          {
+            id: "11111111-1111-4111-8111-111111111111",
+            name: "Ilmu Hukum",
+            degree: "S1",
+          },
+        ]}
+      />,
+    );
+
+    const nameInput = screen.getByLabelText("Nama lengkap") as HTMLInputElement;
+    expect(nameInput.disabled).toBe(true);
+    expect(screen.getByText(/NIM: 22101010/)).toBeTruthy();
+
+    const bioInput = screen.getByLabelText("Bio singkat") as HTMLTextAreaElement;
+    fireEvent.change(bioInput, { target: { value: "Bio baru mahasiswa" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /Simpan perubahan/i }));
+
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(1));
+    expect(updateMock).toHaveBeenCalledWith({
+      data: {
+        username: "siti",
+        bio: "Bio baru mahasiswa",
+        study_program_id: "11111111-1111-4111-8111-111111111111",
+        photo_url: null,
+      },
+    });
+    expect(
+      screen.getByText(/Perubahan profil tersimpan langsung tanpa perlu peninjauan/i),
+    ).toBeTruthy();
+  });
+});

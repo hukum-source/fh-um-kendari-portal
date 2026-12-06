@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePortalRole, type PortalRole } from "./access-rules";
 import { guidanceClient } from "./ebimbingan-database";
@@ -9,6 +11,13 @@ import {
   isSchemaMissingError,
 } from "./ebimbingan-rules";
 import { isPrivateProfilePhoto } from "./profile-photo";
+import {
+  buildSelfProfileUpdate,
+  canManageStudentIdentity,
+  studentIdentitySchema,
+  updateMyProfileSchema,
+} from "./student-profile-rules";
+import { getSupabaseAdmin } from "./supabase-admin.server";
 
 export type { PortalRole } from "./access-rules";
 
@@ -70,52 +79,146 @@ export const getDashboardState = createServerFn({ method: "GET" })
 
 export const updateMyProfile = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((input) =>
-    z
-      .object({
-        display_name: z.string().trim().min(1).max(120),
-        username: z
-          .string()
-          .trim()
-          .max(40)
-          .regex(/^[a-zA-Z0-9._-]*$/)
-          .nullable(),
-        bio: z.string().max(500),
-        study_program_id: z.string().uuid().nullable(),
-        photo_url: z
-          .string()
-          .max(1000)
-          .nullable()
-          .refine(
-            (value) =>
-              !value ||
-              value.startsWith("https://") ||
-              /^\/(?:api\/public\/)?media\/(?:home|news|pages|banners|inline)\/[a-f0-9-]{36}\.(?:png|jpe?g|webp|gif)$/i.test(
-                value,
-              ) ||
-              isPrivateProfilePhoto(value),
-            "Foto tidak valid.",
-          ),
-      })
-      .parse(input),
-  )
+  .inputValidator((input) => updateMyProfileSchema.parse(input))
   .handler(async ({ data, context }) => {
     if (isPrivateProfilePhoto(data.photo_url) && !data.photo_url.startsWith(`${context.userId}/`))
       throw new Error("Foto tidak sesuai dengan pemilik akun.");
+    const [rolesResult, currentProfile] = await Promise.all([
+      context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
+      context.supabase
+        .from("profiles")
+        .select("display_name")
+        .eq("user_id", context.userId)
+        .single(),
+    ]);
+    if (rolesResult.error || currentProfile.error)
+      throw new Error("Data profil belum dapat diverifikasi.");
+    const roles = (rolesResult.data ?? []).map((row) => row.role) as PortalRole[];
+    const updatePayload = buildSelfProfileUpdate(roles, data, currentProfile.data.display_name);
     const { error } = await context.supabase
       .from("profiles")
       .update({
-        display_name: data.display_name,
-        username: data.username ? data.username.toLowerCase() : null,
-        bio: data.bio,
-        study_program_id: data.study_program_id,
-        photo_url: data.photo_url,
+        ...updatePayload,
         updated_at: new Date().toISOString(),
       })
       .eq("user_id", context.userId);
 
     if (error) throw new Error("Profil belum dapat disimpan. Periksa kembali username Anda.");
     return { saved: true };
+  });
+
+export type ManagedStudentRow = {
+  user_id: string;
+  display_name: string;
+  username: string | null;
+  nim: string | null;
+  nim_verified: boolean;
+  study_program_id: string | null;
+  study_program_name: string | null;
+  updated_at: string;
+};
+
+async function assertStudentIdentityManager(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<PortalRole> {
+  const [adminRole, superAdminRole] = await Promise.all([
+    supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
+    supabase.rpc("has_role", { _user_id: userId, _role: "super_admin" }),
+  ]);
+  if (adminRole.error || superAdminRole.error)
+    throw new Error("Izin akun belum dapat diverifikasi.");
+  const role: PortalRole | null = superAdminRole.data
+    ? "super_admin"
+    : adminRole.data
+      ? "admin"
+      : null;
+  if (!canManageStudentIdentity(role)) throw new Error("Akses ditolak.");
+  return role!;
+}
+
+export const listStudentProfiles = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async ({ context }): Promise<{ students: ManagedStudentRow[] }> => {
+    await assertStudentIdentityManager(context.supabase, context.userId);
+    const reader = (await getSupabaseAdmin()) ?? context.supabase;
+    const [rolesResult, programsResult] = await Promise.all([
+      reader.from("user_roles").select("user_id").eq("role", "student").range(0, 9999),
+      reader.from("study_programs").select("id,name,degree"),
+    ]);
+    if (rolesResult.error || programsResult.error)
+      throw new Error("Daftar mahasiswa belum dapat dimuat.");
+    const studentIds = [...new Set((rolesResult.data ?? []).map((row) => row.user_id))];
+    if (studentIds.length === 0) return { students: [] };
+
+    const programMap = new Map(
+      (programsResult.data ?? []).map((p) => [p.id, `${p.name} (${p.degree})`]),
+    );
+    const students: ManagedStudentRow[] = [];
+    for (let offset = 0; offset < studentIds.length; offset += 200) {
+      const chunk = studentIds.slice(offset, offset + 200);
+      const { data, error } = await reader
+        .from("profiles")
+        .select("user_id,display_name,username,nim,nim_verified,study_program_id,updated_at")
+        .in("user_id", chunk)
+        .order("display_name");
+      if (error) throw new Error("Profil mahasiswa belum dapat dimuat.");
+      for (const row of data ?? []) {
+        students.push({
+          ...row,
+          study_program_name: row.study_program_id
+            ? (programMap.get(row.study_program_id) ?? null)
+            : null,
+        });
+      }
+    }
+    students.sort((a, b) => a.display_name.localeCompare(b.display_name, "id"));
+    return { students };
+  });
+
+export const updateStudentIdentity = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) => studentIdentitySchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const callerRole = await assertStudentIdentityManager(context.supabase, context.userId);
+    const db = (await getSupabaseAdmin()) ?? context.supabase;
+    const targetRoles = await db.from("user_roles").select("role").eq("user_id", data.userId);
+    if (targetRoles.error) throw new Error("Peran mahasiswa belum dapat diperiksa.");
+    const roles = (targetRoles.data ?? []).map((r) => r.role);
+    if (!roles.includes("student")) {
+      throw new Error("Akun yang dipilih bukan akun mahasiswa.");
+    }
+    if (callerRole !== "super_admin" && roles.includes("super_admin")) {
+      throw new Error("Hanya Super Admin yang dapat mengubah data akun Super Admin.");
+    }
+    const { data: updated, error } = await db
+      .from("profiles")
+      .update({
+        display_name: data.displayName,
+        nim: data.nim,
+        ...(typeof data.nimVerified === "boolean" ? { nim_verified: data.nimVerified } : {}),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("user_id", data.userId)
+      .select("user_id,display_name,nim,nim_verified,updated_at")
+      .single();
+
+    if (error) {
+      if (error.code === "23505") {
+        throw new Error("NIM sudah digunakan oleh akun mahasiswa lain.");
+      }
+      if (
+        error.code === "42501" ||
+        error.message.toLowerCase().includes("permission denied") ||
+        error.message.toLowerCase().includes("row-level security")
+      ) {
+        throw new Error(
+          "Izin basis data untuk mengubah NIM belum aktif. Jalankan /sql/student-profile-controls.sql di Supabase SQL Editor atau aktifkan SUPABASE_SERVICE_ROLE_KEY.",
+        );
+      }
+      throw new Error("Data mahasiswa belum dapat disimpan.");
+    }
+    return { student: updated };
   });
 
 export const getPortalOverviewStats = createServerFn({ method: "GET" })

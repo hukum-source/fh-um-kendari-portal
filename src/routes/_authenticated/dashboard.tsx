@@ -44,8 +44,13 @@ import { AccountsManager } from "@/components/accounts-manager";
 import { FileManager } from "@/components/file-manager";
 import { CmsWorkspace, type SectionKey } from "@/components/cms-workspace";
 import { ProfileEditor } from "@/components/profile-editor";
+import { StudentIdentityManager } from "@/components/student-identity-manager";
 import { LecturerWorkspace } from "@/components/lecturer-workspace";
-import { getDashboardState, getPortalOverviewStats } from "@/lib/dashboard.functions";
+import {
+  getDashboardState,
+  getPortalOverviewStats,
+  listStudentProfiles,
+} from "@/lib/dashboard.functions";
 import { getVisitorAnalytics } from "@/lib/traffic.functions";
 import { PortalOverview } from "@/components/portal-overview";
 import { NotificationBell } from "@/components/notification-bell";
@@ -86,6 +91,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       tendikProfiles,
       studentLetters,
       activeBroadcastResult,
+      studentProfilesResult,
     ] = await Promise.all([
       isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
       roleCanManageAccounts(state.role)
@@ -108,6 +114,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
         ? getStudentLetterWorkspace().catch(() => null)
         : Promise.resolve(null),
       listMyActiveBroadcasts().catch(() => ({ broadcasts: [] })),
+      isContentAdmin ? listStudentProfiles().catch(() => null) : Promise.resolve(null),
     ]);
     return {
       state,
@@ -122,6 +129,7 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       tendikProfiles,
       studentLetters,
       activeBroadcasts: activeBroadcastResult.broadcasts,
+      studentProfiles: studentProfilesResult?.students ?? null,
     };
   },
   errorComponent: DashboardError,
@@ -166,6 +174,7 @@ function DashboardPage() {
     tendikProfiles,
     studentLetters,
     activeBroadcasts,
+    studentProfiles,
   } = Route.useLoaderData();
   const dashboardRouter = useRouter();
   const queryClient = useQueryClient();
@@ -704,6 +713,17 @@ function DashboardPage() {
                     </Button>
                   </section>
                 )
+              ) : active === "students" && isContentAdmin ? (
+                studentProfiles ? (
+                  <StudentIdentityManager initialStudents={studentProfiles} />
+                ) : (
+                  <section>
+                    <p role="alert">Daftar mahasiswa belum dapat dimuat.</p>
+                    <Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>
+                      Muat ulang data mahasiswa
+                    </Button>
+                  </section>
+                )
               ) : active === "lecturers" && lecturerWorkspace ? (
                 <LecturerWorkspace initialData={lecturerWorkspace} />
               ) : active === "ebimbingan" && state.canAccessEbimbingan ? (
@@ -712,6 +732,7 @@ function DashboardPage() {
                 <ProfileEditor
                   profile={state.profile}
                   userId={state.userId}
+                  role={state.role}
                   studyPrograms={state.studyPrograms}
                 />
               ) : state.role ? (

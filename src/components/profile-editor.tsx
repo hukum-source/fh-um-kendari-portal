@@ -19,12 +19,15 @@ type DashboardState = Awaited<ReturnType<typeof getDashboardState>>;
 export function ProfileEditor({
   profile,
   userId,
+  role,
   studyPrograms,
 }: {
   profile: DashboardState["profile"];
   userId: string;
+  role?: DashboardState["role"];
   studyPrograms: DashboardState["studyPrograms"];
 }) {
+  const isStudent = role === "student";
   const [displayName, setDisplayName] = useState(profile?.display_name ?? "");
   const [username, setUsername] = useState(profile?.username ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
@@ -44,7 +47,7 @@ export function ProfileEditor({
     try {
       await saveProfile({
         data: {
-          display_name: displayName.trim(),
+          ...(isStudent ? {} : { display_name: displayName.trim() }),
           username: username.trim() || null,
           bio,
           study_program_id: studyProgramId || null,
@@ -114,7 +117,7 @@ export function ProfileEditor({
       }
       await saveProfile({
         data: {
-          display_name: displayName.trim(),
+          ...(isStudent ? {} : { display_name: displayName.trim() }),
           username: username.trim() || null,
           bio,
           study_program_id: studyProgramId || null,
@@ -123,7 +126,7 @@ export function ProfileEditor({
       });
       setPhotoUrl(nextPhotoUrl ?? "");
       setPhotoFile(null);
-      setMessage("Perubahan profil tersimpan.");
+      setMessage("Perubahan profil tersimpan langsung tanpa perlu peninjauan.");
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -146,7 +149,9 @@ export function ProfileEditor({
             Pengaturan profil
           </h2>
           <p className="text-sm text-muted-foreground">
-            Perbarui foto dan informasi akun Anda. Data identitas resmi dikelola oleh petugas.
+            {isStudent
+              ? "Perubahan data diri (foto, username, program studi, dan bio) langsung tersimpan tanpa peninjauan. Perubahan Nama lengkap dan NIM dilakukan oleh Admin atau Super Admin."
+              : "Perbarui foto dan informasi akun Anda. Data identitas resmi dikelola oleh petugas."}
           </p>
         </div>
       </div>
@@ -189,11 +194,22 @@ export function ProfileEditor({
           <Input
             id="profile-display-name"
             value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)}
+            onChange={(event) => {
+              if (!isStudent) setDisplayName(event.target.value);
+            }}
             autoComplete="name"
             maxLength={120}
-            required
+            required={!isStudent}
+            readOnly={isStudent}
+            disabled={isStudent}
+            aria-describedby={isStudent ? "display-name-lock-hint" : undefined}
+            className={isStudent ? "cursor-not-allowed bg-muted text-muted-foreground" : undefined}
           />
+          {isStudent && (
+            <p id="display-name-lock-hint" className="text-xs text-muted-foreground">
+              Nama lengkap mahasiswa hanya dapat diubah oleh Admin atau Super Admin.
+            </p>
+          )}
         </div>
         <div className="grid gap-2">
           <Label htmlFor="profile-username">Username</Label>
@@ -237,9 +253,11 @@ export function ProfileEditor({
           />
           <p className="text-xs text-muted-foreground">Maksimal 500 karakter.</p>
         </div>
-        {(profile?.nim || profile?.nidn) && (
+        {(isStudent || profile?.nim || profile?.nidn) && (
           <div className="border-l-2 border-primary/30 bg-muted/50 px-4 py-3 text-sm">
-            {profile?.nim && <p className="font-medium text-foreground">NIM: {profile.nim}</p>}
+            {(isStudent || profile?.nim) && (
+              <p className="font-medium text-foreground">NIM: {profile?.nim || "Belum diisi"}</p>
+            )}
             {profile?.nidn && <p className="font-medium text-foreground">NIDN: {profile.nidn}</p>}
             {profile?.nim && (
               <p className="mt-1 text-muted-foreground">
@@ -249,13 +267,15 @@ export function ProfileEditor({
               </p>
             )}
             <p className="mt-1 text-xs text-muted-foreground">
-              NIM/NIDN tidak dapat diubah dari halaman ini.
+              {isStudent
+                ? "Nama lengkap dan NIM hanya dapat diubah oleh Admin atau Super Admin."
+                : "NIM/NIDN tidak dapat diubah dari halaman ini."}
             </p>
           </div>
         )}
         {message && (
           <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-            {message === "Perubahan profil tersimpan." && (
+            {message.includes("tersimpan") && (
               <Check aria-hidden="true" className="size-4 text-primary" />
             )}
             {message}
