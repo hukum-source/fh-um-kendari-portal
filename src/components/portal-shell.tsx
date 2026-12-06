@@ -376,7 +376,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
         Ke isi halaman
       </a>
       <div className="portal-gradient text-primary-foreground">
-        <div className="flex flex-col gap-1 py-1 pl-6 pr-4 text-[11px] md:flex-row md:items-center md:justify-between lg:pl-[max(2rem,calc((100%_-_var(--container-portal,1440px))/2_+_2rem))]">
+        <div className="flex flex-col gap-1 py-1 pl-4 pr-4 text-[11px] md:flex-row md:items-center md:justify-between lg:pl-[max(1.25rem,calc((100%_-_var(--container-portal,1800px))/2_+_1.25rem))]">
           <div className="hidden flex-wrap items-center gap-x-5 gap-y-1 sm:flex">
             <a
               className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground"
@@ -451,7 +451,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             ?.focus();
         }}
       >
-        <div className="mx-auto grid max-w-portal grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-3 sm:gap-3 sm:px-6 lg:flex lg:px-8">
+        <div className="mx-auto grid max-w-portal grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-3 sm:gap-3 sm:px-5 lg:flex lg:px-5">
           <Link
             to="/"
             className="block w-full min-w-0 max-w-60 sm:max-w-80 lg:w-72 lg:shrink-0"
@@ -648,7 +648,7 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
       </div>
 
       <footer className="portal-footer campus-dark-section border-t-2 border-campus-gold text-campus-dark-foreground">
-        <div className="mx-auto grid max-w-portal gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 sm:py-16 lg:px-8">
+        <div className="mx-auto grid max-w-portal gap-10 px-3 py-14 sm:px-5 md:grid-cols-2 sm:py-16 lg:px-5">
           <div>
             <Link
               to="/"
@@ -720,11 +720,11 @@ export function PortalShell({ portal, children }: { portal: PortalData; children
             )}
           </div>
         </div>
-        <div className="mx-auto max-w-portal px-4 pb-6 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-portal px-3 pb-6 sm:px-5 lg:px-5">
           <TrafficWidget />
         </div>
         <div className="border-t border-campus-dark-foreground/10">
-          <div className="mx-auto max-w-portal px-4 py-5 text-xs text-campus-dark-foreground/45 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-portal px-3 py-5 text-xs text-campus-dark-foreground/45 sm:px-5 lg:px-5">
             © {new Date().getFullYear()} Fakultas Hukum UM Kendari. Hak cipta dilindungi.
           </div>
         </div>

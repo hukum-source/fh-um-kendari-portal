@@ -112,14 +112,14 @@ export function PublicPageShell({
           ) : null}
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-campus-dark via-campus-dark/90 to-campus-dark/65" />
           <div className="absolute -right-24 -top-32 -z-10 size-[28rem] rounded-full border border-campus-gold/20" />
-          <div className="mx-auto max-w-portal px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+          <div className="mx-auto max-w-portal px-3 py-14 sm:px-5 sm:py-20 lg:px-5">
             <Link
               to="/"
               className="inline-flex items-center gap-2 text-xs font-semibold text-campus-dark-foreground/65 transition-colors hover:text-campus-gold"
             >
               <ArrowLeft aria-hidden="true" className="size-4" /> Beranda
             </Link>
-            <div className="mt-9 max-w-5xl">
+            <div className="mt-9 max-w-none">
               <div className="mb-5 flex size-12 items-center justify-center rounded-2xl border border-campus-gold/35 bg-campus-gold/10 text-campus-gold">
                 <Icon aria-hidden="true" className="size-6" />
               </div>
@@ -130,7 +130,7 @@ export function PublicPageShell({
                 {title}
               </h1>
               {summary && (
-                <p className="mt-5 max-w-4xl text-sm leading-7 text-campus-dark-foreground/75 sm:text-base">
+                <p className="mt-5 max-w-6xl text-sm leading-7 text-campus-dark-foreground/75 sm:text-base">
                   {summary}
                 </p>
               )}
@@ -139,7 +139,7 @@ export function PublicPageShell({
           </div>
         </section>
 
-        <div className="mx-auto grid max-w-portal gap-6 px-4 pt-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_16rem] lg:px-8 lg:pt-12">
+        <div className="mx-auto grid max-w-portal gap-5 px-3 pt-8 sm:px-5 lg:grid-cols-[minmax(0,1fr)_14.5rem] lg:px-5 lg:pt-10">
           <div className="min-w-0">{children}</div>
 
           <aside className="grid content-start gap-5">

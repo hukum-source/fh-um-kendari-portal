@@ -122,7 +122,7 @@ function Section({
       aria-labelledby={`${id}-title`}
       className={`${dark ? "campus-dark-section bg-campus-dark" : muted ? "bg-muted/35" : "bg-background"}`}
     >
-      <div className="mx-auto max-w-portal px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+      <div className="mx-auto max-w-portal px-3 py-14 sm:px-5 sm:py-20 lg:px-5">
         <div id={`${id}-title`} className="contents">
           <SectionHeading
             title={title}
@@ -173,12 +173,12 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
   if (!current) {
     return (
       <section className="portal-gradient text-primary-foreground">
-        <div className="mx-auto flex min-h-[34rem] max-w-portal flex-col justify-center px-4 py-20 sm:px-6 lg:px-8">
+        <div className="mx-auto flex min-h-[34rem] max-w-portal flex-col justify-center px-3 py-20 sm:px-5 lg:px-5">
           <p className="text-sm font-bold uppercase tracking-widest">Portal Fakultas Hukum</p>
-          <h1 className="mt-4 max-w-4xl text-4xl font-extrabold leading-tight sm:text-6xl">
+          <h1 className="mt-4 max-w-5xl text-4xl font-extrabold leading-tight sm:text-6xl">
             Fakultas Hukum<span className="block">Universitas Muhammadiyah Kendari</span>
           </h1>
-          <p className="mt-5 max-w-2xl leading-7 text-primary-foreground/75">
+          <p className="mt-5 max-w-4xl leading-7 text-primary-foreground/75">
             Informasi fakultas, program studi, agenda, dan layanan mahasiswa.
           </p>
         </div>
@@ -202,8 +202,8 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       )}
       <div className="absolute inset-0 bg-gradient-to-r from-campus-dark via-campus-dark/80 to-campus-dark/20" />
       <div className="absolute inset-0 bg-gradient-to-t from-campus-dark/60 via-transparent to-transparent" />
-      <div className="relative mx-auto flex min-h-[calc(36rem_+_20px)] max-w-portal flex-col justify-center px-4 pb-32 pt-12 sm:min-h-[calc(42rem_+_20px)] sm:px-6 sm:pb-32 lg:px-8">
-        <div className="max-w-3xl portal-reveal" key={`content-${current.id}`}>
+      <div className="relative mx-auto flex min-h-[calc(36rem_+_20px)] max-w-portal flex-col justify-center px-3 pb-32 pt-12 sm:min-h-[calc(42rem_+_20px)] sm:px-5 sm:pb-32 lg:px-5">
+        <div className="max-w-5xl portal-reveal" key={`content-${current.id}`}>
           <div className="mb-6 h-1 w-16 bg-campus-gold" />
           {current.subtitle && (
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-campus-gold sm:text-xs sm:tracking-[0.18em] lg:text-sm">
@@ -211,12 +211,12 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
             </p>
           )}
           <h1
-            className={`mt-3 max-w-2xl break-words font-extrabold leading-tight ${current.title.length > 75 ? "text-base leading-snug sm:text-2xl sm:leading-tight lg:text-4xl" : "text-lg leading-snug sm:text-3xl sm:leading-tight lg:text-5xl"}`}
+            className={`mt-3 max-w-4xl break-words font-extrabold leading-tight ${current.title.length > 75 ? "text-base leading-snug sm:text-2xl sm:leading-tight lg:text-4xl" : "text-lg leading-snug sm:text-3xl sm:leading-tight lg:text-5xl"}`}
           >
             {current.title}
           </h1>
           {current.body && (
-            <p className="mt-3 line-clamp-3 max-w-xl whitespace-pre-wrap text-[11px] leading-5 text-campus-dark-foreground/90 sm:text-sm sm:leading-6 lg:text-lg lg:leading-8">
+            <p className="mt-3 line-clamp-3 max-w-3xl whitespace-pre-wrap text-[11px] leading-5 text-campus-dark-foreground/90 sm:text-sm sm:leading-6 lg:text-lg lg:leading-8">
               {current.body}
             </p>
           )}
@@ -277,14 +277,14 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
 function Statistics({ items }: { items: HomeItem[] }) {
   if (items.length === 0)
     return (
-      <div className="mx-auto max-w-portal px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-portal px-3 py-8 sm:px-5 lg:px-5">
         <EmptyState>Data statistik resmi belum tersedia.</EmptyState>
       </div>
     );
   return (
     <section
       aria-label="Statistik fakultas"
-      className="relative z-10 mx-auto -mt-20 max-w-portal px-4 sm:px-6 lg:px-8"
+      className="relative z-10 mx-auto -mt-20 max-w-portal px-3 sm:px-5 lg:px-5"
     >
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
         {items.map((item, index) => {
@@ -504,7 +504,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
       </Section>
 
       <section id="layanan" aria-labelledby="layanan-title" className="bg-muted/30">
-        <div className="mx-auto max-w-portal px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
+        <div className="mx-auto max-w-portal px-3 py-14 sm:px-5 sm:py-16 lg:px-5">
           <div id="layanan-title" className="contents">
             <SectionHeading
               title="Layanan Mahasiswa"
@@ -775,7 +775,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
 
       {horizontalBanner && (
         <section aria-label="Banner beranda" className="bg-background">
-          <div className="mx-auto max-w-portal px-4 pb-14 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-portal px-3 pb-14 sm:px-5 lg:px-5">
             <ContentLink
               item={horizontalBanner}
               className="block overflow-hidden rounded-2xl border shadow-lg"
