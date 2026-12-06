@@ -1,9 +1,10 @@
 # Roadmap
+- [x] Tambahkan tombol aktif terpisah untuk nama web dan deskripsi pada Identitas Portal; tiga pengujian aturan tampil/sembunyi lulus, bawaan tetap tersembunyi.
 - [x] Siapkan paket SQL struktur portal dan konfigurasi bucket; 28 tabel, 323 kolom, 83 indeks, 129 kebijakan dan relasi/batasan diuji terpisah; sumber tidak diubah, tujuan Supabase nyata belum diuji.
 - [x] Satukan pilihan penetapan peran pada menu Aksi akun tanpa mengubah batas izin atau cara penyimpanan peran; alur dialog diuji otomatis.
 - [x] Tambahkan pembuatan akun manual oleh Super Admin dengan peran dan kata sandi awal yang boleh diganti nanti; konfirmasi email tetap berlaku, pembatalan kegagalan dan formulir diuji otomatis.
 - [x] Tambahkan kolom NIM dan NIDN pada Tambah akun dan simpan ke profil; nilai diuji melalui formulir serta permintaan penyimpanan.
-- [ ] Uji penetapan peran dan pembuatan akun dengan sesi nyata; akses akun uji ditolak pengguna, pengujian otomatis menggunakan layanan tiruan sudah lulus.
+- [ ] Uji penetapan peran, pembuatan akun, dan penyimpanan tombol nama/deskripsi dengan sesi nyata; akses akun uji ditolak pengguna, pengujian otomatis sudah lulus.
 - [x] Letakkan media sosial serta tombol masuk, CTA, keluar, dan dashboard di dasar sidebar publik dengan ukuran ringkas; diuji tanpa akun/dengan akun pada ponsel 411 dan 360 piksel.
 - [x] Tambahkan unggah/ganti logo di Identitas Portal, tampilkan logo tersimpan di seluruh laman; unggah/simpan/muat ulang dan akses publik diuji, logo semula dipulihkan dan berkas uji dibersihkan.
 - [x] Pulihkan gambar dan tautan media publik dari alamat pratinjau lama serta klien verifikasi surat; diuji tanpa akun pada ponsel/komputer, berkas tidak terbit dan template tetap ditolak; belum ada dokumen SK publik untuk uji unduhan nyata

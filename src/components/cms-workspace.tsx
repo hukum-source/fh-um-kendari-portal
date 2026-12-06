@@ -68,8 +68,10 @@ type SocialFormItem = { provider: SocialProvider; label: string; url: string; is
 type IdentityDraft = {
   logo_url: string;
   name: string;
+  name_visible: boolean;
   short_name: string;
   description: string;
+  description_visible: boolean;
   contact_phone: string;
   contact_phone_visible: boolean;
   contact_email: string;
@@ -118,8 +120,10 @@ function toIdentityDraft(identity: PortalIdentity | null): IdentityDraft {
   return {
     logo_url: identity?.logo_url ?? "",
     name: identity?.name ?? "Fakultas Hukum Universitas Muhammadiyah Kendari",
+    name_visible: identity?.name_visible ?? false,
     short_name: identity?.short_name ?? "FH UM Kendari",
     description: identity?.description ?? "",
+    description_visible: identity?.description_visible ?? false,
     contact_phone: identity?.contact_phone ?? "",
     contact_phone_visible: identity?.contact_phone_visible ?? true,
     contact_email: identity?.contact_email ?? "",
@@ -302,8 +306,10 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
         data: {
           logo_url: identityDraft.logo_url || null,
           name: identityDraft.name,
+          name_visible: identityDraft.name_visible,
           short_name: identityDraft.short_name,
           description: identityDraft.description,
+          description_visible: identityDraft.description_visible,
           contact_phone: identityDraft.contact_phone || null,
           contact_phone_visible: identityDraft.contact_phone_visible,
           contact_email: identityDraft.contact_email || null,
@@ -529,6 +535,7 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
           <div className="grid gap-2">
             <Label htmlFor="identity-name">Nama fakultas</Label>
             <Input id="identity-name" value={identityDraft.name} maxLength={160} onChange={(event) => setIdentityDraft((current) => ({ ...current, name: event.target.value }))} />
+            <label className="flex items-center gap-2 text-sm text-muted-foreground"><Switch checked={identityDraft.name_visible} aria-label="Tampilkan nama web" onCheckedChange={(checked) => setIdentityDraft((current) => ({ ...current, name_visible: checked }))} />Tampilkan nama web</label>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="identity-short-name">Nama singkat</Label>
@@ -537,6 +544,7 @@ export function CmsWorkspace({ initialData, section, onSectionChange }: { initia
           <div className="grid gap-2">
             <Label htmlFor="identity-description">Deskripsi</Label>
             <Textarea id="identity-description" value={identityDraft.description} rows={3} maxLength={500} onChange={(event) => setIdentityDraft((current) => ({ ...current, description: event.target.value }))} />
+            <label className="flex items-center gap-2 text-sm text-muted-foreground"><Switch checked={identityDraft.description_visible} aria-label="Tampilkan deskripsi web" onCheckedChange={(checked) => setIdentityDraft((current) => ({ ...current, description_visible: checked }))} />Tampilkan deskripsi web</label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">

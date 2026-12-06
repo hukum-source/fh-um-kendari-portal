@@ -14,6 +14,8 @@ export type PortalIdentity = {
   name: string;
   short_name: string;
   description: string;
+  name_visible?: boolean;
+  description_visible?: boolean;
   logo_url: string | null;
   contact_phone: string | null;
   contact_phone_visible?: boolean;

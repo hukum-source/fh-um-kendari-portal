@@ -6,6 +6,7 @@ import { cleanBody } from "./rich-text.server";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import type { PortalIdentity } from "./portal.functions";
+import { brandVisibility } from './portal-brand';
 
 async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: string) {
   const [adminResult, superAdminResult] = await Promise.all([
@@ -254,6 +255,8 @@ const identityInputSchema = z.object({
   name: z.string().trim().min(1).max(160),
   short_name: z.string().trim().min(1).max(80),
   description: z.string().max(500),
+  name_visible: z.boolean().optional(),
+  description_visible: z.boolean().optional(),
   contact_phone: z.string().trim().max(40).nullable(),
   contact_phone_visible: z.boolean(),
   contact_email: z.string().trim().email().nullable().or(z.literal("")),
@@ -303,6 +306,7 @@ export const updatePortalIdentity = createServerFn({ method: "POST" })
     if (currentError) throw new Error("Identitas portal belum dapat dibaca.");
     const prior = (current?.value as unknown as Partial<PortalIdentity> | undefined) ?? {};
     const value = {
+      ...brandVisibility(data, prior),
       name: data.name,
       short_name: data.short_name,
       description: data.description,
