@@ -38,4 +38,13 @@ describe("App routing", () => {
     const matches = router.matchRoutes("/dosen/dosen-uji");
     expect(matches.at(-1)?.routeId).toBe("/dosen_/$slug");
   });
+
+  it("opens the public inventory index route and token detail route independently", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const indexMatches = router.matchRoutes("/inventaris");
+    expect(indexMatches.at(-1)?.routeId).toBe("/inventaris/");
+
+    const detailMatches = router.matchRoutes("/inventaris/0123456789abcdef0123456789abcdef");
+    expect(detailMatches.at(-1)?.routeId).toBe("/inventaris/$token");
+  });
 });

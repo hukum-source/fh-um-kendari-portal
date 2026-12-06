@@ -85,12 +85,18 @@ async function fetchPublicBroadcasts(
   return data;
 }
 
+import {
+  DEFAULT_PUBLIC_NAVIGATION,
+  ensurePublicInventoryNavigation,
+  getPageSlugAliases,
+} from "./portal-navigation";
+
 export const getPublicPortal = createServerFn({ method: "GET" }).handler(async () => {
   const client = createPublicPortalClient();
   if (!client) {
     return {
       identity: null,
-      navigation: [],
+      navigation: DEFAULT_PUBLIC_NAVIGATION,
       broadcasts: [] as PublicBroadcast[],
       error: "Informasi portal belum dapat dimuat.",
     };
@@ -113,9 +119,14 @@ export const getPublicPortal = createServerFn({ method: "GET" }).handler(async (
     fetchPublicBroadcasts(client),
   ]);
 
+  const rawNavigation = navigationResult.data ?? [];
+  const navigation = ensurePublicInventoryNavigation(
+    rawNavigation.length > 0 ? rawNavigation : DEFAULT_PUBLIC_NAVIGATION,
+  );
+
   return {
     identity: (identityResult.data?.value as unknown as PortalIdentity | undefined) ?? null,
-    navigation: navigationResult.data ?? [],
+    navigation,
     broadcasts,
     error:
       identityResult.error || navigationResult.error
@@ -132,12 +143,22 @@ export const getPublishedPage = createServerFn({ method: "GET" })
     const client = createPublicPortalClient();
     if (!client) return { page: null, error: "Laman belum dapat dimuat." };
 
-    const { data: page, error } = await client
-      .from("cms_pages")
-      .select("title,slug,summary,cover_image_url,body,published_at")
-      .eq("slug", data.slug)
-      .eq("status", "published")
-      .maybeSingle();
+    const slugCandidates = getPageSlugAliases(data.slug);
+    for (const candidate of slugCandidates) {
+      const { data: page, error } = await client
+        .from("cms_pages")
+        .select("title,slug,summary,cover_image_url,body,published_at")
+        .eq("slug", candidate)
+        .eq("status", "published")
+        .maybeSingle();
 
-    return { page: page as PublicPage | null, error: error ? "Laman belum dapat dimuat." : null };
+      if (error) {
+        return { page: null, error: "Laman belum dapat dimuat." };
+      }
+      if (page) {
+        return { page: page as PublicPage, error: null };
+      }
+    }
+
+    return { page: null, error: null };
   });

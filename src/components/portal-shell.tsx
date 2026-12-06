@@ -40,6 +40,11 @@ import {
   type PublicNavigationItem,
   type SocialProvider,
 } from "@/lib/portal.functions";
+import {
+  buildNavigationTree,
+  navigationEntries,
+  type NavigationNode,
+} from "@/lib/portal-navigation";
 import { PortalLogo } from "@/components/portal-logo";
 import { BroadcastTicker } from "@/components/broadcast-ticker";
 import {
@@ -82,50 +87,6 @@ type PortalData = {
   error: string | null;
 };
 
-type NavigationNode = { item: PublicNavigationItem; children: NavigationNode[] };
-
-function buildNavigationTree(items: PublicNavigationItem[]) {
-  // Hide the retired online exam-registration destination from public navigation.
-  const visibleItems = items.filter(
-    (item) =>
-      item.target_url !== "/layanan/pendaftaran-ujian" &&
-      item.target_url !== "/layanan/pendaftaran-ujian/" &&
-      item.label.trim().toLocaleLowerCase("id-ID") !== "pendaftaran ujian",
-  );
-  const nodes = visibleItems.map((item) => ({ item, children: [] as NavigationNode[] }));
-  const byId = new Map(nodes.map((node) => [node.item.id, node]));
-  const roots: NavigationNode[] = [];
-  for (const node of nodes) {
-    if (node.item.parent_id) {
-      const parent = byId.get(node.item.parent_id);
-      if (parent) parent.children.push(node);
-      else roots.push(node);
-    } else roots.push(node);
-  }
-  const sortNodes = (siblings: NavigationNode[]) => {
-    siblings.sort((first, second) => first.item.sort_order - second.item.sort_order);
-    for (const sibling of siblings) sortNodes(sibling.children);
-  };
-  sortNodes(roots);
-  return roots;
-}
-
-function navigationEntries(
-  nodes: NavigationNode[],
-  parent = "",
-): Array<{ item: PublicNavigationItem; category: string }> {
-  return nodes.flatMap((node) =>
-    node.children.length > 0
-      ? navigationEntries(
-          node.children,
-          parent ? `${parent} / ${node.item.label}` : node.item.label,
-        )
-      : node.item.target_type !== "submenu"
-        ? [{ item: node.item, category: parent }]
-        : [],
-  );
-}
-
 function isHttpsUrl(value: string | null): value is string {
   if (!value) return false;
   try {
@@ -135,50 +96,106 @@ function isHttpsUrl(value: string | null): value is string {
   }
 }
 
-function NavigationLink({ item }: { item: PublicNavigationItem }) {
+export function NavigationLink({
+  item,
+  className = "nav-link",
+  prefix,
+  isCurrent,
+}: {
+  item: PublicNavigationItem;
+  className?: string;
+  prefix?: ReactNode;
+  isCurrent?: boolean;
+}) {
+  const normalizedUrl = item.target_url?.replace(/\/+$/, "") || "/";
+  const currentProps = isCurrent ? ({ "aria-current": "page" } as const) : {};
+
   if (item.target_type === "internal" && item.target_url === "/")
     return (
-      <Link to="/" className="nav-link" activeProps={{ "aria-current": "page" }}>
-        {item.label}
+      <Link to="/" className={className} activeProps={{ "aria-current": "page" }} {...currentProps}>
+        {prefix}
+        <span>{item.label}</span>
       </Link>
     );
   if (
     (item.target_type === "internal" || item.target_type === "module") &&
-    item.target_url === "/berita"
+    normalizedUrl === "/berita"
   )
     return (
-      <Link to="/berita" className="nav-link" activeProps={{ "aria-current": "page" }}>
-        {item.label}
+      <Link
+        to="/berita"
+        className={className}
+        activeProps={{ "aria-current": "page" }}
+        {...currentProps}
+      >
+        {prefix}
+        <span>{item.label}</span>
       </Link>
     );
   if (
     (item.target_type === "internal" || item.target_type === "module") &&
-    item.target_url === "/agenda"
+    normalizedUrl === "/agenda"
   )
     return (
-      <Link to="/agenda" className="nav-link" activeProps={{ "aria-current": "page" }}>
-        {item.label}
+      <Link
+        to="/agenda"
+        className={className}
+        activeProps={{ "aria-current": "page" }}
+        {...currentProps}
+      >
+        {prefix}
+        <span>{item.label}</span>
       </Link>
     );
   if (
     (item.target_type === "internal" || item.target_type === "module") &&
-    item.target_url === "/dosen"
+    normalizedUrl === "/dosen"
   )
     return (
-      <Link to="/dosen" className="nav-link" activeProps={{ "aria-current": "page" }}>
-        {item.label}
+      <Link
+        to="/dosen"
+        className={className}
+        activeProps={{ "aria-current": "page" }}
+        {...currentProps}
+      >
+        {prefix}
+        <span>{item.label}</span>
       </Link>
     );
-  if (["internal", "module"].includes(item.target_type) && item.target_url === "/tendik")
+  if (["internal", "module"].includes(item.target_type) && normalizedUrl === "/tendik")
     return (
-      <Link to="/tendik" className="nav-link" activeProps={{ "aria-current": "page" }}>
-        {item.label}
+      <Link
+        to="/tendik"
+        className={className}
+        activeProps={{ "aria-current": "page" }}
+        {...currentProps}
+      >
+        {prefix}
+        <span>{item.label}</span>
       </Link>
     );
-  if (["internal", "module"].includes(item.target_type) && item.target_url === "/mitra")
+  if (["internal", "module"].includes(item.target_type) && normalizedUrl === "/mitra")
     return (
-      <Link to="/mitra" className="nav-link" activeProps={{ "aria-current": "page" }}>
-        {item.label}
+      <Link
+        to="/mitra"
+        className={className}
+        activeProps={{ "aria-current": "page" }}
+        {...currentProps}
+      >
+        {prefix}
+        <span>{item.label}</span>
+      </Link>
+    );
+  if (["internal", "module"].includes(item.target_type) && normalizedUrl === "/inventaris")
+    return (
+      <Link
+        to="/inventaris"
+        className={className}
+        activeProps={{ "aria-current": "page" }}
+        {...currentProps}
+      >
+        {prefix}
+        <span>{item.label}</span>
       </Link>
     );
   if (
@@ -189,10 +206,12 @@ function NavigationLink({ item }: { item: PublicNavigationItem }) {
       <Link
         to="/layanan/$slug"
         params={{ slug: item.target_url.slice(9).replace(/\/$/, "") }}
-        className="nav-link"
+        className={className}
         activeProps={{ "aria-current": "page" }}
+        {...currentProps}
       >
-        {item.label}
+        {prefix}
+        <span>{item.label}</span>
       </Link>
     );
   if (item.target_type === "page" && item.page_slug)
@@ -200,16 +219,19 @@ function NavigationLink({ item }: { item: PublicNavigationItem }) {
       <Link
         to="/laman/$slug"
         params={{ slug: item.page_slug }}
-        className="nav-link"
+        className={className}
         activeProps={{ "aria-current": "page" }}
+        {...currentProps}
       >
-        {item.label}
+        {prefix}
+        <span>{item.label}</span>
       </Link>
     );
   if (item.target_type === "external" && isHttpsUrl(item.target_url))
     return (
-      <a className="nav-link" href={item.target_url} target="_blank" rel="noreferrer">
-        {item.label}
+      <a className={className} href={item.target_url} target="_blank" rel="noreferrer">
+        {prefix}
+        <span>{item.label}</span>
       </a>
     );
   if (
@@ -218,13 +240,15 @@ function NavigationLink({ item }: { item: PublicNavigationItem }) {
     !item.target_url.startsWith("//")
   )
     return (
-      <a className="nav-link" href={item.target_url}>
-        {item.label}
+      <a className={className} href={item.target_url} {...currentProps}>
+        {prefix}
+        <span>{item.label}</span>
       </a>
     );
   return (
-    <span className="nav-link cursor-not-allowed opacity-60" title="Laman belum tersedia">
-      {item.label}
+    <span className={`${className} cursor-not-allowed opacity-60`} title="Laman belum tersedia">
+      {prefix}
+      <span>{item.label}</span>
     </span>
   );
 }
@@ -746,6 +770,11 @@ export function PortalShell({
                   <li>
                     <Link to="/mitra" className="hover:text-campus-gold hover:underline">
                       Mitra Kerja Sama
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/inventaris" className="hover:text-campus-gold hover:underline">
+                      Inventaris Barang
                     </Link>
                   </li>
                   <li>

@@ -58,6 +58,7 @@ function LecturerDirectoryPage() {
       summary="Profil dosen aktif dan rekam jejak akademik yang telah ditinjau serta diterbitkan oleh Fakultas Hukum."
       icon={UsersRound}
       heroVisual="https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1920&q=95"
+      currentPath="/dosen"
     >
       <div className="space-y-6">
         {error && (

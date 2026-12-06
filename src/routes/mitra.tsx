@@ -56,6 +56,7 @@ function PartnersPage() {
       summary="Daftar institusi, lembaga, dan instansi yang menjalin kerja sama tridharma perguruan tinggi dengan Fakultas Hukum Universitas Muhammadiyah Kendari."
       icon={Handshake}
       heroVisual="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1920&q=95"
+      currentPath="/mitra"
     >
       <div className="space-y-6">
         {partners.length > 0 && (

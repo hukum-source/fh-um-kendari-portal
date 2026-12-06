@@ -1235,3 +1235,73 @@ export const getPublicInventoryItem = createServerFn({ method: "GET" })
       return { item: rpcResult as unknown as PublicInventoryItem, error: null };
     },
   );
+
+export type PublicInventoryListResult = {
+  items: PublicInventoryItem[];
+  units: Array<{ id: string; code: string; name: string }>;
+  error: string | null;
+};
+
+export const listPublicInventory = createServerFn({ method: "GET" }).handler(
+  async (): Promise<PublicInventoryListResult> => {
+    const admin = await getSupabaseAdmin();
+    if (!admin) {
+      return { items: [], units: [], error: null };
+    }
+
+    const idb = inventoryClient(admin);
+    const [unitsRes, roomsRes, itemsRes, photosRes] = await Promise.all([
+      idb
+        .from("inventory_units")
+        .select("id,code,name,unit_type,is_active")
+        .eq("is_active", true)
+        .order("unit_type")
+        .order("name"),
+      idb.from("inventory_rooms").select("id,unit_id,building,floor,room_name,is_active"),
+      idb
+        .from("inventory_items")
+        .select("*")
+        .eq("is_archived", false)
+        .in("operational_status", ["active", "in_repair"])
+        .order("updated_at", { ascending: false })
+        .range(0, 1999),
+      idb
+        .from("inventory_item_photos")
+        .select("id,item_id,side,caption,documented_at")
+        .range(0, 9999),
+    ]);
+
+    const firstError = unitsRes.error || roomsRes.error || itemsRes.error || photosRes.error;
+    if (firstError) {
+      if (isInventorySchemaMissingError(firstError)) {
+        return { items: [], units: [], error: null };
+      }
+      return { items: [], units: [], error: "Data inventaris publik belum dapat dimuat." };
+    }
+
+    const units = unitsRes.data ?? [];
+    const unitMap = new Map(units.map((u) => [u.id, u]));
+    const roomMap = new Map((roomsRes.data ?? []).map((r) => [r.id, r]));
+    const photosByItem = new Map<string, typeof photosRes.data>();
+    for (const photo of photosRes.data ?? []) {
+      const list = photosByItem.get(photo.item_id) ?? [];
+      list.push(photo);
+      photosByItem.set(photo.item_id, list);
+    }
+
+    const items = (itemsRes.data ?? []).map((item) =>
+      projectPublicInventoryItem({
+        item,
+        unit: unitMap.get(item.owner_unit_id),
+        room: item.room_id ? roomMap.get(item.room_id) : undefined,
+        photos: photosByItem.get(item.id) ?? [],
+      }),
+    );
+
+    return {
+      items,
+      units: units.map((u) => ({ id: u.id, code: u.code, name: u.name })),
+      error: null,
+    };
+  },
+);

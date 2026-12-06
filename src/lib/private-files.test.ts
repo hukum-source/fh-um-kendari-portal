@@ -1,8 +1,9 @@
 import { Blob as NodeBlob } from "node:buffer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+type MockPrivateFileHandler = (args: unknown) => Promise<{ base64: string }>;
 const test = vi.hoisted(() => ({
-  handler: undefined as undefined | ((args: any) => Promise<any>),
+  handler: undefined as undefined | MockPrivateFileHandler,
   validator: undefined as undefined | ((input: unknown) => unknown),
 }));
 vi.mock("@tanstack/react-start", () => ({
@@ -13,7 +14,7 @@ vi.mock("@tanstack/react-start", () => ({
         test.validator = validator;
         return builder;
       },
-      handler: (handler: (args: any) => Promise<any>) => {
+      handler: (handler: MockPrivateFileHandler) => {
         test.handler = handler;
         return handler;
       },

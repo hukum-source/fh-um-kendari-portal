@@ -342,9 +342,14 @@ function PublicInventoryDetailPage() {
           </DialogContent>
         </Dialog>
 
-        <Link to="/" className="mt-6 inline-block text-sm font-semibold text-primary">
-          ← Kembali ke beranda portal
-        </Link>
+        <div className="mt-6 flex flex-wrap items-center gap-5">
+          <Link to="/inventaris" className="text-sm font-semibold text-primary hover:underline">
+            ← Lihat daftar inventaris
+          </Link>
+          <Link to="/" className="text-sm font-semibold text-muted-foreground hover:text-primary">
+            Beranda portal
+          </Link>
+        </div>
       </main>
     </PortalShell>
   );

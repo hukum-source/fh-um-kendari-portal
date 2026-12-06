@@ -3,21 +3,31 @@ import {
   ArrowLeft,
   BookOpen,
   BookOpenCheck,
+  CalendarDays,
+  FileCheck2,
   FileText,
   GitBranch,
   GraduationCap,
+  Handshake,
   History,
+  Home,
   Landmark,
   MessageSquareQuote,
-  Target,
-  Handshake,
-  Users,
-  CalendarDays,
   Newspaper,
+  Package,
+  ShieldCheck,
+  Target,
+  Users,
+  type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import type { PortalSettings } from "@/lib/portal.functions";
-import { PortalShell } from "@/components/portal-shell";
+import type { PortalSettings, PublicNavigationItem } from "@/lib/portal.functions";
+import {
+  buildNavigationTree,
+  isMatchingPageSlug,
+  type NavigationNode,
+} from "@/lib/portal-navigation";
+import { NavigationLink, PortalShell } from "@/components/portal-shell";
 
 export const facultyPages = [
   {
@@ -29,7 +39,7 @@ export const facultyPages = [
       "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1920&q=95",
   },
   {
-    slug: "visi-misi",
+    slug: "visi-dan-misi",
     title: "Visi dan Misi",
     short: "Arah, cita-cita, dan komitmen pengembangan fakultas.",
     icon: Target,
@@ -76,7 +86,61 @@ export const publicDirectoryNav = [
   { title: "Mitra Kerja Sama", to: "/mitra", icon: Handshake },
   { title: "Berita & Pengumuman", to: "/berita", icon: Newspaper },
   { title: "Agenda Fakultas", to: "/agenda", icon: CalendarDays },
+  { title: "Inventaris Barang", to: "/inventaris", icon: Package },
 ] as const;
+
+function iconForNavItem(item: PublicNavigationItem): LucideIcon {
+  const url = item.target_url?.replace(/\/+$/, "") || "";
+  const slug = item.page_slug?.trim().toLowerCase() || "";
+  if (url === "/") return Home;
+  if (url === "/dosen") return Users;
+  if (url === "/tendik") return Users;
+  if (url === "/mitra" || slug === "kemitraan") return Handshake;
+  if (url === "/berita") return Newspaper;
+  if (url === "/agenda") return CalendarDays;
+  if (url === "/inventaris" || slug === "inventaris") return Package;
+  if (url.startsWith("/validasi-dokumen") || url.startsWith("/verifikasi")) return ShieldCheck;
+  if (url === "/layanan/cek-plagiasi") return FileCheck2;
+  if (url === "/layanan/judul-skripsi") return BookOpenCheck;
+  if (url.startsWith("/layanan/")) return FileText;
+
+  const matchedFaculty = facultyPages.find((page) => isMatchingPageSlug(page.slug, slug));
+  if (matchedFaculty) return matchedFaculty.icon;
+
+  return FileText;
+}
+
+function flattenBranchItems(nodes: NavigationNode[]): PublicNavigationItem[] {
+  const items: PublicNavigationItem[] = [];
+  for (const node of nodes) {
+    if (node.item.target_type !== "submenu") {
+      items.push(node.item);
+    }
+    if (node.children.length > 0) {
+      items.push(...flattenBranchItems(node.children));
+    }
+  }
+  return items;
+}
+
+function isNavItemActive(
+  item: PublicNavigationItem,
+  currentSlug?: string,
+  currentPath?: string,
+): boolean {
+  const normalizedUrl = item.target_url?.replace(/\/+$/, "") || "/";
+  if (currentPath && normalizedUrl === currentPath.replace(/\/+$/, "")) {
+    return true;
+  }
+  if (currentSlug) {
+    if (isMatchingPageSlug(item.page_slug, currentSlug)) return true;
+    if (item.target_url?.startsWith("/laman/")) {
+      const targetSlug = item.target_url.slice(7).replace(/\/+$/, "");
+      if (isMatchingPageSlug(targetSlug, currentSlug)) return true;
+    }
+  }
+  return false;
+}
 
 export function PublicPageShell({
   portal,
@@ -86,6 +150,7 @@ export function PublicPageShell({
   heroVisual,
   children,
   currentSlug,
+  currentPath,
 }: {
   portal: PortalSettings;
   title: string;
@@ -94,10 +159,48 @@ export function PublicPageShell({
   heroVisual?: string | null;
   children: ReactNode;
   currentSlug?: string;
+  currentPath?: string;
 }) {
   const defaultVisual =
     "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1920&q=95";
   const visual = heroVisual || defaultVisual;
+  const navigationTree = buildNavigationTree(portal.navigation);
+
+  const sidebarSections: Array<{
+    key: string;
+    heading: string;
+    items: PublicNavigationItem[];
+  }> = [];
+
+  if (navigationTree.length > 0) {
+    let standaloneItems: PublicNavigationItem[] = [];
+    const flushStandalone = (suffix: string) => {
+      if (standaloneItems.length === 0) return;
+      sidebarSections.push({
+        key: `menu-utama-${suffix}`,
+        heading: "Menu Utama",
+        items: standaloneItems,
+      });
+      standaloneItems = [];
+    };
+
+    for (const node of navigationTree) {
+      if (node.children.length > 0) {
+        flushStandalone(node.item.id);
+        const items = flattenBranchItems(node.children);
+        if (items.length > 0) {
+          sidebarSections.push({
+            key: node.item.id,
+            heading: node.item.label,
+            items,
+          });
+        }
+      } else if (node.item.target_type !== "submenu" && node.item.target_url !== "/") {
+        standaloneItems.push(node.item);
+      }
+    }
+    flushStandalone("end");
+  }
 
   return (
     <PortalShell portal={portal} wideContainer>
@@ -147,44 +250,90 @@ export function PublicPageShell({
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
                 Jelajahi
               </p>
-              <h2 className="mt-2 text-base font-extrabold text-foreground">Profil Fakultas</h2>
-              <nav aria-label="Halaman profil fakultas" className="mt-4 grid gap-1">
-                {facultyPages.map((item) => {
-                  const ItemIcon = item.icon;
-                  const active = item.slug === currentSlug;
-                  return (
-                    <Link
-                      key={item.slug}
-                      to="/laman/$slug"
-                      params={{ slug: item.slug }}
-                      className={`flex items-start gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${active ? "bg-primary/8 font-semibold text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
-                    >
-                      <ItemIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                      <span>{item.title}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
 
-              <hr className="my-4 border-border" />
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
-                Direktori & Layanan
-              </p>
-              <nav aria-label="Direktori dan layanan" className="mt-3 grid gap-1">
-                {publicDirectoryNav.map((item) => {
-                  const ItemIcon = item.icon;
-                  return (
-                    <Link
-                      key={item.to}
-                      to={item.to}
-                      className="flex items-start gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              {sidebarSections.length > 0 ? (
+                <div className="mt-3 space-y-4">
+                  {sidebarSections.map((section, idx) => (
+                    <div
+                      key={section.key}
+                      className={idx > 0 ? "border-t border-border pt-4" : undefined}
                     >
-                      <ItemIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                      <span>{item.title}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
+                      <h2 className="text-sm font-extrabold text-foreground">{section.heading}</h2>
+                      <nav aria-label={section.heading} className="mt-2.5 grid gap-1">
+                        {section.items.map((item) => {
+                          const ItemIcon = iconForNavItem(item);
+                          const active = isNavItemActive(item, currentSlug, currentPath);
+                          return (
+                            <NavigationLink
+                              key={item.id}
+                              item={item}
+                              isCurrent={active}
+                              className={`flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+                                active
+                                  ? "bg-primary/8 font-semibold text-primary"
+                                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                              }`}
+                              prefix={
+                                <ItemIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                              }
+                            />
+                          );
+                        })}
+                      </nav>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <h2 className="mt-2 text-base font-extrabold text-foreground">Profil Fakultas</h2>
+                  <nav aria-label="Halaman profil fakultas" className="mt-4 grid gap-1">
+                    {facultyPages.map((item) => {
+                      const ItemIcon = item.icon;
+                      const active = isMatchingPageSlug(item.slug, currentSlug);
+                      return (
+                        <Link
+                          key={item.slug}
+                          to="/laman/$slug"
+                          params={{ slug: item.slug }}
+                          className={`flex items-start gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${
+                            active
+                              ? "bg-primary/8 font-semibold text-primary"
+                              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                          }`}
+                        >
+                          <ItemIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                          <span>{item.title}</span>
+                        </Link>
+                      );
+                    })}
+                  </nav>
+
+                  <hr className="my-4 border-border" />
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">
+                    Direktori & Layanan
+                  </p>
+                  <nav aria-label="Direktori dan layanan" className="mt-3 grid gap-1">
+                    {publicDirectoryNav.map((item) => {
+                      const ItemIcon = item.icon;
+                      const active = currentPath === item.to;
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          className={`flex items-start gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+                            active
+                              ? "bg-primary/8 font-semibold text-primary"
+                              : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                          }`}
+                        >
+                          <ItemIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                          <span>{item.title}</span>
+                        </Link>
+                      );
+                    })}
+                  </nav>
+                </>
+              )}
             </section>
 
             <section className="overflow-hidden rounded-2xl bg-campus-dark p-5 text-campus-dark-foreground">

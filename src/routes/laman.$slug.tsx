@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FileText, Landmark, FileQuestion } from "lucide-react";
 import { RichContent } from "@/components/rich-content";
 import { getPublicPortal, getPublishedPage } from "@/lib/portal.functions";
+import { isMatchingPageSlug } from "@/lib/portal-navigation";
 import { getPublicHomeContent } from "@/lib/public-content.functions";
 import { PublicPageShell, facultyPages } from "@/components/public-page-shell";
 
@@ -15,8 +16,12 @@ export const Route = createFileRoute("/laman/$slug")({
     return { portal, ...result, dean: home.home.dean_welcome[0] ?? null };
   },
   head: ({ loaderData, params }) => {
-    const profile = facultyPages.find((item) => item.slug === params.slug);
-    const title = loaderData?.page?.title ?? profile?.title ?? `Laman ${params.slug}`;
+    const profile = facultyPages.find((item) => isMatchingPageSlug(item.slug, params.slug));
+    const navMatch = loaderData?.portal?.navigation.find((item) =>
+      isMatchingPageSlug(item.page_slug, params.slug),
+    );
+    const title =
+      loaderData?.page?.title ?? profile?.title ?? navMatch?.label ?? `Laman ${params.slug}`;
     const description =
       loaderData?.page?.summary ||
       profile?.short ||
@@ -38,9 +43,10 @@ export const Route = createFileRoute("/laman/$slug")({
 function PublicPage() {
   const { portal, page, error, dean } = Route.useLoaderData();
   const { slug } = Route.useParams();
-  const profile = facultyPages.find((item) => item.slug === slug);
+  const profile = facultyPages.find((item) => isMatchingPageSlug(item.slug, slug));
+  const navMatch = portal.navigation.find((item) => isMatchingPageSlug(item.page_slug, slug));
   const isDeanPage = profile?.slug === "sambutan-dekan";
-  const title = page?.title ?? profile?.title ?? "Informasi Fakultas";
+  const title = page?.title ?? profile?.title ?? navMatch?.label ?? "Informasi Fakultas";
   const summary = page?.summary || (isDeanPage ? dean?.subtitle : profile?.short) || "";
   const imageUrl = page?.cover_image_url || (isDeanPage ? dean?.media_url : null);
   const heroVisual = imageUrl || profile?.visual || null;

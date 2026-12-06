@@ -1,0 +1,202 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({
+    children,
+    to,
+    params,
+    activeProps: _activeProps,
+    ...rest
+  }: {
+    children: ReactNode;
+    to: string;
+    params?: Record<string, string>;
+    activeProps?: Record<string, unknown>;
+    [key: string]: unknown;
+  }) => {
+    const href = params?.["slug"]
+      ? to.replace("$slug", params["slug"])
+      : params?.["token"]
+        ? to.replace("$token", params["token"])
+        : to;
+    return (
+      <a href={href} {...rest}>
+        {children}
+      </a>
+    );
+  },
+  useNavigate: () => vi.fn(),
+  useLoaderData: () => ({ portal: { identity: null } }),
+  useRouterState: () => false,
+}));
+
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ cancelQueries: vi.fn(), clear: vi.fn() }),
+}));
+
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ ready: true, session: null }),
+}));
+
+vi.mock("@/components/traffic-widget", () => ({
+  TrafficWidget: () => null,
+}));
+
+vi.mock("@/components/broadcast-ticker", () => ({
+  BroadcastTicker: () => null,
+}));
+
+vi.mock("@/components/count-up", () => ({
+  CountUp: ({ value }: { value: string | null }) => <span>{value}</span>,
+}));
+
+vi.mock("@/lib/language-switch", () => ({
+  LanguageSwitch: () => null,
+}));
+
+import { PublicPageShell } from "./public-page-shell";
+import { HomeContent } from "./home-content";
+import { PortalPreferencesProvider } from "@/lib/portal-theme";
+import {
+  DEFAULT_PUBLIC_NAVIGATION,
+  ensurePublicInventoryNavigation,
+  getPageSlugAliases,
+} from "@/lib/portal-navigation";
+
+describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider mobile", () => {
+  it("ensurePublicInventoryNavigation menambahkan menu Inventaris bila belum ada dan mencegah duplikasi", () => {
+    const withoutInv = DEFAULT_PUBLIC_NAVIGATION.filter(
+      (item) => item.target_url !== "/inventaris",
+    );
+    const ensured = ensurePublicInventoryNavigation(withoutInv);
+    const invItems = ensured.filter((item) => item.target_url === "/inventaris");
+    expect(invItems).toHaveLength(1);
+    expect(invItems[0]?.label).toBe("Inventaris");
+
+    const customInv = [
+      ...withoutInv,
+      {
+        id: "custom-inv",
+        parent_id: null,
+        label: "Inventaris Kampus",
+        target_type: "module",
+        target_url: "/inventaris",
+        page_slug: "inventaris",
+        sort_order: 10,
+      },
+    ];
+    const ensuredCustom = ensurePublicInventoryNavigation(customInv);
+    expect(ensuredCustom.filter((item) => item.target_url === "/inventaris")).toHaveLength(1);
+    expect(ensuredCustom.find((item) => item.id === "custom-inv")?.label).toBe("Inventaris Kampus");
+  });
+
+  it("getPageSlugAliases memetakan visi-misi dan visi-dan-misi secara timbal balik", () => {
+    expect(getPageSlugAliases("visi-misi")).toEqual(["visi-misi", "visi-dan-misi"]);
+    expect(getPageSlugAliases("visi-dan-misi")).toEqual(["visi-dan-misi", "visi-misi"]);
+  });
+
+  it("sidebar Jelajahi menampilkan tautan yang sama persis dengan menu header termasuk visi-dan-misi dan Inventaris", () => {
+    const portal = {
+      identity: null,
+      navigation: DEFAULT_PUBLIC_NAVIGATION,
+      broadcasts: [],
+      error: null,
+    };
+
+    const { container } = render(
+      <PortalPreferencesProvider>
+        <PublicPageShell portal={portal} title="Visi dan Misi" currentSlug="visi-dan-misi">
+          <p>Konten uji</p>
+        </PublicPageShell>
+      </PortalPreferencesProvider>,
+    );
+
+    const headerNav = screen.getByRole("navigation", { name: "Navigasi utama" });
+    const sidebar = container.querySelector("main aside");
+    if (!sidebar) throw new Error("Jelajahi sidebar tidak ditemukan");
+
+    const headerLinks = within(headerNav)
+      .getAllByRole("link")
+      .map((el) => el.getAttribute("href"))
+      .filter((href): href is string => Boolean(href && href !== "/"));
+
+    const sidebarLinks = within(sidebar as HTMLElement)
+      .getAllByRole("link")
+      .map((el) => el.getAttribute("href"))
+      .filter((href): href is string => Boolean(href && href !== "/"));
+
+    expect(sidebarLinks).toContain("/laman/visi-dan-misi");
+    expect(sidebarLinks).not.toContain("/laman/visi-misi");
+    expect(sidebarLinks).toContain("/inventaris");
+
+    for (const href of new Set(headerLinks)) {
+      expect(sidebarLinks).toContain(href);
+    }
+  });
+
+  it("HeroSlider memakai wadah gambar proporsional di mode mobile tanpa tumpang tindih dengan kartu statistik", () => {
+    const { container } = render(
+      <HomeContent
+        content={{
+          home: {
+            hero: [
+              {
+                id: "slide-1",
+                section: "hero",
+                title: "Kuliah Umum Hukum Konstitusi",
+                subtitle: "Berita",
+                body: "Ringkasan berita kegiatan akademik fakultas.",
+                value: null,
+                media_url: "https://example.com/hero.jpg",
+                link_url: "/berita/kuliah-umum",
+                link_label: "Baca selengkapnya",
+                lecturer_slug: null,
+                sort_order: 0,
+              },
+            ],
+            statistics: [
+              {
+                id: "stat-1",
+                section: "statistics",
+                title: "Mahasiswa Aktif",
+                subtitle: null,
+                body: null,
+                value: "1200",
+                media_url: null,
+                link_url: null,
+                link_label: null,
+                lecturer_slug: null,
+                sort_order: 0,
+              },
+            ],
+            quick_access: [],
+            dean_welcome: [],
+            program_leaders: [],
+            about: [],
+            partnerships: [],
+            video: [],
+          },
+          news: [],
+          agendas: [],
+          banners: [],
+          builtinServices: [],
+          customServices: [],
+          error: null,
+        }}
+      />,
+    );
+
+    const hero = screen.getByRole("region", { name: "Sorotan fakultas" });
+    const mobileImageWrapper = hero.querySelector(".aspect-\\[16\\/10\\]");
+    expect(mobileImageWrapper).toBeTruthy();
+
+    const stats = screen.getByRole("region", { name: "Statistik fakultas" });
+    expect(stats.className).toContain("mt-5");
+    expect(stats.className).toContain("sm:-mt-20");
+    expect(container.querySelector(".hero-image")?.getAttribute("src")).toBe(
+      "https://example.com/hero.jpg",
+    );
+  });
+});

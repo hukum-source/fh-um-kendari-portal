@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
-const collected = vi.hoisted(() => ({ handlers: [] as Array<(args: any) => Promise<any>> }));
+type MockHandlerArgs = { context: unknown };
+type MockHandlerResult = { letterhead: Record<string, unknown> };
+const collected = vi.hoisted(() => ({
+  handlers: [] as Array<(args: MockHandlerArgs) => Promise<MockHandlerResult>>,
+}));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     const builder = {
       middleware: () => builder,
       inputValidator: () => builder,
-      handler: (fn: (args: any) => Promise<any>) => {
+      handler: (fn: (args: MockHandlerArgs) => Promise<MockHandlerResult>) => {
         collected.handlers.push(fn);
         return fn;
       },
