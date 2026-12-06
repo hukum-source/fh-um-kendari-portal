@@ -5,6 +5,7 @@ export const activeLetterSettingsSchema = z
   .object({
     enabled: z.boolean(),
     template_id: z.string().uuid().nullable(),
+    numbering_scheme_id: z.string().trim().max(80).nullable().optional().default(null),
     number_prefix: z
       .string()
       .trim()
@@ -14,20 +15,27 @@ export const activeLetterSettingsSchema = z
     signer_title: z.string().trim().max(200),
   })
   .superRefine((v, ctx) => {
-    if (v.template_id && (!v.number_prefix || !v.signer_name || !v.signer_title))
+    if (
+      v.template_id &&
+      ((!v.number_prefix && !v.numbering_scheme_id) || !v.signer_name || !v.signer_title)
+    )
       ctx.addIssue({
         code: "custom",
-        message: "Isi awalan nomor surat dan penandatangan untuk template hasil.",
+        message: "Isi skema/awalan nomor surat dan penandatangan untuk template hasil.",
       });
   });
+
 export type ActiveLetterSettings = z.infer<typeof activeLetterSettingsSchema>;
+
 export const emptyActiveLetterSettings: ActiveLetterSettings = {
   enabled: false,
   template_id: null,
+  numbering_scheme_id: null,
   number_prefix: "",
   signer_name: "",
   signer_title: "",
 };
+
 export const activeLetterInputSchema = z
   .object({
     request_id: z.string().uuid(),
@@ -36,10 +44,13 @@ export const activeLetterInputSchema = z
       .refine((v) => Object.keys(v).length <= 80),
   })
   .strict();
+
 export const identityKeys = ["nama_mahasiswa", "nama_lengkap", "nim", "program_studi"];
+
 export function studentLetterFields(fields: TemplateField[]) {
   return fields.filter((f) => !identityKeys.includes(f.key));
 }
+
 export function validateStudentLetterAnswers(
   fields: TemplateField[],
   answers: Record<string, string>,
@@ -54,12 +65,14 @@ export function validateStudentLetterAnswers(
   }
   return result;
 }
+
 export function buildStudentLetterData(
   answers: Record<string, string>,
   identity: { name: string; nim: string; program: string },
   settings: ActiveLetterSettings,
   number: string,
   date: Date,
+  letterType?: string,
 ): Record<string, string> {
   if (!identity.name.trim() || !identity.nim.trim() || !identity.program.trim())
     throw new Error("Lengkapi nama, NIM, dan program studi pada profil akun terlebih dahulu.");
@@ -72,7 +85,7 @@ export function buildStudentLetterData(
     penerima: identity.name,
     nomor_surat: number,
     perihal: "Surat Keterangan Aktif Kuliah",
-    jenis_surat: "Surat Keterangan Aktif Kuliah",
+    jenis_surat: letterType?.trim() || "Surat Keterangan Aktif Kuliah",
     tanggal: new Intl.DateTimeFormat("id-ID", {
       dateStyle: "long",
       timeZone: "Asia/Makassar",

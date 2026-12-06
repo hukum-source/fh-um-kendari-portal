@@ -105,8 +105,21 @@ export function buildPrintableOutgoingLetterBodyHtml(options: {
       });
     }
   }
+  const skipAutoKeys = new Set([
+    "nomor_surat",
+    "perihal",
+    "jenis_surat",
+    "tanggal",
+    "penerima",
+    "identitas_penerima",
+    "penandatangan",
+    "jabatan_penandatangan",
+    "isi_surat",
+    "kode_verifikasi",
+    "url_verifikasi",
+  ]);
   for (const [key, val] of Object.entries(dataMap)) {
-    if (seenKeys.has(key) || !val.trim()) continue;
+    if (seenKeys.has(key) || skipAutoKeys.has(key) || !val.trim()) continue;
     entries.push({
       label: key.replace(/[_-]+/g, " ").replace(/^\w/, (c) => c.toUpperCase()),
       value: val,
@@ -163,14 +176,18 @@ export function buildPrintableOutgoingLetterBodyHtml(options: {
     ${bodyHtml}
     ${structuredRowsHtml}
     <div class="bottom-row">
-      <div class="qr-box">
+      ${
+        letter.code.trim() && qrSvg.trim()
+          ? `<div class="qr-box">
         ${qrSvg}
         <div class="qr-meta">
           <strong>Barcode Verifikasi Publik</strong>
           <div>Kode: ${esc(letter.code)}</div>
           <div>Pindai barcode atau buka:<br>${esc(verificationUrl)}</div>
         </div>
-      </div>
+      </div>`
+          : `<div></div>`
+      }
       <div class="sig-box">
         <div>${esc(letter.signer_title || "Pejabat Penandatangan")},</div>
         <div class="sig-space"></div>

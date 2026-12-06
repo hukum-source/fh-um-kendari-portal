@@ -3,7 +3,10 @@ import { ChevronDown, ChevronUp, Hash, Pencil, Plus, RotateCcw, Trash2 } from "l
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { confirmAction } from "@/components/confirm-dialog";
+import { LetterNumberRegistry } from "@/components/letter-number-registry";
+import type { LetterTemplate } from "@/components/letter-templates";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
+import type { Letterhead } from "@/lib/letterhead";
 import { saveOutgoingNumberingSchemes } from "@/lib/letters.functions";
 import {
   previewNextOutgoingNumber,
@@ -44,9 +47,17 @@ function makeBlankScheme(): OutgoingNumberingScheme {
 export function OutgoingNumberingManager({
   schemes,
   onChange,
+  templates = [],
+  letterhead = null,
+  registryRefresh = 0,
+  onLettersChanged,
 }: {
   schemes: OutgoingNumberingScheme[];
   onChange: (next: OutgoingNumberingScheme[]) => void;
+  templates?: LetterTemplate[] | undefined;
+  letterhead?: Letterhead | null | undefined;
+  registryRefresh?: number | undefined;
+  onLettersChanged?: (() => void) | undefined;
 }) {
   const saveFn = useSavingServerFn(saveOutgoingNumberingSchemes);
   const [expanded, setExpanded] = useState(false);
@@ -396,6 +407,14 @@ export function OutgoingNumberingManager({
           </table>
         </div>
       )}
+
+      <LetterNumberRegistry
+        schemes={schemes}
+        templates={templates}
+        letterhead={letterhead}
+        refreshTrigger={registryRefresh}
+        onChanged={onLettersChanged}
+      />
     </section>
   );
 }

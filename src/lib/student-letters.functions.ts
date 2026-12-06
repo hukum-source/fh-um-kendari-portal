@@ -14,9 +14,19 @@ import {
 import { extractFields } from "./letter-template";
 import { renderStudentLetter } from "./student-letter-document.server";
 import { manualActiveFields, resultRoute } from "./service-result-schema";
+import {
+  allocateUniqueFallbackNumber,
+  allocateUniqueOutgoingNumber,
+  assertUniqueLetterNumber,
+  readNumberingSchemes,
+  readTemplateMetaMap,
+  writeNumberingSchemes,
+} from "./letter-numbering.server";
+import type { OutgoingNumberingScheme } from "./outgoing-letter-config";
 
 const settingsKey = "active_student_letter";
 const bucket = "student-letter-results";
+
 async function permissions(db: SupabaseClient<Database>, userId: string) {
   const [admin, superAdmin, student] = await Promise.all([
     db.rpc("has_role", { _user_id: userId, _role: "admin" }),
@@ -29,11 +39,13 @@ async function permissions(db: SupabaseClient<Database>, userId: string) {
   if (!staff && !student.data) throw new Error("Akses ditolak.");
   return { staff, student: Boolean(student.data) };
 }
+
 async function readSettings(db: SupabaseClient<Database>) {
   const r = await db.from("portal_settings").select("value").eq("key", settingsKey).maybeSingle();
   if (r.error) throw new Error("Pengaturan surat belum dapat dimuat.");
   return r.data ? activeLetterSettingsSchema.parse(r.data.value) : emptyActiveLetterSettings;
 }
+
 export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
@@ -87,6 +99,7 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
       },
     };
   });
+
 export const saveStudentLetterSettings = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => activeLetterSettingsSchema.parse(input))
@@ -110,6 +123,15 @@ export const saveStudentLetterSettings = createServerFn({ method: "POST" })
         throw new Error("Isian template Word tidak valid. Periksa penulisan {{...}}.");
       }
     }
+    if (data.numbering_scheme_id) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const schemes = await readNumberingSchemes(supabaseAdmin);
+      const scheme = schemes.find((s) => s.id === data.numbering_scheme_id);
+      if (!scheme) throw new Error("Skema penomoran surat yang dipilih tidak ditemukan.");
+      if (!data.number_prefix.trim()) {
+        data.number_prefix = scheme.code;
+      }
+    }
     const result = await context.supabase.from("portal_settings").upsert({
       key: settingsKey,
       value: data as unknown as NonNullable<Json>,
@@ -120,6 +142,7 @@ export const saveStudentLetterSettings = createServerFn({ method: "POST" })
     if (result.error) throw new Error("Pengaturan belum dapat disimpan.");
     return { saved: true };
   });
+
 export const issueStudentLetter = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => activeLetterInputSchema.parse(input))
@@ -142,7 +165,10 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       return { id: existing.data.id, automatic: row.data?.status === "approved" };
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const settings = await readSettings(supabaseAdmin);
+    const [settings, metaMap] = await Promise.all([
+      readSettings(supabaseAdmin),
+      readTemplateMetaMap(supabaseAdmin),
+    ]);
     const [template, profile] = await Promise.all([
       settings.template_id
         ? supabaseAdmin
@@ -166,9 +192,11 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       .eq("id", profile.data.study_program_id)
       .maybeSingle();
     if (program.error || !program.data) throw new Error("Program studi tidak tersedia.");
+
+    const now = new Date();
     if (!template.data) {
       const answers = validateStudentLetterAnswers(manualActiveFields, data.answers);
-      const number = `PENGAJUAN/${data.request_id.replace(/-/g, "").toUpperCase()}`;
+      const number = await allocateUniqueFallbackNumber(supabaseAdmin, "PENGAJUAN", now);
       const merged = buildStudentLetterData(
         answers,
         {
@@ -178,7 +206,7 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
         },
         settings,
         number,
-        new Date(),
+        now,
       );
       const saved = await supabaseAdmin
         .from("student_letters")
@@ -196,24 +224,48 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       if (saved.error) throw new Error("Pengajuan surat belum dapat dikirim.");
       return { id: saved.data.id, automatic: false };
     }
+
     const file = await supabaseAdmin.storage
       .from("letter-templates")
       .download(template.data.file_path);
     if (file.error || !file.data) throw new Error("Template surat belum dapat dibaca.");
     const buffer = await file.data.arrayBuffer();
     const answers = validateStudentLetterAnswers(extractFields(buffer), data.answers);
-    const now = new Date();
-    const year = new Intl.DateTimeFormat("en", {
-      year: "numeric",
-      timeZone: "Asia/Makassar",
-    }).format(now);
-    const number = `${settings.number_prefix}/${year}/${data.request_id.replace(/-/g, "").toUpperCase()}`;
+
+    const templateMeta = metaMap[template.data.id];
+    const schemeId = settings.numbering_scheme_id || templateMeta?.numbering_scheme_id || null;
+    let number = "";
+    let letterType = templateMeta?.letter_type?.trim() || "Surat Keterangan Aktif Kuliah";
+    let updatedSchemes: OutgoingNumberingScheme[] | null = null;
+
+    if (schemeId) {
+      try {
+        const allocated = await allocateUniqueOutgoingNumber(supabaseAdmin, schemeId, now);
+        number = allocated.letterNumber;
+        letterType = allocated.scheme.letter_type || letterType;
+        updatedSchemes = allocated.updatedSchemes;
+      } catch {
+        number = await allocateUniqueFallbackNumber(
+          supabaseAdmin,
+          settings.number_prefix || "SK",
+          now,
+        );
+      }
+    } else {
+      number = await allocateUniqueFallbackNumber(
+        supabaseAdmin,
+        settings.number_prefix || "SK",
+        now,
+      );
+    }
+
     const merged = buildStudentLetterData(
       answers,
       { name: profile.data.display_name, nim: profile.data.nim ?? "", program: program.data.name },
       settings,
       number,
       now,
+      letterType,
     );
     const output = renderStudentLetter(buffer, merged);
     const path = `${context.userId}/${data.request_id}.docx`;
@@ -247,8 +299,12 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       await supabaseAdmin.storage.from(bucket).remove([path]);
       throw new Error("Surat belum dapat dicatat. Coba kembali.");
     }
+    if (updatedSchemes) {
+      await writeNumberingSchemes(supabaseAdmin, updatedSchemes, context.userId);
+    }
     return { id: row.data.id, automatic: true };
   });
+
 export const getStudentLetterDownload = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
@@ -280,6 +336,8 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
         status: z.enum(["in_review", "rejected", "approved"]),
         note: z.string().trim().max(3000).default(""),
         document_base64: z.string().max(14_000_000).optional(),
+        letter_number: z.string().trim().max(120).optional(),
+        numbering_scheme_id: z.string().trim().max(80).nullable().optional(),
       })
       .parse(input),
   )
@@ -288,7 +346,7 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
     if (!role.staff) throw new Error("Akses ditolak.");
     const row = await context.supabase
       .from("student_letters")
-      .select("user_id,status")
+      .select("user_id,status,letter_number,answers")
       .eq("id", data.id)
       .maybeSingle();
     if (row.error || !row.data || ["approved", "rejected"].includes(row.data.status))
@@ -297,6 +355,48 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
       throw new Error("Pengajuan milik sendiri harus ditinjau oleh petugas lain.");
     if (data.status === "rejected" && !data.note) throw new Error("Catatan penolakan wajib diisi.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    let nextNumber = row.data.letter_number;
+    const nextAnswers =
+      row.data.answers && typeof row.data.answers === "object" && !Array.isArray(row.data.answers)
+        ? { ...(row.data.answers as Record<string, Json | undefined>) }
+        : {};
+    let updatedSchemes: OutgoingNumberingScheme[] | null = null;
+
+    if (data.status === "approved") {
+      if (data.letter_number && data.letter_number.trim()) {
+        await assertUniqueLetterNumber(supabaseAdmin, data.letter_number, {
+          direction: "outgoing",
+          exclude: { table: "student_letters", id: data.id },
+        });
+        nextNumber = data.letter_number.trim();
+        nextAnswers["nomor_surat"] = nextNumber;
+      } else if (data.numbering_scheme_id) {
+        const allocated = await allocateUniqueOutgoingNumber(
+          supabaseAdmin,
+          data.numbering_scheme_id,
+          new Date(),
+        );
+        nextNumber = allocated.letterNumber;
+        updatedSchemes = allocated.updatedSchemes;
+        nextAnswers["nomor_surat"] = nextNumber;
+        nextAnswers["jenis_surat"] = allocated.scheme.letter_type;
+      } else if (/^PENGAJUAN\//i.test(nextNumber)) {
+        const settings = await readSettings(supabaseAdmin);
+        if (settings.numbering_scheme_id) {
+          const allocated = await allocateUniqueOutgoingNumber(
+            supabaseAdmin,
+            settings.numbering_scheme_id,
+            new Date(),
+          );
+          nextNumber = allocated.letterNumber;
+          updatedSchemes = allocated.updatedSchemes;
+          nextAnswers["nomor_surat"] = nextNumber;
+          nextAnswers["jenis_surat"] = allocated.scheme.letter_type;
+        }
+      }
+    }
+
     let path = "";
     if (data.status === "approved") {
       if (!data.document_base64) throw new Error("Unggah hasil surat Word terlebih dahulu.");
@@ -320,7 +420,13 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
     }
     const saved = await supabaseAdmin
       .from("student_letters")
-      .update({ status: data.status, admin_note: data.note, ...(path ? { file_path: path } : {}) })
+      .update({
+        status: data.status,
+        admin_note: data.note,
+        letter_number: nextNumber,
+        answers: nextAnswers as NonNullable<Json>,
+        ...(path ? { file_path: path } : {}),
+      })
       .eq("id", data.id)
       .eq("status", row.data.status)
       .select("id")
@@ -329,5 +435,8 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
       if (path) await supabaseAdmin.storage.from(bucket).remove([path]);
       throw new Error("Status surat belum dapat disimpan.");
     }
-    return { saved: true };
+    if (updatedSchemes) {
+      await writeNumberingSchemes(supabaseAdmin, updatedSchemes, context.userId);
+    }
+    return { saved: true, letter_number: nextNumber };
   });

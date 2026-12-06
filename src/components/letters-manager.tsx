@@ -153,6 +153,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
     DEFAULT_OUTGOING_NUMBERING_SCHEMES,
   );
   const [letterhead, setLetterhead] = useState<Letterhead | null>(null);
+  const [registryVersion, setRegistryVersion] = useState(0);
 
   const [previewState, setPreviewState] = useState<{
     letter: Letter;
@@ -166,9 +167,26 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
   } | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
+  const reloadLetters = useServerFn(listLetters);
   const loadTemplates = useServerFn(listLetterTemplates);
   const loadSchemes = useServerFn(listOutgoingNumberingSchemes);
   const loadKop = useServerFn(getPrintableLetterhead);
+
+  function handleRegistryChanged() {
+    void reloadLetters()
+      .then((r) => {
+        if (r && "letters" in r) {
+          setLetters(r.letters as Letter[]);
+          setEvents((r.events ?? []) as LetterEvent[]);
+        }
+      })
+      .catch(() => undefined);
+    void loadSchemes()
+      .then((r) => {
+        if (r?.schemes?.length > 0) setNumberingSchemes(r.schemes);
+      })
+      .catch(() => undefined);
+  }
 
   useEffect(() => {
     loadTemplates()
@@ -431,6 +449,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
       if (savedLetter.direction === "outgoing") {
         setLastSavedOutgoing(savedLetter);
       }
+      setRegistryVersion((v) => v + 1);
       setMessage(
         savedLetter.direction === "outgoing"
           ? `Surat keluar ${savedLetter.letter_number} tersimpan beserta barcode verifikasi publik dan siap diekspor untuk tanda tangan.`
@@ -451,6 +470,7 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
       setLetters((current) => current.filter((item) => item.id !== id));
       setEvents((current) => current.filter((item) => item.letter_id !== id));
       if (lastSavedOutgoing?.id === id) setLastSavedOutgoing(null);
+      setRegistryVersion((v) => v + 1);
     } catch {
       setMessage("Surat belum dapat dihapus.");
     }
@@ -478,7 +498,14 @@ export function LettersManager({ initialData }: { initialData: InitialData }) {
         </span>
       </div>
 
-      <OutgoingNumberingManager schemes={numberingSchemes} onChange={setNumberingSchemes} />
+      <OutgoingNumberingManager
+        schemes={numberingSchemes}
+        onChange={setNumberingSchemes}
+        templates={templates}
+        letterhead={letterhead}
+        registryRefresh={registryVersion}
+        onLettersChanged={handleRegistryChanged}
+      />
 
       <LetterTemplates
         templates={templates}

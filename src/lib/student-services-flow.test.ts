@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
     service_catalog: [] as Array<Record<string, unknown>>,
     service_catalog_submissions: [] as Array<Record<string, unknown>>,
     student_letters: [] as Array<Record<string, unknown>>,
+    letters: [] as Array<Record<string, unknown>>,
   },
   storage: new Map<string, Uint8Array>(),
 }));

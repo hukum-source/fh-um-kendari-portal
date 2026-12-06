@@ -6,7 +6,11 @@ import { Input } from "@/components/ui/input";
 import type { LetterTemplate } from "./letter-templates";
 import { promptInput } from "./confirm-dialog";
 import { statusLabels, type ServiceStatus } from "@/lib/service-config";
-import { listLetterTemplates } from "@/lib/letters.functions";
+import { listLetterTemplates, listOutgoingNumberingSchemes } from "@/lib/letters.functions";
+import {
+  previewNextOutgoingNumber,
+  type OutgoingNumberingScheme,
+} from "@/lib/outgoing-letter-config";
 import {
   getStudentLetterWorkspace,
   getStudentLetterDownload,
@@ -38,6 +42,7 @@ export function StudentLetters({
   const [workspace, setWorkspace] = useState(initialData);
   const [settings, setSettings] = useState(initialData.settings ?? emptyActiveLetterSettings);
   const [templates, setTemplates] = useState<LetterTemplate[]>([]);
+  const [schemes, setSchemes] = useState<OutgoingNumberingScheme[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
@@ -49,6 +54,7 @@ export function StudentLetters({
   const [selectedCustomSlug, setSelectedCustomSlug] = useState("");
   const [customHistoryVersion, setCustomHistoryVersion] = useState(0);
   const loadTemplates = useServerFn(listLetterTemplates);
+  const loadSchemes = useServerFn(listOutgoingNumberingSchemes);
   const loadCustomServices = useServerFn(listPublishedCustomServices);
   const reload = useServerFn(getStudentLetterWorkspace);
   const issue = useSavingServerFn(issueStudentLetter);
@@ -63,6 +69,9 @@ export function StudentLetters({
       void loadTemplates()
         .then((r) => setTemplates(r.templates))
         .catch(() => setMessage("Template belum dapat dimuat."));
+      void loadSchemes()
+        .then((r) => setSchemes(r.schemes))
+        .catch(() => undefined);
     } else if (view === "all" && !initialCustomServices) {
       void loadCustomServices?.()
         .then((r) => {
@@ -72,7 +81,14 @@ export function StudentLetters({
           /* Fallback to native student letter form when catalog is unavailable. */
         });
     }
-  }, [initialCustomServices, loadCustomServices, loadTemplates, view, workspace.staff]);
+  }, [
+    initialCustomServices,
+    loadCustomServices,
+    loadSchemes,
+    loadTemplates,
+    view,
+    workspace.staff,
+  ]);
 
   const activeCustomLetters = !workspace.staff
     ? groupCustomServiceTabs(customServices).activeLetters
@@ -313,22 +329,84 @@ export function StudentLetters({
                       void loadTemplates()
                         .then((r) => setTemplates(r.templates))
                         .catch(() => setMessage("Template belum dapat dimuat."));
+                      void loadSchemes()
+                        .then((r) => setSchemes(r.schemes))
+                        .catch(() => undefined);
                     }}
-                    onChange={(e) =>
-                      setSettings({ ...settings, template_id: e.target.value || null })
-                    }
+                    onChange={(e) => {
+                      const tplId = e.target.value || null;
+                      const tpl = templates.find((t) => t.id === tplId);
+                      const linkedSchemeId =
+                        tpl?.meta?.numbering_scheme_id ?? settings.numbering_scheme_id ?? null;
+                      const linkedScheme = schemes.find((s) => s.id === linkedSchemeId);
+                      setSettings({
+                        ...settings,
+                        template_id: tplId,
+                        numbering_scheme_id: linkedSchemeId,
+                        number_prefix:
+                          !settings.number_prefix.trim() && linkedScheme
+                            ? linkedScheme.code
+                            : settings.number_prefix,
+                        signer_name:
+                          !settings.signer_name.trim() && tpl?.meta?.default_signer_name
+                            ? tpl.meta.default_signer_name
+                            : settings.signer_name,
+                        signer_title:
+                          !settings.signer_title.trim() && tpl?.meta?.default_signer_title
+                            ? tpl.meta.default_signer_title
+                            : settings.signer_title,
+                      });
+                    }}
                     className="h-10 w-full rounded-md border bg-background px-3"
                   >
                     <option value="">Tanpa template — ditinjau Admin</option>
                     {templates.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name}
+                        {t.meta?.letter_type ? ` (${t.meta.letter_type})` : ""}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
-                  Awalan nomor surat
+                  Skema penomoran surat (dari Manajemen Penomoran)
+                  <select
+                    aria-label="Skema penomoran surat"
+                    value={settings.numbering_scheme_id ?? ""}
+                    onChange={(e) => {
+                      const schemeId = e.target.value || null;
+                      const scheme = schemes.find((s) => s.id === schemeId);
+                      setSettings({
+                        ...settings,
+                        numbering_scheme_id: schemeId,
+                        number_prefix: scheme ? scheme.code : settings.number_prefix,
+                      });
+                    }}
+                    className="h-10 w-full rounded-md border bg-background px-3"
+                  >
+                    <option value="">Gunakan awalan nomor manual di bawah</option>
+                    {schemes
+                      .filter((s) => s.is_active)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} — {s.letter_type} ({previewNextOutgoingNumber(s)})
+                        </option>
+                      ))}
+                  </select>
+                  {settings.numbering_scheme_id && (
+                    <span className="text-xs font-normal text-primary">
+                      Nomor otomatis berikutnya:{" "}
+                      <strong className="font-mono">
+                        {(() => {
+                          const found = schemes.find((s) => s.id === settings.numbering_scheme_id);
+                          return found ? previewNextOutgoingNumber(found) : "—";
+                        })()}
+                      </strong>
+                    </span>
+                  )}
+                </label>
+                <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
+                  Awalan nomor surat {settings.numbering_scheme_id ? "(cadangan / kode)" : ""}
                   <Input
                     value={settings.number_prefix}
                     maxLength={60}

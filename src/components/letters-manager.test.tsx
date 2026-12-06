@@ -1,12 +1,31 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_OUTGOING_NUMBERING_SCHEMES } from "@/lib/outgoing-letter-config";
 
-const { saveLetterMock, listTemplatesMock, listSchemesMock, getKopMock } = vi.hoisted(() => ({
+const {
+  saveLetterMock,
+  deleteLetterMock,
+  listLettersMock,
+  listTemplatesMock,
+  listSchemesMock,
+  listRegisteredNumbersMock,
+  updateStudentLetterMock,
+  deleteStudentLetterMock,
+  getStudentDownloadMock,
+  getKopMock,
+  confirmActionMock,
+} = vi.hoisted(() => ({
   saveLetterMock: vi.fn(),
+  deleteLetterMock: vi.fn(),
+  listLettersMock: vi.fn(),
   listTemplatesMock: vi.fn(),
   listSchemesMock: vi.fn(),
+  listRegisteredNumbersMock: vi.fn(),
+  updateStudentLetterMock: vi.fn(),
+  deleteStudentLetterMock: vi.fn(),
+  getStudentDownloadMock: vi.fn(),
   getKopMock: vi.fn(),
+  confirmActionMock: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -15,9 +34,13 @@ vi.mock("@tanstack/react-router", () => ({
 
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => {
+    if (fn === listLetters) return listLettersMock;
     if (fn === listLetterTemplates) return listTemplatesMock;
     if (fn === listOutgoingNumberingSchemes) return listSchemesMock;
+    if (fn === listRegisteredLetterNumbers) return listRegisteredNumbersMock;
+    if (fn === getStudentLetterDownload) return getStudentDownloadMock;
     if (fn === getPrintableLetterhead) return getKopMock;
+    if (typeof fn === "function") return fn;
     return vi.fn().mockResolvedValue({});
   },
 }));
@@ -25,17 +48,32 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@/lib/letters.functions", () => ({
   listLetters: Symbol("listLetters"),
   saveLetter: (...args: unknown[]) => saveLetterMock(...args),
-  deleteLetter: vi.fn(),
+  deleteLetter: (...args: unknown[]) => deleteLetterMock(...args),
   listLetterTemplates: Symbol("listLetterTemplates"),
   saveLetterTemplate: Symbol("saveLetterTemplate"),
   updateLetterTemplateConfig: Symbol("updateLetterTemplateConfig"),
   deleteLetterTemplate: Symbol("deleteLetterTemplate"),
   listOutgoingNumberingSchemes: Symbol("listOutgoingNumberingSchemes"),
   saveOutgoingNumberingSchemes: Symbol("saveOutgoingNumberingSchemes"),
+  listRegisteredLetterNumbers: Symbol("listRegisteredLetterNumbers"),
+  updateRegisteredStudentLetter: (...args: unknown[]) => updateStudentLetterMock(...args),
+  deleteRegisteredStudentLetter: (...args: unknown[]) => deleteStudentLetterMock(...args),
+}));
+
+vi.mock("@/lib/student-letters.functions", () => ({
+  getStudentLetterDownload: Symbol("getStudentLetterDownload"),
 }));
 
 vi.mock("@/lib/letterhead.functions", () => ({
   getPrintableLetterhead: Symbol("getPrintableLetterhead"),
+}));
+
+vi.mock("@/lib/file-download", () => ({
+  deliverFile: vi.fn(),
+}));
+
+vi.mock("@/components/confirm-dialog", () => ({
+  confirmAction: (...args: unknown[]) => confirmActionMock(...args),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
@@ -60,12 +98,27 @@ vi.mock("@/lib/outgoing-letter-document", async (importOriginal) => {
 });
 
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
-import { listLetterTemplates, listOutgoingNumberingSchemes } from "@/lib/letters.functions";
+import {
+  listLetters,
+  listLetterTemplates,
+  listOutgoingNumberingSchemes,
+  listRegisteredLetterNumbers,
+} from "@/lib/letters.functions";
+import { getStudentLetterDownload } from "@/lib/student-letters.functions";
 import { LettersManager } from "./letters-manager";
 
 describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan barcode QR", () => {
   beforeEach(() => {
     saveLetterMock.mockReset();
+    deleteLetterMock.mockReset().mockResolvedValue({ deleted: true });
+    listLettersMock.mockReset().mockResolvedValue({ letters: [], events: [] });
+    listRegisteredNumbersMock.mockReset().mockResolvedValue({ entries: [] });
+    updateStudentLetterMock
+      .mockReset()
+      .mockResolvedValue({ updated: true, letter_number: "002/SK/FH-UMK/XII/2026" });
+    deleteStudentLetterMock.mockReset().mockResolvedValue({ deleted: true });
+    getStudentDownloadMock.mockReset();
+    confirmActionMock.mockReset().mockResolvedValue(true);
     listTemplatesMock.mockReset().mockResolvedValue({
       templates: [
         {
@@ -147,7 +200,6 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
 
     await waitFor(() => expect(listTemplatesMock).toHaveBeenCalledTimes(1));
 
-    // Switch direction to Surat keluar
     const directionSelect = screen.getByLabelText(/Arah surat/i) as HTMLSelectElement;
     fireEvent.change(directionSelect, { target: { value: "outgoing" } });
 
@@ -155,7 +207,6 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
     expect(screen.getByRole("button", { name: "Otomatis" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Manual" })).toBeTruthy();
 
-    // Select template and inspect dynamically rendered typed inputs
     const templateSelect = screen.getByLabelText(
       /Template surat \(menampilkan kolom input/i,
     ) as HTMLSelectElement;
@@ -171,7 +222,6 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
     expect(selectInput.tagName).toBe("SELECT");
     fireEvent.change(selectInput, { target: { value: "Ganjil" } });
 
-    // Switch manually to check manual input toggle, then back to Otomatis
     fireEvent.click(screen.getByRole("button", { name: "Manual" }));
     expect(screen.getByLabelText(/Nomor surat \(manual\)/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Otomatis" }));
@@ -192,10 +242,114 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
       }),
     });
 
-    // Verify QR verification barcode dialog opens for saved outgoing letter
     const qrButton = screen.getByRole("button", { name: "Barcode QR verifikasi" });
     fireEvent.click(qrButton);
     await waitFor(() => expect(screen.getByText("Barcode Verifikasi Publik")).toBeTruthy());
     expect(screen.getByText(/Kode: abcdef0123456789abcdef0123456789/)).toBeTruthy();
-  });
+  }, 15000);
+
+  it("menampilkan register nomor surat terpisah per jenis untuk surat Admin & Mahasiswa lengkap dengan preview, edit, dan hapus", async () => {
+    listRegisteredNumbersMock.mockResolvedValue({
+      entries: [
+        {
+          id: "aaaa1111-1111-4111-8111-111111111111",
+          source: "student",
+          code: "",
+          letter_number: "002/SK/FH-UMK/XII/2026",
+          letter_type: "Surat Keterangan",
+          subject: "Surat Keterangan Aktif Kuliah — Andi Pratama",
+          applicant_name: "Andi Pratama",
+          applicant_identifier: "NIM 22101001",
+          recipient_name: "Andi Pratama",
+          recipient_identifier: "22101001",
+          signer_name: "Dr. Dekan Hukum",
+          signer_title: "Dekan Fakultas Hukum",
+          status: "approved",
+          letter_date: "2026-12-06T09:00:00Z",
+          created_at: "2026-12-06T09:00:00Z",
+          template_id: null,
+          template_name: "Template Suket Aktif",
+          template_data: { nama_mahasiswa: "Andi Pratama", semester: "VII" },
+          body: "",
+          admin_note: "",
+          document_url: "",
+          disposition_note: "",
+          file_path: "user/file.docx",
+        },
+        {
+          id: "bbbb2222-2222-4222-8222-222222222222",
+          source: "admin",
+          code: "code-admin-1",
+          letter_number: "001/ST/FH-UMK/XII/2026",
+          letter_type: "Surat Tugas",
+          subject: "Surat Tugas Mengajar Dosen",
+          applicant_name: "Dr. Budi Santoso",
+          applicant_identifier: "0011223344",
+          recipient_name: "Dr. Budi Santoso",
+          recipient_identifier: "0011223344",
+          signer_name: "Dr. Dekan Hukum",
+          signer_title: "Dekan Fakultas Hukum",
+          status: "issued",
+          letter_date: "2026-12-06T08:00:00Z",
+          created_at: "2026-12-06T08:00:00Z",
+          template_id: null,
+          template_name: "",
+          template_data: {},
+          body: "Melaksanakan perkuliahan semester ganjil.",
+          admin_note: "",
+          document_url: "",
+          disposition_note: "",
+          file_path: "",
+        },
+      ],
+    });
+
+    render(<LettersManager initialData={{ letters: [], events: [] }} />);
+
+    // Wait for separate per-type registry sections
+    const suketSection = await screen.findByRole("region", {
+      name: /Tabel nomor Surat Keterangan/i,
+    });
+    const tugasSection = await screen.findByRole("region", {
+      name: /Tabel nomor Surat Tugas/i,
+    });
+
+    expect(within(suketSection).getByText("Pengajuan Mahasiswa")).toBeTruthy();
+    expect(within(suketSection).getByText("Terbaru")).toBeTruthy();
+    expect(within(suketSection).getByText("Andi Pratama")).toBeTruthy();
+
+    expect(within(tugasSection).getByText("Admin")).toBeTruthy();
+    expect(within(tugasSection).getByText("Dr. Budi Santoso")).toBeTruthy();
+
+    // Preview action on student entry
+    fireEvent.click(
+      screen.getByRole("button", { name: "Preview isi surat 002/SK/FH-UMK/XII/2026" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/Preview Isi Surat — 002\/SK\/FH-UMK\/XII\/2026/)).toBeTruthy(),
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    // Edit action on student entry
+    fireEvent.click(screen.getByRole("button", { name: "Edit surat 002/SK/FH-UMK/XII/2026" }));
+    const nomorInput = screen.getByLabelText(/Nomor surat \*/i) as HTMLInputElement;
+    fireEvent.change(nomorInput, { target: { value: "003/SK/FH-UMK/XII/2026" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan perubahan" }));
+
+    await waitFor(() => expect(updateStudentLetterMock).toHaveBeenCalledTimes(1));
+    expect(updateStudentLetterMock).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        id: "aaaa1111-1111-4111-8111-111111111111",
+        letter_number: "003/SK/FH-UMK/XII/2026",
+      }),
+    });
+
+    // Delete action on admin entry
+    fireEvent.click(screen.getByRole("button", { name: "Hapus surat 001/ST/FH-UMK/XII/2026" }));
+    await waitFor(() =>
+      expect(deleteLetterMock).toHaveBeenCalledWith({
+        data: { id: "bbbb2222-2222-4222-8222-222222222222" },
+      }),
+    );
+  }, 15000);
 });

@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   saveStudentLetterSettings: vi.fn(),
   reviewStudentLetter: vi.fn(),
   listLetterTemplates: vi.fn(),
+  listOutgoingNumberingSchemes: vi.fn(),
   getPrintableLetterhead: vi.fn(),
   deliverFile: vi.fn(),
   storageUpload: vi.fn(),
@@ -95,6 +96,7 @@ vi.mock("@/lib/student-letters.functions", () => ({
 
 vi.mock("@/lib/letters.functions", () => ({
   listLetterTemplates: mocks.listLetterTemplates,
+  listOutgoingNumberingSchemes: mocks.listOutgoingNumberingSchemes,
 }));
 
 vi.mock("@/lib/letterhead.functions", () => ({
@@ -199,6 +201,7 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
     mocks.listPublishedCustomServices.mockResolvedValue({ services: [] });
     mocks.getPrintableLetterhead.mockResolvedValue({ letterhead: null });
     mocks.listLetterTemplates.mockResolvedValue({ templates: [] });
+    mocks.listOutgoingNumberingSchemes.mockResolvedValue({ schemes: [] });
     mocks.storageUpload.mockResolvedValue({ error: null });
     mocks.storageRemove.mockResolvedValue({ error: null });
     mocks.deliverFile.mockResolvedValue(undefined);

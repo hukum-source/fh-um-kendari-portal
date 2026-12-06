@@ -5,26 +5,53 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { getSupabaseAdmin } from "@/lib/supabase-admin.server";
 import {
-  DEFAULT_OUTGOING_NUMBERING_SCHEMES,
   configuredTemplateFieldSchema,
-  effectiveNextNumber,
-  formatOutgoingNumber,
   normalizeConfiguredFields,
   outgoingNumberingSchemesListSchema,
-  resolvePeriodKey,
-  templateMetaMapSchema,
   templateMetaSchema,
   validateTemplateAnswers,
   type OutgoingNumberingScheme,
   type TemplateMeta,
-  type TemplateMetaMap,
 } from "./outgoing-letter-config";
+import {
+  allocateUniqueOutgoingNumber,
+  assertUniqueLetterNumber,
+  readNumberingSchemes,
+  readTemplateMetaMap,
+  writeNumberingSchemes,
+  writeTemplateMetaMap,
+} from "./letter-numbering.server";
+import { renderStudentLetter } from "./student-letter-document.server";
 import { createPublicPortalClient } from "./portal-data.server";
 
-const NUMBERING_SETTINGS_KEY = "outgoing_letter_numbering";
-const TEMPLATE_META_SETTINGS_KEY = "letter_template_meta";
-
 type DbClient = SupabaseClient<Database>;
+
+export type RegisteredLetterNumberRow = {
+  id: string;
+  source: "admin" | "student";
+  letter_number: string;
+  letter_type: string;
+  subject: string;
+  applicant_name: string;
+  applicant_identifier: string;
+  creator_name: string;
+  recipient_name: string;
+  recipient_identifier: string;
+  signer_name: string;
+  signer_title: string;
+  status: string;
+  letter_date: string;
+  created_at: string;
+  code: string;
+  body: string;
+  disposition_note: string;
+  document_url: string;
+  template_id: string | null;
+  template_name: string;
+  template_data: Record<string, string>;
+  file_path: string;
+  admin_note: string;
+};
 
 async function assertCorrespondenceStaff(supabase: DbClient, userId: string) {
   const checks = await Promise.all(
@@ -45,56 +72,6 @@ async function assertAdmin(supabase: DbClient, userId: string) {
   if (!admin.data && !superAdmin.data) {
     throw new Error("Hanya Admin atau Super Admin yang dapat mengelola pengaturan ini.");
   }
-}
-
-async function readNumberingSchemes(db: DbClient): Promise<OutgoingNumberingScheme[]> {
-  const { data, error } = await db
-    .from("portal_settings")
-    .select("value")
-    .eq("key", NUMBERING_SETTINGS_KEY)
-    .maybeSingle();
-  if (error || !data?.value) return DEFAULT_OUTGOING_NUMBERING_SCHEMES;
-  const parsed = outgoingNumberingSchemesListSchema.safeParse(data.value);
-  return parsed.success && parsed.data.length > 0
-    ? parsed.data
-    : DEFAULT_OUTGOING_NUMBERING_SCHEMES;
-}
-
-async function writeNumberingSchemes(
-  db: DbClient,
-  schemes: OutgoingNumberingScheme[],
-  userId: string,
-) {
-  const { error } = await db.from("portal_settings").upsert({
-    key: NUMBERING_SETTINGS_KEY,
-    value: schemes as unknown as NonNullable<Json>,
-    is_public: false,
-    updated_by: userId,
-    updated_at: new Date().toISOString(),
-  });
-  if (error) throw new Error("Pengaturan penomoran surat keluar belum dapat disimpan.");
-}
-
-async function readTemplateMetaMap(db: DbClient): Promise<TemplateMetaMap> {
-  const { data, error } = await db
-    .from("portal_settings")
-    .select("value")
-    .eq("key", TEMPLATE_META_SETTINGS_KEY)
-    .maybeSingle();
-  if (error || !data?.value) return {};
-  const parsed = templateMetaMapSchema.safeParse(data.value);
-  return parsed.success ? parsed.data : {};
-}
-
-async function writeTemplateMetaMap(db: DbClient, metaMap: TemplateMetaMap, userId: string) {
-  const { error } = await db.from("portal_settings").upsert({
-    key: TEMPLATE_META_SETTINGS_KEY,
-    value: metaMap as unknown as NonNullable<Json>,
-    is_public: false,
-    updated_by: userId,
-    updated_at: new Date().toISOString(),
-  });
-  if (error) throw new Error("Pengaturan metadata template belum dapat disimpan.");
 }
 
 export const listLetters = createServerFn({ method: "GET" })
@@ -118,6 +95,266 @@ export const listLetters = createServerFn({ method: "GET" })
         "Data persuratan belum dapat dimuat. Pastikan migration internal correspondence sudah diterapkan.",
       );
     return { letters: letters.data ?? [], events: events.data ?? [] };
+  });
+
+export const listRegisteredLetterNumbers = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    await assertCorrespondenceStaff(context.supabase, context.userId);
+    const adminClient = await getSupabaseAdmin();
+    const db = adminClient ?? context.supabase;
+
+    const [outgoingRes, studentRes, metaMap] = await Promise.all([
+      db
+        .from("letters")
+        .select("*")
+        .eq("direction", "outgoing")
+        .order("created_at", { ascending: false })
+        .limit(2000),
+      db.from("student_letters").select("*").order("created_at", { ascending: false }).limit(2000),
+      readTemplateMetaMap(db),
+    ]);
+
+    if (outgoingRes.error) {
+      throw new Error("Daftar surat keluar belum dapat dimuat.");
+    }
+
+    const outgoingRows = outgoingRes.data ?? [];
+    const studentRows = studentRes.error ? [] : (studentRes.data ?? []);
+
+    const userIds = [
+      ...new Set([
+        ...outgoingRows.map((r) => r.created_by).filter((v): v is string => Boolean(v)),
+        ...studentRows.map((r) => r.user_id).filter(Boolean),
+      ]),
+    ];
+
+    const profilesRes = userIds.length
+      ? await db
+          .from("profiles")
+          .select("user_id,display_name,nim,nidn")
+          .in("user_id", userIds.slice(0, 500))
+      : { data: [], error: null };
+    const profileMap = new Map((profilesRes.data ?? []).map((p) => [p.user_id, p]));
+
+    const adminEntries: RegisteredLetterNumberRow[] = outgoingRows.map((row) => {
+      const creator = row.created_by ? profileMap.get(row.created_by) : undefined;
+      const creatorName = creator?.display_name?.trim() || "Admin Persuratan";
+      const rawData =
+        row.template_data &&
+        typeof row.template_data === "object" &&
+        !Array.isArray(row.template_data)
+          ? Object.fromEntries(
+              Object.entries(row.template_data as Record<string, unknown>).map(([k, v]) => [
+                k,
+                String(v ?? ""),
+              ]),
+            )
+          : {};
+      return {
+        id: row.id,
+        source: "admin",
+        letter_number: row.letter_number,
+        letter_type: row.letter_type || "Surat Keluar",
+        subject: row.subject,
+        applicant_name: row.recipient_name?.trim() || creatorName,
+        applicant_identifier: row.recipient_identifier?.trim() || creator?.nidn || "",
+        creator_name: creatorName,
+        recipient_name: row.recipient_name ?? "",
+        recipient_identifier: row.recipient_identifier ?? "",
+        signer_name: row.signer_name ?? "",
+        signer_title: row.signer_title ?? "",
+        status: row.status,
+        letter_date: row.issued_at ?? row.created_at,
+        created_at: row.created_at,
+        code: row.code ?? "",
+        body: row.body ?? "",
+        disposition_note: row.disposition_note ?? "",
+        document_url: row.document_url ?? "",
+        template_id: row.template_id ?? null,
+        template_name: "",
+        template_data: rawData,
+        file_path: "",
+        admin_note: "",
+      };
+    });
+
+    const studentEntries: RegisteredLetterNumberRow[] = studentRows.map((row) => {
+      const profile = profileMap.get(row.user_id);
+      const ans =
+        row.answers && typeof row.answers === "object" && !Array.isArray(row.answers)
+          ? Object.fromEntries(
+              Object.entries(row.answers as Record<string, unknown>).map(([k, v]) => [
+                k,
+                String(v ?? ""),
+              ]),
+            )
+          : {};
+      const meta = row.template_id ? metaMap[row.template_id] : undefined;
+      const studentName =
+        profile?.display_name?.trim() ||
+        ans["nama_mahasiswa"] ||
+        ans["nama_lengkap"] ||
+        "Mahasiswa";
+      const studentNim = profile?.nim?.trim() || ans["nim"] || "";
+      const letterType =
+        (ans["jenis_surat"] ?? "").trim() ||
+        meta?.letter_type?.trim() ||
+        "Surat Keterangan Aktif Kuliah";
+      const subject =
+        (ans["perihal"] ?? "").trim() ||
+        (row.template_name
+          ? `${row.template_name} — ${studentName}`
+          : "Surat Keterangan Aktif Kuliah");
+      return {
+        id: row.id,
+        source: "student",
+        letter_number: row.letter_number,
+        letter_type: letterType,
+        subject,
+        applicant_name: studentName,
+        applicant_identifier: studentNim,
+        creator_name: studentName,
+        recipient_name: studentName,
+        recipient_identifier: studentNim,
+        signer_name: ans["penandatangan"] ?? "",
+        signer_title: ans["jabatan_penandatangan"] ?? "",
+        status: row.status,
+        letter_date: row.created_at,
+        created_at: row.created_at,
+        code: "",
+        body: "",
+        disposition_note: row.admin_note ?? "",
+        document_url: "",
+        template_id: row.template_id ?? null,
+        template_name: row.template_name ?? "",
+        template_data: ans,
+        file_path: row.file_path ?? "",
+        admin_note: row.admin_note ?? "",
+      };
+    });
+
+    const entries = [...adminEntries, ...studentEntries].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+    );
+
+    return { entries };
+  });
+
+const updateRegisteredStudentLetterSchema = z.object({
+  id: z.string().uuid(),
+  letter_number: z.string().trim().min(1, "Nomor surat wajib diisi.").max(120),
+  letter_type: z.string().trim().min(1, "Jenis surat wajib diisi.").max(120),
+  subject: z.string().trim().min(1, "Perihal surat wajib diisi.").max(300),
+  signer_name: z.string().trim().max(200).default(""),
+  signer_title: z.string().trim().max(200).default(""),
+  status: z.enum(["submitted", "in_review", "approved", "rejected"]),
+  admin_note: z.string().trim().max(3000).default(""),
+  answers: z.record(z.string().max(60), z.string().max(5000)).optional(),
+});
+
+export const updateRegisteredStudentLetter = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) => updateRegisteredStudentLetterSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertCorrespondenceStaff(context.supabase, context.userId);
+    const adminClient = await getSupabaseAdmin();
+    const db = adminClient ?? context.supabase;
+
+    const existingRes = await db
+      .from("student_letters")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (existingRes.error || !existingRes.data) {
+      throw new Error("Data surat mahasiswa tidak ditemukan.");
+    }
+    const existing = existingRes.data;
+
+    await assertUniqueLetterNumber(db, data.letter_number, {
+      direction: "outgoing",
+      exclude: { table: "student_letters", id: data.id },
+    });
+
+    const prevAnswers =
+      existing.answers && typeof existing.answers === "object" && !Array.isArray(existing.answers)
+        ? Object.fromEntries(
+            Object.entries(existing.answers as Record<string, unknown>).map(([k, v]) => [
+              k,
+              String(v ?? ""),
+            ]),
+          )
+        : {};
+
+    const mergedAnswers: Record<string, string> = {
+      ...prevAnswers,
+      ...(data.answers ?? {}),
+      nomor_surat: data.letter_number,
+      jenis_surat: data.letter_type,
+      perihal: data.subject,
+      penandatangan: data.signer_name,
+      jabatan_penandatangan: data.signer_title,
+    };
+
+    const { error } = await db
+      .from("student_letters")
+      .update({
+        letter_number: data.letter_number,
+        status: data.status,
+        admin_note: data.admin_note,
+        answers: mergedAnswers as unknown as NonNullable<Json>,
+      })
+      .eq("id", data.id);
+    if (error) throw new Error("Perubahan surat mahasiswa belum dapat disimpan.");
+
+    if (existing.template_id && existing.file_path && data.status === "approved") {
+      const tplRes = await db
+        .from("letter_templates")
+        .select("file_path")
+        .eq("id", existing.template_id)
+        .maybeSingle();
+      if (tplRes.data?.file_path) {
+        const tplFile = await db.storage.from("letter-templates").download(tplRes.data.file_path);
+        if (tplFile.data) {
+          try {
+            const rendered = renderStudentLetter(await tplFile.data.arrayBuffer(), mergedAnswers);
+            await db.storage.from("student-letter-results").upload(existing.file_path, rendered, {
+              upsert: true,
+              contentType:
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            });
+          } catch {
+            /* Keep updated database record even if legacy file cannot be re-rendered. */
+          }
+        }
+      }
+    }
+
+    return { saved: true };
+  });
+
+export const deleteRegisteredStudentLetter = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    await assertCorrespondenceStaff(context.supabase, context.userId);
+    const adminClient = await getSupabaseAdmin();
+    const db = adminClient ?? context.supabase;
+
+    const existing = await db
+      .from("student_letters")
+      .select("file_path")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (existing.error) throw new Error("Data surat belum dapat diperiksa.");
+
+    const { error } = await db.from("student_letters").delete().eq("id", data.id);
+    if (error) throw new Error("Surat mahasiswa belum dapat dihapus.");
+
+    if (existing.data?.file_path) {
+      await db.storage.from("student-letter-results").remove([existing.data.file_path]);
+    }
+    return { deleted: true };
   });
 
 const letterSchema = z
@@ -397,29 +634,26 @@ export const saveLetter = createServerFn({ method: "POST" })
       current = result.data;
     }
 
+    const adminClient = await getSupabaseAdmin();
+    const settingsClient = adminClient ?? context.supabase;
     let updatedSchemes: OutgoingNumberingScheme[] | null = null;
+
     if (fields.direction === "outgoing" && numbering_mode === "automatic" && numbering_scheme_id) {
-      const adminClient = await getSupabaseAdmin();
-      const settingsClient = adminClient ?? context.supabase;
-      const schemes = await readNumberingSchemes(settingsClient);
-      const schemeIdx = schemes.findIndex((s) => s.id === numbering_scheme_id);
-      if (schemeIdx === -1) {
-        throw new Error("Jenis penomoran surat keluar tidak ditemukan.");
-      }
-      const scheme = schemes[schemeIdx]!;
-      if (!scheme.is_active) {
-        throw new Error("Jenis penomoran yang dipilih sedang nonaktif.");
-      }
-      const now = new Date();
-      const seq = effectiveNextNumber(scheme, now);
-      const periodKey = resolvePeriodKey(scheme.reset_period, now);
-      fields.letter_number = formatOutgoingNumber(scheme, seq, now);
-      if (!fields.letter_type.trim()) {
-        fields.letter_type = scheme.letter_type;
-      }
-      updatedSchemes = schemes.map((s, idx) =>
-        idx === schemeIdx ? { ...s, next_number: seq + 1, last_period_key: periodKey } : s,
+      const allocated = await allocateUniqueOutgoingNumber(
+        settingsClient,
+        numbering_scheme_id,
+        new Date(),
       );
+      fields.letter_number = allocated.letterNumber;
+      if (!fields.letter_type.trim()) {
+        fields.letter_type = allocated.scheme.letter_type;
+      }
+      updatedSchemes = allocated.updatedSchemes;
+    } else {
+      await assertUniqueLetterNumber(settingsClient, fields.letter_number, {
+        direction: fields.direction,
+        ...(id ? { exclude: { table: "letters", id } } : {}),
+      });
     }
 
     const issuedAt =
@@ -446,9 +680,7 @@ export const saveLetter = createServerFn({ method: "POST" })
     if (result.error || !result.data) throw new Error("Surat belum dapat disimpan.");
 
     if (updatedSchemes) {
-      const adminClient = await getSupabaseAdmin();
-      const writer = adminClient ?? context.supabase;
-      await writeNumberingSchemes(writer, updatedSchemes, context.userId);
+      await writeNumberingSchemes(settingsClient, updatedSchemes, context.userId);
     }
 
     const eventType = !id ? "created" : current?.status !== fields.status ? "status" : "updated";
