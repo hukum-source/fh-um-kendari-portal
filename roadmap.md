@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Siapkan paket SQL struktur portal, aturan akses, konfigurasi bucket dan panduan migrasi ke proyek baru; uji terpisah tanpa mengubah sumber.
 - [x] Letakkan media sosial serta tombol masuk, CTA, keluar, dan dashboard di dasar sidebar publik dengan ukuran ringkas; diuji tanpa akun/dengan akun pada ponsel 411 dan 360 piksel.
 - [x] Tambahkan unggah/ganti logo di Identitas Portal, tampilkan logo tersimpan di seluruh laman; unggah/simpan/muat ulang dan akses publik diuji, logo semula dipulihkan dan berkas uji dibersihkan.
 - [x] Pulihkan gambar dan tautan media publik dari alamat pratinjau lama serta klien verifikasi surat; diuji tanpa akun pada ponsel/komputer, berkas tidak terbit dan template tetap ditolak; belum ada dokumen SK publik untuk uji unduhan nyata
