@@ -92,6 +92,7 @@ describe("FileManager untuk folder utama, subfolder, dan sub-subfolder di Berkas
   }
 
   beforeEach(() => {
+    localStorage.clear();
     folderTree.clear();
     fileTree.clear();
 
@@ -265,5 +266,102 @@ describe("FileManager untuk folder utama, subfolder, dan sub-subfolder di Berkas
     );
 
     expect(await screen.findByText("surat-tugas.pdf")).toBeTruthy();
+  });
+
+  it("menyediakan navigasi kembali ke folder atau tempat sebelumnya serta maju dan naik ke folder induk", async () => {
+    render(<FileManager userId="user-1" />);
+    await waitFor(() => expect(listPortalFilesMock).toHaveBeenCalledWith({ data: { path: "" } }));
+
+    const backButton = screen.getByRole("button", { name: /Kembali ke lokasi sebelumnya/i });
+    expect((backButton as HTMLButtonElement).disabled).toBe(true);
+
+    // Buat dan masuk ke folder Akademik -> 2026
+    fireEvent.click(screen.getByRole("button", { name: /Folder baru/i }));
+    await submitNewFolder("Akademik");
+    fireEvent.click(await findFolderButton("Akademik"));
+    await waitFor(() =>
+      expect(listPortalFilesMock).toHaveBeenCalledWith({ data: { path: "Akademik" } }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Subfolder baru/i }));
+    await submitNewFolder("2026");
+    fireEvent.click(await findFolderButton("2026"));
+    await waitFor(() =>
+      expect(listPortalFilesMock).toHaveBeenCalledWith({ data: { path: "Akademik/2026" } }),
+    );
+
+    // Lompat ke root lewat breadcrumb, lalu klik Kembali harus balik ke tempat sebelumnya (Akademik/2026)
+    fireEvent.click(screen.getByRole("button", { name: "Penyimpanan saya" }));
+    await waitFor(() =>
+      expect(listPortalFilesMock).toHaveBeenLastCalledWith({ data: { path: "" } }),
+    );
+    expect((backButton as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(backButton);
+    await waitFor(() =>
+      expect(listPortalFilesMock).toHaveBeenLastCalledWith({ data: { path: "Akademik/2026" } }),
+    );
+
+    // Klik Maju kembali ke Penyimpanan saya, lalu Kembali ke Akademik/2026, lalu naik ke Folder induk
+    fireEvent.click(screen.getByRole("button", { name: /Maju ke lokasi berikutnya/i }));
+    await waitFor(() =>
+      expect(listPortalFilesMock).toHaveBeenLastCalledWith({ data: { path: "" } }),
+    );
+
+    fireEvent.click(backButton);
+    await waitFor(() =>
+      expect(listPortalFilesMock).toHaveBeenLastCalledWith({ data: { path: "Akademik/2026" } }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Naik ke folder induk/i }));
+    await waitFor(() =>
+      expect(listPortalFilesMock).toHaveBeenLastCalledWith({ data: { path: "Akademik" } }),
+    );
+  });
+
+  it("mendukung 5 mode tampilan: Folder Sedang, Grid, List, Tiles, dan Detail serta tetap bisa membuka folder", async () => {
+    folderTree.set("", [{ name: "Dokumen", id: null }]);
+    fileTree.set("", [
+      {
+        name: "pedoman.pdf",
+        id: "file-1",
+        updated_at: "2026-12-06T09:00:00Z",
+        metadata: { size: 2097152 },
+      },
+    ]);
+
+    render(<FileManager userId="user-1" />);
+    await waitFor(() => expect(listPortalFilesMock).toHaveBeenCalledWith({ data: { path: "" } }));
+
+    const viewContainer = () => document.querySelector("[data-view-mode]") as HTMLElement;
+    expect(viewContainer().getAttribute("data-view-mode")).toBe("medium");
+
+    const modeChecks: Array<{ label: string; id: string }> = [
+      { label: "Folder Sedang", id: "medium" },
+      { label: "Grid", id: "grid" },
+      { label: "List", id: "list" },
+      { label: "Tiles", id: "tiles" },
+      { label: "Detail", id: "detail" },
+    ];
+
+    for (const mode of modeChecks) {
+      const btn = screen.getByRole("button", { name: mode.label });
+      fireEvent.click(btn);
+      expect(btn.getAttribute("aria-pressed")).toBe("true");
+      expect(viewContainer().getAttribute("data-view-mode")).toBe(mode.id);
+      expect(screen.getByText("Dokumen")).toBeTruthy();
+      expect(screen.getByText("pedoman.pdf")).toBeTruthy();
+    }
+
+    // Di mode Detail, header kolom tabel tampil dan klik folder langsung membuka folder tersebut
+    expect(screen.getByRole("columnheader", { name: "Nama" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Jenis" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Ukuran" })).toBeTruthy();
+
+    fireEvent.click(await findFolderButton("Dokumen"));
+    await waitFor(() =>
+      expect(listPortalFilesMock).toHaveBeenLastCalledWith({ data: { path: "Dokumen" } }),
+    );
+    expect(await screen.findByText(/Anda sedang berada di dalam folder/i)).toBeTruthy();
   });
 });

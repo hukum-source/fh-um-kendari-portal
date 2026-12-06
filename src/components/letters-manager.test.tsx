@@ -463,4 +463,42 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
     expect(schemeSelect.value).toBe("surat-keterangan");
     expect(screen.getByText(/Mengikuti template: Penomoran Surat Keterangan/i)).toBeTruthy();
   }, 15000);
+
+  it("memisahkan laman pembuatan surat (mode compose) dari laman pengaturan penomoran surat (mode numbering)", async () => {
+    const onNavigate = vi.fn();
+    const { unmount } = render(
+      <LettersManager
+        initialData={{ letters: [], events: [] }}
+        mode="compose"
+        onNavigateSection={onNavigate}
+      />,
+    );
+    await waitFor(() => expect(listTemplatesMock).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByText("Pembuatan Surat & Arsip Persuratan")).toBeTruthy();
+    expect(screen.getByText("Buat / catat surat")).toBeTruthy();
+    expect(screen.queryByText("Manajemen Penomoran Surat Keluar")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Pengaturan Penomoran Surat/i }));
+    expect(onNavigate).toHaveBeenCalledWith("letter-numbering");
+
+    unmount();
+
+    onNavigate.mockReset();
+    render(
+      <LettersManager
+        initialData={{ letters: [], events: [] }}
+        mode="numbering"
+        onNavigateSection={onNavigate}
+      />,
+    );
+    await waitFor(() => expect(listSchemesMock).toHaveBeenCalledTimes(2));
+
+    expect(screen.getByText("Pengaturan Penomoran & Template Surat")).toBeTruthy();
+    expect(screen.getByText("Manajemen Penomoran Surat Keluar")).toBeTruthy();
+    expect(screen.queryByText("Buat / catat surat")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Buka Pembuatan Surat/i }));
+    expect(onNavigate).toHaveBeenCalledWith("letters");
+  }, 15000);
 });

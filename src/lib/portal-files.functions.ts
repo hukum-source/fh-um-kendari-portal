@@ -26,7 +26,9 @@ const ALLOWED_PORTAL_MIMES = [
 export type PortalStorageEntry = {
   name: string;
   id: string | null;
-  metadata?: { size?: number } | null;
+  updated_at?: string | null;
+  created_at?: string | null;
+  metadata?: { size?: number; mimetype?: string } | null;
 };
 
 type DbClient = SupabaseClient<Database>;

@@ -654,12 +654,22 @@ function DashboardPage() {
                 )
               ) : active === "letters" && canManageCorrespondence ? (
                 letters ? (
-                  <LettersManager initialData={letters} />
+                  <LettersManager
+                    initialData={letters}
+                    mode="compose"
+                    onNavigateSection={openSection}
+                  />
                 ) : (
                   <p role="status">
                     Data persuratan belum dapat dimuat. Periksa migration database 0022.
                   </p>
                 )
+              ) : active === "letter-numbering" && canManageCorrespondence ? (
+                <LettersManager
+                  initialData={letters ?? { letters: [], events: [] }}
+                  mode="numbering"
+                  onNavigateSection={openSection}
+                />
               ) : active === "announcements" && canManageAnnouncements ? (
                 announcements ? (
                   <AnnouncementsManager initialData={announcements} />

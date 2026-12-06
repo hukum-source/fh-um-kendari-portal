@@ -36,10 +36,15 @@ describe("susunan dashboard sesuai peran", () => {
       dashboardMenu("tendik", available).flatMap((item) =>
         item.sections.map((section) => section.key),
       ),
-    ).toEqual(["overview", "letters", "announcements", "files", "profile"]);
+    ).toEqual(["overview", "letters", "letter-numbering", "announcements", "files", "profile"]);
   });
   it("menggabungkan direktori dan pengaturan layanan admin tanpa kehilangan modul", () => {
     const menu = dashboardMenu("admin", available);
+    expect(menu.find((item) => item.key === "letters")?.sections.map((item) => item.key)).toEqual([
+      "letters",
+      "letter-numbering",
+      "letterhead",
+    ]);
     expect(menu.find((item) => item.key === "lecturers")?.sections.map((item) => item.key)).toEqual(
       ["lecturers", "tendik"],
     );
@@ -54,7 +59,7 @@ describe("susunan dashboard sesuai peran", () => {
       "accounts",
     );
     expect(new Set(menu.flatMap((item) => item.sections.map((section) => section.key))).size).toBe(
-      19,
+      20,
     );
   });
   it("mempertahankan modul sistem super admin tanpa duplikasi", () => {
@@ -64,8 +69,8 @@ describe("susunan dashboard sesuai peran", () => {
     expect(keys).toEqual(
       expect.arrayContaining(["students", "accounts", "traffic", "audit", "backup"]),
     );
-    expect(new Set(keys).size).toBe(23);
-    expect(keys.length).toBe(23);
+    expect(new Set(keys).size).toBe(24);
+    expect(keys.length).toBe(24);
 
     const withEbimbingan = dashboardMenu("super_admin", { ...available, ebimbingan: true }).map(
       (item) => item.key,

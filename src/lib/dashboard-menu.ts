@@ -10,6 +10,7 @@ import {
   Globe,
   GraduationCap,
   Handshake,
+  Hash,
   History,
   Image,
   Info,
@@ -35,6 +36,7 @@ export type DashboardSection =
   | "files"
   | "announcements"
   | "letters"
+  | "letter-numbering"
   | "letterhead"
   | "partners"
   | "home"
@@ -96,7 +98,8 @@ export function dashboardMenu(
       ]);
     }
     add("Operasional Harian", "Persuratan", Mail, [
-      ["letters", "Surat Internal", Mail],
+      ["letters", "Pembuatan Surat", Mail],
+      ["letter-numbering", "Pengaturan Penomoran Surat", Hash],
       ["letterhead", "Kop Surat & Ekspor", FileText],
     ]);
     add("Operasional Harian", "Pengumuman & Broadcast", Megaphone, [
@@ -136,7 +139,10 @@ export function dashboardMenu(
       ]);
     }
   } else if (role === "tendik") {
-    add("Administrasi", "Persuratan Internal", Mail, [["letters", "Persuratan Internal", Mail]]);
+    add("Administrasi", "Persuratan Internal", Mail, [
+      ["letters", "Pembuatan Surat", Mail],
+      ["letter-numbering", "Pengaturan Penomoran Surat", Hash],
+    ]);
     add("Administrasi", "Pengumuman & Broadcast", Megaphone, [
       ["announcements", "Pengumuman & Broadcast", Megaphone],
     ]);

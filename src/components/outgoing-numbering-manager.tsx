@@ -62,6 +62,7 @@ export function OutgoingNumberingManager({
   letterhead = null,
   registryRefresh = 0,
   onLettersChanged,
+  defaultExpanded = false,
 }: {
   schemes: OutgoingNumberingScheme[];
   onChange: (next: OutgoingNumberingScheme[]) => void;
@@ -70,10 +71,11 @@ export function OutgoingNumberingManager({
   letterhead?: Letterhead | null | undefined;
   registryRefresh?: number | undefined;
   onLettersChanged?: (() => void) | undefined;
+  defaultExpanded?: boolean | undefined;
 }) {
   const saveFn = useSavingServerFn(saveOutgoingNumberingSchemes);
   const linkTemplatesFn = useSavingServerFn(linkNumberingSchemeTemplates);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const [editing, setEditing] = useState<OutgoingNumberingScheme | null>(null);
   const [linkedTemplateIds, setLinkedTemplateIds] = useState<string[]>([]);
   const [isNew, setIsNew] = useState(false);
