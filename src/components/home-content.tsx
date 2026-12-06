@@ -109,6 +109,7 @@ function Section({
   muted = false,
   dark = false,
   center = false,
+  ornament = false,
   action,
   children,
 }: {
@@ -118,6 +119,7 @@ function Section({
   muted?: boolean;
   dark?: boolean;
   center?: boolean;
+  ornament?: boolean;
   action?: ReactNode;
   children: ReactNode;
 }) {
@@ -125,9 +127,21 @@ function Section({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className={`${dark ? "campus-dark-section bg-campus-dark" : muted ? "bg-muted/35" : "bg-background"}`}
+      className={`${dark ? "campus-dark-section bg-campus-dark" : muted ? "bg-muted/35" : "bg-background"} ${ornament ? "relative isolate overflow-hidden" : ""}`}
     >
-      <div className="mx-auto max-w-portal px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+      {ornament && (
+        <img
+          src="/assets/aistudio/White_Islamic_Geometric_Lattice_Pattern_6e62e07d.png"
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
+          className="pointer-events-none absolute inset-0 size-full select-none object-cover object-center opacity-[0.06] mix-blend-screen"
+        />
+      )}
+      <div
+        className={`${ornament ? "relative z-10 " : ""}mx-auto max-w-portal px-4 py-14 sm:px-6 sm:py-20 lg:px-8`}
+      >
         <div id={`${id}-title`} className="contents">
           <SectionHeading
             title={title}
@@ -808,6 +822,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         subtitle="Mengenal para pimpinan yang mengemban amanah dalam memajukan Fakultas Hukum Universitas Muhammadiyah Kendari"
         center
         dark
+        ornament
       >
         <ProgramLeaderSlider items={home.program_leaders} />
       </Section>
