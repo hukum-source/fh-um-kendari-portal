@@ -55,6 +55,7 @@ import { getVisitorAnalytics } from "@/lib/traffic.functions";
 import { PortalOverview } from "@/components/portal-overview";
 import { NotificationBell } from "@/components/notification-bell";
 import { BroadcastTicker } from "@/components/broadcast-ticker";
+import { ThemeToggleButton } from "@/components/portal-floating-tools";
 import { AnnouncementsManager } from "@/components/announcements-manager";
 import { listAnnouncements, listMyActiveBroadcasts } from "@/lib/announcements.functions";
 import { LettersManager } from "@/components/letters-manager";
@@ -415,6 +416,7 @@ function DashboardPage() {
             <PortalLogo />
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            <ThemeToggleButton />
             <Button
               variant="outline"
               size="icon"

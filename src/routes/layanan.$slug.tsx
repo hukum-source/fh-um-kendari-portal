@@ -13,6 +13,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { ArrowLeft, BookOpenCheck, FileCheck2, FileText, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PortalShell } from "@/components/portal-shell";
+import { PortalLoader } from "@/components/portal-loader";
 import { getPublicPortal } from "@/lib/portal.functions";
 
 const services = {
@@ -95,16 +96,8 @@ export const Route = createFileRoute("/layanan/$slug")({
 
 function ServicePagePending() {
   return (
-    <main
-      className="mx-auto flex min-h-[65vh] max-w-public-page items-center justify-center px-3 py-16 sm:px-5"
-      role="status"
-      aria-live="polite"
-    >
-      <div className="flex flex-col items-center gap-3 text-center">
-        <LoaderCircle aria-hidden="true" className="size-9 animate-spin text-primary" />
-        <p className="font-medium text-foreground">Membuka layanan…</p>
-        <p className="text-sm text-muted-foreground">Mohon tunggu sebentar.</p>
-      </div>
+    <main className="mx-auto flex min-h-[65vh] max-w-public-page items-center justify-center px-3 py-16 sm:px-5">
+      <PortalLoader label="Membuka layanan…" />
     </main>
   );
 }

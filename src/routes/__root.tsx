@@ -17,6 +17,8 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthSessionProvider } from "@/lib/auth-session";
 import { PrivateMediaPreview } from "@/components/private-media-preview";
 import { getPublicPortal } from "@/lib/portal.functions";
+import { PortalPreferencesProvider } from "@/lib/portal-theme";
+import { PortalRouteLoadingOverlay } from "@/components/portal-loader";
 
 function NotFoundComponent() {
   return (
@@ -125,9 +127,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="id">
+    <html lang="id" suppressHydrationWarning>
       <head>
         <HeadContent />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{var t=localStorage.getItem("fh-theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme:dark)").matches))document.documentElement.classList.add("dark")}catch(e){}',
+          }}
+        />
       </head>
       <body>
         {children}
@@ -144,11 +152,14 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthSessionProvider>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <LanguageProvider>
-          <Outlet />
-          <PrivateMediaPreview />
-          <ConfirmHost />
-        </LanguageProvider>
+        <PortalPreferencesProvider>
+          <LanguageProvider>
+            <Outlet />
+            <PortalRouteLoadingOverlay />
+            <PrivateMediaPreview />
+            <ConfirmHost />
+          </LanguageProvider>
+        </PortalPreferencesProvider>
       </AuthSessionProvider>
     </QueryClientProvider>
   );
