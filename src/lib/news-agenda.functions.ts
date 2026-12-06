@@ -17,12 +17,30 @@ async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: st
   if (!adminResult.data && !superAdminResult.data) throw new Error("Akses ditolak.");
 }
 
+function normalizeSlugInput(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 120)
+    .replace(/^-+|-+$/g, "");
+}
+
 const slugSchema = z
   .string()
-  .trim()
-  .min(1)
-  .max(120)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  .transform(normalizeSlugInput)
+  .pipe(
+    z
+      .string()
+      .min(1, "Alamat URL wajib berisi huruf atau angka.")
+      .max(120, "Alamat URL maksimal 120 karakter.")
+      .regex(
+        /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+        "Alamat URL hanya boleh huruf kecil, angka, dan tanda hubung.",
+      ),
+  );
 const optionalHttpsSchema = z
   .string()
   .trim()

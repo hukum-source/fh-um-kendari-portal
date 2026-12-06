@@ -105,10 +105,23 @@ const pageInputSchema = z.object({
   title: z.string().trim().min(1).max(200),
   slug: z
     .string()
-    .trim()
-    .min(1)
-    .max(120)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    .transform((value) =>
+      value
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, "-")
+        .slice(0, 120)
+        .replace(/^-+|-+$/g, ""),
+    )
+    .pipe(
+      z
+        .string()
+        .min(1, "Alamat laman wajib berisi huruf atau angka.")
+        .max(120)
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Alamat laman belum valid."),
+    ),
   summary: z.string().max(800),
   cover_image_url: z
     .string()

@@ -51,7 +51,18 @@ export function slugify(value: string) {
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
+    .slice(0, 120)
+    .replace(/^-+|-+$/g, "");
+}
+
+function sanitizeManualSlugInput(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+/, "")
+    .replace(/-{2,}/g, "-")
     .slice(0, 120);
 }
 
@@ -125,13 +136,21 @@ export function ContentEditorPage({
   }
 
   async function submit(status: "draft" | "published") {
+    const cleanSlug = slugify(draft.slug || draft.title);
+    if (!cleanSlug) {
+      setMessage({
+        tone: "error",
+        text: `Alamat ${noun} wajib berisi huruf atau angka (a-z, 0-9).`,
+      });
+      return;
+    }
     setSaving(true);
     setMessage(null);
     try {
       const input = {
         ...(draft.id ? { id: draft.id } : {}),
         title: draft.title,
-        slug: draft.slug,
+        slug: cleanSlug,
         summary: draft.summary,
         body: draft.body,
         cover_image_url: draft.cover_image_url || null,
@@ -208,7 +227,7 @@ export function ContentEditorPage({
     !uploading &&
     !(isNews && (timeError || (customTime && !publishInput))) &&
     draft.title.trim().length > 0 &&
-    draft.slug.length > 0;
+    slugify(draft.slug || draft.title).length > 0;
   const isPublished = draft.status === "published";
 
   return (
@@ -484,7 +503,10 @@ export function ContentEditorPage({
               maxLength={120}
               readOnly={autoSlug}
               placeholder={`alamat-${noun}`}
-              onChange={(event) => update("slug", slugify(event.target.value))}
+              onChange={(event) => update("slug", sanitizeManualSlugInput(event.target.value))}
+              onBlur={() => {
+                if (!autoSlug) update("slug", slugify(draft.slug || draft.title));
+              }}
             />
             <p className="mt-2 break-all text-xs text-muted-foreground">
               {publicPrefix}
