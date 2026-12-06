@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { normalizeLink } from "./link-normalize";
+import { normalizePublicMediaText } from './public-media-url';
 
 const cols = "id,name,cooperation_type,logo_url,website_url,sk_document_url,status,start_date,end_date";
 
@@ -10,7 +11,11 @@ export const listPublicPartners = createServerFn({ method: "GET" }).handler(asyn
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin.from("partners").select(cols).eq("status", "active").order("name").limit(1000);
   if (error) return { partners: [], error: "Daftar mitra belum dapat dimuat." };
-  return { partners: data ?? [], error: null };
+  return { partners: (data ?? []).map(partner => ({
+    ...partner,
+    logo_url: normalizePublicMediaText(partner.logo_url),
+    sk_document_url: normalizePublicMediaText(partner.sk_document_url),
+  })), error: null };
 });
 
 export const listPartners = createServerFn({ method: "GET" })

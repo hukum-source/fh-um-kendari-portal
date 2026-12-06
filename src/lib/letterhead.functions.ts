@@ -4,9 +4,10 @@ import { requireAuth } from "@/lib/auth-mfa-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { emptyLetterhead, type Letterhead } from "./letterhead";
 import { sanitizeRichHtml } from './rich-text.server';
+import { normalizePublicMediaValue } from './public-media-url';
 
 const schema = z.object({
-  logo_url: z.string().max(1000).refine((v) => v === "" || v.startsWith("/media/") || v.startsWith("https://"), "Logo tidak valid."),
+  logo_url: z.string().max(1000).refine((v) => v === "" || v.startsWith("/media/") || v.startsWith('/api/public/media/') || v.startsWith("https://"), "Logo tidak valid."),
   line1: z.string().trim().max(160), line2: z.string().trim().max(160), line3: z.string().trim().max(160),
   address: z.string().trim().max(300), contact: z.string().trim().max(300),
   template_html: z.string().max(100000).default('').transform(sanitizeRichHtml),
@@ -32,7 +33,7 @@ export const getPrintableLetterhead = createServerFn({ method: 'GET' })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
     const row = await context.supabase.from('portal_settings').select('value').eq('key', 'letterhead_print').eq('is_public', true).maybeSingle();
-    const parsed = schema.omit({ template_path: true, template_name: true }).safeParse(row.data?.value ?? {});
+    const parsed = schema.omit({ template_path: true, template_name: true }).safeParse(normalizePublicMediaValue(row.data?.value ?? {}));
     return { letterhead: (parsed.success ? parsed.data : emptyLetterhead) as Letterhead };
   });
 

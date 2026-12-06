@@ -30,6 +30,7 @@ import { Route as VerifikasiSuratCodeRouteImport } from './routes/verifikasi-sur
 import { Route as AuthenticatedDashboardBeritaTulisRouteImport } from './routes/_authenticated/dashboard_.berita.tulis'
 import { Route as AuthenticatedDashboardLamanTulisRouteImport } from './routes/_authenticated/dashboard_.laman.tulis'
 import { Route as ApiPublicLecturerPhotoIdRouteImport } from './routes/api/public/lecturer-photo.$id'
+import { Route as ApiPublicMediaSplatRouteImport } from './routes/api/public/media.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -138,6 +139,11 @@ const ApiPublicLecturerPhotoIdRoute =
     path: '/api/public/lecturer-photo/$id',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicMediaSplatRoute = ApiPublicMediaSplatRouteImport.update({
+  id: '/api/public/media/$',
+  path: '/api/public/media/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -160,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/berita/tulis': typeof AuthenticatedDashboardBeritaTulisRoute
   '/dashboard/laman/tulis': typeof AuthenticatedDashboardLamanTulisRoute
   '/api/public/lecturer-photo/$id': typeof ApiPublicLecturerPhotoIdRoute
+  '/api/public/media/$': typeof ApiPublicMediaSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByTo {
   '/dashboard/berita/tulis': typeof AuthenticatedDashboardBeritaTulisRoute
   '/dashboard/laman/tulis': typeof AuthenticatedDashboardLamanTulisRoute
   '/api/public/lecturer-photo/$id': typeof ApiPublicLecturerPhotoIdRoute
+  '/api/public/media/$': typeof ApiPublicMediaSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +214,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard_/berita/tulis': typeof AuthenticatedDashboardBeritaTulisRoute
   '/_authenticated/dashboard_/laman/tulis': typeof AuthenticatedDashboardLamanTulisRoute
   '/api/public/lecturer-photo/$id': typeof ApiPublicLecturerPhotoIdRoute
+  '/api/public/media/$': typeof ApiPublicMediaSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -230,6 +239,7 @@ export interface FileRouteTypes {
     | '/dashboard/berita/tulis'
     | '/dashboard/laman/tulis'
     | '/api/public/lecturer-photo/$id'
+    | '/api/public/media/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -252,6 +262,7 @@ export interface FileRouteTypes {
     | '/dashboard/berita/tulis'
     | '/dashboard/laman/tulis'
     | '/api/public/lecturer-photo/$id'
+    | '/api/public/media/$'
   id:
     | '__root__'
     | '/'
@@ -275,6 +286,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard_/berita/tulis'
     | '/_authenticated/dashboard_/laman/tulis'
     | '/api/public/lecturer-photo/$id'
+    | '/api/public/media/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -296,6 +308,7 @@ export interface RootRouteChildren {
   TendikSlugRoute: typeof TendikSlugRoute
   VerifikasiSuratCodeRoute: typeof VerifikasiSuratCodeRoute
   ApiPublicLecturerPhotoIdRoute: typeof ApiPublicLecturerPhotoIdRoute
+  ApiPublicMediaSplatRoute: typeof ApiPublicMediaSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -447,6 +460,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLecturerPhotoIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/media/$': {
+      id: '/api/public/media/$'
+      path: '/api/public/media/$'
+      fullPath: '/api/public/media/$'
+      preLoaderRoute: typeof ApiPublicMediaSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -485,6 +505,7 @@ const rootRouteChildren: RootRouteChildren = {
   TendikSlugRoute: TendikSlugRoute,
   VerifikasiSuratCodeRoute: VerifikasiSuratCodeRoute,
   ApiPublicLecturerPhotoIdRoute: ApiPublicLecturerPhotoIdRoute,
+  ApiPublicMediaSplatRoute: ApiPublicMediaSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

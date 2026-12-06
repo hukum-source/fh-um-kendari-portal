@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
-import type { Database } from "@/integrations/supabase/types";
+import { createPublicPortalClient } from './portal-data.server';
 
 async function assertCorrespondenceStaff(supabase: any, userId: string) {
   const checks = await Promise.all(
@@ -152,12 +152,8 @@ export const deleteLetter = createServerFn({ method: "POST" })
 export const verifyLetter = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ code: z.string().regex(/^[a-f0-9]{32}$/) }).parse(input))
   .handler(async ({ data }) => {
-    const { createClient } = await import("@supabase/supabase-js");
-    const client = createClient<Database>(
-      process.env["SUPABASE_URL"] ?? process.env["VITE_SUPABASE_URL"]!,
-      process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["VITE_SUPABASE_PUBLISHABLE_KEY"]!,
-      { auth: { persistSession: false } },
-    );
+    const client = createPublicPortalClient();
+    if (!client) return { letter: null, error: "Verifikasi belum dapat dilakukan." };
     const { data: rows, error } = await client.rpc("verify_letter", { _code: data.code });
     if (error) return { letter: null, error: "Verifikasi belum dapat dilakukan." };
     return { letter: rows?.[0] ?? null, error: null };

@@ -1,9 +1,11 @@
 import { createPublicPortalClient } from './portal-data.server';
 import { isBannerActive } from './home-content';
 import { ownsLecturerPhoto } from './lecturer-photo-path';
+import { normalizePublicMediaText } from './public-media-url';
+import { listPublicPartners } from './partners.functions';
 
 function containsMedia(value: unknown, ref: string): boolean {
-  if (typeof value === 'string') return value.includes(ref);
+  if (typeof value === 'string') return normalizePublicMediaText(value).includes(ref);
   if (Array.isArray(value)) return value.some(item => containsMedia(item, ref));
   if (value && typeof value === 'object') return Object.values(value).some(item => containsMedia(item, ref));
   return false;
@@ -18,15 +20,16 @@ export async function publishedMedia(path: string) {
   if (!/^(news|pages|inline|banners|home)\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/i.test(path)) return false;
   const client = createPublicPortalClient();
   if (!client) return false;
-  const ref = `/media/${path}`;
+  const ref = `/api/public/media/${path}`;
   const now = new Date().toISOString();
-  const [pages, news, home, banners, tendik, settings] = await Promise.all([
+  const [pages, news, home, banners, tendik, settings, partners] = await Promise.all([
     client.from('cms_pages').select('cover_image_url,body').eq('status', 'published').limit(1000),
     client.from('news_posts').select('cover_image_url,body').eq('status', 'published').lte('published_at', now).limit(1000),
     client.from('home_content_items').select('media_url,body').eq('status', 'published').lte('published_at', now).limit(1000),
     client.from('banners').select('image_url,link_url,placement,priority,frequency,starts_at,ends_at,status,published_at').eq('status', 'published').lte('published_at', now).limit(500),
     client.from('tendik_profiles').select('photo_url').eq('is_published', true).limit(1000),
     client.from('portal_settings').select('value').eq('is_public', true).limit(100),
+    listPublicPartners(),
   ]);
 
   const referenced = [pages, news, home, tendik].some(result =>
@@ -36,7 +39,8 @@ export async function publishedMedia(path: string) {
     isBannerActive(banner, new Date(now)) && containsMedia(banner, ref)
   );
   const publicSettingReferences = !settings.error && (settings.data ?? []).some(row => containsMedia(row.value, ref));
-  return referenced || activeBannerReferences || publicSettingReferences;
+  const activePartnerReferences = !partners.error && partners.partners.some(row => containsMedia(row, ref));
+  return referenced || activeBannerReferences || publicSettingReferences || activePartnerReferences;
 }
 
 export async function publishedLecturerPhoto(id: string) {

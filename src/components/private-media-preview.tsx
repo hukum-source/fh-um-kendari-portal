@@ -16,10 +16,12 @@ export function PrivateMediaPreview() {
         if (pending.has(image)) continue;
         let path: string;
         try { path = new URL(image.src, location.origin).pathname; } catch { continue; }
-        if (!/^\/media\/(news|pages|inline|banners|home)\/[a-f0-9-]{36}\.[a-z0-9]{2,5}$/.test(path)) continue;
+        const match = /^\/(?:api\/public\/)?media\/((news|pages|inline|banners|home)\/[a-f0-9-]{36}\.[a-z0-9]{2,5})$/.exec(path);
+        const storagePath = match?.[1];
+        if (!storagePath) continue;
         pending.add(image);
         const original = image.src;
-        void download({ data: { bucket: 'content-media', path: path.slice(7) } }).then(file => {
+        void download({ data: { bucket: 'content-media', path: storagePath } }).then(file => {
           if (live && image.isConnected && image.src === original) image.src = `data:${file.mime};base64,${file.base64}`;
         }).catch(() => { /* Public images can still use the visibility-checked media route. */ });
       }

@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Pulihkan gambar dan tautan media publik dari alamat pratinjau lama serta klien verifikasi surat; diuji tanpa akun pada ponsel/komputer, berkas tidak terbit dan template tetap ditolak; belum ada dokumen SK publik untuk uji unduhan nyata
 - [x] Tinjau 22 pilihan keamanan: 14 diperbaiki dan status diperbarui, 23 tes lulus; unduhan privat diuji melalui akun Mahasiswa dan aturan persuratan yang sudah ada ditegakkan pada penulisan langsung; satu pilihan lama tidak lagi aktif, temuan di luar pilihan tidak disentuh
 - [ ] Tujuh temuan terpilih menunggu persetujuan pemilik untuk larangan persetujuan pengajuan/profil sendiri, pembatasan pemulihan catatan terlindungi, dan pembatasan cadangan terjemahan berbayar bagi pengunjung tanpa akun
 - [x] Gabungkan tab Surat Aktif Kuliah yang ganda tanpa menghapus riwayat; formulir draf contoh diuji di tab tunggal lalu dihapus

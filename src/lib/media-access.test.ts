@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({ tables: {} as Record<string, Array<Record<string, unknown>>> }));
+vi.mock('./partners.functions', () => ({ listPublicPartners: async () => ({
+  partners: (state.tables['partners'] ?? []).filter(row => row['status'] === 'active'), error: null,
+}) }));
 vi.mock('./portal-data.server', () => ({ createPublicPortalClient: () => ({ from: (name: string) => {
   let rows = [...(state.tables[name] ?? [])];
   const query = {
@@ -42,6 +45,26 @@ describe('Media publik mengikuti izin publikasi terbaru', () => {
   });
   it('menolak gambar berita yang belum waktunya terbit', async () => {
     state.tables['news_posts'] = [{ status: 'published', cover_image_url: `/media/${path}`, published_at: '2999-01-01T00:00:00Z' }];
+    expect(await publishedMedia(path)).toBe(false);
+  });
+  it('membuka media terbit dari alamat editor lama dan alamat publik baru', async () => {
+    const row = { status: 'published', published_at: '2020-01-01T00:00:00Z', cover_image_url: `https://f87f2c3a-1035-4fb3-acbf-cc792d715133.lovableproject.com/media/${path}` };
+    state.tables['news_posts'] = [row];
+    expect(await publishedMedia(path)).toBe(true);
+    row.cover_image_url = `/api/public/media/${path}`;
+    expect(await publishedMedia(path)).toBe(true);
+    row.status = 'draft';
+    expect(await publishedMedia(path)).toBe(false);
+  });
+  it('tidak membuka template atau hasil mahasiswa melalui alamat media publik', async () => {
+    expect(await publishedMedia(`letter-templates/${id}.docx`)).toBe(false);
+    expect(await publishedMedia(`../news/${id}.jpg`)).toBe(false);
+  });
+  it('membuka logo dan tautan media mitra aktif saja', async () => {
+    const row = { status: 'active', logo_url: `/media/${path}` };
+    state.tables['partners'] = [row];
+    expect(await publishedMedia(path)).toBe(true);
+    row.status = 'inactive';
     expect(await publishedMedia(path)).toBe(false);
   });
   it('foto hanya tersedia untuk profil terbit aktif dan path pemiliknya', async () => {

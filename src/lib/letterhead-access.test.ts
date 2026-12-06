@@ -8,7 +8,7 @@ vi.mock('@tanstack/react-start', () => ({ createServerFn: () => {
 vi.mock('./auth-mfa-middleware', () => ({ requireAuth: {} }));
 import './letterhead.functions';
 
-const value = { logo_url: '', line1: 'Universitas', line2: 'Fakultas', line3: '', address: '', contact: '', template_path: '00000000-0000-4000-8000-000000000001.docx', template_name: 'private.docx' };
+const value = { logo_url: '/media/home/00000000-0000-4000-8000-000000000001.png', line1: 'Universitas', line2: 'Fakultas', line3: '', address: '', contact: '', template_path: '00000000-0000-4000-8000-000000000001.docx', template_name: 'private.docx' };
 function context(staff: boolean) {
   const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: { value }, error: null }) };
   return { userId: '00000000-0000-4000-8000-000000000002', supabase: { rpc: async () => ({ data: staff, error: null }), from: () => query } };
@@ -25,6 +25,7 @@ describe('Kop privat dan salinan cetak', () => {
     if (!handler) throw new Error('Missing handler');
     const result = await handler({ context: context(false) });
     expect(result.letterhead.line1).toBe('Universitas');
+    expect(result.letterhead.logo_url).toBe('/api/public/media/home/00000000-0000-4000-8000-000000000001.png');
     expect(result.letterhead).not.toHaveProperty('template_path');
     expect(result.letterhead).not.toHaveProperty('template_name');
   });

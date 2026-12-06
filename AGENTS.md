@@ -40,7 +40,7 @@ use the editor.
 - Keep public CMS routes and role-specific dashboard routes in TanStack Start, with Cloud tables enforcing ownership and roles through RLS; this keeps public pages crawlable and access checks server-enforced.
 - Put database reads and writes in `createServerFn` handlers; load privileged clients only inside authorized handlers so credentials stay out of browser code.
 - News and page bodies are HTML from the TipTap editor, sanitized server-side with `cleanBody` (src/lib/rich-text.server.ts) on save; old plain-text bodies still render via `RichContent`. Why: rich formatting without XSS.
-- Content-media is private; /media and public photos recheck publication/ownership; private reads return authenticated RLS-checked bytes. Why: no reusable access links.
+- Private media uses /api/public/media and normalized old links; publication/ownership checks gate reads. Why: public images work without exposing drafts.
 - Confirmations and short inputs use `confirmAction`/`promptInput` from src/components/confirm-dialog.tsx (host mounted in __root), never window.confirm/prompt/alert. Why: consistent portal-styled dialogs.
 - Dashboard/editor writes use `useSavingServerFn` (src/hooks/use-saving-server-fn.ts), which invalidates the router after success. Why: managers seed local state from loader data, so stale loader cache made saved changes look lost after switching sections.
 - Link inputs are normalized server-side with `normalizeLink` (src/lib/link-normalize.ts) before HTTPS checks. Why: links pasted without https:// made whole saves fail.
