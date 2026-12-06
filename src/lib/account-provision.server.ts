@@ -15,6 +15,15 @@ export async function provisionAccount(admin: SupabaseClient<Database>, data: Cr
     throw new Error(
       "Akun belum dapat dibuat. Pastikan email belum dipakai dan kata sandi cukup kuat.",
     );
+  if (!user.email_confirmed_at) {
+    const { error: confirmError } = await admin.auth.admin.updateUserById(user.id, {
+      email_confirm: true,
+    });
+    if (confirmError) {
+      await admin.auth.admin.deleteUser(user.id);
+      throw new Error("Akun belum dapat dikonfirmasi otomatis. Silakan coba lagi.");
+    }
+  }
   try {
     const { error: profileError } = await admin
       .from("profiles")
@@ -59,7 +68,7 @@ export async function provisionAccount(admin: SupabaseClient<Database>, data: Cr
       "Profil atau peran belum dapat disimpan; pembuatan akun dibatalkan. Pastikan NIM/NIDN/username belum dipakai.",
     );
   }
-  // Manual accounts skip email confirmation: the initial password is enough to sign in.
+  // Manual accounts confirm email automatically so they can sign in immediately.
   return {
     account: {
       id: user.id,
@@ -72,4 +81,38 @@ export async function provisionAccount(admin: SupabaseClient<Database>, data: Cr
       roles: data.roles,
     },
   };
+}
+
+export async function resetAccountPasswordWithAutoConfirm(
+  admin: SupabaseClient<Database>,
+  data:
+    | { mode: "set"; userId: string; password: string }
+    | { mode: "email"; userId: string; redirectTo: string },
+  resolveRedirect?: () => Promise<string> | string,
+) {
+  if (data.mode === "set") {
+    const { error } = await admin.auth.admin.updateUserById(data.userId, {
+      password: data.password,
+      email_confirm: true,
+    });
+    if (error)
+      throw new Error("Kata sandi belum dapat diubah. Gunakan kata sandi yang lebih kuat.");
+    return { done: "set" as const, emailConfirmed: true };
+  }
+
+  const { data: current, error: getError } = await admin.auth.admin.getUserById(data.userId);
+  if (getError || !current.user?.email) throw new Error("Akun ini tidak memiliki email.");
+  if (!current.user.email_confirmed_at) {
+    const { error: confirmError } = await admin.auth.admin.updateUserById(data.userId, {
+      email_confirm: true,
+    });
+    if (confirmError) throw new Error("Status akun belum dapat dikonfirmasi otomatis.");
+  }
+
+  const redirectTo = resolveRedirect ? await resolveRedirect() : data.redirectTo;
+  const { error } = await admin.auth.resetPasswordForEmail(current.user.email, {
+    redirectTo,
+  });
+  if (error) throw new Error("Tautan reset belum dapat dikirim. Coba lagi beberapa saat.");
+  return { done: "email" as const, emailConfirmed: true };
 }

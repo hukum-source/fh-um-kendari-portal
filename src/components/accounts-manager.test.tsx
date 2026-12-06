@@ -108,3 +108,30 @@ it("membuat akun manual dengan kata sandi awal dan peran yang dipilih", async ()
   );
   expect(await screen.findByText("2026001")).toBeVisible();
 });
+it("mengonfirmasi status akun otomatis setelah reset kata sandi", async () => {
+  save.mockResolvedValue({ done: "set", emailConfirmed: true });
+  const pendingAccount = { ...account, emailConfirmed: false };
+  render(
+    <AccountsManager
+      initialData={{ accounts: [pendingAccount], currentUserId: pendingAccount.id, limited: false }}
+    />,
+  );
+  expect(screen.getByText("Menunggu")).toBeVisible();
+  fireEvent.keyDown(
+    screen.getByRole("button", { name: `Aksi untuk ${pendingAccount.displayName}` }),
+    { key: "ArrowDown" },
+  );
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Reset kata sandi" }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.change(within(dialog).getByLabelText("Atau atur kata sandi baru"), {
+    target: { value: "SandiBaru-123" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Simpan kata sandi" }));
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith({
+      data: { mode: "set", userId: pendingAccount.id, password: "SandiBaru-123" },
+    }),
+  );
+  expect(await screen.findByText("Terkonfirmasi")).toBeVisible();
+  expect(screen.queryByText("Menunggu")).toBeNull();
+});

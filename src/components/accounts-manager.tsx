@@ -156,7 +156,8 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
   const setPassword = (account: Account) =>
     runDialog(async () => {
       await resetPassword({ data: { mode: "set", userId: account.id, password: form.password } });
-      return "Kata sandi baru disimpan. Sampaikan kepada pemilik akun secara pribadi.";
+      setAccounts((c) => c.map((a) => (a.id !== account.id ? a : { ...a, emailConfirmed: true })));
+      return "Kata sandi baru disimpan dan akun dikonfirmasi otomatis. Sampaikan kepada pemilik akun secara pribadi.";
     });
   const sendResetLink = (account: Account) =>
     runDialog(async () => {
@@ -167,7 +168,8 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
           redirectTo: `${window.location.origin}/reset-password`,
         },
       });
-      return `Tautan reset kata sandi dikirim ke ${account.email}.`;
+      setAccounts((c) => c.map((a) => (a.id !== account.id ? a : { ...a, emailConfirmed: true })));
+      return `Tautan reset kata sandi dikirim ke ${account.email} dan akun dikonfirmasi otomatis.`;
     });
   const confirmDelete = (account: Account) =>
     runDialog(async () => {
@@ -232,12 +234,12 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
         <div className="ml-auto">
           <AccountCreateDialog
             onCreated={({ account }) => {
-              setAccounts((current) => [account, ...current]);
+              setAccounts((current) => [{ ...account, emailConfirmed: true }, ...current]);
               setTab(account.roles[0] ?? "none");
               setQuery("");
               pager.setPage(1);
               setMessage(
-                "Akun dibuat dan langsung dapat masuk dengan kata sandi awal; kata sandi dapat diganti nanti.",
+                "Akun dibuat, terkonfirmasi otomatis, dan langsung dapat masuk dengan kata sandi awal; kata sandi dapat diganti nanti.",
               );
             }}
           />

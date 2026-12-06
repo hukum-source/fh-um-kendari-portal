@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import type { Database } from "@/integrations/supabase/types";
 import { accountIdentityFields, createAccountSchema } from "./account-create-schema";
-import { provisionAccount } from "./account-provision.server";
+import { provisionAccount, resetAccountPasswordWithAutoConfirm } from "./account-provision.server";
 
 const uid = "00000000-0000-4000-8000-000000000001";
 const data = {
@@ -14,7 +14,7 @@ const data = {
   password: "Awal-uji-123",
   roles: ["admin"] as const,
 };
-function client(failRoles = false) {
+function client(failRoles = false, emailConfirmedAt: string | null = null) {
   const requests: Array<{ path: string; method: string; body: unknown }> = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
@@ -27,6 +27,21 @@ function client(failRoles = false) {
           id: uid,
           aud: "authenticated",
           created_at: "2026-01-01T00:00:00Z",
+          email: data.email,
+          email_confirmed_at: emailConfirmedAt,
+          app_metadata: {},
+          user_metadata: {},
+        }),
+        { status: 200 },
+      );
+    if (path === `/auth/v1/admin/users/${uid}` && (method === "GET" || method === "PUT"))
+      return new Response(
+        JSON.stringify({
+          id: uid,
+          aud: "authenticated",
+          created_at: "2026-01-01T00:00:00Z",
+          email: data.email,
+          email_confirmed_at: method === "PUT" ? "2026-01-01T00:00:00Z" : emailConfirmedAt,
           app_metadata: {},
           user_metadata: {},
         }),
@@ -76,7 +91,7 @@ describe("pembuatan akun manual", () => {
       ).toEqual({ nim: null, nidn: null, username: "admin.uji" });
     },
   );
-  it("menggunakan peran pilihan dan kata sandi awal tanpa melewati konfirmasi email", async () => {
+  it("menggunakan peran pilihan dan kata sandi awal dengan konfirmasi email otomatis", async () => {
     const { admin, requests } = client();
     const result = await provisionAccount(admin, { ...data, roles: [...data.roles] });
     expect(requests.find((r) => r.path === "/auth/v1/admin/users")?.body).toEqual({
@@ -85,6 +100,9 @@ describe("pembuatan akun manual", () => {
       email_confirm: true,
       user_metadata: { display_name: data.displayName, nim: data.nim },
     });
+    expect(
+      requests.find((r) => r.path === `/auth/v1/admin/users/${uid}` && r.method === "PUT")?.body,
+    ).toEqual({ email_confirm: true });
     expect(
       requests.find((r) => r.path === "/rest/v1/profiles" && r.method === "PATCH")?.body,
     ).toEqual({ nim: "2026001", nidn: "00112233" });
@@ -113,5 +131,34 @@ describe("pembuatan akun manual", () => {
   });
   it("menolak pembuatan akun tanpa peran", () => {
     expect(createAccountSchema.safeParse({ ...data, username: "", roles: [] }).success).toBe(false);
+  });
+});
+
+describe("reset kata sandi dengan konfirmasi otomatis", () => {
+  it("mengonfirmasi akun otomatis saat mengatur kata sandi baru secara langsung", async () => {
+    const { admin, requests } = client();
+    const result = await resetAccountPasswordWithAutoConfirm(admin, {
+      mode: "set",
+      userId: uid,
+      password: "SandiBaru-123",
+    });
+    expect(result).toEqual({ done: "set", emailConfirmed: true });
+    expect(
+      requests.find((r) => r.path === `/auth/v1/admin/users/${uid}` && r.method === "PUT")?.body,
+    ).toEqual({ password: "SandiBaru-123", email_confirm: true });
+  });
+
+  it("mengonfirmasi akun yang belum terkonfirmasi sebelum mengirim tautan reset", async () => {
+    const { admin, requests } = client(false, null);
+    const result = await resetAccountPasswordWithAutoConfirm(admin, {
+      mode: "email",
+      userId: uid,
+      redirectTo: "https://portal.example.invalid/reset-password",
+    });
+    expect(result).toEqual({ done: "email", emailConfirmed: true });
+    expect(
+      requests.find((r) => r.path === `/auth/v1/admin/users/${uid}` && r.method === "PUT")?.body,
+    ).toEqual({ email_confirm: true });
+    expect(requests.some((r) => r.path === "/auth/v1/recover" && r.method === "POST")).toBe(true);
   });
 });

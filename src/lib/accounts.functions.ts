@@ -59,7 +59,7 @@ export const listPortalAccounts = createServerFn({ method: "GET" })
         return {
           id: user.id,
           email: user.email ?? "",
-          emailConfirmed: Boolean(user.email_confirmed_at),
+          emailConfirmed: Boolean(user.email_confirmed_at || user.confirmed_at),
           displayName: profile?.display_name ?? "",
           username: profile?.username ?? null,
           nim: profile?.nim ?? null,
@@ -226,25 +226,11 @@ export const resetPortalAccountPassword = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    if (data.mode === "set") {
-      const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
-        password: data.password,
-      });
-      if (error)
-        throw new Error("Kata sandi belum dapat diubah. Gunakan kata sandi yang lebih kuat.");
-      return { done: "set" as const };
-    }
-    const { data: current, error: getError } = await supabaseAdmin.auth.admin.getUserById(
-      data.userId,
-    );
-    if (getError || !current.user?.email) throw new Error("Akun ini tidak memiliki email.");
-    const { getRequest } = await import("@tanstack/react-start/server");
-    const redirectTo = recoveryRedirect(getRequest().url, data.redirectTo);
-    const { error } = await supabaseAdmin.auth.resetPasswordForEmail(current.user.email, {
-      redirectTo,
+    const { resetAccountPasswordWithAutoConfirm } = await import("./account-provision.server");
+    return resetAccountPasswordWithAutoConfirm(supabaseAdmin, data, async () => {
+      const { getRequest } = await import("@tanstack/react-start/server");
+      return recoveryRedirect(getRequest().url, data.mode === "email" ? data.redirectTo : "");
     });
-    if (error) throw new Error("Tautan reset belum dapat dikirim. Coba lagi beberapa saat.");
-    return { done: "email" as const };
   });
 
 export const deletePortalAccount = createServerFn({ method: "POST" })
