@@ -4,6 +4,7 @@ import {
   normalizePublicationTitle,
   parseScholarMetrics,
   reconcileScholarJournalEntries,
+  resolveScholarServerConfig,
 } from "./google-scholar.server";
 
 describe("google-scholar helper", () => {
@@ -139,5 +140,40 @@ describe("google-scholar helper", () => {
       }),
     });
     expect(normalizePublicationTitle("Hukum & Keadilan!")).toBe("hukum keadilan");
+  });
+
+  it("membaca konfigurasi API key dan provider dari environment server", () => {
+    const prevGoogle = process.env["GOOGLE_SCHOLAR_API_KEY"];
+    const prevSerp = process.env["SERPAPI_API_KEY"];
+    const prevSearch = process.env["SEARCHAPI_API_KEY"];
+    const prevProvider = process.env["GOOGLE_SCHOLAR_API_PROVIDER"];
+
+    try {
+      delete process.env["GOOGLE_SCHOLAR_API_KEY"];
+      delete process.env["SERPAPI_API_KEY"];
+      delete process.env["SEARCHAPI_API_KEY"];
+      delete process.env["GOOGLE_SCHOLAR_API_PROVIDER"];
+
+      process.env["SEARCHAPI_API_KEY"] = "test-searchapi-key";
+      expect(resolveScholarServerConfig()).toEqual({
+        apiKey: "test-searchapi-key",
+        provider: "searchapi",
+      });
+
+      process.env["GOOGLE_SCHOLAR_API_KEY"] = "test-google-key";
+      expect(resolveScholarServerConfig()).toEqual({
+        apiKey: "test-google-key",
+        provider: "serpapi",
+      });
+    } finally {
+      if (prevGoogle === undefined) delete process.env["GOOGLE_SCHOLAR_API_KEY"];
+      else process.env["GOOGLE_SCHOLAR_API_KEY"] = prevGoogle;
+      if (prevSerp === undefined) delete process.env["SERPAPI_API_KEY"];
+      else process.env["SERPAPI_API_KEY"] = prevSerp;
+      if (prevSearch === undefined) delete process.env["SEARCHAPI_API_KEY"];
+      else process.env["SEARCHAPI_API_KEY"] = prevSearch;
+      if (prevProvider === undefined) delete process.env["GOOGLE_SCHOLAR_API_PROVIDER"];
+      else process.env["GOOGLE_SCHOLAR_API_PROVIDER"] = prevProvider;
+    }
   });
 });

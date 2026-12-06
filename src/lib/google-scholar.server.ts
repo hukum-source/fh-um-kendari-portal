@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { normalizeLink } from "@/lib/link-normalize";
 
 export type ScholarSyncInfo = {
@@ -187,14 +189,58 @@ function parseScholarArticles(rawArticles: unknown): ScholarArticle[] {
   return results;
 }
 
-export async function fetchGoogleScholarAuthor(authorId: string): Promise<{
-  metrics: { citations: number | null; h_index: number | null; i10_index: number | null };
-  articles: ScholarArticle[];
-}> {
-  const apiKey =
-    process.env["GOOGLE_SCHOLAR_API_KEY"]?.trim() ||
-    process.env["SERPAPI_API_KEY"]?.trim() ||
-    process.env["SEARCHAPI_API_KEY"]?.trim();
+const ENV_FILENAMES = [".env.local", ".env.development.local", ".env.development", ".env"];
+
+function parseEnvContent(content: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eqIdx = line.indexOf("=");
+    if (eqIdx <= 0) continue;
+    const key = line
+      .slice(0, eqIdx)
+      .replace(/^export\s+/, "")
+      .trim();
+    let val = line.slice(eqIdx + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"') && val.length >= 2) ||
+      (val.startsWith("'") && val.endsWith("'") && val.length >= 2)
+    ) {
+      val = val.slice(1, -1);
+    }
+    if (key && val) result[key] = val;
+  }
+  return result;
+}
+
+function readServerEnvMap(): Record<string, string> {
+  const merged: Record<string, string> = {};
+  try {
+    const cwd = process.cwd();
+    for (const fileName of [...ENV_FILENAMES].reverse()) {
+      const fullPath = resolve(cwd, fileName);
+      if (!existsSync(fullPath)) continue;
+      const parsed = parseEnvContent(readFileSync(fullPath, "utf8"));
+      Object.assign(merged, parsed);
+    }
+  } catch {
+    // Ignore filesystem read errors on read-only/edge runtimes
+  }
+  return merged;
+}
+
+export function resolveScholarServerConfig(): {
+  apiKey: string;
+  provider: "serpapi" | "searchapi";
+} {
+  const fileEnv = readServerEnvMap();
+  const readVar = (name: string) => process.env[name]?.trim() || fileEnv[name]?.trim() || "";
+
+  const googleKey = readVar("GOOGLE_SCHOLAR_API_KEY");
+  const serpKey = readVar("SERPAPI_API_KEY") || readVar("SERP_API_KEY");
+  const searchApiKey = readVar("SEARCHAPI_API_KEY") || readVar("SEARCH_API_KEY");
+  const apiKey = googleKey || serpKey || searchApiKey;
 
   if (!apiKey) {
     throw new Error(
@@ -202,13 +248,21 @@ export async function fetchGoogleScholarAuthor(authorId: string): Promise<{
     );
   }
 
-  const provider =
-    process.env["GOOGLE_SCHOLAR_API_PROVIDER"]?.trim().toLowerCase() ||
-    (!process.env["GOOGLE_SCHOLAR_API_KEY"] &&
-    !process.env["SERPAPI_API_KEY"] &&
-    process.env["SEARCHAPI_API_KEY"]
+  const explicitProvider = readVar("GOOGLE_SCHOLAR_API_PROVIDER").toLowerCase();
+  const provider: "serpapi" | "searchapi" =
+    explicitProvider === "searchapi" ||
+    (!explicitProvider && !googleKey && !serpKey && Boolean(searchApiKey))
       ? "searchapi"
-      : "serpapi");
+      : "serpapi";
+
+  return { apiKey, provider };
+}
+
+export async function fetchGoogleScholarAuthor(authorId: string): Promise<{
+  metrics: { citations: number | null; h_index: number | null; i10_index: number | null };
+  articles: ScholarArticle[];
+}> {
+  const { apiKey, provider } = resolveScholarServerConfig();
 
   const baseEndpoint =
     provider === "searchapi"
