@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { recoveryRedirect } from './recovery-redirect';
+import { createAccountSchema } from './account-create-schema';
 
 async function assertSuperAdmin(supabase: SupabaseClient<Database>, userId: string) {
   const { data, error } = await supabase.rpc("has_role", {
@@ -62,6 +63,17 @@ export const listPortalAccounts = createServerFn({ method: "GET" })
       limited: users.length >= 5000,
       currentUserId: context.userId,
     };
+  });
+
+export const createPortalAccount = createServerFn({ method: 'POST' })
+  .middleware([requireAuth])
+  .inputValidator((input) => createAccountSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { provisionAccount } = await import('./account-provision.server');
+    const { getRequest } = await import('@tanstack/react-start/server');
+    return provisionAccount(supabaseAdmin, data, new URL(getRequest().url).origin);
   });
 
 export const setPortalAccountRole = createServerFn({ method: "POST" })

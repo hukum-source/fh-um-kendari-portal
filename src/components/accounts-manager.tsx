@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ActionMenu } from "@/components/action-menu";
+import { AccountCreateDialog } from '@/components/account-create-dialog';
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PaginationBar, usePagination } from "@/components/paged-list";
@@ -111,7 +112,7 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
 
   return (
     <section aria-labelledby="accounts-title">
-      <div className="mb-5 flex items-center gap-3">
+      <div className="mb-5 flex flex-wrap items-center gap-3">
         <span className="flex size-10 items-center justify-center rounded-xl bg-campus-gold/20 text-primary">
           <UsersRound aria-hidden="true" className="size-5" />
         </span>
@@ -119,6 +120,11 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
           <h2 id="accounts-title" className="text-lg font-bold text-foreground">Akun dan peran</h2>
           <p className="text-sm text-muted-foreground">Akun dikelompokkan per peran. Pemberian peran hanya untuk Super Admin.</p>
         </div>
+        <div className="ml-auto"><AccountCreateDialog onCreated={({ account, confirmationSent }) => {
+          setAccounts((current) => [...current, account]);
+          setTab(account.roles[0] ?? 'none'); setQuery(''); pager.setPage(1);
+          setMessage(confirmationSent ? 'Akun dibuat. Email konfirmasi dikirim; kata sandi awal dapat diganti nanti.' : 'Akun dibuat, tetapi email konfirmasi belum terkirim. Pengguna dapat meminta kirim ulang pada laman masuk.');
+        }} /></div>
       </div>
 
       <div role="tablist" aria-label="Kelompok akun" className="flex gap-2 overflow-x-auto rounded-2xl border bg-muted/50 p-1.5">
