@@ -127,29 +127,10 @@ export function PortalToolsProvider({
     <PortalToolsContext.Provider value={{ openTool, setOpenTool, waEnabled, openWaDialog }}>
       {children}
 
-      {/* Desktop floating WhatsApp (wa.me) on bottom-left */}
-      {waEnabled && (
-        <aside
-          aria-label="Layanan WhatsApp cepat"
-          className="fixed bottom-5 left-5 z-50 hidden lg:flex"
-        >
-          <button
-            type="button"
-            onClick={() => (openTool === "wa" ? setOpenTool(null) : openWaDialog())}
-            aria-label="Chat WhatsApp (wa.me)"
-            aria-expanded={openTool === "wa"}
-            title="Chat WhatsApp (wa.me)"
-            className="flex size-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg ring-1 ring-black/10 transition-transform hover:-translate-y-0.5 hover:bg-[#1ebe5d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803d]"
-          >
-            <WhatsAppIcon className="size-6" />
-          </button>
-        </aside>
-      )}
-
-      {/* Desktop floating Accessibility button (red layer) on bottom-right */}
+      {/* Desktop floating WhatsApp (wa.me) & Accessibility dock on bottom-left */}
       <aside
-        aria-label="Alat bantu aksesibilitas"
-        className="fixed bottom-5 right-5 z-50 hidden lg:flex"
+        aria-label="Alat bantu cepat"
+        className="fixed bottom-5 left-5 z-50 hidden flex-col items-start gap-3 lg:flex"
       >
         <button
           type="button"
@@ -157,10 +138,22 @@ export function PortalToolsProvider({
           aria-label="Buka menu aksesibilitas"
           aria-expanded={openTool === "a11y"}
           title="Menu Aksesibilitas"
-          className="flex size-12 items-center justify-center rounded-full border border-white/20 bg-campus-red text-white shadow-lg transition-transform hover:-translate-y-0.5 hover:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-campus-red"
+          className="flex size-12 items-center justify-center rounded-full border-2 border-white bg-campus-red text-white shadow-lg transition-all duration-200 ease-out hover:-translate-y-1 hover:scale-105 hover:bg-primary hover:shadow-xl hover:ring-4 hover:ring-white/35 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-campus-red"
         >
           <Accessibility aria-hidden="true" className="size-5" />
         </button>
+        {waEnabled && (
+          <button
+            type="button"
+            onClick={() => (openTool === "wa" ? setOpenTool(null) : openWaDialog())}
+            aria-label="Chat WhatsApp (wa.me)"
+            aria-expanded={openTool === "wa"}
+            title="Chat WhatsApp (wa.me)"
+            className="flex size-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg ring-1 ring-black/10 transition-all duration-200 ease-out hover:-translate-y-1 hover:scale-105 hover:bg-[#1ebe5d] hover:shadow-xl hover:ring-4 hover:ring-[#25D366]/35 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803d]"
+          >
+            <WhatsAppIcon className="size-6" />
+          </button>
+        )}
       </aside>
 
       <Dialog
@@ -357,7 +350,7 @@ export function SidebarUtilityButtons({ onBeforeOpen }: { onBeforeOpen?: () => v
         <Button
           type="button"
           size="sm"
-          className="h-9 justify-center gap-1.5 bg-[#15803d] text-xs font-semibold text-white hover:bg-[#166534]"
+          className="h-9 justify-center gap-1.5 bg-[#15803d] text-xs font-semibold text-white transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-[#166534] hover:shadow-md active:scale-95"
           onClick={() => {
             onBeforeOpen?.();
             openWaDialog();
@@ -370,7 +363,7 @@ export function SidebarUtilityButtons({ onBeforeOpen }: { onBeforeOpen?: () => v
       <Button
         type="button"
         size="sm"
-        className="h-9 justify-center gap-1.5 bg-campus-red text-xs font-semibold text-white hover:bg-primary"
+        className="h-9 justify-center gap-1.5 border-2 border-white bg-campus-red text-xs font-semibold text-white shadow-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-primary hover:shadow-md active:scale-95"
         onClick={() => {
           onBeforeOpen?.();
           setOpenTool("a11y");

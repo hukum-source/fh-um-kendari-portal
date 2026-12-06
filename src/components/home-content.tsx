@@ -375,21 +375,30 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
             <ContentLink
               key={item.id}
               item={item}
-              className="quick-access-link group basis-[46%] flex-none snap-start sm:basis-[31%] lg:basis-[22%]"
+              className="quick-access-link group basis-[76%] flex-none snap-start sm:basis-[44%] md:basis-[31.5%] lg:basis-[23.8%]"
             >
-              <article className="quick-access-card relative flex aspect-square min-h-0 flex-col items-center justify-center overflow-hidden rounded-2xl border bg-card px-3 py-3 text-center shadow-sm transition-all group-hover:-translate-y-1 group-hover:border-primary/30 group-hover:shadow-xl">
-                <span className="portal-gradient flex size-9 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md">
-                  <Icon aria-hidden="true" className="size-4 text-campus-gold" />
-                </span>
-                <h3 className="mt-2 line-clamp-2 text-xs font-bold text-foreground">
+              <article className="quick-access-card relative flex h-full min-h-[12.75rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-5 text-left shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:border-primary/40 group-hover:shadow-lg sm:p-6">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-campus-red to-campus-gold opacity-80 transition-opacity group-hover:opacity-100"
+                />
+                <div className="flex items-start justify-between gap-3">
+                  <span className="portal-gradient flex size-12 shrink-0 items-center justify-center rounded-2xl text-primary-foreground shadow-md ring-1 ring-campus-gold/30 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105">
+                    <Icon aria-hidden="true" className="size-5 text-campus-gold" />
+                  </span>
+                </div>
+                <h3 className="mt-4 line-clamp-2 text-sm font-bold leading-snug text-foreground transition-colors group-hover:text-primary">
                   {item.title}
                 </h3>
-                <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-muted-foreground">
+                <p className="mt-1.5 line-clamp-2 text-xs leading-5 text-muted-foreground">
                   {item.subtitle || item.body || "Portal layanan dan sistem informasi fakultas."}
                 </p>
-                <span className="mt-auto inline-flex items-center gap-1 pt-2 text-[11px] font-bold text-primary">
-                  {item.link_url ? "Kunjungi" : "Tautan belum diatur"}
-                  <ArrowRight aria-hidden="true" className="size-3" />
+                <span className="mt-auto flex items-center justify-between border-t border-border/60 pt-3.5 text-xs font-semibold text-primary">
+                  <span>{item.link_url ? "Kunjungi portal" : "Tautan belum diatur"}</span>
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-4 transition-transform duration-200 group-hover:translate-x-1"
+                  />
                 </span>
               </article>
             </ContentLink>
@@ -645,23 +654,49 @@ export function HomeContent({ content }: { content: HomeContentData }) {
               align="center"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className="mx-auto flex max-w-6xl flex-wrap justify-center gap-4 sm:gap-5">
             {visibleServices.map(({ slug, label, description, icon }) => {
               const Icon = serviceIcons[icon];
+              const desktopCols =
+                visibleServices.length <= 3
+                  ? "lg:w-[calc(33.333%-0.9rem)]"
+                  : "lg:w-[calc(25%-0.95rem)]";
               return (
-                <Link key={slug} to="/layanan/$slug" params={{ slug }} className="group">
-                  <article className="service-card flex h-full min-h-40 flex-col items-center bg-card px-4 py-5 text-center">
-                    <span className="portal-gradient flex size-10 items-center justify-center rounded-lg text-primary-foreground shadow-md transition-transform group-hover:-translate-y-1">
-                      <Icon aria-hidden="true" className="size-5 text-campus-gold" />
+                <Link
+                  key={slug}
+                  to="/layanan/$slug"
+                  params={{ slug }}
+                  className={`group w-full sm:w-[calc(50%-0.625rem)] ${desktopCols}`}
+                >
+                  <article className="service-card relative flex h-full min-h-[13.5rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-5 text-left shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:border-primary/40 group-hover:shadow-lg sm:p-6">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-1 portal-gradient opacity-85 transition-opacity group-hover:opacity-100"
+                    />
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="portal-gradient flex size-12 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md ring-1 ring-campus-gold/30 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105">
+                        <Icon aria-hidden="true" className="size-6 text-campus-gold" />
+                      </span>
+                    </div>
+                    <h3 className="mt-4 text-base font-bold leading-snug text-foreground transition-colors group-hover:text-primary">
+                      {label}
+                    </h3>
+                    <p className="mt-1.5 line-clamp-3 text-xs leading-5 text-muted-foreground">
+                      {description}
+                    </p>
+                    <span className="mt-auto flex items-center justify-between border-t border-border/60 pt-3.5 text-xs font-semibold text-primary">
+                      <span>Ajukan layanan</span>
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="size-4 transition-transform duration-200 group-hover:translate-x-1"
+                      />
                     </span>
-                    <h3 className="mt-3 text-sm font-bold leading-5 text-foreground">{label}</h3>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p>
                   </article>
                 </Link>
               );
             })}
           </div>
-          <div className="mt-6 flex justify-center">
+          <div className="mt-7 flex justify-center">
             <ServiceWhatsAppButton />
           </div>
         </div>

@@ -105,19 +105,20 @@ describe("fitur tema, aksesibilitas, wa.me, akses cepat footer, dan logo loader"
       </PortalPreferencesProvider>,
     );
 
-    const waDock = screen.getByLabelText("Layanan WhatsApp cepat");
-    expect(waDock.className).toContain("hidden");
-    expect(waDock.className).toContain("lg:flex");
-    expect(waDock.className).toContain("left-5");
-    expect(waDock.className).toContain("bottom-5");
-    expect(waDock.querySelector('[data-icon="whatsapp-official"]')).toBeTruthy();
+    const desktopDock = screen.getByLabelText("Alat bantu cepat");
+    expect(desktopDock.className).toContain("hidden");
+    expect(desktopDock.className).toContain("lg:flex");
+    expect(desktopDock.className).toContain("left-5");
+    expect(desktopDock.className).toContain("bottom-5");
+    expect(desktopDock.querySelector('[data-icon="whatsapp-official"]')).toBeTruthy();
 
-    const a11yDock = screen.getByLabelText("Alat bantu aksesibilitas");
-    expect(a11yDock.className).toContain("hidden");
-    expect(a11yDock.className).toContain("lg:flex");
-    expect(a11yDock.className).toContain("right-5");
     const a11yBtn = screen.getByRole("button", { name: /Buka menu aksesibilitas/i });
     expect(a11yBtn.className).toContain("bg-campus-red");
+    expect(a11yBtn.className).toContain("border-white");
+    expect(a11yBtn.className).toContain("active:scale-95");
+
+    const waBtn = screen.getByRole("button", { name: /Chat WhatsApp \(wa\.me\)/i });
+    expect(waBtn.className).toContain("active:scale-95");
 
     fireEvent.click(screen.getByRole("button", { name: /Chat WhatsApp \(wa\.me\)/i }));
     const waAnchor = await screen.findByRole("link", { name: /Lanjutkan ke WhatsApp/i });
