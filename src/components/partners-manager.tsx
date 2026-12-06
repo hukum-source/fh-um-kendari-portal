@@ -14,6 +14,8 @@ type Form = {
   id: string | null;
   name: string;
   cooperation_type: string;
+  description: string;
+  notes: string;
   logo_url: string;
   website_url: string;
   sk_document_url: string;
@@ -23,6 +25,8 @@ const empty: Form = {
   id: null,
   name: "",
   cooperation_type: "",
+  description: "Nasional",
+  notes: "",
   logo_url: "",
   website_url: "",
   sk_document_url: "",
@@ -140,6 +144,30 @@ export function PartnersManager() {
             />
           </div>
           <div className="grid gap-1.5">
+            <Label htmlFor="p-level">Tingkat mitra</Label>
+            <select
+              id="p-level"
+              className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            >
+              <option value="Internasional">Internasional</option>
+              <option value="Nasional">Nasional</option>
+              <option value="Lokal">Lokal</option>
+            </select>
+          </div>
+          <div className="grid gap-1.5 md:col-span-2">
+            <Label htmlFor="p-notes">Implementasi</Label>
+            <textarea
+              id="p-notes"
+              className="min-h-20 rounded-md border border-input bg-background p-3 text-sm"
+              value={form.notes}
+              maxLength={2000}
+              placeholder="Deskripsi bentuk implementasi kerja sama (misal: Pertukaran mahasiswa, riset bersama, guest lecture)"
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            />
+          </div>
+          <div className="grid gap-1.5">
             <Label htmlFor="p-sk">Link dokumen SK</Label>
             <Input
               id="p-sk"
@@ -157,7 +185,7 @@ export function PartnersManager() {
               onChange={(e) => setForm({ ...form, website_url: e.target.value })}
             />
           </div>
-          <div className="grid gap-1.5">
+          <div className="grid gap-1.5 md:col-span-2">
             <Label htmlFor="p-status">Status</Label>
             <select
               id="p-status"
@@ -172,7 +200,7 @@ export function PartnersManager() {
               ))}
             </select>
           </div>
-          <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2 md:col-span-2">
             <Button type="submit" disabled={busy} className="portal-gradient">
               {busy ? <LoaderCircle className="animate-spin" /> : <Save />} Simpan
             </Button>
@@ -195,12 +223,13 @@ export function PartnersManager() {
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-primary text-primary-foreground">
               <tr>
                 <th className="px-3 py-2 text-left">Logo</th>
                 <th className="px-3 py-2 text-left">Nama instansi</th>
-                <th className="px-3 py-2 text-left">Jenis kerja sama</th>
+                <th className="px-3 py-2 text-left">Jenis & Tingkat</th>
+                <th className="px-3 py-2 text-left">Implementasi</th>
                 <th className="px-3 py-2 text-left">SK</th>
                 <th className="px-3 py-2 text-left">Status</th>
                 <th className="px-3 py-2 text-right">Aksi</th>
@@ -221,7 +250,15 @@ export function PartnersManager() {
                     )}
                   </td>
                   <td className="px-3 py-2 font-medium">{p.name}</td>
-                  <td className="px-3 py-2">{p.cooperation_type || "—"}</td>
+                  <td className="px-3 py-2">
+                    <p className="font-semibold">{p.cooperation_type || "—"}</p>
+                    <span className="mt-1 inline-block rounded-full bg-campus-gold/20 px-2.5 py-0.5 text-xs font-semibold">
+                      {p.description || "Nasional"}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2 max-w-xs text-xs text-muted-foreground">
+                    {p.notes || "—"}
+                  </td>
                   <td className="px-3 py-2">
                     {p.sk_document_url ? (
                       <a
@@ -248,6 +285,8 @@ export function PartnersManager() {
                           id: p.id,
                           name: p.name,
                           cooperation_type: p.cooperation_type ?? "",
+                          description: p.description ?? "Nasional",
+                          notes: p.notes ?? "",
                           logo_url: p.logo_url ?? "",
                           website_url: p.website_url ?? "",
                           sk_document_url: p.sk_document_url ?? "",

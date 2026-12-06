@@ -87,13 +87,14 @@ function PartnersPage() {
             </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-sm">
+              <table className="w-full min-w-[800px] text-sm">
                 <thead className="portal-gradient text-primary-foreground">
                   <tr>
                     <th className="w-14 px-4 py-3 text-left">No</th>
                     <th className="w-28 px-4 py-3 text-left">Logo</th>
                     <th className="px-4 py-3 text-left">Nama Instansi</th>
-                    <th className="px-4 py-3 text-left">Jenis Kerja Sama</th>
+                    <th className="px-4 py-3 text-left">Jenis & Tingkat</th>
+                    <th className="px-4 py-3 text-left">Implementasi</th>
                     <th className="w-40 px-4 py-3 text-left">Dokumen SK</th>
                   </tr>
                 </thead>
@@ -131,13 +132,13 @@ function PartnersPage() {
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        {p.cooperation_type ? (
-                          <span className="rounded-full bg-campus-gold/20 px-3 py-1 text-xs font-semibold text-foreground">
-                            {p.cooperation_type}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
+                        <p className="font-semibold text-foreground">{p.cooperation_type || "—"}</p>
+                        <span className="mt-1 inline-block rounded-full bg-campus-gold/20 px-2.5 py-0.5 text-xs font-semibold">
+                          {p.description || "Nasional"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 max-w-xs text-xs text-muted-foreground">
+                        {p.notes || "—"}
                       </td>
                       <td className="px-4 py-3">
                         {p.sk_document_url ? (

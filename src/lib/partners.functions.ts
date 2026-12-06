@@ -7,7 +7,7 @@ import { normalizePublicMediaText } from "./public-media-url";
 import { getSupabaseAdmin } from "./supabase-admin.server";
 
 const cols =
-  "id,name,cooperation_type,logo_url,website_url,sk_document_url,status,start_date,end_date";
+  "id,name,cooperation_type,description,notes,logo_url,website_url,sk_document_url,status,start_date,end_date";
 
 /** Active partners for the public partner page. */
 export const listPublicPartners = createServerFn({ method: "GET" }).handler(async () => {
@@ -62,6 +62,8 @@ export const savePartner = createServerFn({ method: "POST" })
         id: z.string().uuid().nullable(),
         name: z.string().trim().min(2, "Nama instansi minimal 2 karakter.").max(200),
         cooperation_type: z.string().trim().max(200),
+        description: z.string().trim().max(100).default("Nasional"),
+        notes: z.string().trim().max(2000).default(""),
         logo_url: z.string().trim().max(1000),
         website_url: link,
         sk_document_url: link,
