@@ -343,8 +343,11 @@ function DashboardPage() {
       </Dialog>
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left" className="w-72 overflow-y-auto p-4">
-          <SheetHeader className="mb-4 text-left">
-            <SheetTitle>Menu {roleLabel}</SheetTitle>
+          <SheetHeader className="mb-4 border-b pb-4 pr-8 text-left">
+            <SheetTitle className="sr-only">Menu {roleLabel}</SheetTitle>
+            <Link to="/" className="block w-full" aria-label="Beranda Fakultas Hukum UM Kendari" onClick={() => setMenuOpen(false)}>
+              <PortalLogo />
+            </Link>
           </SheetHeader>
           <SidebarNav />
           {sidebarAccount()}
@@ -354,6 +357,9 @@ function DashboardPage() {
       <div className={`lg:grid motion-safe:transition-[grid-template-columns] motion-safe:duration-200 ${compact ? "lg:grid-cols-[4.5rem_minmax(0,1fr)]" : "lg:grid-cols-[16rem_minmax(0,1fr)]"}`}>
         <aside id="dashboard-sidebar" className="hidden min-w-0 border-r bg-card lg:block">
           <div className={`sticky top-[65px] max-h-[calc(100dvh-65px)] overflow-y-auto py-4 ${compact ? "px-1 [&_nav>a]:justify-center [&_nav>button]:justify-center [&_nav>button]:px-1" : "px-4"}`}>
+            <Link to="/" className="mb-4 block w-full border-b pb-4" aria-label="Beranda Fakultas Hukum UM Kendari">
+              <PortalLogo className={compact ? "w-full" : ""} />
+            </Link>
             {!compact && <>
               <div className="mb-4 flex items-center justify-between rounded-xl border bg-muted/50 px-3 py-3">
                 <div>
