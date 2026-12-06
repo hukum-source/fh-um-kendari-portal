@@ -114,6 +114,7 @@ export const reviewStudentLetter=createServerFn({method:"POST"}).middleware([req
   const role=await permissions(context.supabase,context.userId);if(!role.staff)throw new Error("Akses ditolak.");
   const row=await context.supabase.from("student_letters").select("user_id,status").eq("id",data.id).maybeSingle();
   if(row.error||!row.data||["approved","rejected"].includes(row.data.status))throw new Error("Pengajuan tidak ditemukan atau sudah selesai.");
+  if(row.data.user_id===context.userId)throw new Error("Pengajuan milik sendiri harus ditinjau oleh petugas lain.");
   if(data.status==="rejected"&&!data.note)throw new Error("Catatan penolakan wajib diisi.");
   const {supabaseAdmin}=await import("@/integrations/supabase/client.server");let path="";
   if(data.status==="approved"){

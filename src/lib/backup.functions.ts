@@ -36,6 +36,13 @@ const backupSchema = z.object({
   tables: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))),
 });
 
+const OWNER_COLUMN: Record<string, string> = { service_requests: "student_id", service_catalog_submissions: "student_id", student_letters: "user_id", lecturer_profiles: "user_id", user_roles: "user_id" };
+function ownedByCaller(table: string, row: Record<string, unknown>, userId: string, ownLecturerIds: Set<string>) {
+  if (table === "lecturer_academic_entries") return ownLecturerIds.has(String(row["lecturer_id"]));
+  const col = OWNER_COLUMN[table];
+  return !!col && row[col] === userId;
+}
+
 /** Restores a backup by inserting or overwriting rows with the same id. Rows not in the backup stay. */
 export const restoreBackup = createServerFn({ method: "POST" })
   .middleware([requireAuth])
@@ -44,11 +51,22 @@ export const restoreBackup = createServerFn({ method: "POST" })
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const report: Array<{ table: string; restored: number; failed: number }> = [];
+    const own = await supabaseAdmin.from("lecturer_profiles").select("id").eq("user_id", context.userId);
+    const ownLecturerIds = new Set<string>([...(own.data ?? []).map((r) => r.id), ...((data.tables["lecturer_profiles"] ?? []).filter((r) => r["user_id"] === context.userId).map((r) => String(r["id"])))]);
     for (const { name, key } of BACKUP_TABLES) {
       let rows = data.tables[name] ?? [];
       if (!rows.length) continue;
+      // Keep only real columns of the live table, so a backup cannot inject unexpected fields.
+      const cols = await supabaseAdmin.rpc("backup_table_columns" as never, { _table: name } as never) as unknown as { data: string[] | null; error: unknown };
+      if (cols.error || !cols.data?.length) { report.push({ table: name, restored: 0, failed: rows.length }); continue; }
+      const allowed = new Set(cols.data);
+      const total = rows.length;
+      rows = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => allowed.has(k))))
+        // A restore must not hand the restoring Super Admin decisions on their own requests or profiles.
+        .filter((row) => !ownedByCaller(name, row, context.userId, ownLecturerIds));
+      const skipped = total - rows.length;
       if (name === "navigation_items") rows = [...rows].sort((a, b) => (a["parent_id"] ? 1 : 0) - (b["parent_id"] ? 1 : 0));
-      let restored = 0, failed = 0;
+      let restored = 0, failed = skipped;
       for (let i = 0; i < rows.length; i += 200) {
         const chunk = rows.slice(i, i + 200);
         const { error } = await supabaseAdmin.from(name as "profiles").upsert(chunk as never, { onConflict: key });

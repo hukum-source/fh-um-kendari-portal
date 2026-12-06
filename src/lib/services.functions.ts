@@ -144,8 +144,9 @@ export const reviewServiceRequest = createServerFn({ method: "POST" })
   }).parse(input))
   .handler(async ({ data, context }) => {
     if (!(await isServiceAdmin(context.supabase, context.userId))) throw new Error("Akses ditolak.");
-    const { data: current, error: readError } = await context.supabase.from("service_requests").select("status").eq("id", data.id).maybeSingle();
+    const { data: current, error: readError } = await context.supabase.from("service_requests").select("status,student_id").eq("id", data.id).maybeSingle();
     if (readError || !current) throw new Error("Pengajuan tidak ditemukan.");
+    if (current.student_id === context.userId) throw new Error("Pengajuan milik sendiri harus ditinjau oleh petugas lain.");
     const from = current.status as ServiceStatus;
     if (from !== data.status && !reviewTransitions[from].includes(data.status)) throw new Error("Perubahan status ini tidak diizinkan.");
     if ((data.status === "revision" || data.status === "rejected") && !data.note) throw new Error("Tuliskan catatan untuk mahasiswa.");

@@ -64,6 +64,7 @@ export const uploadServiceResult = createServerFn({ method: 'POST' }).middleware
       : catalogClient(context.supabase).from('service_catalog_submissions').select('student_id,status,result_file_path').eq('id', data.id);
     const row = await read.maybeSingle();
     if (row.error || !row.data || !canUploadServiceResult(row.data.status, row.data.result_file_path)) throw new Error('Pengajuan ditolak, tidak ditemukan, atau sudah memiliki hasil.');
+    if (row.data.student_id === context.userId) throw new Error('Pengajuan milik sendiri harus ditinjau oleh petugas lain.');
     const format = validateResultUpload(data.file);
     const bytes = new Uint8Array(await data.file.arrayBuffer());
     if (format.extension === 'pdf') {

@@ -309,6 +309,13 @@
       "when": 1796495000019,
       "tag": "0043_enforce_existing_letter_self_issuance_rule",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796532299195,
+      "tag": "0044_block_self_review",
+      "breakpoints": true
     }
   ]
 }

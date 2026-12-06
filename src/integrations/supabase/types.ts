@@ -1396,6 +1396,7 @@ export type Database = {
         Args: { _identifier_hash: string }
         Returns: boolean
       }
+      backup_table_columns: { Args: { _table: string }; Returns: string[] }
       can_review_lecturers: {
         Args: Record<PropertyKey, never>
         Returns: boolean
