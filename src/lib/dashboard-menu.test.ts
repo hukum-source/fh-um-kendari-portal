@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { dashboardMenu } from "./dashboard-menu";
+
+const available = { accounts: true, lecturer: true };
+describe("susunan dashboard sesuai peran", () => {
+  it("menyatukan pengajuan dan surat aktif kuliah mahasiswa dalam satu menu", () => {
+    const menu = dashboardMenu("student", available);
+    expect(menu.map(item => item.key)).toEqual(["overview", "services", "files", "profile"]);
+    expect(menu.find(item => item.key === "services")?.sections.map(item => item.key)).toEqual(["services", "student-letters"]);
+  });
+  it("menempatkan profil akademik dosen sebelum berkas dan profil akun", () => {
+    expect(dashboardMenu("lecturer", available).map(item => item.key)).toEqual(["overview", "lecturers", "files", "profile"]);
+  });
+  it("mempertahankan hanya tugas administrasi yang tersedia untuk tendik", () => {
+    expect(dashboardMenu("tendik", available).flatMap(item => item.sections.map(section => section.key))).toEqual(["overview", "letters", "announcements", "files", "profile"]);
+  });
+  it("menggabungkan direktori dan pengaturan layanan admin tanpa kehilangan modul", () => {
+    const menu = dashboardMenu("admin", available);
+    expect(menu.find(item => item.key === "lecturers")?.sections.map(item => item.key)).toEqual(["lecturers", "tendik"]);
+    expect(menu.find(item => item.key === "services")?.sections.map(item => item.key)).toEqual(["services", "service-catalog"]);
+    expect(menu.flatMap(item => item.sections.map(section => section.key))).not.toContain("accounts");
+    expect(new Set(menu.flatMap(item => item.sections.map(section => section.key))).size).toBe(18);
+  });
+  it("conserve tous les modules système du super admin sans doublon", () => {
+    const keys = dashboardMenu("super_admin", available).flatMap(item => item.sections.map(section => section.key));
+    expect(keys).toEqual(expect.arrayContaining(["accounts", "traffic", "audit", "backup"]));
+    expect(new Set(keys).size).toBe(22);
+    expect(keys.length).toBe(22);
+  });
+  it("n'ajoute aucun module pour un compte sans rôle", () => {
+    expect(dashboardMenu(null, available).map(item => item.key)).toEqual(["overview"]);
+  });
+});

@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Rapikan sidebar tiap peran; satukan modul serupa dengan pilihan bagian di dalam halaman, pertahankan akses dan tautan lama, lalu uji menu komputer/ponsel.
 - [x] Sinkronkan foto akun dengan profil Dosen/Tendik dan tampilan Mahasiswa tanpa mengubah penerbitan atau hak akses; unggah akun, foto privat Dosen, direktori Tendik, dan penghapusan bersama diuji; data/berkas contoh dibersihkan.
 - [x] Foto yang sudah tersedia mengisi lokasi lain pada akun yang sama; tidak ada perbedaan foto pada profil Dosen/Tendik terhubung setelah penyesuaian.
 - [x] Pastikan logo unggahan memakai alamat situs aktif di seluruh identitas portal; 15 tes lulus, logo publik/masuk serta dashboard dan sidebar ponsel diuji dengan sesi akun nyata.
