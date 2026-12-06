@@ -3,17 +3,21 @@ import { payloadBlob } from "@/lib/file-payload";
 import { deliverFile } from "@/lib/file-download";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  AlertCircle,
   Check,
+  Download,
   ExternalLink,
+  FileSpreadsheet,
   FileUp,
   LoaderCircle,
   Pencil,
   Plus,
   Send,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +28,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { getLecturerWorkspace } from "@/lib/lecturer.functions";
 import {
   deleteAcademicEntry,
+  importAcademicEntries,
   reviewAcademicEntry,
   saveAcademicEntry,
 } from "@/lib/lecturer.functions";
@@ -35,6 +40,14 @@ import {
   type LecturerCategory,
   type ReviewStatus,
 } from "@/lib/lecturer";
+import {
+  buildAcademicTemplateCsv,
+  buildAcademicTemplateXlsx,
+  getAcademicTemplateHeaders,
+  MAX_IMPORT_ROWS,
+  parseAcademicImportFile,
+  type ParsedSheet,
+} from "@/lib/lecturer-import";
 import { ActionMenu } from "@/components/action-menu";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 
@@ -98,13 +111,121 @@ export function AcademicEntryManager({
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importFileName, setImportFileName] = useState<string | null>(null);
+  const [importSheets, setImportSheets] = useState<ParsedSheet[]>([]);
+  const [selectedSheet, setSelectedSheet] = useState("");
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const importFileRef = useRef<HTMLInputElement>(null);
   const getFile = useServerFn(downloadPrivateFile);
   const save = useSavingServerFn(saveAcademicEntry);
+  const importBatch = useSavingServerFn(importAcademicEntries);
   const review = useSavingServerFn(reviewAcademicEntry);
   const remove = useSavingServerFn(deleteAcademicEntry);
   const definition = getLecturerCategory(category);
   const visibleEntries = entries.filter((entry) => entry.category === category);
   const entryPager = usePagination(visibleEntries, 8);
+  const templateHeaders = getAcademicTemplateHeaders(category);
+  const activeSheet =
+    importSheets.find((sheet) => sheet.name === selectedSheet) ?? importSheets[0] ?? null;
+  const parsedRows = activeSheet?.rows ?? [];
+  const validImportRows = parsedRows.filter((row) => row.errors.length === 0);
+  const invalidImportRows = parsedRows.filter((row) => row.errors.length > 0);
+  const tooManyRows = validImportRows.length > MAX_IMPORT_ROWS;
+
+  function resetImportState() {
+    setImportFileName(null);
+    setImportSheets([]);
+    setSelectedSheet("");
+    setImportError(null);
+    if (importFileRef.current) importFileRef.current.value = "";
+  }
+
+  useEffect(() => {
+    resetImportState();
+  }, [profile.id, category]);
+
+  async function handleDownloadTemplate(format: "xlsx" | "csv") {
+    const slug = safeFileName(definition.label.toLowerCase()).replace(/^-+|-+$/g, "");
+    if (format === "xlsx") {
+      const bytes = buildAcademicTemplateXlsx(category);
+      const copy = new Uint8Array(bytes.byteLength);
+      copy.set(bytes);
+      await deliverFile(
+        new Blob([copy], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+        `template-${slug}.xlsx`,
+      );
+      return;
+    }
+    const csv = buildAcademicTemplateCsv(category);
+    await deliverFile(new Blob([csv], { type: "text/csv;charset=utf-8" }), `template-${slug}.csv`);
+  }
+
+  async function handleImportFileChange(selectedFile: File | null) {
+    if (!selectedFile) {
+      resetImportState();
+      return;
+    }
+    setImportError(null);
+    setMessage(null);
+    try {
+      const parsed = await parseAcademicImportFile(selectedFile, category);
+      setImportFileName(selectedFile.name);
+      setImportSheets(parsed.sheets);
+      setSelectedSheet(parsed.selectedSheet);
+      const sheet =
+        parsed.sheets.find((item) => item.name === parsed.selectedSheet) ?? parsed.sheets[0];
+      if (!sheet || sheet.rows.length === 0) {
+        setImportError(
+          `Berkas tidak berisi baris data untuk tab ${definition.label}. Pastikan baris pertama berisi nama kolom.`,
+        );
+      }
+    } catch (error) {
+      resetImportState();
+      setImportError(
+        error instanceof Error ? error.message : "Berkas Excel/CSV belum dapat dibaca.",
+      );
+    }
+  }
+
+  async function submitImport(action: "draft" | "publish") {
+    if (validImportRows.length === 0 || tooManyRows) return;
+    setImporting(true);
+    setImportError(null);
+    setMessage(null);
+    try {
+      const result = await importBatch({
+        data: {
+          lecturer_id: profile.id,
+          category,
+          action,
+          entries: validImportRows.map((row) => ({
+            title: row.title,
+            year: row.year,
+            details: row.details,
+            public_url: row.public_url,
+          })),
+        },
+      });
+      onEntriesChange([...result.inserted, ...entries]);
+      resetImportState();
+      setImportOpen(false);
+      setMessage(
+        action === "publish"
+          ? `Berhasil mengimpor dan menerbitkan ${result.count} entri ke tab ${definition.label}.`
+          : `Berhasil mengimpor ${result.count} entri sebagai draf ke tab ${definition.label}.`,
+      );
+    } catch (error) {
+      setImportError(
+        error instanceof Error ? error.message : "Impor data akademik belum dapat disimpan.",
+      );
+    } finally {
+      setImporting(false);
+    }
+  }
 
   function editEntry(entry: Entry) {
     setDraft(toDraft(entry));
@@ -216,19 +337,34 @@ export function AcademicEntryManager({
               : "Kelola entri akademik Anda. Perubahan yang disimpan langsung diterbitkan tanpa persetujuan admin."}
           </p>
         </div>
-        {!reviewer && (
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             size="sm"
+            variant={importOpen ? "secondary" : "outline"}
             onClick={() => {
-              setDraft(blankEntry(category));
-              setFile(null);
+              setImportOpen((open) => !open);
+              setDraft(null);
               setMessage(null);
             }}
           >
-            <Plus aria-hidden="true" /> Tambah entri
+            <FileSpreadsheet aria-hidden="true" /> Impor Excel / CSV
           </Button>
-        )}
+          {!reviewer && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setImportOpen(false);
+                setDraft(blankEntry(category));
+                setFile(null);
+                setMessage(null);
+              }}
+            >
+              <Plus aria-hidden="true" /> Tambah entri
+            </Button>
+          )}
+        </div>
       </div>
       <div
         className="flex gap-1 overflow-x-auto border-b pb-px"
@@ -245,6 +381,7 @@ export function AcademicEntryManager({
               setCategory(item.key);
               setDraft(null);
               setMessage(null);
+              resetImportState();
             }}
             className={`shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${category === item.key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
           >
@@ -259,6 +396,212 @@ export function AcademicEntryManager({
         >
           {message}
         </p>
+      )}
+      {importOpen && (
+        <div className="mt-5 rounded-xl border bg-muted/20 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h4 className="font-semibold text-foreground">
+                Impor Excel / CSV — Tab {definition.label}
+              </h4>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                Unggah berkas <span className="font-medium">.xlsx</span> atau{" "}
+                <span className="font-medium">.csv</span> sesuai kolom tab{" "}
+                <span className="font-medium">{definition.label}</span>
+                {reviewer ? ` untuk ${profile.full_name}` : ""}. Maksimal {MAX_IMPORT_ROWS} baris
+                per impor.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setImportOpen(false);
+                resetImportState();
+              }}
+            >
+              Tutup
+            </Button>
+          </div>
+          <div className="mt-3 rounded-lg border bg-background/80 p-3">
+            <p className="text-xs font-medium text-foreground">
+              Kolom yang dikenali untuk tab {definition.label}:
+            </p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              {templateHeaders.map((header, index) => (
+                <span key={header}>
+                  {index > 0 ? " · " : ""}
+                  <span className={index === 0 ? "font-semibold text-foreground" : ""}>
+                    {header}
+                    {index === 0 ? " (Wajib)" : ""}
+                  </span>
+                </span>
+              ))}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleDownloadTemplate("xlsx")}
+              >
+                <Download aria-hidden="true" className="size-3.5" /> Unduh Template Excel (.xlsx)
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleDownloadTemplate("csv")}
+              >
+                <Download aria-hidden="true" className="size-3.5" /> Unduh Template CSV (.csv)
+              </Button>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <div className="grid gap-1.5">
+              <Label htmlFor={`academic-import-file-${category}`}>
+                Pilih berkas Excel (.xlsx) atau CSV (.csv)
+              </Label>
+              <Input
+                ref={importFileRef}
+                id={`academic-import-file-${category}`}
+                type="file"
+                accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                disabled={importing}
+                onChange={(event) => void handleImportFileChange(event.target.files?.[0] ?? null)}
+              />
+            </div>
+            {importSheets.length > 1 && (
+              <div className="grid gap-1.5">
+                <Label htmlFor="academic-import-sheet">Lembar kerja (Sheet)</Label>
+                <select
+                  id="academic-import-sheet"
+                  className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                  value={selectedSheet}
+                  onChange={(event) => setSelectedSheet(event.target.value)}
+                >
+                  {importSheets.map((sheet) => (
+                    <option key={sheet.name} value={sheet.name}>
+                      {sheet.name} ({sheet.rows.length} baris)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+          {importError && (
+            <p
+              role="alert"
+              className="mt-3 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+            >
+              <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              <span>{importError}</span>
+            </p>
+          )}
+          {importFileName && parsedRows.length > 0 && (
+            <div className="mt-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <p className="font-medium text-foreground">
+                  Pratinjau <span className="text-primary">{importFileName}</span>:{" "}
+                  <span className="text-foreground">{validImportRows.length} baris valid</span>
+                  {invalidImportRows.length > 0 && (
+                    <span className="text-destructive">
+                      {" "}
+                      · {invalidImportRows.length} baris bermasalah (dilewati)
+                    </span>
+                  )}
+                </p>
+                {tooManyRows && (
+                  <p className="text-destructive">
+                    Maksimal {MAX_IMPORT_ROWS} baris valid dalam sekali impor.
+                  </p>
+                )}
+              </div>
+              <div className="max-h-64 overflow-auto rounded-lg border bg-background">
+                <table className="w-full min-w-[540px] border-collapse text-left text-xs">
+                  <thead className="sticky top-0 border-b bg-muted/70 text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Baris</th>
+                      <th className="px-3 py-2 font-medium">{definition.titleLabel}</th>
+                      <th className="px-3 py-2 font-medium">Tahun</th>
+                      <th className="px-3 py-2 font-medium">Rincian</th>
+                      <th className="px-3 py-2 font-medium">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {parsedRows.slice(0, 25).map((row) => {
+                      const hasError = row.errors.length > 0;
+                      const detailSummary = definition.fields
+                        .map((field) =>
+                          row.details[field.key] ? `${field.label}: ${row.details[field.key]}` : "",
+                        )
+                        .filter(Boolean)
+                        .join(" · ");
+                      return (
+                        <tr
+                          key={row.rowNumber}
+                          className={hasError ? "bg-destructive/5" : "hover:bg-muted/30"}
+                        >
+                          <td className="px-3 py-2 align-top text-muted-foreground">
+                            {row.rowNumber}
+                          </td>
+                          <td className="px-3 py-2 align-top font-medium text-foreground">
+                            {row.title || <span className="italic text-muted-foreground">—</span>}
+                          </td>
+                          <td className="px-3 py-2 align-top text-muted-foreground">
+                            {row.year ?? "—"}
+                          </td>
+                          <td className="px-3 py-2 align-top text-muted-foreground">
+                            {detailSummary || "—"}
+                          </td>
+                          <td className="px-3 py-2 align-top">
+                            {hasError ? (
+                              <span className="text-destructive">{row.errors.join(" ")}</span>
+                            ) : (
+                              <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                                Siap impor
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                {parsedRows.length > 25 && (
+                  <p className="border-t bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                    Menampilkan 25 dari {parsedRows.length} baris.
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={importing || validImportRows.length === 0 || tooManyRows}
+                  onClick={() => void submitImport("publish")}
+                >
+                  {importing ? (
+                    <LoaderCircle aria-hidden="true" className="animate-spin" />
+                  ) : (
+                    <Upload aria-hidden="true" />
+                  )}{" "}
+                  Impor &amp; Terbitkan ({validImportRows.length})
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={importing || validImportRows.length === 0 || tooManyRows}
+                  onClick={() => void submitImport("draft")}
+                >
+                  <Check aria-hidden="true" /> Impor sebagai Draf ({validImportRows.length})
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
       <div
         className={`mt-6 grid gap-8 ${draft ? "2xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]" : ""}`}
