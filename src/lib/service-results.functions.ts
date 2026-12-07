@@ -185,13 +185,19 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
     const row = await query.maybeSingle();
     if (row.error || !row.data?.result_file_path || row.data.status !== "approved")
       throw new Error("Hasil belum tersedia atau Anda tidak memiliki akses.");
-    if (!row.data.result_file_path.toLowerCase().endsWith(".docx"))
-      throw new Error("Berkas ini sudah PDF. Gunakan tombol Unduh hasil.");
     const file = await context.supabase.storage
       .from(resultBucket)
       .download(row.data.result_file_path);
     if (file.error || !file.data) throw new Error("Hasil belum dapat dibaca.");
     const bytes = Buffer.from(await file.data.arrayBuffer());
+    if (row.data.result_file_path.toLowerCase().endsWith(".pdf")) {
+      return {
+        pdfBase64: bytes.toString("base64"),
+        filename: `hasil-layanan-${data.id}.pdf`,
+      };
+    }
+    if (!row.data.result_file_path.toLowerCase().endsWith(".docx"))
+      throw new Error("Format hasil layanan tidak didukung untuk dicetak.");
     const converted = await mammoth.convertToHtml({ buffer: bytes });
     const kopRow = await context.supabase
       .from("portal_settings")
