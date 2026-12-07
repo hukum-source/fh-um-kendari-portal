@@ -489,11 +489,12 @@ export function StudentLetters({
       {ready && (
         <div className="flex flex-wrap items-center gap-3 border-l-4 border-campus-gold bg-muted/40 p-4">
           <FileCheck2 className="text-primary" />
-          <span className="font-medium">Surat siap diunduh</span>
+          <span className="font-medium">Surat resmi telah diterbitkan dan siap dicetak</span>
           <Button onClick={() => void deliverFile(ready.blob, ready.filename)}>
             <Download />
-            Unduh surat Word
+            Unduh untuk dicetak
           </Button>
+          <p className="w-full text-sm text-muted-foreground">Buka berkas Word yang diunduh, cetak, kemudian ajukan tanda tangan pejabat fakultas. Surat ini belum ditandatangani secara elektronik.</p>
         </div>
       )}
       {view !== "settings" && (
@@ -588,7 +589,6 @@ export function StudentLetters({
                   })}
                 </tbody>
               </table>
-              <p className="w-full text-sm text-muted-foreground">Buka berkas Word yang diunduh, cetak, kemudian ajukan tanda tangan pejabat fakultas. Surat ini belum ditandatangani secara elektronik.</p>
             </div>
           )}
         </section>
