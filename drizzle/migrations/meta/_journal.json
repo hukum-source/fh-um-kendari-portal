@@ -323,6 +323,20 @@
       "when": 1796535180688,
       "tag": "0045_sync_linked_profile_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796602539963,
+      "tag": "0046_inventory_secure_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796602714729,
+      "tag": "0047_guidance_private_foundation",
+      "breakpoints": true
     }
   ]
 }

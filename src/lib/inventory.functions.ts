@@ -225,7 +225,7 @@ export const getInventoryWorkspace = createServerFn({ method: "GET" })
     }
 
     const admin = await getSupabaseAdmin();
-    const readerDb = admin ?? context.supabase;
+    const readerDb = context.supabase;
     const idb = inventoryClient(readerDb);
 
     const [unitsRes, roomsRes, itemsRes, photosRes, historiesRes] = await Promise.all([
@@ -442,7 +442,7 @@ export const saveInventoryPermission = createServerFn({ method: "POST" })
     }
 
     const admin = await getSupabaseAdmin();
-    const db = admin ?? context.supabase;
+    const db = context.supabase;
     const idb = inventoryClient(db);
 
     const normalizedUnitId = data.role === "unit_officer" ? data.unit_id : null;
@@ -520,7 +520,7 @@ export const revokeInventoryPermission = createServerFn({ method: "POST" })
     }
 
     const admin = await getSupabaseAdmin();
-    const db = admin ?? context.supabase;
+    const db = context.supabase;
     const idb = inventoryClient(db);
 
     const { error } = await idb
@@ -546,7 +546,7 @@ export const createInventoryItem = createServerFn({ method: "POST" })
     }
 
     const admin = await getSupabaseAdmin();
-    const db = admin ?? context.supabase;
+    const db = context.supabase;
     const idb = inventoryClient(db);
 
     const [{ data: unit }, { data: duplicateCode }] = await Promise.all([
@@ -622,32 +622,6 @@ export const createInventoryItem = createServerFn({ method: "POST" })
       throw new Error("Data barang inventaris belum dapat disimpan.");
     }
 
-    const locationLabel = formatLocationLabel(
-      resolvedLoc.building_name,
-      resolvedLoc.floor_name,
-      resolvedLoc.room_name,
-    );
-
-    const { error: historyErr } = await idb.from("inventory_item_histories").insert({
-      item_id: inserted.id,
-      entry_kind: "initial",
-      condition_before: null,
-      condition_after: inserted.condition,
-      operational_before: null,
-      operational_after: inserted.operational_status,
-      location_before: "",
-      location_after: locationLabel,
-      unit_before_name: "",
-      unit_after_name: unit.name,
-      reason: data.initial_reason.trim() || "Pendataan awal barang inventaris.",
-      changed_by: context.userId,
-      changed_by_name: actor.actorName,
-    });
-
-    if (historyErr) {
-      throw new Error("Barang tersimpan, tetapi pencatatan riwayat awal gagal dibuat.");
-    }
-
     await writeInventoryAudit(db, context.userId, "create_inventory_item", inserted.id, {
       inventory_code: inserted.inventory_code,
       owner_unit_id: inserted.owner_unit_id,
@@ -666,7 +640,7 @@ export const updateInventoryItem = createServerFn({ method: "POST" })
     }
 
     const admin = await getSupabaseAdmin();
-    const db = admin ?? context.supabase;
+    const db = context.supabase;
     const idb = inventoryClient(db);
 
     const { data: existing, error: fetchErr } = await idb
@@ -728,7 +702,7 @@ export const recordInventoryMutation = createServerFn({ method: "POST" })
     }
 
     const admin = await getSupabaseAdmin();
-    const db = admin ?? context.supabase;
+    const db = context.supabase;
     const idb = inventoryClient(db);
 
     const { data: existing, error: fetchErr } = await idb
@@ -797,54 +771,22 @@ export const recordInventoryMutation = createServerFn({ method: "POST" })
       data.operational_status === "archived" || data.operational_status === "disposed";
     const now = new Date().toISOString();
 
-    const { data: updated, error: updateErr } = await idb
-      .from("inventory_items")
-      .update({
-        condition: data.condition,
-        operational_status: data.operational_status,
-        owner_unit_id: data.owner_unit_id,
-        room_id: resolvedLoc.room_id,
-        building_name: resolvedLoc.building_name,
-        floor_name: resolvedLoc.floor_name,
-        room_name: resolvedLoc.room_name,
-        is_archived: isArchived,
+    const { data: updated, error: updateErr } = await idb.rpc("mutate_inventory_item", {
+      _item_id: existing.id,
+      _reason: data.reason,
+      _changes: {
+        condition: data.condition, operational_status: data.operational_status,
+        owner_unit_id: data.owner_unit_id, room_id: resolvedLoc.room_id,
+        building_name: resolvedLoc.building_name, floor_name: resolvedLoc.floor_name,
+        room_name: resolvedLoc.room_name, is_archived: isArchived,
         archived_at: isArchived ? (existing.archived_at ?? now) : null,
-        archived_by: isArchived ? (existing.archived_by ?? context.userId) : null,
+        archived_by: isArchived ? context.userId : null,
         archive_reason: isArchived ? existing.archive_reason || data.reason : "",
-        updated_by: context.userId,
-        updated_at: now,
-      })
-      .eq("id", existing.id)
-      .select("*")
-      .single();
-
-    if (updateErr || !updated) {
-      throw new Error("Mutasi kondisi/perpindahan belum dapat disimpan.");
-    }
-
-    const { data: historyRow, error: histErr } = await idb
-      .from("inventory_item_histories")
-      .insert({
-        item_id: existing.id,
-        entry_kind: "condition_location_change",
-        condition_before: existing.condition,
-        condition_after: data.condition,
-        operational_before: existing.operational_status,
-        operational_after: data.operational_status,
-        location_before: beforeLocation,
-        location_after: afterLocation,
-        unit_before_name: oldUnitRes.data?.name ?? "",
-        unit_after_name: newUnitRes.data.name,
-        reason: data.reason,
-        changed_by: context.userId,
-        changed_by_name: actor.actorName,
-      })
-      .select("*")
-      .single();
-
-    if (histErr) {
-      throw new Error("Status barang berubah, tetapi pencatatan riwayat audit gagal disimpan.");
-    }
+      },
+    });
+    if (updateErr || !updated) throw new Error("Mutasi dan riwayat belum dapat disimpan.");
+    const { data: historyRow } = await idb.from("inventory_item_histories").select("*")
+      .eq("item_id", existing.id).order("changed_at", { ascending: false }).limit(1).maybeSingle();
 
     await writeInventoryAudit(db, context.userId, "record_inventory_mutation", existing.id, {
       inventory_code: existing.inventory_code,
@@ -865,7 +807,7 @@ export const archiveInventoryItem = createServerFn({ method: "POST" })
     }
 
     const admin = await getSupabaseAdmin();
-    const db = admin ?? context.supabase;
+    const db = context.supabase;
     const idb = inventoryClient(db);
 
     const { data: existing, error: fetchErr } = await idb
@@ -896,53 +838,17 @@ export const archiveInventoryItem = createServerFn({ method: "POST" })
           ? ("disposed" as const)
           : ("active" as const);
 
-    const { data: updated, error: updateErr } = await idb
-      .from("inventory_items")
-      .update({
-        is_archived: nextArchived,
-        operational_status: nextOperational,
-        archived_at: nextArchived ? now : null,
-        archived_by: nextArchived ? context.userId : null,
+    const { data: updated, error: updateErr } = await idb.rpc("mutate_inventory_item", {
+      _item_id: existing.id, _reason: data.reason,
+      _changes: {
+        is_archived: nextArchived, operational_status: nextOperational,
+        archived_at: nextArchived ? now : null, archived_by: nextArchived ? context.userId : null,
         archive_reason: nextArchived ? data.reason : "",
-        updated_by: context.userId,
-        updated_at: now,
-      })
-      .eq("id", existing.id)
-      .select("*")
-      .single();
-
-    if (updateErr || !updated) {
-      throw new Error("Status pengarsipan barang belum dapat diperbarui.");
-    }
-
-    const loc = formatLocationLabel(
-      existing.building_name,
-      existing.floor_name,
-      existing.room_name,
-    );
-    const { data: historyRow, error: histErr } = await idb
-      .from("inventory_item_histories")
-      .insert({
-        item_id: existing.id,
-        entry_kind: "archive_change",
-        condition_before: existing.condition,
-        condition_after: existing.condition,
-        operational_before: existing.operational_status,
-        operational_after: nextOperational,
-        location_before: loc,
-        location_after: loc,
-        unit_before_name: unitRow?.name ?? "",
-        unit_after_name: unitRow?.name ?? "",
-        reason: data.reason,
-        changed_by: context.userId,
-        changed_by_name: actor.actorName,
-      })
-      .select("*")
-      .single();
-
-    if (histErr) {
-      throw new Error("Perubahan arsip tersimpan, tetapi catatan riwayat gagal dibuat.");
-    }
+      },
+    });
+    if (updateErr || !updated) throw new Error("Pengarsipan dan riwayat belum dapat disimpan.");
+    const { data: historyRow } = await idb.from("inventory_item_histories").select("*")
+      .eq("item_id", existing.id).order("changed_at", { ascending: false }).limit(1).maybeSingle();
 
     await writeInventoryAudit(db, context.userId, `inventory_${data.action}`, existing.id, {
       inventory_code: existing.inventory_code,
@@ -963,7 +869,7 @@ export const correctInventoryHistory = createServerFn({ method: "POST" })
     }
 
     const admin = await getSupabaseAdmin();
-    const db = admin ?? context.supabase;
+    const db = context.supabase;
     const idb = inventoryClient(db);
 
     const { data: targetHist, error: targetErr } = await idb
@@ -1030,7 +936,7 @@ export const uploadInventoryPhoto = createServerFn({ method: "POST" })
     }
 
     const admin = await getSupabaseAdmin();
-    const db = admin ?? context.supabase;
+    const db = context.supabase;
     const idb = inventoryClient(db);
 
     const { data: item, error: itemErr } = await idb
@@ -1119,7 +1025,7 @@ export const deleteInventoryPhoto = createServerFn({ method: "POST" })
     }
 
     const admin = await getSupabaseAdmin();
-    const db = admin ?? context.supabase;
+    const db = context.supabase;
     const idb = inventoryClient(db);
 
     const { data: photo, error: fetchErr } = await idb

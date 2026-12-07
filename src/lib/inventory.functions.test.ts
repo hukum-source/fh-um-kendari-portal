@@ -109,6 +109,7 @@ function createMockSupabase(
       ilike: () => chain,
       order: () => chain,
       range: () => chain,
+      limit: () => chain,
       maybeSingle: exec,
       single: exec,
       then: (
@@ -292,6 +293,7 @@ describe("inventory.functions server authorization and workflows", () => {
     });
 
     const mutFn = recordInventoryMutation as unknown as MockServerFn<unknown, unknown>;
+    officerDb.rpc.mockResolvedValue({ data: { id: ITEM_1 }, error: null });
     await expect(
       mutFn.handler({
         data: mutFn.validator({
@@ -318,7 +320,10 @@ describe("inventory.functions server authorization and workflows", () => {
       }),
       context: { userId: USER_1, supabase: officerDb },
     });
-    expect(insertedHistoryKind).toBe("condition_location_change");
+    expect(officerDb.rpc).toHaveBeenCalledWith("mutate_inventory_item", expect.objectContaining({
+      _item_id: ITEM_1, _reason: "Dikirim servis proyektor",
+      _changes: expect.objectContaining({ condition: "minor_damage", operational_status: "in_repair", owner_unit_id: UNIT_A }),
+    }));
 
     const archFn = archiveInventoryItem as unknown as MockServerFn<unknown, unknown>;
     await archFn.handler({
@@ -329,7 +334,10 @@ describe("inventory.functions server authorization and workflows", () => {
       }),
       context: { userId: USER_1, supabase: officerDb },
     });
-    expect(insertedHistoryKind).toBe("archive_change");
+    expect(officerDb.rpc).toHaveBeenCalledWith("mutate_inventory_item", expect.objectContaining({
+      _item_id: ITEM_1, _reason: "Disimpan ke gudang arsip",
+      _changes: expect.objectContaining({ is_archived: true, operational_status: "archived" }),
+    }));
 
     const corrFn = correctInventoryHistory as unknown as MockServerFn<unknown, unknown>;
     await expect(

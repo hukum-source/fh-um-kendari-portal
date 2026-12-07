@@ -146,6 +146,10 @@ export type InventoryDatabase = Omit<Database, "public"> & {
       >;
     };
     Functions: Database["public"]["Functions"] & {
+      mutate_inventory_item: {
+        Args: { _item_id: string; _changes: Json; _reason: string };
+        Returns: InventoryItemRow;
+      };
       verify_inventory_item: {
         Args: { _token: string };
         Returns: Json;
