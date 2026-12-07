@@ -1,6 +1,6 @@
 # Roadmap
-- [ ] Lanjutan bimbingan: uji keputusan sebelum jatuh tempo, pergantian pembimbing dan siklus ulang; pisahkan kegagalan satu keputusan dari keputusan lain.
-- [ ] Lanjutan inventaris: lindungi penggantian foto ketika pembacaan foto lama gagal; uji pendataan, mutasi, foto, QR dan arsip dengan akun uji.
+- [x] Lanjutan bimbingan: keputusan sebelum jatuh tempo, pergantian pembimbing dan siklus ulang diuji secara transaksional; kegagalan satu keputusan tidak menghalangi keputusan lain. Kemajuan dan pilihan revisi memakai siklus terbaru; pengajuan mahasiswa tersimpan/muat ulang melalui formulir nyata.
+- [x] Lanjutan inventaris: unggah foto diperbaiki dengan alamat berkas yang tepat, pembacaan foto lama wajib berhasil, tab detail tidak berganti saat pembaruan. Pendataan, enam foto, perubahan umum, mutasi, arsip dan QR publik diuji dengan akun sementara; foto contoh dibersihkan melalui kontrol resmi.
 - [x] Tombol Tambah Barang tetap tersedia bagi pengelola inventaris saat unit kosong; pembuatan unit pertama langsung berlanjut ke pendataan barang. Dua tes lulus, penyimpanan/muat ulang dan formulir ponsel diuji dengan akun sementara; seluruh barang/unit uji dibersihkan.
 - [x] Akun Dr.Ahmad Rustan,S.H.,M.H. telah dicocokkan dan diberi kewenangan Dekan tanpa mengubah peran Dosen.
 - [x] Periksa kesiapan E-Bimbingan/Inventaris: kode sudah ada, 23 tabel dan 2 ruang berkas belum tersedia; migrasi calon perlu perbaikan akses dan transaksi sebelum aktivasi penuh.
@@ -13,7 +13,7 @@
 - [x] Audit integrasi E-Bimbingan: akun/peran, menu, tabel induk, notifikasi, arsip surat, penyimpanan privat dan batas akses diperiksa tanpa mengubah aplikasi atau data.
 - [x] Susun rancangan E-Bimbingan, menu per kewenangan, penambahan tabel dan rencana migrasi aman untuk persetujuan.
 - [x] Fondasi dan alur utama E-Bimbingan diterapkan dan diuji; Dr.Ahmad Rustan,S.H.,M.H. memiliki kewenangan Dekan, menu modul aktif.
-- [ ] Pemeriksaan inventaris lengkap melalui formulir nyata dan pergantian pembimbing terjadwal belum selesai; lanjutkan verifikasi kedua alur pada pengembangan berikutnya.
+- [x] Pemeriksaan inventaris lengkap melalui formulir nyata selesai; keputusan terjadwal, pengulangan tahap dan kestabilan tab diuji dengan 60 tes gabungan. Data, berkas dan peran uji sudah dibersihkan. Aktivasi keputusan jatuh tempo tetap melalui tindakan Dekan/Super Admin, bukan proses latar otomatis.
 - [x] Rapikan sidebar tiap peran; gabungkan layanan/form, Dosen/Tendik, persuratan/kop, konten dan tampilan portal; tautan dan akses tetap, 11 tes lulus serta menu Mahasiswa/Admin/Dosen/Tendik diuji langsung pada komputer dan ponsel; data uji dibersihkan.
 - [x] Sinkronkan foto akun dengan profil Dosen/Tendik dan tampilan Mahasiswa tanpa mengubah penerbitan atau hak akses; unggah akun, foto privat Dosen, direktori Tendik, dan penghapusan bersama diuji; data/berkas contoh dibersihkan.
 - [x] Foto yang sudah tersedia mengisi lokasi lain pada akun yang sama; tidak ada perbedaan foto pada profil Dosen/Tendik terhubung setelah penyesuaian.
