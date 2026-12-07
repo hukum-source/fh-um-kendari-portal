@@ -8,6 +8,7 @@ import {
   Eye,
   FileSpreadsheet,
   Lock,
+  MoreHorizontal,
   Package,
   Pencil,
   Plus,
@@ -36,6 +37,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { InventoryItemRow } from "@/lib/inventory-database";
 import {
   archiveInventoryItem,
@@ -1109,40 +1117,34 @@ export function InventoryWorkspace({
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <div className="inline-flex flex-wrap justify-end gap-1.5">
-                            {(!item.is_archived && (access?.isInventoryAdmin || access?.officerUnitIds.includes(item.owner_unit_id))) && (
-                              <>
-                                <Button type="button" size="sm" variant="outline" onClick={() => openEditDialog(item)} className="h-8 gap-1 px-2.5 text-xs">
-                                  <Pencil aria-hidden="true" className="size-3.5" /> Edit
+                          <div className="flex justify-end">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs" aria-label={`Aksi untuk ${item.name}`}>
+                                  <MoreHorizontal aria-hidden="true" className="size-4" />
+                                  Aksi
                                 </Button>
-                                <Button type="button" size="sm" variant="ghost" onClick={() => void handleArchiveItem(item)} className="h-8 gap-1 px-2.5 text-xs text-destructive hover:text-destructive">
-                                  <Trash2 aria-hidden="true" className="size-3.5" /> Hapus
-                                </Button>
-                              </>
-                            )}
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setDetailItemId(item.id)}
-                              className="h-8 gap-1 px-2.5 text-xs"
-                            >
-                              <Eye aria-hidden="true" className="size-3.5" />
-                              Detail
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              aria-label={`Cetak QR ${item.inventory_code}`}
-                              onClick={() => {
-                                setPrintItemIds([item.id]);
-                                setActiveTab("labels");
-                              }}
-                              className="h-8 px-2 text-xs"
-                            >
-                              <Printer aria-hidden="true" className="size-3.5" />
-                            </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-44">
+                                <DropdownMenuItem onSelect={() => setDetailItemId(item.id)}>
+                                  <Eye aria-hidden="true" /> Lihat Detail
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => { setPrintItemIds([item.id]); setActiveTab("labels"); }}>
+                                  <Printer aria-hidden="true" /> Cetak QR
+                                </DropdownMenuItem>
+                                {!item.is_archived && (access?.isInventoryAdmin || access?.officerUnitIds.includes(item.owner_unit_id)) && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onSelect={() => openEditDialog(item)}>
+                                      <Pencil aria-hidden="true" /> Edit
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleArchiveItem(item)}>
+                                      <Trash2 aria-hidden="true" /> Hapus / Arsipkan
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
                         </td>
                       </tr>
@@ -1304,21 +1306,24 @@ export function InventoryWorkspace({
                             {perm.is_active ? "Aktif" : "Nonaktif"}
                           </td>
                           <td className="pl-3 py-2.5 text-right">
-                            <div className="inline-flex gap-1">
-                            <Button type="button" size="sm" variant="outline" disabled={savingSetting} onClick={() => { setPermUserId(perm.user_id); setPermRole(perm.role); setPermUnitId(perm.unit_id ?? ""); setPermNote(perm.note ?? ""); }} className="h-8 text-xs">
-                              <Pencil aria-hidden="true" className="mr-1 size-3" /> Edit
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              disabled={savingSetting}
-                              onClick={() => void handleDeletePermission(perm.id, perm.user_name)}
-                              className="h-8 text-xs text-destructive hover:text-destructive"
-                            >
-                              <Trash2 className="mr-1 size-3" /> Hapus
-                            </Button>
-                          </div>
+                            <div className="flex justify-end">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button type="button" size="sm" variant="outline" disabled={savingSetting} className="h-8 gap-1 px-2.5 text-xs">
+                                    <MoreHorizontal aria-hidden="true" className="size-4" /> Aksi
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-40">
+                                  <DropdownMenuItem onSelect={() => { setPermUserId(perm.user_id); setPermRole(perm.role); setPermUnitId(perm.unit_id ?? ""); setPermNote(perm.note ?? ""); }}>
+                                    <Pencil aria-hidden="true" /> Edit
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem disabled={savingSetting} className="text-destructive focus:text-destructive" onSelect={() => void handleDeletePermission(perm.id, perm.user_name)}>
+                                    <Trash2 aria-hidden="true" /> Hapus
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -1407,10 +1412,24 @@ export function InventoryWorkspace({
                         <span className="font-mono text-xs font-bold text-primary">{u.code}</span>{" "}
                         <span className="font-medium text-foreground">{u.name}</span>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <span className="text-xs text-muted-foreground">{INVENTORY_UNIT_TYPE_LABELS[u.unit_type]}</span>
-                        <Button type="button" size="icon" variant="ghost" aria-label={`Edit ${u.name}`} onClick={() => { setEditingUnitId(u.id); setUnitCode(u.code); setUnitName(u.name); setUnitType(u.unit_type); }}><Pencil className="size-3.5" /></Button>
-                        <Button type="button" size="icon" variant="ghost" disabled={savingSetting} aria-label={`Hapus ${u.name}`} title="Hapus master unit" onClick={() => void handleDeleteUnit(u)}><Trash2 className="size-3.5 text-destructive" /></Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button type="button" size="sm" variant="outline" disabled={savingSetting} className="h-8 gap-1 px-2.5 text-xs" aria-label={`Aksi untuk ${u.name}`}>
+                              <MoreHorizontal aria-hidden="true" className="size-4" /> Aksi
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-40">
+                            <DropdownMenuItem onSelect={() => { setEditingUnitId(u.id); setUnitCode(u.code); setUnitName(u.name); setUnitType(u.unit_type); }}>
+                              <Pencil aria-hidden="true" /> Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleDeleteUnit(u)}>
+                              <Trash2 aria-hidden="true" /> Hapus
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </li>
                   ))}
@@ -1497,9 +1516,23 @@ export function InventoryWorkspace({
                       </p>
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs text-muted-foreground">{unitMap.get(r.unit_id)?.name ?? "-"}</p>
-                        <div className="flex gap-1">
-                          <Button type="button" size="icon" variant="ghost" aria-label={`Edit ${r.room_name}`} onClick={() => { setEditingRoomId(r.id); setRoomUnitId(r.unit_id); setRoomBuilding(r.building); setRoomFloor(r.floor); setRoomName(r.room_name); }}><Pencil className="size-3.5" /></Button>
-                          <Button type="button" size="icon" variant="ghost" disabled={savingSetting} aria-label={`Hapus ${r.room_name}`} title="Hapus master lokasi" onClick={() => void handleDeleteRoom(r)}><Trash2 className="size-3.5 text-destructive" /></Button>
+                        <div className="flex justify-end">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button type="button" size="sm" variant="outline" disabled={savingSetting} className="h-8 gap-1 px-2.5 text-xs" aria-label={`Aksi untuk ${r.room_name}`}>
+                                <MoreHorizontal aria-hidden="true" className="size-4" /> Aksi
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-40">
+                              <DropdownMenuItem onSelect={() => { setEditingRoomId(r.id); setRoomUnitId(r.unit_id); setRoomBuilding(r.building); setRoomFloor(r.floor); setRoomName(r.room_name); }}>
+                                <Pencil aria-hidden="true" /> Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleDeleteRoom(r)}>
+                                <Trash2 aria-hidden="true" /> Hapus
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </div>
                     </li>
