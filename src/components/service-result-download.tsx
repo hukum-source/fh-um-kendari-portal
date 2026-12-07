@@ -15,20 +15,40 @@ export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin
     try {
       const result = await print({ data: { id, kind } });
       const frame = document.createElement("iframe");
-      Object.assign(frame.style, { position: "fixed", width: "1px", height: "1px", opacity: "0", border: "0" });
+      Object.assign(frame.style, {
+        position: "fixed",
+        width: "1px",
+        height: "1px",
+        opacity: "0",
+        border: "0",
+      });
       frame.setAttribute("aria-hidden", "true");
       document.body.appendChild(frame);
       const doc = frame.contentDocument;
       const win = frame.contentWindow;
       if (!doc || !win) throw new Error("Jendela cetak tidak tersedia.");
-      doc.open(); doc.write(result.html); doc.close();
+      doc.open();
+      doc.write(result.html.replace("<head>", `<head><base href="${window.location.origin}/">`));
+      doc.close();
       const images = Array.from(doc.images);
-      await Promise.all(images.map((image) => image.complete ? Promise.resolve() : new Promise<void>((resolve) => { image.onload = () => resolve(); image.onerror = () => resolve(); })));
+      await Promise.all(
+        images.map(
+          (image) =>
+            image.complete
+              ? Promise.resolve()
+              : new Promise<void>((resolve) => {
+                  image.onload = () => resolve();
+                  image.onerror = () => resolve();
+                }),
+        ),
+      );
       win.focus(); win.print();
       window.setTimeout(() => frame.remove(), 60_000);
     } catch (e) {
       setError(e instanceof Error ? e.message : "PDF belum dapat disiapkan.");
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   }
   async function prepare() {
     setBusy(true);
