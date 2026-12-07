@@ -55,7 +55,7 @@ type ProfileBrief = {
 
 async function readUserContext(db: SupabaseClient<Database>, userId: string) {
   const gdb = guidanceClient(db);
-  const [rolesRes, permRes, assignRes, actRes] = await Promise.all([
+  const [rolesRes, permRes, assignRes, actRes, readinessRes] = await Promise.all([
     db.from("user_roles").select("role").eq("user_id", userId),
     gdb
       .from("guidance_permissions")
@@ -67,6 +67,7 @@ async function readUserContext(db: SupabaseClient<Database>, userId: string) {
       .select("id,project_id,stage_number,lecturer_id,is_active,effective_from,effective_to")
       .eq("lecturer_id", userId),
     db.from("portal_settings").select("value").eq("key", "ebimbingan_activation").maybeSingle(),
+    gdb.rpc("guidance_readiness"),
   ]);
 
   const roles = (rolesRes.data ?? []).map((r) => r.role) as PortalRole[];
@@ -74,7 +75,7 @@ async function readUserContext(db: SupabaseClient<Database>, userId: string) {
   const rawActivation = (actRes.data?.value as { enabled?: boolean } | null | undefined)?.enabled;
   const moduleEnabled = rawActivation === true;
 
-  if (permRes.error && isSchemaMissingError(permRes.error)) {
+  if (readinessRes.error || readinessRes.data !== true || (permRes.error && isSchemaMissingError(permRes.error))) {
     return { schemaReady: false as const, isSuperAdmin, moduleEnabled };
   }
   if (assignRes.error && isSchemaMissingError(assignRes.error)) {
@@ -2198,54 +2199,8 @@ export const deleteGuidanceSession = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ session_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const gdb = guidanceClient(context.supabase);
-    const { data: session } = await gdb
-      .from("guidance_sessions")
-      .select("id,project_id,stage_number,cycle,recorded_by,topic")
-      .eq("id", data.session_id)
-      .maybeSingle();
-    if (!session) throw new Error("Catatan sesi tidak ditemukan.");
-    if (session.recorded_by !== context.userId) {
-      throw new Error("Hanya pembimbing pencatat yang dapat menghapus sesi ini.");
-    }
-
-    const [stagesRes, assignRes] = await Promise.all([
-      gdb
-        .from("guidance_stages")
-        .select("stage_number,cycle,status")
-        .eq("project_id", session.project_id),
-      gdb
-        .from("supervisor_assignments")
-        .select("*")
-        .eq("project_id", session.project_id)
-        .eq("stage_number", session.stage_number)
-        .eq("lecturer_id", context.userId)
-        .eq("is_active", true),
-    ]);
-    const activeAssign = (assignRes.data ?? []).find((a) =>
-      isAssignmentActiveAt(a as SupervisorAssignmentRow),
-    );
-    if (!activeAssign) throw new Error("Anda bukan pembimbing aktif pada tahap ini.");
-    const stageRow = [...(stagesRes.data ?? [])]
-      .filter((s) => s.stage_number === session.stage_number)
-      .sort((a, b) => b.cycle - a.cycle)[0];
-    if (stageRow?.status === "validated") {
-      throw new Error("Sesi pada tahap yang sudah divalidasi tidak dapat dihapus.");
-    }
-
-    const admin = await getSupabaseAdmin();
-    const writer = guidanceClient(admin ?? context.supabase);
-    const { error } = await writer.from("guidance_sessions").delete().eq("id", session.id);
-    if (error) throw new Error("Catatan sesi konsultasi belum dapat dihapus.");
-
-    await writeAudit(
-      context.supabase,
-      context.userId,
-      "ebimbingan_session_deleted",
-      "guidance_sessions",
-      session.id,
-      { project_id: session.project_id, topic: session.topic },
-    );
+    const { error } = await guidanceClient(context.supabase).rpc("delete_guidance_session", { _session_id: data.session_id });
+    if (error) throw new Error(error.message);
     return { deleted: true };
   });
 
@@ -2685,45 +2640,8 @@ export const withdrawGuidanceProject = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ project_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const ctx = await readUserContext(context.supabase, context.userId);
-    if (!ctx.schemaReady || !ctx.canAccess) {
-      throw new Error("Modul E-Bimbingan belum aktif atau tidak dapat diakses.");
-    }
-    const gdb = guidanceClient(context.supabase);
-    const { data: project } = await gdb
-      .from("guidance_projects")
-      .select("id,student_id,status,title")
-      .eq("id", data.project_id)
-      .maybeSingle();
-    if (!project || project.student_id !== context.userId) {
-      throw new Error("Hanya mahasiswa pemilik proyek yang dapat menarik pengajuan awal.");
-    }
-    if (project.status !== "awaiting_assignment") {
-      throw new Error("Proyek yang sudah ditetapkan pembimbingnya tidak dapat ditarik.");
-    }
-    const { data: activeDecs } = await gdb
-      .from("dean_decisions")
-      .select("id")
-      .eq("project_id", project.id)
-      .neq("approval_status", "cancelled")
-      .limit(1);
-    if ((activeDecs ?? []).length > 0) {
-      throw new Error("Proyek sudah memiliki keputusan Dekan dan tidak dapat dihapus.");
-    }
-
-    const admin = await getSupabaseAdmin();
-    const writer = guidanceClient(admin ?? context.supabase);
-    const { error } = await writer.from("guidance_projects").delete().eq("id", project.id);
-    if (error) throw new Error("Pengajuan proyek belum dapat ditarik.");
-
-    await writeAudit(
-      context.supabase,
-      context.userId,
-      "ebimbingan_project_withdrawn",
-      "guidance_projects",
-      project.id,
-      { title: project.title },
-    );
+    const { error } = await guidanceClient(context.supabase).rpc("withdraw_guidance_project", { _project_id: data.project_id });
+    if (error) throw new Error(error.message);
     return { withdrawn: true };
   });
 
@@ -2738,68 +2656,8 @@ export const revokeGuidanceReport = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const ctx = await readUserContext(context.supabase, context.userId);
-    if (!ctx.schemaReady || !ctx.isSuperAdmin) {
-      throw new Error("Hanya Super Admin yang dapat membatalkan laporan atau surat keterangan.");
-    }
-    const gdb = guidanceClient(context.supabase);
-    const { data: report } = await gdb
-      .from("guidance_reports")
-      .select("*")
-      .eq("id", data.report_id)
-      .maybeSingle();
-    if (!report) throw new Error("Dokumen laporan atau surat tidak ditemukan.");
-    if (report.status === "revoked") throw new Error("Dokumen ini sudah berstatus dibatalkan.");
-
-    const nowIso = new Date().toISOString();
-    const { error } = await gdb
-      .from("guidance_reports")
-      .update({
-        status: "revoked",
-        admin_note: data.reason,
-        updated_at: nowIso,
-      })
-      .eq("id", report.id);
-    if (error) throw new Error("Pembatalan dokumen belum dapat disimpan.");
-
-    if (report.report_type === "completion_certificate") {
-      await gdb
-        .from("guidance_projects")
-        .update({ status: "completed", updated_at: nowIso })
-        .eq("id", report.project_id)
-        .eq("status", "certified");
-    }
-
-    await writeAudit(
-      context.supabase,
-      context.userId,
-      "ebimbingan_report_revoked",
-      "guidance_reports",
-      report.id,
-      {
-        project_id: report.project_id,
-        document_number: report.document_number,
-        reason: data.reason,
-      },
-    );
-
-    const [projRes, assignRes] = await Promise.all([
-      gdb.from("guidance_projects").select("student_id").eq("id", report.project_id).maybeSingle(),
-      gdb
-        .from("supervisor_assignments")
-        .select("lecturer_id")
-        .eq("project_id", report.project_id)
-        .eq("is_active", true),
-    ]);
-    await notifyUsers(
-      context.supabase,
-      [projRes.data?.student_id ?? "", ...(assignRes.data ?? []).map((a) => a.lecturer_id)],
-      "Pembatalan Dokumen E-Bimbingan",
-      `Dokumen ${report.document_number} dibatalkan oleh Super Admin. Alasan: ${data.reason}`,
-      "ebimbingan_report_revoked",
-      ebimbinganHref(report.project_id),
-    );
-
+    const { error } = await guidanceClient(context.supabase).rpc("revoke_guidance_report", { _report_id: data.report_id, _reason: data.reason });
+    if (error) throw new Error(error.message);
     return { revoked: true };
   });
 
@@ -2815,7 +2673,7 @@ export const getEbimbinganAuditLogs = createServerFn({ method: "GET" })
     const { data, error } = await reader
       .from("audit_logs")
       .select("id,actor_id,action,entity,entity_id,summary,created_at")
-      .like("action", "ebimbingan_%")
+      .in("entity", ["guidance_projects", "dean_decisions", "supervisor_assignments", "guidance_sessions", "guidance_reports", "guidance_report_signatures", "guidance_permissions", "guidance_settings"])
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) return { logs: [] };

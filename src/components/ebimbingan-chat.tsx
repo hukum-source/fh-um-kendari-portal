@@ -73,7 +73,7 @@ export function EbimbinganChat({
   useEffect(() => {
     if (!roomId || locked) return;
     const channel = supabase
-      .channel(`ebimbingan-room-${roomId}`)
+      .channel(`ebimbingan-room-${roomId}-${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         {
