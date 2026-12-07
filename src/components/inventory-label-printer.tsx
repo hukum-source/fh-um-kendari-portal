@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLoaderData } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import QRCode from "qrcode";
 import { CheckSquare, Printer, QrCode, Search, Square } from "lucide-react";
@@ -9,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { printHtmlDocument } from "@/lib/ebimbingan-reports";
 import type { InventoryItemRow, InventoryUnitRow } from "@/lib/inventory-database";
 import { buildInventoryPublicUrl } from "@/lib/inventory-rules";
-import { getPrintableLetterhead } from "@/lib/letterhead.functions";
+import { normalizePublicMediaText } from "@/lib/public-media-url";
 
 type LabelSize = "small" | "medium" | "large";
 type LabelColumns = 1 | 2 | 3;
@@ -31,7 +32,7 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 40,
     heightMm: 25,
     qrPx: 54,
-    logoPx: 14,
+    logoPx: 20,
     titleFontPt: 6.5,
     codeFontPt: 6.5,
   },
@@ -80,7 +81,8 @@ export function InventoryLabelPrinter({
   units,
   initialSelectedIds,
 }: InventoryLabelPrinterProps) {
-  const loadLetterhead = useServerFn(getPrintableLetterhead);
+  const { portal } = useLoaderData({ from: "__root__" });
+  const logoSrc = normalizePublicMediaText(portal.identity?.logo_url || fallbackLogoAsset.url);
 
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
     initialSelectedIds && initialSelectedIds.length > 0
@@ -91,7 +93,6 @@ export function InventoryLabelPrinter({
   const [unitFilter, setUnitFilter] = useState("all");
   const [labelSize, setLabelSize] = useState<LabelSize>("medium");
   const [columns, setColumns] = useState<LabelColumns>(3);
-  const [logoSrc, setLogoSrc] = useState<string>(fallbackLogoAsset.url);
   const [qrDataUrls, setQrDataUrls] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -100,25 +101,7 @@ export function InventoryLabelPrinter({
     }
   }, [initialSelectedIds]);
 
-  useEffect(() => {
-    let active = true;
-    void loadLetterhead()
-      .then((res) => {
-        if (!active) return;
-        const url = res.letterhead?.logo_url;
-        if (url) {
-          setLogoSrc(
-            url.startsWith("/") && typeof window !== "undefined"
-              ? `${window.location.origin}${url}`
-              : url,
-          );
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [loadLetterhead]);
+
 
   const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
 
@@ -504,7 +487,8 @@ export function InventoryLabelPrinter({
                             e.currentTarget.src = "/logo-fh-umkendari.webp";
                           }
                         }}
-                        className="size-6 shrink-0 object-contain"
+                        style={{ width: sizeCfg.logoPx, height: sizeCfg.logoPx }}
+                        className="shrink-0 object-contain"
                       />
                       <div className="min-w-0 leading-tight">
                         <p className="truncate text-[10px] font-bold tracking-wider text-slate-900">
