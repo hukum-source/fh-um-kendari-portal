@@ -200,7 +200,7 @@ export function InventoryWorkspace({
     return units.filter((u) => u.is_active && access.officerUnitIds.includes(u.id));
   }, [access, units]);
 
-  const canCreateAny = writableUnits.length > 0;
+  const canCreateAny = Boolean(access?.isInventoryAdmin) || writableUnits.length > 0;
 
   const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
   const roomMap = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms]);
@@ -428,7 +428,7 @@ export function InventoryWorkspace({
     setActionMsg(null);
     setSavingSetting(true);
     try {
-      await runSaveUnit({
+      const result = await runSaveUnit({
         data: {
           code: unitCode,
           name: unitName,
@@ -440,6 +440,9 @@ export function InventoryWorkspace({
       setUnitName("");
       setActionMsg("Fakultas / Unit baru berhasil ditambahkan.");
       await refreshWorkspace();
+      if (formOpen && result.unit) {
+        setItemForm(createEmptyItemForm(result.unit.id));
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Unit belum dapat disimpan.");
     } finally {
@@ -630,7 +633,7 @@ export function InventoryWorkspace({
         </div>
       </div>
 
-      {actionError && (
+      {actionError && !formOpen && (
         <p
           role="alert"
           className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
@@ -1383,10 +1386,37 @@ export function InventoryWorkspace({
             <DialogDescription>
               {editingItem
                 ? "Kode inventaris bersifat permanen. Perubahan kondisi, status operasional, atau perpindahan ruangan dilakukan melalui form Mutasi pada Detail Barang."
-                : "Masukkan kode inventaris secara manual atau klik Generate Kode otomatis."}
+                : writableUnits.length === 0
+                  ? "Belum ada fakultas atau unit pemilik barang yang aktif."
+                  : "Pendataan identitas, kepemilikan, lokasi, kondisi, dan dokumentasi barang."}
             </DialogDescription>
           </DialogHeader>
 
+          {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
+
+          {!editingItem && writableUnits.length === 0 ? (
+            <form onSubmit={(e) => void handleAddUnit(e)} className="space-y-4">
+              <h3 className="font-semibold text-foreground">Unit Pemilik Barang</h3>
+              <div>
+                <Label htmlFor="setup-unit-code">Kode Unit *</Label>
+                <Input id="setup-unit-code" required value={unitCode} onChange={(e) => setUnitCode(e.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="setup-unit-name">Nama Fakultas / Unit *</Label>
+                <Input id="setup-unit-name" required value={unitName} onChange={(e) => setUnitName(e.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="setup-unit-type">Tingkat</Label>
+                <select id="setup-unit-type" value={unitType} onChange={(e) => setUnitType(e.target.value as "university" | "faculty" | "unit")} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm">
+                  {Object.entries(INVENTORY_UNIT_TYPE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 border-t pt-3">
+                <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Batal</Button>
+                <Button type="submit" disabled={savingSetting}>{savingSetting ? "Menyimpan…" : "Simpan Unit & Lanjutkan Pendataan"}</Button>
+              </div>
+            </form>
+          ) : (
           <form onSubmit={(e) => void handleSubmitItemForm(e)} className="mt-2 space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
@@ -1845,6 +1875,7 @@ export function InventoryWorkspace({
               </Button>
             </div>
           </form>
+          )}
         </DialogContent>
       </Dialog>
 

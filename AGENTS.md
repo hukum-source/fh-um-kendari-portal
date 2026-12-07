@@ -74,3 +74,4 @@ use the editor.
 - App icon badges use the authenticated exact unread notification count, refresh on own recipient events/read actions, and clear on sign-out; unsupported APIs fail silently. Why: accurate private counts without platform-wide badge promises.
 
 - Guidance decisions, validations, certificate transitions, withdrawal, session deletion and revocation use authenticated transactional RPCs; activation requires the readiness RPC. Why: enforce stage order and preserve official history atomically.
+- Inventory item creation keeps its authorized entry point visible when units are empty and creates the first owner unit within the same dialog using saveInventoryUnit. Why: an empty catalog must not hide the data-entry workflow.

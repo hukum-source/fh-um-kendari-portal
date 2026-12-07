@@ -257,4 +257,24 @@ describe("InventoryWorkspace UI flows", () => {
       expect(deliverFileMock).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("menyimpan unit pertama lalu mengirim pendataan barang dengan unit tersebut", async () => {
+    const empty = { ...sampleWorkspace(), units: [], rooms: [], items: [], photos: [] };
+    const populated = { ...empty, units: sampleWorkspace().units };
+    saveUnitMock.mockResolvedValue({ unit: populated.units[0] });
+    getWorkspaceMock.mockResolvedValue(populated);
+    render(<InventoryWorkspace initialWorkspace={empty} />);
+    fireEvent.click(screen.getByRole("button", { name: /Tambah Barang/i }));
+    fireEvent.change(screen.getByLabelText(/Kode Unit/i), { target: { value: "FH" } });
+    fireEvent.change(screen.getByLabelText(/Nama Fakultas \/ Unit/i), { target: { value: "Fakultas Hukum UM Kendari" } });
+    fireEvent.click(screen.getByRole("button", { name: /Simpan Unit & Lanjutkan/i }));
+    await waitFor(() => expect(saveUnitMock).toHaveBeenCalledWith({ data: { code: "FH", name: "Fakultas Hukum UM Kendari", unit_type: "unit", is_active: true } }));
+    await waitFor(() => expect(screen.getByLabelText(/Nama Barang/i)).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /Generate/i }));
+    fireEvent.change(screen.getByLabelText(/Nama Barang/i), { target: { value: "Scanner Arsip" } });
+    fireEvent.change(screen.getByLabelText(/Kategori/i), { target: { value: "Elektronik" } });
+    fireEvent.change(screen.getByLabelText(/Nama Penanggung Jawab/i), { target: { value: "Petugas Uji" } });
+    fireEvent.click(screen.getByRole("button", { name: /Simpan & Lanjutkan Upload Foto/i }));
+    await waitFor(() => expect(createItemMock).toHaveBeenCalledWith({ data: expect.objectContaining({ owner_unit_id: UNIT_FH, inventory_code: "INV-FH-2026-0001", name: "Scanner Arsip", category: "Elektronik" }) }));
+  });
 });

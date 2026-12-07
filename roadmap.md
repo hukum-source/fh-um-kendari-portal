@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Tombol Tambah Barang tetap tersedia bagi pengelola inventaris saat unit kosong; pembuatan unit pertama langsung berlanjut ke pendataan barang. Dua tes lulus, penyimpanan/muat ulang dan formulir ponsel diuji dengan akun sementara; seluruh barang/unit uji dibersihkan.
 - [x] Akun Dr.Ahmad Rustan,S.H.,M.H. telah dicocokkan dan diberi kewenangan Dekan tanpa mengubah peran Dosen.
 - [x] Periksa kesiapan E-Bimbingan/Inventaris: kode sudah ada, 23 tabel dan 2 ruang berkas belum tersedia; migrasi calon perlu perbaikan akses dan transaksi sebelum aktivasi penuh.
 - [x] Sambungan transaksi E-Bimbingan diuji: pengajuan tersimpan/muat ulang, keputusan, dua tahap, dua versi, anotasi, chat, tiga konfirmasi, unduh PDF mahasiswa dan QR publik; 54 tes lulus, data/berkas uji dibersihkan.
