@@ -1248,7 +1248,7 @@ export function InventoryWorkspace({
                       className="mt-1 h-9 w-full rounded-md border bg-background px-2.5 text-sm disabled:opacity-50"
                     >
                       <option value="">-- Pilih unit kewenangan --</option>
-                      {units.filter((u) => u.is_active).map((u) => (
+                      {units.map((u) => (
                         <option key={u.id} value={u.id}>
                           {u.code} · {u.name}
                         </option>
@@ -1455,7 +1455,7 @@ export function InventoryWorkspace({
                       onChange={(e) => setRoomUnitId(e.target.value)}
                       className="mt-1 h-9 w-full rounded-md border bg-background px-2.5 text-sm"
                     >
-                      {units.map((u) => (
+                      {units.filter((u) => u.is_active).map((u) => (
                         <option key={u.id} value={u.id}>
                           {u.code} · {u.name}
                         </option>
