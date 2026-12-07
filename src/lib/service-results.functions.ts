@@ -138,10 +138,12 @@ export const getServiceResultDownload = createServerFn({ method: "POST" })
             .from("service_requests")
             .select("result_file_path,status")
             .eq("id", data.id)
+            .eq("student_id", context.userId)
         : catalogClient(context.supabase)
             .from("service_catalog_submissions")
             .select("result_file_path,status")
-            .eq("id", data.id);
+            .eq("id", data.id)
+            .eq("student_id", context.userId);
     const row = await query.maybeSingle();
     if (row.error || !row.data?.result_file_path || row.data.status !== "approved")
       throw new Error("Hasil belum tersedia atau Anda tidak memiliki akses.");
@@ -174,10 +176,12 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
             .from("service_requests")
             .select("result_file_path,status")
             .eq("id", data.id)
+            .eq("student_id", context.userId)
         : catalogClient(context.supabase)
             .from("service_catalog_submissions")
             .select("result_file_path,status")
-            .eq("id", data.id);
+            .eq("id", data.id)
+            .eq("student_id", context.userId);
     const row = await query.maybeSingle();
     if (row.error || !row.data?.result_file_path || row.data.status !== "approved")
       throw new Error("Hasil belum tersedia atau Anda tidak memiliki akses.");
