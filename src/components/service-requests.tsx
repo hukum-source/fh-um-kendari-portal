@@ -639,13 +639,14 @@ export function StudentServices({
               <TableHead className="text-primary-foreground">Judul</TableHead>
               <TableHead className="text-primary-foreground">Status</TableHead>
               <TableHead className="text-primary-foreground">Diajukan</TableHead>
+              <TableHead className="text-primary-foreground">Hasil layanan</TableHead>
               <TableHead className="w-24 text-primary-foreground">Aksi</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {pager.pageItems.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="py-12 text-center">
+                <TableCell colSpan={7} className="py-12 text-center">
                   <div className="mx-auto flex max-w-sm flex-col items-center gap-2">
                     <span className="flex size-11 items-center justify-center rounded-full bg-muted">
                       <FileText className="size-5 text-muted-foreground" />
@@ -674,6 +675,13 @@ export function StudentServices({
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {formatWitaDateTime(r.created_at)}
+                  </TableCell>
+                  <TableCell>
+                    {r.status === "approved" && r.result_file_path ? (
+                      <ServiceResultDownload id={r.id} kind="builtin" />
+                    ) : (
+                      <span className="text-xs text-muted-foreground">Belum tersedia</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <ActionMenu
