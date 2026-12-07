@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { FileCheck2, Download, LoaderCircle, Save, FileUp } from "lucide-react";
+import { FileCheck2, Download, LoaderCircle, Save, FileUp, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { LetterTemplate } from "./letter-templates";
@@ -28,6 +28,8 @@ import {
   type PublishedCustomService,
 } from "@/lib/service-catalog.functions";
 import { groupCustomServiceTabs } from "@/lib/service-tab-groups";
+import { getPrintableLetterhead } from "@/lib/letterhead.functions";
+import { buildStudentLetterPdfHtml, printStudentLetterPdf } from "@/lib/student-letter-pdf";
 
 type Workspace = Awaited<ReturnType<typeof getStudentLetterWorkspace>>;
 export function StudentLetters({
@@ -60,6 +62,7 @@ export function StudentLetters({
   const issue = useSavingServerFn(issueStudentLetter);
   const saveSettings = useSavingServerFn(saveStudentLetterSettings);
   const getFile = useServerFn(getStudentLetterDownload);
+  const loadPrintableLetterhead = useServerFn(getPrintableLetterhead);
   const review = useSavingServerFn(reviewStudentLetter);
   useEffect(() => {
     if (initialCustomServices) setCustomServices(initialCustomServices);
@@ -142,6 +145,31 @@ export function StudentLetters({
       setMessage("Pengaturan surat tersimpan.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Pengaturan belum dapat disimpan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function printPdf(id: string) {
+    setBusy(true);
+    setMessage("");
+    try {
+      const letter = workspace.letters.find((item) => item.id === id);
+      if (!letter) throw new Error("Data surat tidak ditemukan. Muat ulang halaman.");
+      const { letterhead } = await loadPrintableLetterhead();
+      const answers =
+        letter.answers && typeof letter.answers === "object" && !Array.isArray(letter.answers)
+          ? (letter.answers as Record<string, unknown>)
+          : {};
+      const html = buildStudentLetterPdfHtml({
+        answers,
+        letterhead,
+        origin: window.location.origin,
+        createdAt: letter.created_at,
+      });
+      if (!printStudentLetterPdf(html)) throw new Error("Jendela cetak tidak dapat dibuka.");
+      setMessage("Pratinjau cetak dibuka. Pilih “Simpan sebagai PDF” pada tujuan printer untuk menyimpan surat PDF.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "PDF belum dapat disiapkan.");
     } finally {
       setBusy(false);
     }
@@ -298,6 +326,10 @@ export function StudentLetters({
                 <Button onClick={() => void deliverFile(ready.blob, ready.filename)}>
                   <Download />
                   Unduh surat Word
+                </Button>
+                <Button variant="outline" disabled={busy} onClick={() => void printPdf(ready.id)}>
+                  <Printer />
+                  Cetak / Simpan PDF
                 </Button>
               </div>
             )}
@@ -488,6 +520,10 @@ export function StudentLetters({
           <Button onClick={() => void deliverFile(ready.blob, ready.filename)}>
             <Download />
             Unduh surat Word
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={() => void printPdf(ready.id)}>
+            <Printer />
+            Cetak / Simpan PDF
           </Button>
         </div>
       )}
