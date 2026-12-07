@@ -337,6 +337,20 @@
       "when": 1796602714729,
       "tag": "0047_guidance_private_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796602878746,
+      "tag": "0048_guidance_atomic_workflows",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796603005539,
+      "tag": "0049_guidance_storage_and_controls",
+      "breakpoints": true
     }
   ]
 }

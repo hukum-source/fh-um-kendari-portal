@@ -117,7 +117,7 @@ export const getDashboardState = createServerFn({ method: "GET" })
     const hasSupervisorAssignment = schemaMissing ? false : (supAssignResult.data ?? []).length > 0;
     const rawActivation = (activationResult.data?.value as { enabled?: boolean } | null | undefined)
       ?.enabled;
-    const moduleEnabled = rawActivation !== false;
+    const moduleEnabled = rawActivation === true;
     const canAccessEbimbingan = canAccessEbimbinganModule({
       roles,
       isDean,

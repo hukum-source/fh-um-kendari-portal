@@ -72,7 +72,7 @@ async function readUserContext(db: SupabaseClient<Database>, userId: string) {
   const roles = (rolesRes.data ?? []).map((r) => r.role) as PortalRole[];
   const isSuperAdmin = roles.includes("super_admin");
   const rawActivation = (actRes.data?.value as { enabled?: boolean } | null | undefined)?.enabled;
-  const moduleEnabled = rawActivation !== false;
+  const moduleEnabled = rawActivation === true;
 
   if (permRes.error && isSchemaMissingError(permRes.error)) {
     return { schemaReady: false as const, isSuperAdmin, moduleEnabled };
@@ -233,71 +233,11 @@ async function allocateSequentialNumber(
   fallbackHint: string,
 ): Promise<string> {
   const { data: rpcNum, error: rpcErr } = await guidanceClient(db).rpc(
-    "allocate_guidance_sequence_number",
-    { _kind: kind, _prefix: prefix },
+    "allocate_guidance_sequence_number", { _kind: kind, _prefix: prefix },
   );
-  if (!rpcErr && typeof rpcNum === "string" && rpcNum.trim()) {
-    return rpcNum.trim();
-  }
+  if (rpcErr || !rpcNum) throw new Error("Nomor dokumen belum dapat dialokasikan.");
+  return rpcNum;
 
-  const templates = await readTemplatesConfig(db);
-  const seqField =
-    kind === "stage_1"
-      ? "next_stage1_seq"
-      : kind === "stage_2"
-        ? "next_stage2_seq"
-        : "next_certificate_seq";
-  const baseSeq = templates[seqField];
-  const gdb = guidanceClient(db);
-
-  let chosenCandidate: string | null = null;
-  let usedSeq = baseSeq;
-  for (let offset = 0; offset < 6; offset++) {
-    const trySeq = baseSeq + offset;
-    const candidate = formatSequentialGuidanceNumber(
-      prefix,
-      trySeq,
-      new Date(),
-      templates.number_padding,
-    );
-    const { data: conflict } = await gdb
-      .from("guidance_reports")
-      .select("id")
-      .eq("document_number", candidate)
-      .maybeSingle();
-    if (!conflict) {
-      chosenCandidate = candidate;
-      usedSeq = trySeq;
-      break;
-    }
-  }
-
-  const nextTemplates: GuidanceTemplatesConfig = {
-    ...templates,
-    [seqField]: usedSeq + 1,
-  };
-  const admin = await getSupabaseAdmin();
-  const writer = admin ?? db;
-  await writer
-    .from("portal_settings")
-    .upsert({
-      key: TEMPLATES_SETTING_KEY,
-      value: nextTemplates as unknown as NonNullable<Json>,
-      is_public: false,
-    })
-    .then(
-      () => undefined,
-      () => undefined,
-    );
-
-  if (chosenCandidate) return chosenCandidate;
-  const fallbackBase = formatSequentialGuidanceNumber(
-    prefix,
-    baseSeq,
-    new Date(),
-    templates.number_padding,
-  );
-  return `${fallbackBase}-${fallbackHint.slice(0, 4).toUpperCase()}`;
 }
 
 function makeDocNumber(prefix: string, seqHint: string) {
@@ -319,146 +259,10 @@ async function activateDecisionAssignments(
   },
   executorId: string,
 ): Promise<boolean> {
-  // Atomic claim so concurrent sync/execute calls never activate the same decision twice
-  const { data: claimed } = await gdb
-    .from("dean_decisions")
-    .update({
-      approval_status: "executed",
-      executed_by: executorId,
-      executed_at: new Date().toISOString(),
-    })
-    .eq("id", decision.id)
-    .eq("approval_status", "approved")
-    .select("id")
-    .maybeSingle();
+  const { data: activated, error } = await gdb.rpc("execute_guidance_decision", { _decision_id: decision.id });
+  if (error) throw new Error(error.message);
+  return activated === true;
 
-  if (!claimed) return false;
-
-  try {
-    const stagesToUpdate: Array<{ stage: 1 | 2; lecturerId: string }> = [];
-    if (
-      (decision.decision_kind === "assign_both" ||
-        decision.decision_kind === "replace_p1" ||
-        decision.decision_kind === "replace_both") &&
-      decision.pembimbing_1_id
-    ) {
-      stagesToUpdate.push({ stage: 1, lecturerId: decision.pembimbing_1_id });
-    }
-    if (
-      (decision.decision_kind === "assign_both" ||
-        decision.decision_kind === "replace_p2" ||
-        decision.decision_kind === "replace_both") &&
-      decision.pembimbing_2_id
-    ) {
-      stagesToUpdate.push({ stage: 2, lecturerId: decision.pembimbing_2_id });
-    }
-
-    for (const item of stagesToUpdate) {
-      await gdb
-        .from("supervisor_assignments")
-        .update({ is_active: false, effective_to: decision.effective_at })
-        .eq("project_id", decision.project_id)
-        .eq("stage_number", item.stage)
-        .eq("is_active", true);
-
-      const { error: insertErr } = await gdb.from("supervisor_assignments").insert({
-        project_id: decision.project_id,
-        stage_number: item.stage,
-        lecturer_id: item.lecturerId,
-        decision_id: decision.id,
-        effective_from: decision.effective_at,
-        is_active: true,
-      });
-      if (insertErr) throw new Error("Penugasan pembimbing belum dapat diaktifkan.");
-    }
-
-    // Ensure chat rooms exist for stage 1 and stage 2
-    for (const stage of [1, 2] as const) {
-      const { data: room } = await gdb
-        .from("guidance_chat_rooms")
-        .select("id")
-        .eq("project_id", decision.project_id)
-        .eq("stage_number", stage)
-        .maybeSingle();
-      if (!room) {
-        await gdb
-          .from("guidance_chat_rooms")
-          .insert({ project_id: decision.project_id, stage_number: stage });
-      }
-    }
-
-    // Ensure stages exist; never reset unless repeat_stage is explicitly specified
-    const { data: existingStages } = await gdb
-      .from("guidance_stages")
-      .select("*")
-      .eq("project_id", decision.project_id)
-      .order("cycle", { ascending: false });
-
-    if (!existingStages || existingStages.length === 0) {
-      await gdb.from("guidance_stages").insert([
-        {
-          project_id: decision.project_id,
-          stage_number: 1,
-          cycle: 1,
-          status: "in_progress",
-          started_at: decision.effective_at,
-        },
-        {
-          project_id: decision.project_id,
-          stage_number: 2,
-          cycle: 1,
-          status: "locked",
-        },
-      ]);
-      await gdb
-        .from("guidance_projects")
-        .update({ status: "stage_1", updated_at: new Date().toISOString() })
-        .eq("id", decision.project_id);
-    } else if (decision.repeat_stage === 1 || decision.repeat_stage === 2) {
-      const targetStage = decision.repeat_stage;
-      const latestCycle = Math.max(
-        1,
-        ...existingStages.filter((s) => s.stage_number === targetStage).map((s) => s.cycle),
-      );
-      await gdb.from("guidance_stages").insert({
-        project_id: decision.project_id,
-        stage_number: targetStage,
-        cycle: latestCycle + 1,
-        status: "in_progress",
-        started_at: decision.effective_at,
-      });
-      if (targetStage === 1) {
-        const s2Latest = existingStages
-          .filter((s) => s.stage_number === 2)
-          .sort((a, b) => b.cycle - a.cycle)[0];
-        if (s2Latest && s2Latest.status !== "locked") {
-          await gdb.from("guidance_stages").insert({
-            project_id: decision.project_id,
-            stage_number: 2,
-            cycle: s2Latest.cycle + 1,
-            status: "locked",
-          });
-        }
-        await gdb
-          .from("guidance_projects")
-          .update({ status: "stage_1", updated_at: new Date().toISOString() })
-          .eq("id", decision.project_id);
-      } else {
-        await gdb
-          .from("guidance_projects")
-          .update({ status: "stage_2", updated_at: new Date().toISOString() })
-          .eq("id", decision.project_id);
-      }
-    }
-    return true;
-  } catch (err) {
-    await gdb
-      .from("dean_decisions")
-      .update({ approval_status: "approved", executed_by: null, executed_at: null })
-      .eq("id", decision.id)
-      .eq("approval_status", "executed");
-    throw err;
-  }
 }
 
 export const getEbimbinganOverview = createServerFn({ method: "GET" })
@@ -1314,7 +1118,7 @@ export const updateGuidanceSettings = createServerFn({ method: "POST" })
     const id = row?.id ?? "00000000-0000-4000-8000-00000000eb01";
     const { error } = await gdb.from("guidance_settings").upsert({
       id,
-      document_types: data.document_types as unknown as Json,
+      document_types: data.document_types as unknown as NonNullable<Json>,
       stage1_report_prefix: data.stage1_report_prefix,
       stage2_report_prefix: data.stage2_report_prefix,
       certificate_prefix: data.certificate_prefix,
@@ -1517,7 +1321,7 @@ export const issueDeanDecision = createServerFn({ method: "POST" })
         file_size: bytes.byteLength,
       };
       const admin = await getSupabaseAdmin();
-      const storageClient = admin ?? context.supabase;
+      const storageClient = context.supabase;
       const up = await storageClient.storage
         .from(GUIDANCE_BUCKET)
         .upload(decisionFilePath, bytes, { contentType: "application/pdf" });
@@ -1730,60 +1534,10 @@ export const cancelDeanDecision = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const ctx = await readUserContext(context.supabase, context.userId);
-    if (!ctx.schemaReady || !ctx.isDean) {
-      throw new Error("Hanya Dekan yang dapat membatalkan keputusan terjadwal.");
-    }
-    const gdb = guidanceClient(context.supabase);
-    const { data: decision } = await gdb
-      .from("dean_decisions")
-      .select("*")
-      .eq("id", data.decision_id)
-      .maybeSingle();
-    if (!decision) throw new Error("Keputusan Dekan tidak ditemukan.");
-
-    const check = canCancelDeanDecision(decision);
-    if (!check.allowed) {
-      throw new Error(check.reason ?? "Keputusan ini tidak dapat dibatalkan.");
-    }
-
-    const { error } = await gdb
-      .from("dean_decisions")
-      .update({
-        approval_status: "cancelled",
-        reason: `${decision.reason} [Dibatalkan: ${data.reason}]`.slice(0, 1000),
-      })
-      .eq("id", decision.id)
-      .eq("approval_status", "approved");
-    if (error) throw new Error("Keputusan belum dapat dibatalkan.");
-
-    await writeAudit(
-      context.supabase,
-      context.userId,
-      "ebimbingan_decision_cancelled",
-      "dean_decisions",
-      decision.id,
-      {
-        project_id: decision.project_id,
-        decision_number: decision.decision_number,
-        reason: data.reason,
-      },
-    );
-    const { data: project } = await gdb
-      .from("guidance_projects")
-      .select("student_id")
-      .eq("id", decision.project_id)
-      .maybeSingle();
-    if (project?.student_id) {
-      await notifyUsers(
-        context.supabase,
-        [project.student_id, decision.pembimbing_1_id ?? "", decision.pembimbing_2_id ?? ""],
-        "Keputusan Terjadwal Dibatalkan Dekan",
-        `Keputusan ${decision.decision_number} dibatalkan sebelum berlaku efektif. Alasan: ${data.reason}`,
-        "ebimbingan_decision_cancelled",
-        ebimbinganHref(decision.project_id),
-      );
-    }
+    const { error } = await guidanceClient(context.supabase).rpc("cancel_guidance_decision", {
+      _decision_id: data.decision_id, _reason: data.reason,
+    });
+    if (error) throw new Error(error.message);
     return { cancelled: true };
   });
 
@@ -1882,7 +1636,7 @@ export const uploadGuidanceDocument = createServerFn({ method: "POST" })
 
     const storagePath = `${data.project_id}/${data.stage_number}/${crypto.randomUUID()}.${ext}`;
     const admin = await getSupabaseAdmin();
-    const storageClient = admin ?? context.supabase;
+    const storageClient = context.supabase;
     const uploaded = await storageClient.storage
       .from(GUIDANCE_BUCKET)
       .upload(storagePath, bytes, { contentType: data.mime_type });
@@ -2091,7 +1845,7 @@ export const getGuidanceSignedUrl = createServerFn({ method: "POST" })
     }
 
     const admin = await getSupabaseAdmin();
-    const storageClient = admin ?? context.supabase;
+    const storageClient = context.supabase;
     const signed = await storageClient.storage
       .from(GUIDANCE_BUCKET)
       .createSignedUrl(data.file_path, 300);
@@ -2178,7 +1932,7 @@ export const createDocumentAnnotation = createServerFn({ method: "POST" })
         version_id: data.version_id,
         page_number: data.page_number,
         selected_text: data.selected_text,
-        rects: data.rects as unknown as Json,
+        rects: data.rects as unknown as NonNullable<Json>,
         highlight_color: normalizeHighlightColor(data.highlight_color),
         comment: data.comment,
         author_id: context.userId,
@@ -2507,278 +2261,10 @@ export const validateGuidanceStage = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const gdb = guidanceClient(context.supabase);
-    const [projectRes, stagesRes, assignRes, allAssignRes, sessionsRes, docsRes, settingsRes] =
-      await Promise.all([
-        gdb.from("guidance_projects").select("*").eq("id", data.project_id).maybeSingle(),
-        gdb.from("guidance_stages").select("*").eq("project_id", data.project_id),
-        gdb
-          .from("supervisor_assignments")
-          .select("*")
-          .eq("project_id", data.project_id)
-          .eq("stage_number", data.stage_number)
-          .eq("lecturer_id", context.userId)
-          .eq("is_active", true),
-        gdb
-          .from("supervisor_assignments")
-          .select("*")
-          .eq("project_id", data.project_id)
-          .eq("is_active", true),
-        gdb
-          .from("guidance_sessions")
-          .select("*")
-          .eq("project_id", data.project_id)
-          .eq("stage_number", data.stage_number)
-          .order("session_date", { ascending: true }),
-        gdb
-          .from("guidance_documents")
-          .select("id,title,category,created_at")
-          .eq("project_id", data.project_id)
-          .eq("stage_number", data.stage_number),
-        gdb.from("guidance_settings").select("*").limit(1).maybeSingle(),
-      ]);
-
-    const project = projectRes.data;
-    if (!project) throw new Error("Proyek tidak ditemukan.");
-    if (project.student_id === context.userId)
-      throw new Error("Tidak dapat memvalidasi proyek sendiri.");
-
-    const activeAssign = (assignRes.data ?? []).find((a) =>
-      isAssignmentActiveAt(a as SupervisorAssignmentRow),
-    );
-    if (!activeAssign) throw new Error("Anda bukan pembimbing aktif untuk tahap ini.");
-
-    const stageAccess = resolveStageAccess(
-      (stagesRes.data ?? []) as GuidanceStageRecord[],
-      data.stage_number,
-    );
-    if (!stageAccess.allowed)
-      throw new Error(stageAccess.reason ?? "Tahap belum dapat divalidasi.");
-
-    const currentStage = (stagesRes.data ?? []).find(
-      (s) => s.stage_number === data.stage_number && s.cycle === stageAccess.currentCycle,
-    );
-    if (!currentStage) throw new Error("Data tahap tidak ditemukan.");
-    if (currentStage.status === "validated") throw new Error("Tahap ini sudah divalidasi.");
-    if (currentStage.status !== "in_progress") {
-      throw new Error("Tahap tidak sedang dalam status aktif untuk divalidasi.");
-    }
-
-    const nowIso = new Date().toISOString();
-    const { data: insertedVal, error: valErr } = await gdb
-      .from("guidance_validations")
-      .insert({
-        project_id: data.project_id,
-        stage_number: data.stage_number,
-        cycle: stageAccess.currentCycle,
-        lecturer_id: context.userId,
-        assignment_id: activeAssign.id,
-        result: "approved",
-        summary: data.summary,
-        validated_at: nowIso,
-      })
-      .select("id")
-      .single();
-    if (valErr || !insertedVal) {
-      throw new Error("Validasi tahap gagal disimpan atau sudah pernah diproses.");
-    }
-
-    const { data: stageUpdated, error: stageUpErr } = await gdb
-      .from("guidance_stages")
-      .update({ status: "validated", validated_at: nowIso, validated_by: context.userId })
-      .eq("id", currentStage.id)
-      .eq("status", "in_progress")
-      .select("id")
-      .maybeSingle();
-    if (stageUpErr || !stageUpdated) {
-      const admin = await getSupabaseAdmin();
-      if (admin) {
-        await guidanceClient(admin).from("guidance_validations").delete().eq("id", insertedVal.id);
-      }
-      throw new Error("Status tahap sudah diperbarui sebelumnya.");
-    }
-
-    if (data.stage_number === 1) {
-      const stage2 = (stagesRes.data ?? [])
-        .filter((s) => s.stage_number === 2)
-        .sort((a, b) => b.cycle - a.cycle)[0];
-      if (stage2 && stage2.status === "locked") {
-        await gdb
-          .from("guidance_stages")
-          .update({ status: "in_progress", started_at: nowIso })
-          .eq("id", stage2.id);
-      }
-      await gdb
-        .from("guidance_projects")
-        .update({ status: "stage_2", updated_at: nowIso })
-        .eq("id", data.project_id);
-    } else {
-      await gdb
-        .from("guidance_projects")
-        .update({ status: "completed", updated_at: nowIso })
-        .eq("id", data.project_id);
-    }
-
-    // Generate immutable Stage Report snapshot immediately upon validation
-    const docList = docsRes.data ?? [];
-    const docIds = docList.map((d) => d.id);
-    const docTitleMap = new Map(docList.map((d) => [d.id, d.title]));
-    const versionsRes = docIds.length
-      ? await gdb
-          .from("guidance_document_versions")
-          .select("id,document_id,version_number,file_name,note,created_at")
-          .in("document_id", docIds)
-          .order("version_number", { ascending: true })
-      : { data: [] };
-    const versionList = versionsRes.data ?? [];
-    const versionMap = new Map(versionList.map((v) => [v.id, v]));
-    const versionIds = versionList.map((v) => v.id);
-
-    const annotationsRes = versionIds.length
-      ? await gdb
-          .from("document_annotations")
-          .select("id,version_id,page_number,selected_text,comment,status,author_name,created_at")
-          .in("version_id", versionIds)
-          .order("page_number", { ascending: true })
-          .order("created_at", { ascending: true })
-      : { data: [] };
-    const annotationList = annotationsRes.data ?? [];
-    const annotationIds = annotationList.map((a) => a.id);
-
-    const repliesRes = annotationIds.length
-      ? await gdb
-          .from("annotation_replies")
-          .select("annotation_id,author_name,body,created_at")
-          .in("annotation_id", annotationIds)
-          .order("created_at", { ascending: true })
-      : { data: [] };
-    const replyMap = new Map<
-      string,
-      Array<{ author_name: string; body: string; created_at: string }>
-    >();
-    for (const r of repliesRes.data ?? []) {
-      const list = replyMap.get(r.annotation_id) ?? [];
-      list.push({ author_name: r.author_name, body: r.body, created_at: r.created_at });
-      replyMap.set(r.annotation_id, list);
-    }
-
-    const progRes = project.study_program_id
-      ? await context.supabase
-          .from("study_programs")
-          .select("name,degree")
-          .eq("id", project.study_program_id)
-          .maybeSingle()
-      : { data: null };
-
-    const profiles = await readProfilesMap(context.supabase, [
-      project.student_id,
-      context.userId,
-      ...(allAssignRes.data ?? []).map((a) => a.lecturer_id),
-    ]);
-    const studentProfile = profiles.get(project.student_id);
-    const supervisorProfile = profiles.get(context.userId);
-    const prefix =
-      data.stage_number === 1
-        ? settingsRes.data?.stage1_report_prefix || "LAP-B1/FH-UMK"
-        : settingsRes.data?.stage2_report_prefix || "LAP-B2/FH-UMK";
-    const docNum = await allocateSequentialNumber(
-      context.supabase,
-      data.stage_number === 1 ? "stage_1" : "stage_2",
-      prefix,
-      `${data.project_id.slice(0, 4)}S${data.stage_number}`,
-    );
-    const reportType = data.stage_number === 1 ? "stage_1" : "stage_2";
-    const p1Assign = (allAssignRes.data ?? []).find(
-      (a) => a.stage_number === 1 && isAssignmentActiveAt(a as SupervisorAssignmentRow),
-    );
-    const p2Assign = (allAssignRes.data ?? []).find(
-      (a) => a.stage_number === 2 && isAssignmentActiveAt(a as SupervisorAssignmentRow),
-    );
-
-    const { data: report } = await gdb
-      .from("guidance_reports")
-      .insert({
-        project_id: data.project_id,
-        report_type: reportType,
-        stage_number: data.stage_number,
-        cycle: stageAccess.currentCycle,
-        document_number: docNum,
-        status: "valid",
-        issued_by: context.userId,
-        issued_at: nowIso,
-        verified_at: nowIso,
-        snapshot: {
-          title: project.title,
-          document_type: project.document_type,
-          student_name: studentProfile?.display_name || "Mahasiswa",
-          student_nim: studentProfile?.nim ?? null,
-          study_program: progRes.data
-            ? `${progRes.data.degree} ${progRes.data.name}`
-            : "Ilmu Hukum",
-          supervisor_name: supervisorProfile?.display_name || "Dosen Pembimbing",
-          supervisor_nidn: supervisorProfile?.nidn ?? null,
-          pembimbing_1_name: p1Assign
-            ? profiles.get(p1Assign.lecturer_id)?.display_name || "-"
-            : "-",
-          pembimbing_2_name: p2Assign
-            ? profiles.get(p2Assign.lecturer_id)?.display_name || "-"
-            : "-",
-          validation_summary: data.summary,
-          validated_at: nowIso,
-          sessions_count: (sessionsRes.data ?? []).length,
-          sessions: sessionsRes.data ?? [],
-          documents: docList,
-          versions: versionList.map((v) => ({
-            document_title: docTitleMap.get(v.document_id) ?? "Dokumen",
-            version_number: v.version_number,
-            file_name: v.file_name,
-            note: v.note,
-            created_at: v.created_at,
-          })),
-          annotations: annotationList.map((a) => {
-            const ver = versionMap.get(a.version_id);
-            return {
-              document_title: ver ? (docTitleMap.get(ver.document_id) ?? "Dokumen") : "Dokumen",
-              version_number: ver?.version_number ?? 1,
-              page_number: a.page_number,
-              selected_text: a.selected_text.slice(0, 300),
-              comment: a.comment,
-              status: a.status,
-              author_name: a.author_name,
-              created_at: a.created_at,
-              replies: replyMap.get(a.id) ?? [],
-            };
-          }),
-        } as unknown as Json,
-      })
-      .select("*")
-      .single();
-
-    await writeAudit(
-      context.supabase,
-      context.userId,
-      "ebimbingan_stage_validated",
-      "guidance_stages",
-      currentStage.id,
-      {
-        project_id: data.project_id,
-        stage_number: data.stage_number,
-        report_id: report?.id ?? null,
-      },
-    );
-
-    const p2Id = p2Assign?.lecturer_id;
-    await notifyUsers(
-      context.supabase,
-      [project.student_id, ...(data.stage_number === 1 && p2Id ? [p2Id] : [])],
-      `Tahap ${data.stage_number} Bimbingan Divalidasi`,
-      data.stage_number === 1
-        ? `Pembimbing 1 telah memvalidasi Tahap 1 untuk "${project.title}". Laporan Tahap 1 tersedia dan Tahap 2 telah dibuka.`
-        : `Pembimbing 2 telah memvalidasi Tahap 2 untuk "${project.title}". Laporan Tahap 2 tersedia dan pengajuan Surat Keterangan Bimbingan terbuka.`,
-      "ebimbingan_stage_validated",
-      ebimbinganHref(data.project_id, data.stage_number === 1 ? 2 : undefined),
-    );
-
+    const { data: report, error } = await guidanceClient(context.supabase).rpc("validate_guidance_stage", {
+      _project_id: data.project_id, _stage: data.stage_number, _summary: data.summary,
+    });
+    if (error || !report) throw new Error(error?.message || "Validasi belum dapat disimpan.");
     return { validated: true, report };
   });
 
@@ -2884,7 +2370,7 @@ export const sendGuidanceMessage = createServerFn({ method: "POST" })
       attachmentName = data.attachment.file_name;
       attachmentMeta = { file_size: bytes.byteLength, mime_type: data.attachment.mime_type };
       const admin = await getSupabaseAdmin();
-      const storageClient = admin ?? context.supabase;
+      const storageClient = context.supabase;
       const up = await storageClient.storage
         .from(GUIDANCE_BUCKET)
         .upload(attachmentPath, bytes, { contentType: data.attachment.mime_type });
@@ -2986,7 +2472,7 @@ export const markGuidanceMessagesRead = createServerFn({ method: "POST" })
       const nextReaders = [...readers, context.userId];
       const { error } = await msgDb
         .from("guidance_messages")
-        .update({ read_by: nextReaders as unknown as Json })
+        .update({ read_by: nextReaders as unknown as NonNullable<Json> })
         .eq("id", msg.id);
       if (!error) updated++;
     }
@@ -2997,126 +2483,8 @@ export const requestCompletionCertificate = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ project_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const ctx = await readUserContext(context.supabase, context.userId);
-    if (!ctx.schemaReady || !ctx.canAccess) {
-      throw new Error("Modul E-Bimbingan belum aktif atau tidak dapat diakses.");
-    }
-    const gdb = guidanceClient(context.supabase);
-    const [projectRes, stagesRes, assignRes, settingsRes, existingRes] = await Promise.all([
-      gdb.from("guidance_projects").select("*").eq("id", data.project_id).maybeSingle(),
-      gdb.from("guidance_stages").select("*").eq("project_id", data.project_id),
-      gdb
-        .from("supervisor_assignments")
-        .select("*")
-        .eq("project_id", data.project_id)
-        .eq("is_active", true),
-      gdb.from("guidance_settings").select("certificate_prefix").limit(1).maybeSingle(),
-      gdb
-        .from("guidance_reports")
-        .select("id,status")
-        .eq("project_id", data.project_id)
-        .eq("report_type", "completion_certificate")
-        .neq("status", "revoked")
-        .maybeSingle(),
-    ]);
-
-    const project = projectRes.data;
-    if (!project || project.student_id !== context.userId) {
-      throw new Error("Hanya mahasiswa pemilik proyek yang dapat mengajukan surat keterangan.");
-    }
-    if (existingRes.data) {
-      throw new Error("Pengajuan Surat Keterangan Bimbingan sudah tercatat untuk proyek ini.");
-    }
-
-    const eligibility = canRequestCompletionCertificate(
-      (stagesRes.data ?? []) as GuidanceStageRecord[],
-    );
-    if (!eligibility.eligible)
-      throw new Error(eligibility.reason ?? "Syarat pengajuan belum terpenuhi.");
-
-    const p1 = (assignRes.data ?? []).find(
-      (a) => a.stage_number === 1 && isAssignmentActiveAt(a as SupervisorAssignmentRow),
-    );
-    const p2 = (assignRes.data ?? []).find(
-      (a) => a.stage_number === 2 && isAssignmentActiveAt(a as SupervisorAssignmentRow),
-    );
-    if (!p1 || !p2) throw new Error("Data Pembimbing 1 dan Pembimbing 2 aktif belum lengkap.");
-
-    const profiles = await readProfilesMap(context.supabase, [
-      project.student_id,
-      p1.lecturer_id,
-      p2.lecturer_id,
-    ]);
-    const progRes = project.study_program_id
-      ? await context.supabase
-          .from("study_programs")
-          .select("name,degree")
-          .eq("id", project.study_program_id)
-          .maybeSingle()
-      : { data: null };
-
-    const docNumber = await allocateSequentialNumber(
-      context.supabase,
-      "certificate",
-      settingsRes.data?.certificate_prefix || "SK-BIMB/FH-UMK",
-      project.id,
-    );
-
-    const { data: report, error } = await gdb
-      .from("guidance_reports")
-      .insert({
-        project_id: data.project_id,
-        report_type: "completion_certificate",
-        document_number: docNumber,
-        status: "draft",
-        snapshot: {
-          title: project.title,
-          document_type: project.document_type,
-          student_name: profiles.get(project.student_id)?.display_name || "Mahasiswa",
-          student_nim: profiles.get(project.student_id)?.nim ?? null,
-          study_program: progRes.data
-            ? `${progRes.data.degree} ${progRes.data.name}`
-            : "Ilmu Hukum",
-          pembimbing_1_id: p1.lecturer_id,
-          pembimbing_1_name: profiles.get(p1.lecturer_id)?.display_name || "Pembimbing 1",
-          pembimbing_2_id: p2.lecturer_id,
-          pembimbing_2_name: profiles.get(p2.lecturer_id)?.display_name || "Pembimbing 2",
-          period_start: project.created_at,
-          period_end: new Date().toISOString(),
-        } as unknown as Json,
-      })
-      .select("*")
-      .single();
-
-    if (error || !report) throw new Error("Pengajuan surat keterangan belum dapat disimpan.");
-    await writeAudit(
-      context.supabase,
-      context.userId,
-      "ebimbingan_certificate_requested",
-      "guidance_reports",
-      report.id,
-      {
-        project_id: data.project_id,
-      },
-    );
-
-    const admin = await getSupabaseAdmin();
-    const reader = admin ?? context.supabase;
-    const { data: superAdminRoles } = await reader
-      .from("user_roles")
-      .select("user_id")
-      .eq("role", "super_admin");
-    const superAdminIds = (superAdminRoles ?? []).map((r) => r.user_id);
-    if (superAdminIds.length > 0) {
-      await notifyUsers(
-        context.supabase,
-        superAdminIds,
-        "Pengajuan Surat Keterangan Bimbingan",
-        `${profiles.get(project.student_id)?.display_name || "Mahasiswa"} mengajukan Surat Keterangan Bimbingan (${docNumber}) untuk diverifikasi.`,
-        "ebimbingan_certificate_requested",
-        ebimbinganHref(data.project_id),
-      );
-    }
+    const { data: report, error } = await guidanceClient(context.supabase).rpc("request_guidance_certificate", { _project_id: data.project_id });
+    if (error || !report) throw new Error(error?.message || "Surat belum dapat diajukan.");
     return { report };
   });
 
@@ -3133,156 +2501,13 @@ export const prepareCompletionCertificate = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const ctx = await readUserContext(context.supabase, context.userId);
-    if (!ctx.schemaReady || !ctx.isSuperAdmin) {
-      throw new Error("Hanya Super Admin yang dapat memproses kelengkapan surat keterangan.");
-    }
-    const gdb = guidanceClient(context.supabase);
-    const [reportRes, settingsRes, templates] = await Promise.all([
-      gdb
-        .from("guidance_reports")
-        .select("*")
-        .eq("id", data.report_id)
-        .eq("report_type", "completion_certificate")
-        .maybeSingle(),
-      gdb.from("guidance_settings").select("require_admin_check").limit(1).maybeSingle(),
-      readTemplatesConfig(context.supabase),
-    ]);
-    const report = reportRes.data;
-    if (!report) throw new Error("Pengajuan surat tidak ditemukan.");
-    const transitionErr = validateCertificateTransition(report.status, "prepare");
-    if (transitionErr) throw new Error(transitionErr);
-
-    const checklistResult = validateCertificateChecklist({
-      requireAdminCheck: settingsRes.data?.require_admin_check ?? true,
-      requiredItems: templates.admin_checklist_items,
-      checkedItems: data.checked_items ?? [],
+    const { error } = await guidanceClient(context.supabase).rpc("process_guidance_certificate", {
+      _report_id: data.report_id, _action: "prepare", _data: {
+        checked_items: data.checked_items ?? [], verification_note: data.verification_note,
+        ...(data.document_number ? { document_number: data.document_number } : {}),
+      },
     });
-    if (!checklistResult.complete) {
-      throw new Error(
-        `Verifikasi kelengkapan administrasi belum lengkap: ${checklistResult.missing[0]}`,
-      );
-    }
-
-    const [assignRes, deanRes] = await Promise.all([
-      gdb
-        .from("supervisor_assignments")
-        .select("*")
-        .eq("project_id", report.project_id)
-        .eq("is_active", true),
-      gdb
-        .from("guidance_permissions")
-        .select("*")
-        .eq("permission_type", "dekan")
-        .eq("is_active", true)
-        .limit(10),
-    ]);
-    const p1 = (assignRes.data ?? []).find(
-      (a) => a.stage_number === 1 && isAssignmentActiveAt(a as SupervisorAssignmentRow),
-    );
-    const p2 = (assignRes.data ?? []).find(
-      (a) => a.stage_number === 2 && isAssignmentActiveAt(a as SupervisorAssignmentRow),
-    );
-    const dean = (deanRes.data ?? []).find((d) => isPermissionCurrentlyValid(d));
-    if (!p1 || !p2 || !dean) {
-      throw new Error("Pastikan Pembimbing 1, Pembimbing 2, dan Dekan aktif sudah ditetapkan.");
-    }
-
-    const profiles = await readProfilesMap(context.supabase, [
-      p1.lecturer_id,
-      p2.lecturer_id,
-      dean.user_id,
-    ]);
-
-    const sigRows: Array<{
-      report_id: string;
-      party_role: GuidanceReportSignatureRow["party_role"];
-      signer_user_id: string;
-      signer_name: string;
-    }> = [
-      {
-        report_id: report.id,
-        party_role: "pembimbing_1",
-        signer_user_id: p1.lecturer_id,
-        signer_name: profiles.get(p1.lecturer_id)?.display_name || "Pembimbing 1",
-      },
-      {
-        report_id: report.id,
-        party_role: "pembimbing_2",
-        signer_user_id: p2.lecturer_id,
-        signer_name: profiles.get(p2.lecturer_id)?.display_name || "Pembimbing 2",
-      },
-      {
-        report_id: report.id,
-        party_role: "dekan",
-        signer_user_id: dean.user_id,
-        signer_name: profiles.get(dean.user_id)?.display_name || "Dekan",
-      },
-    ];
-
-    for (const s of sigRows) {
-      const { data: existingSig } = await gdb
-        .from("guidance_report_signatures")
-        .select("id")
-        .eq("report_id", report.id)
-        .eq("party_role", s.party_role)
-        .maybeSingle();
-      if (!existingSig) {
-        await gdb.from("guidance_report_signatures").insert(s);
-      }
-    }
-
-    const currentSnapshot =
-      report.snapshot && typeof report.snapshot === "object"
-        ? (report.snapshot as Record<string, unknown>)
-        : {};
-    const updatedSnapshot = {
-      ...currentSnapshot,
-      admin_verification: {
-        checked_items: data.checked_items ?? [],
-        note: data.verification_note,
-        verified_by: context.userId,
-        verified_at: new Date().toISOString(),
-      },
-    };
-
-    const { data: updatedCert, error } = await gdb
-      .from("guidance_reports")
-      .update({
-        document_number: data.document_number ?? report.document_number,
-        status: "pending_signatures",
-        snapshot: updatedSnapshot as unknown as Json,
-        issued_by: context.userId,
-        issued_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", report.id)
-      .eq("status", "draft")
-      .select("id")
-      .maybeSingle();
-    if (error || !updatedCert)
-      throw new Error("Status surat sudah diperbarui atau belum dapat disimpan.");
-
-    await writeAudit(
-      context.supabase,
-      context.userId,
-      "ebimbingan_certificate_prepared",
-      "guidance_reports",
-      report.id,
-      {
-        project_id: report.project_id,
-        document_number: data.document_number ?? report.document_number,
-      },
-    );
-
-    await notifyUsers(
-      context.supabase,
-      [p1.lecturer_id, p2.lecturer_id, dean.user_id],
-      "Pengesahan Manual Surat Keterangan Bimbingan",
-      `Surat ${data.document_number ?? report.document_number} menunggu tanda tangan manual dan konfirmasi Anda.`,
-      "ebimbingan_certificate_prepared",
-      ebimbinganHref(report.project_id),
-    );
+    if (error) throw new Error(error.message);
     return { prepared: true };
   });
 
@@ -3298,81 +2523,10 @@ export const confirmCertificateSignature = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const gdb = guidanceClient(context.supabase);
-    const [reportRes, sigRes] = await Promise.all([
-      gdb
-        .from("guidance_reports")
-        .select("id,project_id,status,document_number")
-        .eq("id", data.report_id)
-        .maybeSingle(),
-      gdb
-        .from("guidance_report_signatures")
-        .select("*")
-        .eq("report_id", data.report_id)
-        .eq("party_role", data.party_role)
-        .maybeSingle(),
-    ]);
-    const report = reportRes.data;
-    if (!report) throw new Error("Surat keterangan tidak ditemukan.");
-    const transitionErr = validateCertificateTransition(report.status, "confirm_signature");
-    if (transitionErr) throw new Error(transitionErr);
-
-    const sig = sigRes.data;
-    if (!sig) throw new Error("Data tanda tangan pihak terkait tidak ditemukan.");
-    if (sig.signer_user_id !== context.userId) {
-      throw new Error("Anda hanya dapat mengonfirmasi tanda tangan untuk kewenangan Anda sendiri.");
-    }
-    if (sig.confirmed) {
-      throw new Error("Anda sudah mengonfirmasi tanda tangan untuk surat ini.");
-    }
-
-    const { error } = await gdb
-      .from("guidance_report_signatures")
-      .update({
-        confirmed: true,
-        confirmed_at: new Date().toISOString(),
-        note: data.note,
-      })
-      .eq("id", sig.id);
-    if (error) throw new Error("Konfirmasi pengesahan belum dapat disimpan.");
-
-    await writeAudit(
-      context.supabase,
-      context.userId,
-      "ebimbingan_signature_confirmed",
-      "guidance_report_signatures",
-      sig.id,
-      {
-        report_id: data.report_id,
-        party_role: data.party_role,
-      },
-    );
-
-    const { data: allSigs } = await gdb
-      .from("guidance_report_signatures")
-      .select("party_role,confirmed")
-      .eq("report_id", data.report_id);
-    const allConfirmed =
-      allSigs?.some((s) => s.party_role === "pembimbing_1" && s.confirmed) &&
-      allSigs?.some((s) => s.party_role === "pembimbing_2" && s.confirmed) &&
-      allSigs?.some((s) => s.party_role === "dekan" && s.confirmed);
-    if (allConfirmed) {
-      const admin = await getSupabaseAdmin();
-      const reader = admin ?? context.supabase;
-      const { data: superAdminRoles } = await reader
-        .from("user_roles")
-        .select("user_id")
-        .eq("role", "super_admin");
-      await notifyUsers(
-        context.supabase,
-        (superAdminRoles ?? []).map((r) => r.user_id),
-        "Seluruh Tanda Tangan Surat Keterangan Lengkap",
-        `Pembimbing 1, Pembimbing 2, dan Dekan telah mengonfirmasi tanda tangan untuk surat ${report.document_number}. Siap untuk unggah pindai & pengesahan final.`,
-        "ebimbingan_signature_confirmed",
-        ebimbinganHref(report.project_id),
-      );
-    }
-
+    const { error } = await guidanceClient(context.supabase).rpc("confirm_guidance_signature", {
+      _report_id: data.report_id, _party: data.party_role, _note: data.note,
+    });
+    if (error) throw new Error(error.message);
     return { confirmed: true };
   });
 
@@ -3418,21 +2572,16 @@ export const uploadScannedCertificate = createServerFn({ method: "POST" })
 
     const path = `${report.project_id}/certificates/${crypto.randomUUID()}.pdf`;
     const admin = await getSupabaseAdmin();
-    const storageClient = admin ?? context.supabase;
+    const storageClient = context.supabase;
     const up = await storageClient.storage
       .from(GUIDANCE_BUCKET)
       .upload(path, bytes, { contentType: "application/pdf" });
     if (up.error) throw new Error("PDF pindai belum dapat diunggah.");
 
-    const { error } = await gdb
-      .from("guidance_reports")
-      .update({
-        signed_file_path: path,
-        status: "scanned",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", report.id);
-    if (error) throw new Error("Path hasil pindai belum dapat disimpan.");
+    const { error } = await gdb.rpc("process_guidance_certificate", {
+      _report_id: report.id, _action: "scan", _data: { file_path: path },
+    });
+    if (error) throw new Error(error.message);
 
     await writeAudit(
       context.supabase,
@@ -3453,75 +2602,10 @@ export const finalizeCompletionCertificate = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const ctx = await readUserContext(context.supabase, context.userId);
-    if (!ctx.schemaReady || !ctx.isSuperAdmin) {
-      throw new Error("Hanya Super Admin yang dapat mengarsipkan dan mengesahkan surat final.");
-    }
-    const gdb = guidanceClient(context.supabase);
-    const [reportRes, sigsRes] = await Promise.all([
-      gdb.from("guidance_reports").select("*").eq("id", data.report_id).maybeSingle(),
-      gdb.from("guidance_report_signatures").select("*").eq("report_id", data.report_id),
-    ]);
-    const report = reportRes.data as GuidanceReportRow | null;
-    if (!report) throw new Error("Surat tidak ditemukan.");
-    const transitionErr = validateCertificateTransition(report.status, "finalize");
-    if (transitionErr) throw new Error(transitionErr);
-
-    const check = canFinalizeCompletionCertificate({
-      signatures: sigsRes.data ?? [],
-      signedFilePath: report.signed_file_path,
+    const { error } = await guidanceClient(context.supabase).rpc("process_guidance_certificate", {
+      _report_id: data.report_id, _action: "finalize", _data: { admin_note: data.admin_note },
     });
-    if (!check.canFinalize) {
-      throw new Error(`Surat belum memenuhi syarat sah: ${check.missing.join(", ")}.`);
-    }
-
-    const nowIso = new Date().toISOString();
-    const { data: updatedCert, error } = await gdb
-      .from("guidance_reports")
-      .update({
-        status: "valid",
-        verified_by: context.userId,
-        verified_at: nowIso,
-        admin_note: data.admin_note,
-        updated_at: nowIso,
-      })
-      .eq("id", report.id)
-      .in("status", ["pending_signatures", "scanned"])
-      .select("id")
-      .maybeSingle();
-    if (error || !updatedCert) throw new Error("Surat sudah disahkan atau dibatalkan sebelumnya.");
-
-    await gdb
-      .from("guidance_projects")
-      .update({ status: "certified", updated_at: nowIso })
-      .eq("id", report.project_id);
-
-    await writeAudit(
-      context.supabase,
-      context.userId,
-      "ebimbingan_certificate_finalized",
-      "guidance_reports",
-      report.id,
-      {
-        project_id: report.project_id,
-        document_number: report.document_number,
-      },
-    );
-
-    const { data: project } = await gdb
-      .from("guidance_projects")
-      .select("student_id")
-      .eq("id", report.project_id)
-      .maybeSingle();
-    const signerIds = (sigsRes.data ?? []).map((s) => s.signer_user_id);
-    await notifyUsers(
-      context.supabase,
-      [project?.student_id ?? "", ...signerIds],
-      "Surat Keterangan Bimbingan Resmi Tersedia",
-      `Surat ${report.document_number} telah sah, terarsip, dan siap diunduh.`,
-      "ebimbingan_certificate_finalized",
-      ebimbinganHref(report.project_id),
-    );
+    if (error) throw new Error(error.message);
     return { finalized: true };
   });
 
@@ -3536,55 +2620,11 @@ export const archiveGuidanceProject = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const ctx = await readUserContext(context.supabase, context.userId);
-    if (!ctx.schemaReady || !ctx.isSuperAdmin) {
-      throw new Error("Hanya Super Admin yang dapat mengarsipkan proyek bimbingan.");
-    }
-    const gdb = guidanceClient(context.supabase);
-    const { data: project } = await gdb
-      .from("guidance_projects")
-      .select("id,status,title")
-      .eq("id", data.project_id)
-      .maybeSingle();
-    if (!project) throw new Error("Proyek bimbingan tidak ditemukan.");
-
-    let nextStatus = "archived";
-    if (data.archive) {
-      if (!canArchiveGuidanceProject(project.status)) {
-        throw new Error(
-          "Hanya proyek yang telah selesai bimbingan atau bersurat keterangan sah yang dapat diarsipkan.",
-        );
-      }
-    } else {
-      if (project.status !== "archived") {
-        throw new Error("Proyek tidak sedang berada di arsip.");
-      }
-      const { data: validCert } = await gdb
-        .from("guidance_reports")
-        .select("id")
-        .eq("project_id", project.id)
-        .eq("report_type", "completion_certificate")
-        .eq("status", "valid")
-        .maybeSingle();
-      nextStatus = validCert ? "certified" : "completed";
-    }
-
-    const nowIso = new Date().toISOString();
-    const { error } = await gdb
-      .from("guidance_projects")
-      .update({ status: nextStatus, updated_at: nowIso })
-      .eq("id", project.id);
-    if (error) throw new Error("Status arsip proyek belum dapat diperbarui.");
-
-    await writeAudit(
-      context.supabase,
-      context.userId,
-      data.archive ? "ebimbingan_project_archived" : "ebimbingan_project_unarchived",
-      "guidance_projects",
-      project.id,
-      { title: project.title, next_status: nextStatus },
-    );
-    return { status: nextStatus };
+    const { data: status, error } = await guidanceClient(context.supabase).rpc("guidance_project_admin_action", {
+      _project_id: data.project_id, _action: data.archive ? "archive" : "restore",
+    });
+    if (error || !status) throw new Error(error?.message || "Arsip belum dapat disimpan.");
+    return { status };
   });
 
 export const updateGuidanceProjectTitle = createServerFn({ method: "POST" })

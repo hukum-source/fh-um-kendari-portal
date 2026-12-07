@@ -600,6 +600,25 @@ export type Database = {
           },
         ]
       }
+      guidance_number_sequences: {
+        Row: {
+          kind: string
+          next_number: number
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          kind: string
+          next_number?: number
+          year: number
+        }
+        Update: {
+          kind?: string
+          next_number?: number
+          year?: number
+        }
+        Relationships: []
+      }
       guidance_permissions: {
         Row: {
           created_at: string
@@ -2578,9 +2597,25 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      cancel_guidance_decision: {
+        Args: { _decision_id: string; _reason: string }
+        Returns: boolean
+      }
+      confirm_guidance_signature: {
+        Args: { _note: string; _party: string; _report_id: string }
+        Returns: boolean
+      }
+      delete_guidance_session: {
+        Args: { _session_id: string }
+        Returns: boolean
+      }
       ensure_tendik_role_profile: {
         Args: { _user_id: string }
         Returns: undefined
+      }
+      execute_guidance_decision: {
+        Args: { _decision_id: string }
+        Returns: boolean
       }
       get_public_inventory_photo: {
         Args: { _photo_id: string; _token: string }
@@ -2590,6 +2625,16 @@ export type Database = {
         }[]
       }
       guidance_enabled: { Args: Record<PropertyKey, never>; Returns: boolean }
+      guidance_next_number: {
+        Args: { _kind: string; _prefix: string }
+        Returns: string
+      }
+      guidance_project_admin_action: {
+        Args: { _action: string; _project_id: string }
+        Returns: string
+      }
+      guidance_readiness: { Args: Record<PropertyKey, never>; Returns: boolean }
+      guidance_snapshot: { Args: { _project: string }; Returns: Json }
       guidance_stage_reader: {
         Args: { _created: string; _project: string; _stage: number }
         Returns: boolean
@@ -2600,6 +2645,10 @@ export type Database = {
       }
       guidance_stage_writer: {
         Args: { _project: string; _stage: number }
+        Returns: boolean
+      }
+      guidance_storage_can_read: {
+        Args: { _created: string; _name: string }
         Returns: boolean
       }
       has_role: {
@@ -2674,6 +2723,68 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      process_guidance_certificate: {
+        Args: { _action: string; _data?: Json; _report_id: string }
+        Returns: {
+          admin_note: string
+          created_at: string
+          cycle: number | null
+          document_number: string
+          draft_file_path: string | null
+          id: string
+          issued_at: string | null
+          issued_by: string | null
+          project_id: string
+          report_type: string
+          signed_file_path: string | null
+          snapshot: NonNullable<Json>
+          stage_number: number | null
+          status: string
+          updated_at: string
+          verification_code: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "guidance_reports"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      request_guidance_certificate: {
+        Args: { _project_id: string }
+        Returns: {
+          admin_note: string
+          created_at: string
+          cycle: number | null
+          document_number: string
+          draft_file_path: string | null
+          id: string
+          issued_at: string | null
+          issued_by: string | null
+          project_id: string
+          report_type: string
+          signed_file_path: string | null
+          snapshot: NonNullable<Json>
+          stage_number: number | null
+          status: string
+          updated_at: string
+          verification_code: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "guidance_reports"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      revoke_guidance_report: {
+        Args: { _reason: string; _report_id: string }
+        Returns: boolean
+      }
       traffic_summary: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -2681,6 +2792,52 @@ export type Database = {
           today: number
           today_views: number
           total: number
+        }[]
+      }
+      validate_guidance_stage: {
+        Args: { _project_id: string; _stage: number; _summary: string }
+        Returns: {
+          admin_note: string
+          created_at: string
+          cycle: number | null
+          document_number: string
+          draft_file_path: string | null
+          id: string
+          issued_at: string | null
+          issued_by: string | null
+          project_id: string
+          report_type: string
+          signed_file_path: string | null
+          snapshot: NonNullable<Json>
+          stage_number: number | null
+          status: string
+          updated_at: string
+          verification_code: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "guidance_reports"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      verify_guidance_report: {
+        Args: { _code: string }
+        Returns: {
+          document_number: string
+          issued_at: string
+          pembimbing_1_name: string
+          pembimbing_2_name: string
+          report_type: string
+          signatures: Json
+          status: string
+          student_name: string
+          student_nim: string
+          study_program: string
+          thesis_title: string
+          verified_at: string
         }[]
       }
       verify_inventory_item: { Args: { _token: string }; Returns: Json }
@@ -2696,6 +2853,10 @@ export type Database = {
           status: string
           subject: string
         }[]
+      }
+      withdraw_guidance_project: {
+        Args: { _project_id: string }
+        Returns: boolean
       }
     }
     Enums: {
