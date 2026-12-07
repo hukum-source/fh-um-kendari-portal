@@ -28,9 +28,15 @@ const mocks = vi.hoisted(() => ({
   saveBuiltinService: vi.fn(),
   getStudentLetterWorkspace: vi.fn(),
   issueStudentLetter: vi.fn(),
+  resubmitStudentLetter: vi.fn(),
+  uploadSuketAttachment: vi.fn(),
   getStudentLetterDownload: vi.fn(),
   saveStudentLetterSettings: vi.fn(),
   reviewStudentLetter: vi.fn(),
+  uploadSuketTemplate: vi.fn(),
+  previewSuketTemplate: vi.fn(),
+  activateSuketTemplate: vi.fn(),
+  deleteSuketTemplateVersion: vi.fn(),
   listLetterTemplates: vi.fn(),
   listOutgoingNumberingSchemes: vi.fn(),
   getPrintableLetterhead: vi.fn(),
@@ -70,6 +76,7 @@ vi.mock("@/lib/services.functions", () => ({
 
 vi.mock("@/lib/service-results.functions", () => ({
   getServiceResultDownload: mocks.getServiceResultDownload,
+  getServiceResultPrint: vi.fn().mockResolvedValue({ html: "" }),
   uploadServiceResult: mocks.uploadServiceResult,
   listMyCustomSubmissions: mocks.listMyCustomSubmissions,
   listResultTemplateSettings: vi.fn().mockResolvedValue({ settings: {} }),
@@ -90,9 +97,15 @@ vi.mock("@/lib/service-catalog.functions", () => ({
 vi.mock("@/lib/student-letters.functions", () => ({
   getStudentLetterWorkspace: mocks.getStudentLetterWorkspace,
   issueStudentLetter: mocks.issueStudentLetter,
+  resubmitStudentLetter: mocks.resubmitStudentLetter,
+  uploadSuketAttachment: mocks.uploadSuketAttachment,
   getStudentLetterDownload: mocks.getStudentLetterDownload,
   saveStudentLetterSettings: mocks.saveStudentLetterSettings,
   reviewStudentLetter: mocks.reviewStudentLetter,
+  uploadSuketTemplate: mocks.uploadSuketTemplate,
+  previewSuketTemplate: mocks.previewSuketTemplate,
+  activateSuketTemplate: mocks.activateSuketTemplate,
+  deleteSuketTemplateVersion: mocks.deleteSuketTemplateVersion,
 }));
 
 vi.mock("@/lib/letters.functions", () => ({

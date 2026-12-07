@@ -38,7 +38,7 @@ export const emptyResultSettings: ResultSettings = {
 };
 export const resultServiceKey = z
   .string()
-  .regex(/^(judul_skripsi|cek_plagiasi|validasi_jurnal|custom_[a-f0-9-]{36})$/);
+  .regex(/^(judul_skripsi|cek_plagiasi|custom_[a-f0-9-]{36})$/);
 export const automaticResultKeys = [
   "nama_mahasiswa",
   "nama_lengkap",

@@ -5,6 +5,7 @@ import {
   DEFAULT_OUTGOING_NUMBERING_SCHEMES,
   effectiveNextNumber,
   formatOutgoingNumber,
+  outgoingNumberingSchemeSchema,
   outgoingNumberingSchemesListSchema,
   resolvePeriodKey,
   templateMetaMapSchema,
@@ -161,11 +162,63 @@ export async function allocateUniqueOutgoingNumber(
   schemeId: string,
   now: Date = new Date(),
   overrides?: OutgoingNumberFormatOverrides,
+  actorId?: string,
 ): Promise<{
   letterNumber: string;
   scheme: OutgoingNumberingScheme;
   updatedSchemes: OutgoingNumberingScheme[];
+  persistedAtomically?: boolean;
 }> {
+  // Prefer concurrency-safe transactional RPC when deployed on Postgres
+  if (typeof (db as { rpc?: unknown }).rpc === "function") {
+    try {
+      const rpcRes = await (
+        db as unknown as {
+          rpc: (
+            fn: string,
+            args: Record<string, unknown>,
+          ) => Promise<{ data: unknown; error: { message?: string; code?: string } | null }>;
+        }
+      ).rpc("allocate_outgoing_letter_number", {
+        _scheme_id: schemeId,
+        _actor_id: actorId ?? null,
+        _problem_code: overrides?.problem_code ?? null,
+        _echelon_code: overrides?.echelon_code ?? null,
+        _now: now.toISOString(),
+      });
+
+      if (!rpcRes.error && rpcRes.data && typeof rpcRes.data === "object") {
+        const payload = rpcRes.data as {
+          letter_number?: string;
+          scheme?: unknown;
+        };
+        const parsedScheme = outgoingNumberingSchemeSchema.safeParse(payload.scheme);
+        if (payload.letter_number && parsedScheme.success) {
+          const allSchemes = await readNumberingSchemes(db);
+          return {
+            letterNumber: payload.letter_number,
+            scheme: parsedScheme.data,
+            updatedSchemes: allSchemes,
+            persistedAtomically: true,
+          };
+        }
+      } else if (
+        rpcRes.error?.message &&
+        /tidak ditemukan|sedang nonaktif|tidak dapat menentukan/i.test(rpcRes.error.message)
+      ) {
+        throw new Error(rpcRes.error.message);
+      }
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        /tidak ditemukan|sedang nonaktif|tidak dapat menentukan/i.test(err.message)
+      ) {
+        throw err;
+      }
+      // Fallback gracefully if RPC isn't present in test mocks or un-migrated schema
+    }
+  }
+
   const schemes = await readNumberingSchemes(db);
   const schemeIdx = schemes.findIndex((s) => s.id === schemeId);
   if (schemeIdx === -1) {
@@ -198,7 +251,7 @@ export async function allocateUniqueOutgoingNumber(
     idx === schemeIdx ? { ...s, next_number: seq + 1, last_period_key: periodKey } : s,
   );
 
-  return { letterNumber: candidate, scheme, updatedSchemes };
+  return { letterNumber: candidate, scheme, updatedSchemes, persistedAtomically: false };
 }
 
 export async function allocateUniqueFallbackNumber(

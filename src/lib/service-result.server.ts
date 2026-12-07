@@ -29,6 +29,7 @@ export async function generateServiceResult(
     label: string;
   },
 ) {
+  if (input.service === "validasi_jurnal") return null;
   const settings = await readResultSettings(db, input.service);
   if (!settings.template_id) return null;
   const template = await db

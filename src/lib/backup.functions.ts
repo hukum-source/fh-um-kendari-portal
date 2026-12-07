@@ -5,6 +5,7 @@ import {
   BACKUP_TABLES,
   EBIMBINGAN_BACKUP_TABLES,
   FROZEN_EBIMBINGAN_TABLES,
+  OPTIONAL_SUKET_BACKUP_TABLES,
   type BackupFile,
 } from "./backup";
 import { isSchemaMissingError } from "./ebimbingan-rules";
@@ -46,7 +47,7 @@ export const exportBackup = createServerFn({ method: "POST" })
       }
       tables[name] = rows;
     }
-    for (const { name } of EBIMBINGAN_BACKUP_TABLES) {
+    for (const { name } of [...EBIMBINGAN_BACKUP_TABLES, ...OPTIONAL_SUKET_BACKUP_TABLES]) {
       const rows: unknown[] = [];
       let missing = false;
       for (let from = 0; ; from += 1000) {
@@ -161,7 +162,7 @@ export const restoreBackup = createServerFn({ method: "POST" })
       }
       report.push({ table: name, restored, failed });
     }
-    for (const { name, key } of EBIMBINGAN_BACKUP_TABLES) {
+    for (const { name, key } of [...EBIMBINGAN_BACKUP_TABLES, ...OPTIONAL_SUKET_BACKUP_TABLES]) {
       let rows = data.tables[name] ?? [];
       if (!rows.length) continue;
       const cols = (await supabaseAdmin.rpc(

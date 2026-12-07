@@ -70,6 +70,9 @@ describe("susunan dashboard sesuai peran", () => {
     expect(menu.flatMap((item) => item.sections.map((section) => section.key))).not.toContain(
       "accounts",
     );
+    expect(menu.flatMap((item) => item.sections.map((section) => section.key))).not.toContain(
+      "suket-templates",
+    );
     expect(new Set(menu.flatMap((item) => item.sections.map((section) => section.key))).size).toBe(
       20,
     );
@@ -79,10 +82,17 @@ describe("susunan dashboard sesuai peran", () => {
       item.sections.map((section) => section.key),
     );
     expect(keys).toEqual(
-      expect.arrayContaining(["students", "accounts", "traffic", "audit", "backup"]),
+      expect.arrayContaining([
+        "students",
+        "accounts",
+        "traffic",
+        "audit",
+        "backup",
+        "suket-templates",
+      ]),
     );
-    expect(new Set(keys).size).toBe(24);
-    expect(keys.length).toBe(24);
+    expect(new Set(keys).size).toBe(25);
+    expect(keys.length).toBe(25);
 
     const withEbimbingan = dashboardMenu("super_admin", { ...available, ebimbingan: true }).map(
       (item) => item.key,

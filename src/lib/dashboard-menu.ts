@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ClipboardList,
   DatabaseBackup,
+  FileCheck2,
   FileText,
   Globe,
   GraduationCap,
@@ -39,6 +40,7 @@ export type DashboardSection =
   | "letters"
   | "letter-numbering"
   | "letterhead"
+  | "suket-templates"
   | "partners"
   | "home"
   | "pages"
@@ -108,6 +110,11 @@ export function dashboardMenu(
       ["letters", "Pembuatan Surat", Mail],
       ["letter-numbering", "Pengaturan Penomoran Surat", Hash],
       ["letterhead", "Kop Surat & Ekspor", FileText],
+      ...(role === "super_admin"
+        ? ([["suket-templates", "Pengaturan Template Surat", FileCheck2]] as Array<
+            [DashboardSection, string, LucideIcon]
+          >)
+        : []),
     ]);
     add("Operasional Harian", "Pengumuman & Broadcast", Megaphone, [
       ["announcements", "Pengumuman & Broadcast", Megaphone],

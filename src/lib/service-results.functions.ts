@@ -45,11 +45,13 @@ export const getResultTemplateSettings = createServerFn({ method: "GET" })
     ]);
     if (templates.error || catalog.error) throw new Error("Template hasil belum dapat dimuat.");
     const services = [
-      ...serviceKeys.map((key) => ({
-        key,
-        label: serviceConfig[key].label,
-        fields: serviceConfig[key].fields.map((f) => ({ key: f.key, label: f.label })),
-      })),
+      ...serviceKeys
+        .filter((key) => key !== "validasi_jurnal")
+        .map((key) => ({
+          key,
+          label: serviceConfig[key].label,
+          fields: serviceConfig[key].fields.map((f) => ({ key: f.key, label: f.label })),
+        })),
       ...(catalog.data ?? []).map((s) => ({
         key: `custom_${s.id}`,
         label: s.title,
