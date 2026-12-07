@@ -504,7 +504,6 @@ export function StudentLetters({
                 <thead className="bg-muted">
                   <tr>
                     <th className="p-3 text-left">Nomor surat / pengajuan</th>
-                    <th className="p-3 text-left">Mahasiswa</th>
                     <th className="p-3 text-left">Tanggal</th>
                     <th className="p-3 text-left">Status</th>
                     <th className="p-3 text-right">Dokumen / aksi</th>
@@ -521,36 +520,6 @@ export function StudentLetters({
                     return (
                       <tr key={letter.id} className="border-t">
                         <td className="max-w-64 break-all p-3">{letter.letter_number}</td>
-                        <td className="p-3">
-                          {String(values["nama_mahasiswa"] ?? "—")}
-                          {workspace.staff && (
-                            <details className="mt-2">
-                              <summary className="cursor-pointer text-xs text-primary">
-                                Isian pengajuan
-                              </summary>
-                              <dl className="mt-2 space-y-1 text-xs">
-                                {Object.entries(values)
-                                  .filter(
-                                    ([key]) =>
-                                      ![
-                                        "penandatangan",
-                                        "jabatan_penandatangan",
-                                        "nomor_surat",
-                                        "penerima",
-                                        "perihal",
-                                        "jenis_surat",
-                                      ].includes(key),
-                                  )
-                                  .map(([key, value]) => (
-                                    <div key={key}>
-                                      <dt className="font-medium">{key.replace(/_/g, " ")}</dt>
-                                      <dd>{String(value ?? "")}</dd>
-                                    </div>
-                                  ))}
-                              </dl>
-                            </details>
-                          )}
-                        </td>
                         <td className="whitespace-nowrap p-3">
                           {new Intl.DateTimeFormat("id-ID", {
                             dateStyle: "medium",
