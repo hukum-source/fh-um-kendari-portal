@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLoaderData } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import QRCode from "qrcode";
 import { CheckSquare, Printer, QrCode, Search, Square } from "lucide-react";
 import fallbackLogoAsset from "@/assets/umkendari-fakultas-hukum-logo.png.asset.json";
@@ -41,7 +40,7 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 60,
     heightMm: 35,
     qrPx: 78,
-    logoPx: 20,
+    logoPx: 28,
     titleFontPt: 8,
     codeFontPt: 8,
   },
@@ -50,7 +49,7 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 85,
     heightMm: 55,
     qrPx: 112,
-    logoPx: 28,
+    logoPx: 38,
     titleFontPt: 10,
     codeFontPt: 9.5,
   },
@@ -484,7 +483,7 @@ export function InventoryLabelPrinter({
                         onError={(e) => {
                           if (!e.currentTarget.dataset["fb"]) {
                             e.currentTarget.dataset["fb"] = "1";
-                            e.currentTarget.src = "/logo-fh-umkendari.webp";
+                            e.currentTarget.src = fallbackLogoAsset.url;
                           }
                         }}
                         style={{ width: sizeCfg.logoPx, height: sizeCfg.logoPx }}
