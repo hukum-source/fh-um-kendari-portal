@@ -1,4 +1,6 @@
 # Roadmap
+- [ ] Lanjutan bimbingan: uji keputusan sebelum jatuh tempo, pergantian pembimbing dan siklus ulang; pisahkan kegagalan satu keputusan dari keputusan lain.
+- [ ] Lanjutan inventaris: lindungi penggantian foto ketika pembacaan foto lama gagal; uji pendataan, mutasi, foto, QR dan arsip dengan akun uji.
 - [x] Tombol Tambah Barang tetap tersedia bagi pengelola inventaris saat unit kosong; pembuatan unit pertama langsung berlanjut ke pendataan barang. Dua tes lulus, penyimpanan/muat ulang dan formulir ponsel diuji dengan akun sementara; seluruh barang/unit uji dibersihkan.
 - [x] Akun Dr.Ahmad Rustan,S.H.,M.H. telah dicocokkan dan diberi kewenangan Dekan tanpa mengubah peran Dosen.
 - [x] Periksa kesiapan E-Bimbingan/Inventaris: kode sudah ada, 23 tabel dan 2 ruang berkas belum tersedia; migrasi calon perlu perbaikan akses dan transaksi sebelum aktivasi penuh.
