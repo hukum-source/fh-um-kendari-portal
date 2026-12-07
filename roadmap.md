@@ -1,7 +1,7 @@
 # Roadmap
 - [x] Akun Dr.Ahmad Rustan,S.H.,M.H. telah dicocokkan dan diberi kewenangan Dekan tanpa mengubah peran Dosen.
 - [x] Periksa kesiapan E-Bimbingan/Inventaris: kode sudah ada, 23 tabel dan 2 ruang berkas belum tersedia; migrasi calon perlu perbaikan akses dan transaksi sebelum aktivasi penuh.
-- [ ] Selesaikan sambungan transaksi dan uji alur E-Bimbingan; 17 tabel dan pemeriksaan akses tersedia, akun Dekan telah ditetapkan dan pengaturan modul sudah aktif; pemeriksaan langsung dilanjutkan.
+- [x] Sambungan transaksi E-Bimbingan diuji: pengajuan tersimpan/muat ulang, keputusan, dua tahap, dua versi, anotasi, chat, tiga konfirmasi, unduh PDF mahasiswa dan QR publik; 54 tes lulus, data/berkas uji dibersihkan.
 - [x] Fondasi inventaris tersedia: enam tabel, ruang berkas privat, mutasi dan riwayat dalam transaksi tunggal.
 - [x] Dokumen terbaru sudah dicocokkan; pemeriksaan administrasi surat dan perlindungan tahap tervalidasi diselaraskan.
 - [x] Tambahkan pemasangan portal di desktop/ponsel dan badge jumlah notifikasi saat portal berjalan; alur tombol komputer/ponsel dan pembacaan jumlah dari akun masuk diperiksa.
@@ -9,7 +9,8 @@
 
 - [x] Audit integrasi E-Bimbingan: akun/peran, menu, tabel induk, notifikasi, arsip surat, penyimpanan privat dan batas akses diperiksa tanpa mengubah aplikasi atau data.
 - [x] Susun rancangan E-Bimbingan, menu per kewenangan, penambahan tabel dan rencana migrasi aman untuk persetujuan.
-- [ ] Implementasikan dan uji E-Bimbingan setelah rancangan disetujui; modul, alur, aturan akses, laporan, QR, dan uji otomatis selesai dibangun (menu awal nonaktif untuk umum; menunggu eksekusi skrip SQL Supabase, penentuan akun Dekan, dan pengaktifan oleh pemilik).
+- [x] Fondasi dan alur utama E-Bimbingan diterapkan dan diuji; Dr.Ahmad Rustan,S.H.,M.H. memiliki kewenangan Dekan, menu modul aktif.
+- [ ] Pemeriksaan inventaris lengkap melalui formulir nyata dan pergantian pembimbing terjadwal belum selesai; lanjutkan verifikasi kedua alur pada pengembangan berikutnya.
 - [x] Rapikan sidebar tiap peran; gabungkan layanan/form, Dosen/Tendik, persuratan/kop, konten dan tampilan portal; tautan dan akses tetap, 11 tes lulus serta menu Mahasiswa/Admin/Dosen/Tendik diuji langsung pada komputer dan ponsel; data uji dibersihkan.
 - [x] Sinkronkan foto akun dengan profil Dosen/Tendik dan tampilan Mahasiswa tanpa mengubah penerbitan atau hak akses; unggah akun, foto privat Dosen, direktori Tendik, dan penghapusan bersama diuji; data/berkas contoh dibersihkan.
 - [x] Foto yang sudah tersedia mengisi lokasi lain pada akun yang sama; tidak ada perbedaan foto pada profil Dosen/Tendik terhubung setelah penyesuaian.
