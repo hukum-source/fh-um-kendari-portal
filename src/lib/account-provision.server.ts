@@ -129,35 +129,6 @@ export async function provisionAccount(admin: SupabaseClient<Database>, data: Cr
   };
 }
 
-export async function provisionAccountsBatch(
-  admin: SupabaseClient<Database>,
-  items: ReadonlyArray<CreateAccountInput>,
-) {
-  const created: Array<Awaited<ReturnType<typeof provisionAccount>>["account"]> = [];
-  const failed: Array<{
-    index: number;
-    email: string;
-    displayName: string;
-    reason: string;
-  }> = [];
-
-  for (const [index, item] of items.entries()) {
-    try {
-      const result = await provisionAccount(admin, item);
-      created.push(result.account);
-    } catch (error) {
-      failed.push({
-        index,
-        email: item.email,
-        displayName: item.displayName,
-        reason: error instanceof Error ? error.message : "Akun belum dapat dibuat.",
-      });
-    }
-  }
-
-  return { created, failed };
-}
-
 export async function resetAccountPasswordWithAutoConfirm(
   admin: SupabaseClient<Database>,
   data:

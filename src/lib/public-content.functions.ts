@@ -2,11 +2,9 @@ import { newsSlideId, resolveNewsSlides } from "./news-slider";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createPublicPortalClient } from "./portal-data.server";
-import { homeSections, isBannerActive, selectHomeAgendas, type HomeSection } from "./home-content";
+import { homeSections, isBannerActive, type HomeSection } from "./home-content";
 import { listPublicLecturers } from "./lecturer-public.functions";
 import { getBuiltinServices } from "./builtin-services.functions";
-import { defaultBuiltinSettings } from "./builtin-service-settings";
-import { serviceKeys } from "./service-config";
 import { catalogClient } from "./service-catalog-database";
 import { listPublicPartners } from "./partners.functions";
 
@@ -43,8 +41,7 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
   const now = new Date().toISOString();
   const [
     newsResult,
-    upcomingAgendaResult,
-    recentAgendaResult,
+    agendaResult,
     homeResult,
     bannerResult,
     lecturerResult,
@@ -66,14 +63,6 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
       .lte("published_at", now)
       .gte("starts_at", now)
       .order("starts_at", { ascending: true })
-      .limit(6),
-    client
-      .from("agendas")
-      .select(agendaFields)
-      .eq("status", "published")
-      .lte("published_at", now)
-      .lt("starts_at", now)
-      .order("starts_at", { ascending: false })
       .limit(6),
     client
       .from("home_content_items")
@@ -100,9 +89,7 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
       .eq("is_published", true)
       .order("created_at", { ascending: false })
       .limit(100),
-    getBuiltinServices().catch(() => ({
-      services: serviceKeys.map(defaultBuiltinSettings),
-    })),
+    getBuiltinServices(),
     listPublicPartners(),
   ]);
   type HomeRow = NonNullable<typeof homeResult.data>[number] & { lecturer_slug?: string | null };
@@ -176,23 +163,17 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
   const banners = (bannerResult.data ?? []).filter((banner) =>
     isBannerActive(banner, new Date(now)),
   );
-  const agendas = selectHomeAgendas(
-    [...(upcomingAgendaResult.data ?? []), ...(recentAgendaResult.data ?? [])],
-    new Date(now),
-    6,
-  );
   return {
     news: newsResult.data ?? [],
-    agendas,
+    agendas: agendaResult.data ?? [],
     home,
     banners,
     customServices: serviceResult.data ?? [],
-    builtinServices: builtinResult?.services ?? [],
+    builtinServices: builtinResult.services,
     error:
       slideError ||
       newsResult.error ||
-      upcomingAgendaResult.error ||
-      recentAgendaResult.error ||
+      agendaResult.error ||
       homeResult.error ||
       bannerResult.error ||
       lecturerResult.error ||

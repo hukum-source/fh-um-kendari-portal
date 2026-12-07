@@ -4,28 +4,24 @@ import { ownsLecturerPhoto } from "./lecturer-photo-path";
 import { normalizePublicMediaText } from "./public-media-url";
 import { listPublicPartners } from "./partners.functions";
 
-const PUBLISHED_INDEX_TTL_MS = 10_000;
-let cachedSnapshot: { strings: string[]; expiresAt: number } | null = null;
-let inflightSnapshot: Promise<string[]> | null = null;
-
-function collectMediaStrings(value: unknown, out: string[]): void {
-  if (typeof value === "string") {
-    const normalized = normalizePublicMediaText(value);
-    if (normalized.includes("/api/public/media/")) out.push(normalized);
-    return;
-  }
-  if (Array.isArray(value)) {
-    for (const item of value) collectMediaStrings(item, out);
-    return;
-  }
-  if (value && typeof value === "object") {
-    for (const item of Object.values(value)) collectMediaStrings(item, out);
-  }
+function containsMedia(value: unknown, ref: string): boolean {
+  if (typeof value === "string") return normalizePublicMediaText(value).includes(ref);
+  if (Array.isArray(value)) return value.some((item) => containsMedia(item, ref));
+  if (value && typeof value === "object")
+    return Object.values(value).some((item) => containsMedia(item, ref));
+  return false;
 }
 
-async function fetchPublishedMediaStrings(): Promise<string[]> {
+/**
+ * Public media is served only when a currently published record references
+ * the exact /media path. Compare returned values in application code rather
+ * than relying on a compound PostgREST OR/ILIKE expression.
+ */
+export async function publishedMedia(path: string) {
+  if (!/^(news|pages|inline|banners|home)\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/i.test(path)) return false;
   const client = createPublicPortalClient();
-  if (!client) return [];
+  if (!client) return false;
+  const ref = `/api/public/media/${path}`;
   const now = new Date().toISOString();
   const [pages, news, home, banners, tendik, settings, partners] = await Promise.all([
     client.from("cms_pages").select("cover_image_url,body").eq("status", "published").limit(1000),
@@ -54,59 +50,19 @@ async function fetchPublishedMediaStrings(): Promise<string[]> {
     listPublicPartners(),
   ]);
 
-  const strings: string[] = [];
-  for (const result of [pages, news, home, tendik]) {
-    if (!result.error) {
-      for (const row of result.data ?? []) collectMediaStrings(row, strings);
-    }
-  }
-  if (!banners.error) {
-    const nowDate = new Date(now);
-    for (const banner of banners.data ?? []) {
-      if (isBannerActive(banner, nowDate)) collectMediaStrings(banner, strings);
-    }
-  }
-  if (!settings.error) {
-    for (const row of settings.data ?? []) collectMediaStrings(row.value, strings);
-  }
-  if (!partners.error) {
-    for (const row of partners.partners) collectMediaStrings(row, strings);
-  }
-  return strings;
-}
-
-/**
- * Public media is served only when a currently published record references
- * the exact /media path. Compare returned values in application code rather
- * than relying on a compound PostgREST OR/ILIKE expression.
- */
-export async function publishedMedia(path: string) {
-  if (!/^(news|pages|inline|banners|home)\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/i.test(path)) return false;
-  const ref = `/api/public/media/${path}`;
-  const isTest = typeof process !== "undefined" && Boolean(process.env["VITEST"]);
-  if (isTest) {
-    const strings = await fetchPublishedMediaStrings();
-    return strings.some((entry) => entry.includes(ref));
-  }
-
-  const nowMs = Date.now();
-  if (cachedSnapshot && cachedSnapshot.expiresAt > nowMs) {
-    return cachedSnapshot.strings.some((entry) => entry.includes(ref));
-  }
-
-  if (!inflightSnapshot) {
-    inflightSnapshot = fetchPublishedMediaStrings()
-      .then((strings) => {
-        cachedSnapshot = { strings, expiresAt: Date.now() + PUBLISHED_INDEX_TTL_MS };
-        return strings;
-      })
-      .finally(() => {
-        inflightSnapshot = null;
-      });
-  }
-
-  const strings = await inflightSnapshot;
-  return strings.some((entry) => entry.includes(ref));
+  const referenced = [pages, news, home, tendik].some(
+    (result) => !result.error && (result.data ?? []).some((row) => containsMedia(row, ref)),
+  );
+  const activeBannerReferences =
+    !banners.error &&
+    (banners.data ?? []).some(
+      (banner) => isBannerActive(banner, new Date(now)) && containsMedia(banner, ref),
+    );
+  const publicSettingReferences =
+    !settings.error && (settings.data ?? []).some((row) => containsMedia(row.value, ref));
+  const activePartnerReferences =
+    !partners.error && partners.partners.some((row) => containsMedia(row, ref));
+  return referenced || activeBannerReferences || publicSettingReferences || activePartnerReferences;
 }
 
 export async function publishedLecturerPhoto(id: string) {

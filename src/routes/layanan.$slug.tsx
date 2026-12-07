@@ -5,23 +5,16 @@ import { getDashboardState } from "@/lib/dashboard.functions";
 import { listMyServiceRequests, type ServiceRequestRow } from "@/lib/services.functions";
 import { StudentServices } from "@/components/service-requests";
 import { CustomServiceForm } from "@/components/custom-service-form";
-import { CustomSubmissionHistory } from "@/components/custom-submission-history";
 import { getPublishedServiceBySlug } from "@/lib/service-catalog.functions";
 import { getBuiltinServices } from "@/lib/builtin-services.functions";
 import { builtinSlugs } from "@/lib/builtin-service-settings";
 import type { ServiceKey } from "@/lib/service-config";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, BookOpenCheck, FileCheck2, FileText, LoaderCircle, Plus } from "lucide-react";
+import { ArrowLeft, BookOpenCheck, FileCheck2, FileText, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { PortalShell } from "@/components/portal-shell";
 import { ServiceWhatsAppButton } from "@/components/portal-floating-tools";
+import { PortalLoader } from "@/components/portal-loader";
 import { getPublicPortal } from "@/lib/portal.functions";
 
 const services = {
@@ -97,8 +90,18 @@ export const Route = createFileRoute("/layanan/$slug")({
       ],
     };
   },
+  pendingMs: 0,
+  pendingComponent: ServicePagePending,
   component: ServicePage,
 });
+
+function ServicePagePending() {
+  return (
+    <main className="mx-auto flex min-h-[65vh] max-w-public-page items-center justify-center px-3 py-16 sm:px-5">
+      <PortalLoader label="Membuka layanan…" />
+    </main>
+  );
+}
 
 function ServicePage() {
   const { portal, service, customService } = Route.useLoaderData();
@@ -128,15 +131,9 @@ function ServicePage() {
           <h1 className="mt-2 text-3xl font-bold text-foreground sm:text-4xl">{service.title}</h1>
           <p className="mt-4 text-lg leading-8 text-muted-foreground">{service.description}</p>
           {customService ? (
-            <CustomServicePopupSection key={customService.id} customService={customService} />
+            <CustomServiceForm service={customService} />
           ) : serviceKey ? (
-            <PublicServiceAccess
-              key={slug}
-              slug={slug}
-              serviceKey={serviceKey}
-              title={service.title}
-              description={service.description}
-            />
+            <PublicServiceAccess key={slug} slug={slug} serviceKey={serviceKey} />
           ) : (
             <p className="mt-8 text-muted-foreground">
               Pendaftaran ujian belum tersedia secara daring.
@@ -154,64 +151,8 @@ function ServicePage() {
   );
 }
 
-function CustomServicePopupSection({
-  customService,
-}: {
-  customService: Parameters<typeof CustomServiceForm>[0]["service"];
-}) {
-  const { session } = useAuthSession();
-  const [popupOpen, setPopupOpen] = useState(true);
-  const [historyVersion, setHistoryVersion] = useState(0);
-
-  return (
-    <div className="mt-8 space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" className="portal-gradient" onClick={() => setPopupOpen(true)}>
-          <Plus aria-hidden="true" />
-          Ajukan {customService.title}
-        </Button>
-      </div>
-      {session?.user && (
-        <CustomSubmissionHistory
-          refreshToken={historyVersion}
-          filterSlugs={[customService.slug]}
-          title={`Riwayat ${customService.title}`}
-          emptyText="Belum ada pengajuan untuk layanan ini."
-        />
-      )}
-      <Dialog open={popupOpen} onOpenChange={setPopupOpen}>
-        <DialogContent className="portal-dialog max-h-[90vh] overflow-y-auto sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>{customService.title}</DialogTitle>
-            <DialogDescription>
-              {customService.description ||
-                "Isi formulir pengajuan layanan sesuai data yang diminta."}
-            </DialogDescription>
-          </DialogHeader>
-          <CustomServiceForm
-            service={customService}
-            embedded
-            onSubmitted={() => setHistoryVersion((v) => v + 1)}
-          />
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
-
-function PublicServiceAccess({
-  slug,
-  serviceKey,
-  title,
-  description,
-}: {
-  slug: string;
-  serviceKey: ServiceKey;
-  title: string;
-  description: string;
-}) {
+function PublicServiceAccess({ slug, serviceKey }: { slug: string; serviceKey: ServiceKey }) {
   const { session, ready } = useAuthSession();
-  const [loginPopupOpen, setLoginPopupOpen] = useState(true);
   const userId = session?.user.id;
   if (!ready)
     return (
@@ -223,33 +164,12 @@ function PublicServiceAccess({
   if (!userId)
     return (
       <div className="mt-8 space-y-3">
-        <Button type="button" className="portal-gradient" onClick={() => setLoginPopupOpen(true)}>
-          <Plus aria-hidden="true" />
-          Ajukan {title}
+        <p>Masuk dengan akun mahasiswa untuk mengisi formulir dan melihat riwayat pengajuan.</p>
+        <Button asChild>
+          <Link to="/auth" search={{ service: slug }}>
+            Masuk untuk mengajukan
+          </Link>
         </Button>
-        <Dialog open={loginPopupOpen} onOpenChange={setLoginPopupOpen}>
-          <DialogContent className="portal-dialog sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>{description}</DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4">
-              <p className="text-sm text-foreground">
-                Masuk dengan akun mahasiswa untuk mengisi formulir dan melihat riwayat pengajuan.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button asChild className="portal-gradient">
-                  <Link to="/auth" search={{ service: slug }}>
-                    Masuk untuk mengajukan
-                  </Link>
-                </Button>
-                <Button type="button" variant="outline" onClick={() => setLoginPopupOpen(false)}>
-                  Tutup
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
       </div>
     );
   return <StudentAccess key={userId} userId={userId} serviceKey={serviceKey} />;

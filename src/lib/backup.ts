@@ -48,8 +48,6 @@ export const EBIMBINGAN_BACKUP_TABLES = [
   { name: "guidance_report_signatures", key: "id" },
 ] as const;
 
-export const OPTIONAL_SUKET_BACKUP_TABLES = [{ name: "student_letter_events", key: "id" }] as const;
-
 /** Immutable E-Bimbingan history tables that must not be overwritten during restore. */
 export const FROZEN_EBIMBINGAN_TABLES = new Set<string>([
   "dean_decisions",

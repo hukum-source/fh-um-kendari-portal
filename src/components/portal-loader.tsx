@@ -45,19 +45,11 @@ export function PortalLoader({
             imagePaddingClass,
           )}
         >
-          <picture className="block size-full">
-            <source srcSet="/assets/aistudio/logo__4__2bbbfe8e.webp" type="image/webp" />
-            <img
-              src={LOGO_SRC}
-              alt="Logo Fakultas Hukum Universitas Muhammadiyah Kendari"
-              width={72}
-              height={72}
-              loading="eager"
-              fetchPriority="high"
-              decoding="async"
-              className="size-full object-contain"
-            />
-          </picture>
+          <img
+            src={LOGO_SRC}
+            alt="Logo Fakultas Hukum Universitas Muhammadiyah Kendari"
+            className="size-full object-contain"
+          />
         </div>
       </div>
       {label && <p className="text-sm font-medium text-foreground/85">{label}</p>}
@@ -69,22 +61,29 @@ export function PortalRouteLoadingOverlay() {
   const isNavigating = useRouterState({
     select: (state) => state.status === "pending" && state.isLoading,
   });
+  const [initialBoot, setInitialBoot] = useState(true);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     setHydrated(true);
+    const timer = window.setTimeout(() => setInitialBoot(false), 550);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const navigating = hydrated && isNavigating;
-  if (!navigating) return null;
+  const visible = navigating || initialBoot;
+  if (!visible) return null;
 
   return (
     <div
       data-portal-loading-overlay=""
       aria-hidden={!navigating}
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-background/85 backdrop-blur-xs transition-opacity duration-200 pointer-events-auto"
+      className={cn(
+        "fixed inset-0 z-[80] flex items-center justify-center bg-background/90 backdrop-blur-sm transition-opacity duration-300",
+        initialBoot && !navigating ? "pointer-events-none" : "pointer-events-auto",
+      )}
     >
-      <PortalLoader label="Memuat halaman…" />
+      <PortalLoader label={navigating ? "Memuat halaman…" : "Menyiapkan portal…"} />
     </div>
   );
 }

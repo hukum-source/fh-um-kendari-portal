@@ -42,32 +42,6 @@ export function isBannerActive(
   return true;
 }
 
-export function selectHomeAgendas<
-  T extends { id?: string; starts_at: string; ends_at: string | null },
->(agendas: readonly T[], now: Date, limit = 6): T[] {
-  const nowTime = now.getTime();
-  const seen = new Set<string>();
-  const activeOrUpcoming: T[] = [];
-  const past: T[] = [];
-  for (const item of agendas) {
-    if (item.id) {
-      if (seen.has(item.id)) continue;
-      seen.add(item.id);
-    }
-    const startTime = Date.parse(item.starts_at);
-    const endTime = item.ends_at ? Date.parse(item.ends_at) : startTime;
-    const effectiveEnd = Number.isFinite(endTime) ? endTime : startTime;
-    if (effectiveEnd >= nowTime) {
-      activeOrUpcoming.push(item);
-    } else {
-      past.push(item);
-    }
-  }
-  activeOrUpcoming.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
-  past.sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at));
-  return [...activeOrUpcoming, ...past].slice(0, limit);
-}
-
 export function toYoutubeVideoId(value: string | null) {
   if (!value) return null;
   try {

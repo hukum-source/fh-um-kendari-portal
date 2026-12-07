@@ -77,9 +77,6 @@ function PublicPage() {
               <img
                 src={imageUrl}
                 alt={isDeanPage && !page ? dean?.title || title : title}
-                loading="eager"
-                fetchPriority="high"
-                decoding="async"
                 className={
                   isDeanPage
                     ? "mx-auto h-auto max-h-[40rem] w-auto max-w-full object-contain sm:max-w-xl"

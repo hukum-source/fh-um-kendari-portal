@@ -126,7 +126,25 @@
   border-radius: var(--radius-md);
   background: var(--card);
   box-shadow: var(--shadow-card);
-  transition: border-color 140ms ease;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.portal-card::before {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 2px;
+  background: var(--brand-gradient);
+  content: "";
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.portal-card > img {
+  transition: transform 300ms ease;
 }
 
 .person-directory-card::before {
@@ -165,6 +183,9 @@
   border-radius: var(--radius-lg);
   background: var(--card);
   box-shadow: var(--shadow-card);
+  transition:
+    transform 240ms ease,
+    box-shadow 240ms ease;
 }
 .profile-portrait::after {
   position: absolute;
@@ -192,8 +213,21 @@
   border-top: 3px solid var(--primary);
 }
 @media (hover: hover) {
+  .person-directory-card:hover .profile-portrait {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-card-hover);
+  }
   .person-directory-card:hover {
-    border-color: color-mix(in oklab, var(--primary) 24%, var(--border));
+    border-color: var(--primary);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-portrait {
+    transition: none;
+  }
+  .person-directory-card.portal-card:hover,
+  .person-directory-card:hover .profile-portrait {
+    transform: none;
   }
 }
 
@@ -219,8 +253,11 @@
 .news-list-card {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 4px 14px oklch(0.19 0.015 25 / 4%);
-  transition: border-color 140ms ease;
+  box-shadow: 0 5px 18px oklch(0.19 0.015 25 / 5%);
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
 .quick-access-viewport {
@@ -300,11 +337,14 @@
 }
 
 .hero-slide {
-  transition: opacity 420ms ease-out;
+  transition:
+    opacity 950ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 1200ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
 }
 
 .hero-image {
-  display: block;
+  animation: hero-image-enter 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes partner-scroll {
@@ -322,26 +362,50 @@
   }
 }
 
+@keyframes hero-image-enter {
+  from {
+    opacity: 0.65;
+    transform: scale(1.02);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .portal-reveal {
-  animation: portal-enter 260ms ease-out both;
+  animation: portal-enter 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes portal-enter {
   from {
     opacity: 0;
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
+    transform: translateY(0);
   }
 }
 
 @media (hover: hover) {
   .portal-card:hover {
-    border-color: color-mix(in oklab, var(--primary) 24%, var(--border));
+    border-color: color-mix(in oklab, var(--primary) 40%, var(--border));
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-4px);
+  }
+
+  .portal-card:hover::before {
+    opacity: 1;
+  }
+  .portal-card:hover > img {
+    transform: scale(1.025);
   }
   .service-card:hover,
   .news-list-card:hover {
-    border-color: color-mix(in oklab, var(--primary) 22%, var(--border));
+    border-color: color-mix(in oklab, var(--primary) 35%, var(--border));
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-3px);
   }
 }
 
@@ -350,6 +414,7 @@
     animation: none;
   }
   .portal-card,
+  .portal-card > img,
   .service-card,
   .news-list-card,
   .hero-slide {
@@ -428,7 +493,19 @@
 .dark .statistic-card {
   background-color: #171a26;
   border-color: #303441;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 24%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.dark .statistic-card:hover {
+  background-color: #1d202c;
+  border-color: rgb(234 184 63 / 40%);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 38%);
+  transform: translateY(-2px);
 }
 
 .dark .service-card,
@@ -439,12 +516,12 @@
   border-color: #303441;
 }
 
-@media (hover: hover) {
-  .dark .service-card:hover,
-  .dark .news-list-card:hover,
-  .dark .portal-card:hover {
-    border-color: rgb(213 168 50 / 28%);
-  }
+.dark .service-card:hover,
+.dark .news-list-card:hover,
+.dark .portal-card:hover {
+  background-color: #1d202c;
+  border-color: rgb(213 168 50 / 50%);
+  box-shadow: 0 14px 32px rgb(0 0 0 / 40%);
 }
 
 .dark .menu-dropdown-panel {

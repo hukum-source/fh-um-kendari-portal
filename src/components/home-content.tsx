@@ -1,7 +1,6 @@
 import { activeServiceList } from "@/lib/public-service-list";
 import { CountUp } from "@/components/count-up";
-import { useServicePopup } from "@/components/service-popup";
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   BookOpenCheck,
@@ -16,6 +15,7 @@ import {
   GraduationCap,
   Handshake,
   Library,
+  MapPin,
   Newspaper,
   Play,
   Quote,
@@ -27,10 +27,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { AgendaCard } from "@/components/agenda-card";
 import { Button } from "@/components/ui/button";
-import { formatWitaDate } from "@/lib/portal-dates";
-import { toYoutubeThumbnailUrl, type HomeSection } from "@/lib/home-content";
+import { formatWitaDate, formatWitaDateTime } from "@/lib/portal-dates";
+import {
+  toYoutubeHdThumbnailUrl,
+  toYoutubeThumbnailUrl,
+  type HomeSection,
+} from "@/lib/home-content";
 import type { getPublicHomeContent } from "@/lib/public-content.functions";
 import { ServiceWhatsAppButton } from "@/components/portal-floating-tools";
 
@@ -127,11 +130,9 @@ function Section({
     >
       {ornament && (
         <img
-          src="/assets/aistudio/White_Islamic_Geometric_Lattice_Pattern_6e62e07d.webp"
+          src="/assets/aistudio/White_Islamic_Geometric_Lattice_Pattern_6e62e07d.png"
           alt=""
           aria-hidden="true"
-          width={480}
-          height={267}
           loading="lazy"
           decoding="async"
           className="pointer-events-none absolute inset-0 size-full select-none object-cover object-center opacity-[0.06] mix-blend-screen"
@@ -184,23 +185,10 @@ function ContentLink({
   );
 }
 
-const HeroSlider = memo(function HeroSlider({ items }: { items: HomeItem[] }) {
+function HeroSlider({ items }: { items: HomeItem[] }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [loadedSlides, setLoadedSlides] = useState<Set<number>>(() => new Set([0]));
   const current = items[active] ?? items[0];
-
-  useEffect(() => {
-    setLoadedSlides((prev) => {
-      const nextIndex = items.length > 1 ? (active + 1) % items.length : active;
-      if (prev.has(active) && prev.has(nextIndex)) return prev;
-      const next = new Set(prev);
-      next.add(active);
-      next.add(nextIndex);
-      return next;
-    });
-  }, [active, items.length]);
-
   useEffect(() => {
     if (items.length < 2 || paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
       return;
@@ -248,21 +236,18 @@ const HeroSlider = memo(function HeroSlider({ items }: { items: HomeItem[] }) {
                 data-hero-slide={index === active ? "active" : "inactive"}
                 aria-hidden={index !== active}
                 className={`hero-slide absolute inset-0 ${
-                  index === active ? "z-10 opacity-100" : "pointer-events-none z-0 opacity-0"
+                  index === active
+                    ? "z-10 scale-100 opacity-100"
+                    : "pointer-events-none z-0 scale-[1.03] opacity-0"
                 }`}
               >
-                {loadedSlides.has(index) && (
-                  <img
-                    src={item.media_url}
-                    alt=""
-                    width={1600}
-                    height={900}
-                    loading={index === 0 ? "eager" : "lazy"}
-                    fetchPriority={index === 0 ? "high" : "low"}
-                    decoding="async"
-                    className="hero-image size-full object-cover object-center"
-                  />
-                )}
+                <img
+                  src={item.media_url}
+                  alt=""
+                  loading={index === 0 ? "eager" : "lazy"}
+                  decoding="async"
+                  className="hero-image size-full object-cover object-center"
+                />
               </div>
             ) : null,
           )}
@@ -350,9 +335,9 @@ const HeroSlider = memo(function HeroSlider({ items }: { items: HomeItem[] }) {
       </div>
     </section>
   );
-});
+}
 
-const Statistics = memo(function Statistics({ items }: { items: HomeItem[] }) {
+function Statistics({ items }: { items: HomeItem[] }) {
   if (items.length === 0)
     return (
       <div className="mx-auto max-w-portal px-4 py-8 sm:px-6 lg:px-8">
@@ -398,7 +383,7 @@ const Statistics = memo(function Statistics({ items }: { items: HomeItem[] }) {
       </div>
     </section>
   );
-});
+}
 
 function quickAccessIcon(title: string): LucideIcon {
   const value = title.toLowerCase();
@@ -427,7 +412,7 @@ function readQuickAccessCols(): number {
   return 2;
 }
 
-const QuickAccessCarousel = memo(function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
+function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
   const [visibleCols, setVisibleCols] = useState(4);
   const [step, setStep] = useState(0);
   const [instantReset, setInstantReset] = useState(false);
@@ -577,10 +562,14 @@ const QuickAccessCarousel = memo(function QuickAccessCarousel({ items }: { items
                   {...(isClone ? { ariaHidden: true, tabIndex: -1 } : {})}
                   className="quick-access-link group block h-full min-w-0"
                 >
-                  <article className="quick-access-card service-card relative flex aspect-square h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-primary/[0.03] p-3.5 text-left shadow-sm transition-colors duration-150 group-hover:border-primary/25 dark:border-[#303441] dark:bg-[#171A26] dark:bg-none dark:group-hover:border-[#EAB83F]/30 sm:p-5">
+                  <article className="quick-access-card service-card relative flex aspect-square h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-primary/[0.035] p-3.5 text-left shadow-sm transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-primary/45 group-hover:shadow-[0_18px_36px_-14px_color-mix(in_oklab,var(--primary)_28%,transparent)] dark:border-[#303441] dark:bg-[#171A26] dark:bg-none dark:group-hover:border-[#EAB83F]/50 dark:group-hover:bg-[#1D202C] dark:group-hover:shadow-[0_12px_28px_rgb(0_0_0_/_38%)] sm:p-5">
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-1.5 portal-gradient opacity-90"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-1.5 portal-gradient opacity-90 transition-opacity group-hover:opacity-100"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -right-7 -top-7 size-24 rounded-full bg-gradient-to-br from-campus-gold/20 via-primary/10 to-transparent blur-xl transition-transform duration-300 group-hover:scale-125 dark:from-campus-gold/10 dark:via-[#781719]/10"
                     />
                     <div className="relative flex items-start justify-between gap-2">
                       {item.media_url ? (
@@ -588,21 +577,17 @@ const QuickAccessCarousel = memo(function QuickAccessCarousel({ items }: { items
                           <img
                             src={item.media_url}
                             alt={isClone ? "" : item.title}
-                            width={40}
-                            height={40}
-                            loading="lazy"
-                            decoding="async"
                             className="max-h-full max-w-full object-contain"
                           />
                         </span>
                       ) : (
-                        <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-sm ring-1 ring-campus-gold/40 sm:size-12 dark:shadow-black/30">
+                        <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md ring-1 ring-campus-gold/40 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-2 sm:size-12 dark:shadow-sm dark:shadow-black/30">
                           <Icon aria-hidden="true" className="size-5 text-campus-gold sm:size-6" />
                         </span>
                       )}
                       <span
                         aria-hidden="true"
-                        className="flex size-7 shrink-0 items-center justify-center rounded-full border border-primary/15 bg-primary/[0.06] text-primary dark:border-[#303441] dark:bg-[#1D202C] dark:text-[#EAB83F] sm:size-8"
+                        className="flex size-7 shrink-0 items-center justify-center rounded-full border border-primary/15 bg-primary/[0.06] text-primary transition-all duration-300 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground dark:border-[#303441] dark:bg-[#1D202C] dark:text-[#EAB83F] dark:group-hover:border-[#EAB83F]/60 dark:group-hover:bg-[#781719] dark:group-hover:text-[#F5F5F5] sm:size-8"
                       >
                         {isExternal ? (
                           <ExternalLink className="size-3.5" />
@@ -611,7 +596,7 @@ const QuickAccessCarousel = memo(function QuickAccessCarousel({ items }: { items
                         )}
                       </span>
                     </div>
-                    <h3 className="relative mt-2.5 line-clamp-2 text-[13px] font-bold leading-snug text-foreground sm:mt-4 sm:text-base">
+                    <h3 className="relative mt-2.5 line-clamp-2 text-[13px] font-bold leading-snug text-foreground transition-colors group-hover:text-primary sm:mt-4 sm:text-base">
                       {item.title}
                     </h3>
                     <p className="relative mt-1 line-clamp-2 text-[11px] leading-4 text-muted-foreground sm:mt-1.5 sm:text-xs sm:leading-5">
@@ -622,7 +607,10 @@ const QuickAccessCarousel = memo(function QuickAccessCarousel({ items }: { items
                         <span className="truncate">
                           {item.link_label?.trim() || "Buka layanan"}
                         </span>
-                        <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                        />
                       </span>
                     )}
                   </article>
@@ -642,7 +630,7 @@ const QuickAccessCarousel = memo(function QuickAccessCarousel({ items }: { items
                 aria-label={`Tampilkan akses cepat ${index + 1}: ${item.title}`}
                 aria-current={index === normalizedStep}
                 onClick={() => goTo(index)}
-                className={`h-2 rounded-full transition-all duration-200 ${
+                className={`h-2 rounded-full transition-all duration-300 ${
                   index === normalizedStep
                     ? "w-7 portal-gradient dark:bg-campus-gold"
                     : "w-2 bg-muted-foreground/30 hover:bg-primary/40 dark:bg-[#303441] dark:hover:bg-[#D5A832]/65"
@@ -654,9 +642,9 @@ const QuickAccessCarousel = memo(function QuickAccessCarousel({ items }: { items
       )}
     </div>
   );
-});
+}
 
-const ProgramLeaderSlider = memo(function ProgramLeaderSlider({ items }: { items: HomeItem[] }) {
+function ProgramLeaderSlider({ items }: { items: HomeItem[] }) {
   const track = useRef<HTMLDivElement>(null);
 
   const slideBy = (direction: -1 | 1) => {
@@ -701,19 +689,15 @@ const ProgramLeaderSlider = memo(function ProgramLeaderSlider({ items }: { items
                     <img
                       src={item.media_url}
                       alt={`Foto ${item.title}`}
-                      width={240}
-                      height={300}
                       loading="lazy"
                       decoding="async"
-                      className="h-full w-full object-cover object-center"
+                      className="h-full w-full object-cover object-center transition-opacity hover:opacity-90"
                     />
                   </Link>
                 ) : (
                   <img
                     src={item.media_url}
                     alt={`Foto ${item.title}`}
-                    width={240}
-                    height={300}
                     loading="lazy"
                     decoding="async"
                     className="h-full w-full object-cover object-center"
@@ -729,7 +713,7 @@ const ProgramLeaderSlider = memo(function ProgramLeaderSlider({ items }: { items
               <Link
                 to="/dosen/$slug"
                 params={{ slug: item.lecturer_slug }}
-                className="block h-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-campus-gold"
+                className="block h-full transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-campus-gold"
               >
                 <div className="p-4">
                   <h3 className="text-sm font-bold text-campus-dark-foreground">{item.title}</h3>
@@ -786,7 +770,7 @@ const ProgramLeaderSlider = memo(function ProgramLeaderSlider({ items }: { items
       )}
     </div>
   );
-});
+}
 
 function PopupBanner({ banner }: { banner: Banner }) {
   const storageKey = `fh-banner-${banner.id}`;
@@ -823,10 +807,6 @@ function PopupBanner({ banner }: { banner: Banner }) {
           <img
             src={banner.image_url}
             alt={banner.title}
-            width={672}
-            height={480}
-            loading="lazy"
-            decoding="async"
             onError={() => setDismissed(true)}
             className="max-h-[80vh] w-full rounded-lg object-contain"
           />
@@ -838,24 +818,15 @@ function PopupBanner({ banner }: { banner: Banner }) {
 
 export function HomeContent({ content }: { content: HomeContentData }) {
   const { home } = content;
-  const { hasProvider, openServicePopup } = useServicePopup();
-  const visibleServices = useMemo(
-    () => activeServiceList(content.builtinServices, content.customServices),
-    [content.builtinServices, content.customServices],
-  );
+  const visibleServices = activeServiceList(content.builtinServices, content.customServices);
   const horizontalBanner = content.banners.find((item) => item.placement === "horizontal");
   const popupBanner = content.banners.find((item) => item.placement === "popup");
   const dean = home.dean_welcome[0];
   const about = home.about[0];
   const featuredNews = content.news[0];
-  const otherNews = useMemo(() => content.news.slice(1, 5), [content.news]);
-  const partnerItems = useMemo(
-    () =>
-      home.partnerships.length > 1
-        ? [...home.partnerships, ...home.partnerships]
-        : home.partnerships,
-    [home.partnerships],
-  );
+  const otherNews = content.news.slice(1, 5);
+  const partnerItems =
+    home.partnerships.length > 1 ? [...home.partnerships, ...home.partnerships] : home.partnerships;
 
   return (
     <main>
@@ -895,33 +866,19 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                   key={slug}
                   to="/layanan/$slug"
                   params={{ slug }}
-                  onClick={(event) => {
-                    if (
-                      !hasProvider ||
-                      event.defaultPrevented ||
-                      event.button !== 0 ||
-                      event.metaKey ||
-                      event.ctrlKey ||
-                      event.shiftKey ||
-                      event.altKey
-                    )
-                      return;
-                    event.preventDefault();
-                    openServicePopup(slug);
-                  }}
                   className="group w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.625rem)] lg:w-auto lg:min-w-[13rem] lg:max-w-md lg:flex-1"
                 >
-                  <article className="service-card relative flex h-full min-h-[12rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left shadow-sm transition-colors duration-150 group-hover:border-primary/20 sm:min-h-[13.5rem] sm:p-6">
+                  <article className="service-card relative flex h-full min-h-[12rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:border-primary/40 group-hover:shadow-lg sm:min-h-[13.5rem] sm:p-6">
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-1 portal-gradient opacity-85"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-1 portal-gradient opacity-85 transition-opacity group-hover:opacity-100"
                     />
                     <div className="flex items-start justify-between gap-3">
-                      <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-sm ring-1 ring-campus-gold/30 sm:size-12">
+                      <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md ring-1 ring-campus-gold/30 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105 sm:size-12">
                         <Icon aria-hidden="true" className="size-5 text-campus-gold sm:size-6" />
                       </span>
                     </div>
-                    <h3 className="mt-3 text-sm font-bold leading-snug text-foreground sm:mt-4 sm:text-base">
+                    <h3 className="mt-3 text-sm font-bold leading-snug text-foreground transition-colors group-hover:text-primary sm:mt-4 sm:text-base">
                       {label}
                     </h3>
                     <p className="mt-1.5 line-clamp-3 text-xs leading-5 text-muted-foreground">
@@ -929,7 +886,10 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                     </p>
                     <span className="mt-auto flex items-center justify-between border-t border-border/60 pt-3 text-xs font-semibold text-primary sm:pt-3.5">
                       <span>Ajukan layanan</span>
-                      <ArrowRight aria-hidden="true" className="size-4" />
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="size-4 transition-transform duration-200 group-hover:translate-x-1"
+                      />
                     </span>
                   </article>
                 </Link>
@@ -968,21 +928,13 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                         <img
                           src={dean.media_url}
                           alt={dean.title}
-                          width={240}
-                          height={300}
-                          loading="lazy"
-                          decoding="async"
-                          className="dean-photo relative aspect-[4/5] w-52 rounded-2xl bg-muted object-cover shadow-xl transition-opacity duration-150 hover:opacity-90 sm:w-60"
+                          className="dean-photo relative aspect-[4/5] w-52 rounded-2xl bg-muted object-cover shadow-xl transition-opacity hover:opacity-90 sm:w-60"
                         />
                       </Link>
                     ) : (
                       <img
                         src={dean.media_url}
                         alt={dean.title}
-                        width={240}
-                        height={300}
-                        loading="lazy"
-                        decoding="async"
                         className="dean-photo relative aspect-[4/5] w-52 rounded-2xl bg-muted object-cover shadow-xl sm:w-60"
                       />
                     )
@@ -1071,10 +1023,6 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 <img
                   src={about.media_url}
                   alt="Fakultas Hukum"
-                  width={640}
-                  height={480}
-                  loading="lazy"
-                  decoding="async"
                   className="aspect-[4/3] w-full rounded-xl object-cover"
                 />
               ) : (
@@ -1133,10 +1081,6 @@ export function HomeContent({ content }: { content: HomeContentData }) {
               <img
                 src={horizontalBanner.image_url}
                 alt={horizontalBanner.title}
-                width={1280}
-                height={320}
-                loading="lazy"
-                decoding="async"
                 className="block aspect-[16/5] w-full object-cover sm:aspect-[16/4]"
               />
             </ContentLink>
@@ -1165,11 +1109,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 <img
                   src={featuredNews.cover_image_url}
                   alt=""
-                  width={640}
-                  height={384}
-                  loading="lazy"
-                  decoding="async"
-                  className="absolute inset-0 size-full object-cover"
+                  className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-campus-dark via-campus-dark/50 to-transparent" />
@@ -1204,16 +1144,12 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 {otherNews.map((item) => (
                   <article
                     key={item.id}
-                    className="news-list-card relative flex items-center gap-4 rounded-xl bg-card p-2.5 transition-colors duration-150"
+                    className="news-list-card relative flex items-center gap-4 rounded-xl bg-card p-2.5 transition-colors hover:bg-muted/40 dark:hover:bg-[#1D202C]"
                   >
                     {item.cover_image_url ? (
                       <img
                         src={item.cover_image_url}
                         alt=""
-                        width={128}
-                        height={96}
-                        loading="lazy"
-                        decoding="async"
                         className="h-20 w-24 shrink-0 rounded-lg object-cover sm:h-24 sm:w-32"
                       />
                     ) : (
@@ -1266,12 +1202,92 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         }
       >
         {content.agendas.length === 0 ? (
-          <EmptyState>Belum ada agenda yang dipublikasikan.</EmptyState>
+          <EmptyState>Belum ada agenda mendatang.</EmptyState>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {content.agendas.map((item) => (
-              <AgendaCard key={item.id} item={item} />
-            ))}
+          <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] table-auto border-collapse text-sm">
+                <thead className="portal-gradient text-primary-foreground">
+                  <tr>
+                    <th className="w-12 whitespace-nowrap px-3 py-3.5 text-center font-semibold">
+                      No
+                    </th>
+                    <th className="min-w-[240px] px-4 py-3.5 text-left font-semibold">Kegiatan</th>
+                    <th className="min-w-[210px] whitespace-nowrap px-4 py-3.5 text-left font-semibold">
+                      Waktu (WITA)
+                    </th>
+                    <th className="min-w-[160px] px-4 py-3.5 text-left font-semibold">Lokasi</th>
+                    <th className="w-28 whitespace-nowrap px-4 py-3.5 text-center font-semibold">
+                      Aksi
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {content.agendas.map((item, index) => (
+                    <tr
+                      key={item.id}
+                      className="transition-colors odd:bg-background even:bg-muted/20 hover:bg-muted/40 dark:odd:bg-[#171A26] dark:even:bg-[#1D202C]/70 dark:hover:bg-[#241319]"
+                    >
+                      <td className="px-3 py-3.5 text-center align-middle text-muted-foreground">
+                        {index + 1}
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <Link
+                          to="/agenda/$slug"
+                          params={{ slug: item.slug }}
+                          className="font-semibold text-foreground transition-colors hover:text-primary"
+                        >
+                          {item.title}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle text-muted-foreground">
+                        <span className="inline-flex items-start gap-2">
+                          <CalendarDays
+                            aria-hidden="true"
+                            className="mt-0.5 size-4 shrink-0 text-primary"
+                          />
+                          <span>
+                            <time dateTime={item.starts_at}>
+                              {formatWitaDateTime(item.starts_at)}
+                            </time>
+                            {item.ends_at && (
+                              <span className="block text-xs">
+                                s.d.{" "}
+                                <time dateTime={item.ends_at}>
+                                  {formatWitaDateTime(item.ends_at)}
+                                </time>
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle text-muted-foreground">
+                        {item.location ? (
+                          <span className="inline-flex items-start gap-2">
+                            <MapPin
+                              aria-hidden="true"
+                              className="mt-0.5 size-4 shrink-0 text-primary"
+                            />
+                            <span>{item.location}</span>
+                          </span>
+                        ) : (
+                          <span>—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-center align-middle">
+                        <Link
+                          to="/agenda/$slug"
+                          params={{ slug: item.slug }}
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-primary/30 px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+                        >
+                          Detail <ArrowRight aria-hidden="true" className="size-3" />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </Section>
@@ -1302,10 +1318,6 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                         <img
                           src={item.media_url}
                           alt={item.title}
-                          width={144}
-                          height={144}
-                          loading="lazy"
-                          decoding="async"
                           className="max-h-full max-w-full object-contain"
                         />
                       ) : (
@@ -1334,7 +1346,8 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         ) : (
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {home.video.slice(0, 3).map((item) => {
-              const thumbnail = toYoutubeThumbnailUrl(item.link_url) ?? item.media_url;
+              const fallbackThumb = toYoutubeThumbnailUrl(item.link_url) ?? item.media_url;
+              const thumbnail = toYoutubeHdThumbnailUrl(item.link_url) ?? fallbackThumb;
               return (
                 <a
                   key={item.id}
@@ -1347,11 +1360,13 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                     <img
                       src={thumbnail}
                       alt=""
-                      width={480}
-                      height={270}
-                      loading="lazy"
                       decoding="async"
-                      className="size-full object-cover"
+                      onError={(event) => {
+                        if (fallbackThumb && event.currentTarget.src !== fallbackThumb) {
+                          event.currentTarget.src = fallbackThumb;
+                        }
+                      }}
+                      className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                   ) : (
                     <div className="flex size-full items-center justify-center">
@@ -1359,7 +1374,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                     </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-campus-dark/90 via-transparent to-transparent" />
-                  <span className="portal-gradient absolute left-1/2 top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-primary-foreground shadow-lg">
+                  <span className="portal-gradient absolute left-1/2 top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-primary-foreground shadow-xl transition-transform group-hover:scale-110">
                     <Play aria-hidden="true" className="ml-1 size-6 fill-current" />
                   </span>
                   <div className="absolute inset-x-0 bottom-0 p-5">

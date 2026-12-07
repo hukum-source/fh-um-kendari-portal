@@ -669,41 +669,12 @@ export function LetterNumberRegistry({
                 )}
                 <Button
                   type="button"
-                  variant="outline"
-                  onClick={async () => {
-                    if (
-                      previewState.row.source === "student" &&
-                      previewState.row.status === "approved"
-                    ) {
-                      try {
-                        const res = await downloadStudentDocx({
-                          data: { id: previewState.row.id, format: "pdf" },
-                        });
-                        const binary = atob(res.base64);
-                        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-                        await deliverFile(
-                          new Blob([bytes], { type: "application/pdf" }),
-                          res.filename,
-                        );
-                        return;
-                      } catch {
-                        /* Fallback to HTML print PDF */
-                      }
-                    }
-                    printHtmlDocument(previewState.html);
-                  }}
-                >
-                  <FileDown className="size-4" />
-                  Simpan PDF
-                </Button>
-                <Button
-                  type="button"
                   onClick={() => {
                     printHtmlDocument(previewState.html);
                   }}
                 >
                   <Printer className="size-4" />
-                  Cetak
+                  Cetak / Simpan PDF
                 </Button>
               </DialogFooter>
             </>

@@ -3,15 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/media/$")({
   server: {
     handlers: {
-      GET: async ({ params, request }) => {
+      GET: async ({ params }) => {
         const path = params._splat ?? "";
         const { publishedMedia } = await import("@/lib/media-access.server");
         if (!(await publishedMedia(path))) return new Response("Not found", { status: 404 });
-        const { buildPublicMediaResponse, getCachedPublicMediaResponse } =
-          await import("@/lib/public-media-response.server");
-        const cacheKey = `content-media:${path}`;
-        const cached = getCachedPublicMediaResponse(cacheKey, request);
-        if (cached) return cached;
         const { getSupabaseAdmin } = await import("@/lib/supabase-admin.server");
         const { createPublicPortalClient } = await import("@/lib/portal-data.server");
         const client = (await getSupabaseAdmin()) ?? createPublicPortalClient();
@@ -31,7 +26,13 @@ export const Route = createFileRoute("/api/public/media/$")({
                   : "application/octet-stream";
         const contentType =
           data.type && data.type !== "application/octet-stream" ? data.type : inferredMime;
-        return buildPublicMediaResponse(cacheKey, data, contentType, request);
+        return new Response(data, {
+          headers: {
+            "Content-Type": contentType,
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
       },
     },
   },

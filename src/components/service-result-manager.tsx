@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Save, LoaderCircle } from "lucide-react";
+import { Download, FileUp, Save, LoaderCircle } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { LetterTemplates } from "./letter-templates";
@@ -8,19 +8,22 @@ import {
   getResultTemplateSettings,
   saveResultTemplateSettings,
 } from "@/lib/service-results.functions";
+import { saveLetterTemplate } from "@/lib/letters.functions";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
+import { extractFields } from "@/lib/letter-template";
 import {
   automaticResultKeys,
   emptyResultSettings,
   type ResultSettings,
 } from "@/lib/service-result-schema";
-
+import { supabase } from "@/integrations/supabase/client";
 type Data = Awaited<ReturnType<typeof getResultTemplateSettings>>;
 export function ServiceResultManager() {
   const load = useServerFn(getResultTemplateSettings),
-    save = useSavingServerFn(saveResultTemplateSettings);
+    save = useSavingServerFn(saveResultTemplateSettings),
+    saveTemplate = useSavingServerFn(saveLetterTemplate);
   const [data, setData] = useState<Data | null>(null),
-    [service, setService] = useState(""),
+    [service, setService] = useState("validasi_jurnal"),
     [value, setValue] = useState<ResultSettings>(emptyResultSettings),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -29,9 +32,9 @@ export function ServiceResultManager() {
     void load()
       .then((r) => {
         setData(r);
-        const firstService = r.services[0]?.key ?? "";
-        setService(firstService);
-        setValue(r.settings.find((s) => s.service === firstService)?.value ?? emptyResultSettings);
+        setValue(
+          r.settings.find((s) => s.service === "validasi_jurnal")?.value ?? emptyResultSettings,
+        );
       })
       .catch(() => setError("Template hasil belum dapat dimuat."));
   }, [load]);
@@ -53,7 +56,6 @@ export function ServiceResultManager() {
     setValue({ ...value, template_id: id || null, field_mapping: mapping, constants: {} });
   }
   async function persist() {
-    if (!service) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -72,8 +74,63 @@ export function ServiceResultManager() {
       setBusy(false);
     }
   }
+  async function setupJournalTemplate() {
+    setBusy(true);
+    setError("");
+    let path = "";
+    try {
+      const response = await fetch("/downloads/template-suket-validasi-jurnal.docx");
+      if (!response.ok) throw new Error("Template belum dapat diunduh.");
+      const blob = await response.blob(),
+        fields = extractFields(await blob.arrayBuffer());
+      path = `${crypto.randomUUID()}.docx`;
+      const up = await supabase.storage.from("letter-templates").upload(path, blob, {
+        contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      });
+      if (up.error) throw new Error("Template belum dapat diunggah.");
+      const saved = await saveTemplate({
+        data: { name: "Suket Validasi Jurnal", file_path: path, fields },
+      });
+      setData(await load());
+      setService("validasi_jurnal");
+      setValue({
+        ...emptyResultSettings,
+        template_id: saved.id,
+        field_mapping: Object.fromEntries(
+          fields
+            .filter((f) =>
+              ["nama_jurnal", "peringkat", "issn", "terbitan", "url_artikel"].includes(f.key),
+            )
+            .map((f) => [f.key, f.key]),
+        ),
+      });
+      setMessage(
+        "Template Validasi Jurnal tersedia. Lengkapi penandatangan dan simpan pengaturan.",
+      );
+    } catch (e) {
+      if (path) await supabase.storage.from("letter-templates").remove([path]);
+      setError(e instanceof Error ? e.message : "Template belum dapat disiapkan.");
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className="space-y-5 border-t pt-5">
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <a
+            href="/downloads/template-suket-validasi-jurnal.docx"
+            download="template-suket-validasi-jurnal.docx"
+          >
+            <Download />
+            Unduh template Validasi Jurnal
+          </a>
+        </Button>
+        <Button disabled={busy} variant="outline" onClick={() => void setupJournalTemplate()}>
+          <FileUp />
+          Gunakan template Validasi Jurnal
+        </Button>
+      </div>
       {data && (
         <>
           <LetterTemplates

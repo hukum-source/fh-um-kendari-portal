@@ -557,17 +557,7 @@ export function ServiceCatalogManager({
               <>
                 <ServiceResultManager />
                 {studentLetters ? (
-                  studentLetters.isSuperAdmin ? (
-                    <StudentLetters initialData={studentLetters} view="settings" />
-                  ) : (
-                    <p
-                      role="status"
-                      className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground"
-                    >
-                      Pengaturan template dan mekanisme penerbitan Suket Aktif dikelola khusus oleh
-                      Super Admin pada menu Pengaturan Template Surat.
-                    </p>
-                  )
+                  <StudentLetters initialData={studentLetters} view="settings" />
                 ) : (
                   <p role="alert" className="text-sm text-destructive">
                     Pengaturan surat aktif kuliah belum dapat dimuat. Muat ulang halaman.

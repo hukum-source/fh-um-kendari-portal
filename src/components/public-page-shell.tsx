@@ -163,24 +163,7 @@ export function PublicPageShell({
 }) {
   const defaultVisual =
     "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1920&q=95";
-  const rawVisual = heroVisual || defaultVisual;
-  const isUnsplash = rawVisual.includes("images.unsplash.com");
-  const buildUnsplashUrl = (url: string, width: number) => {
-    try {
-      const parsed = new URL(url);
-      parsed.searchParams.set("auto", "format");
-      parsed.searchParams.set("fit", "crop");
-      parsed.searchParams.set("w", String(width));
-      parsed.searchParams.set("q", "82");
-      return parsed.toString();
-    } catch {
-      return url;
-    }
-  };
-  const visual = isUnsplash ? buildUnsplashUrl(rawVisual, 1280) : rawVisual;
-  const visualSrcSet = isUnsplash
-    ? `${buildUnsplashUrl(rawVisual, 640)} 640w, ${buildUnsplashUrl(rawVisual, 1024)} 1024w, ${buildUnsplashUrl(rawVisual, 1440)} 1440w, ${buildUnsplashUrl(rawVisual, 1920)} 1920w`
-    : undefined;
+  const visual = heroVisual || defaultVisual;
   const navigationTree = buildNavigationTree(portal.navigation);
 
   const sidebarSections: Array<{
@@ -226,13 +209,6 @@ export function PublicPageShell({
           {visual ? (
             <img
               src={visual}
-              srcSet={visualSrcSet}
-              sizes={visualSrcSet ? "100vw" : undefined}
-              width={1280}
-              height={540}
-              loading="eager"
-              fetchPriority="high"
-              decoding="async"
               alt=""
               className="absolute inset-0 -z-20 size-full object-cover object-center"
             />

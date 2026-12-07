@@ -35,24 +35,15 @@ export const letterheadCss =
 export const documentFooterCss =
   ".document-footer{position:fixed;bottom:0;left:0;right:0;color:#000;font-size:9pt;line-height:1.3;background:#fff}.document-footer *{color:#000}.document-footer p{margin:3px 0}.document-footer table{width:100%;border-collapse:collapse;table-layout:fixed}.document-footer td{padding:3px;overflow-wrap:anywhere}.document-footer img{max-width:100%;max-height:60px;object-fit:contain}@media print{body{padding-bottom:2cm}.document-footer{bottom:0;max-height:2cm;overflow:hidden}}";
 
-function absolutizeMediaSrc(html: string, origin: string): string {
-  if (!origin) return html;
-  const cleanOrigin = origin.replace(/\/+$/, "");
-  return html.replace(/(src=["'])\/(?!\/)/gi, `$1${cleanOrigin}/`);
-}
-
-export function letterFooterHtml(k: Letterhead | null, origin = "") {
-  return k?.footer_html
-    ? `<footer class="document-footer">${absolutizeMediaSrc(k.footer_html, origin)}</footer>`
-    : "";
+export function letterFooterHtml(k: Letterhead | null) {
+  return k?.footer_html ? `<footer class="document-footer">${k.footer_html}</footer>` : "";
 }
 
 /** Kop and footer are rendered together for all existing print/export consumers. */
 export function letterheadHtml(k: Letterhead | null, origin = "") {
   const h = k ?? emptyLetterhead;
-  const footer = letterFooterHtml(h, origin);
-  if (h.template_html)
-    return `<div class="kop kop-word">${absolutizeMediaSrc(h.template_html, origin)}</div>${footer}`;
+  const footer = letterFooterHtml(h);
+  if (h.template_html) return `<div class="kop kop-word">${h.template_html}</div>${footer}`;
   const hasText = h.line1 || h.line2 || h.line3 || h.address || h.contact;
   if (!hasText && !h.logo_url)
     return (

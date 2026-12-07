@@ -81,14 +81,8 @@ export function InventoryPhotoGallery({
 
     setBusySide(side);
     try {
-      const { prepareHdImage } = await import("@/lib/image-hd");
-      const readyFile = await prepareHdImage(file, {
-        maxBytes: MAX_INVENTORY_PHOTO_BYTES,
-        compressAboveBytes: 450 * 1024,
-        maxLongEdge: 1920,
-      });
       const existing = photoMap.get(side);
-      const payload = await filePayload(readyFile, readyFile.name);
+      const payload = await filePayload(file, file.name);
       const captionValue = captions[side] ?? existing?.caption ?? "";
       const dateValue = dates[side] ?? existing?.documented_at ?? today;
 
@@ -96,7 +90,7 @@ export function InventoryPhotoGallery({
         data: {
           item_id: item.id,
           side,
-          mime_type: readyFile.type as "image/jpeg" | "image/png" | "image/webp",
+          mime_type: file.type as "image/jpeg" | "image/png" | "image/webp",
           base64: payload.base64,
           caption: captionValue,
           documented_at: dateValue,

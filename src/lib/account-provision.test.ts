@@ -1,17 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import type { Database } from "@/integrations/supabase/types";
-import {
-  accountIdentityFields,
-  createAccountSchema,
-  importAccountRowSchema,
-  isInternalPlaceholderEmail,
-} from "./account-create-schema";
-import {
-  provisionAccount,
-  provisionAccountsBatch,
-  resetAccountPasswordWithAutoConfirm,
-} from "./account-provision.server";
+import { accountIdentityFields, createAccountSchema } from "./account-create-schema";
+import { provisionAccount, resetAccountPasswordWithAutoConfirm } from "./account-provision.server";
 
 const uid = "00000000-0000-4000-8000-000000000001";
 const data = {
@@ -201,78 +192,6 @@ describe("pembuatan akun manual", () => {
     expect(typeof hash).toBe("string");
     expect(String(hash).startsWith("$2a$")).toBe(true);
     expect(await bcrypt.compare("12345678", String(hash))).toBe(true);
-  });
-
-  it("memproses impor massal akun dan melaporkan akun yang gagal tanpa menggagalkan sisanya", async () => {
-    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = new URL(String(input)).pathname;
-      const method = init?.method ?? "GET";
-      const body =
-        typeof init?.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : null;
-      if (path === "/auth/v1/admin/users" && method === "POST") {
-        if (body?.["email"] === "dup@example.invalid") {
-          return new Response(
-            JSON.stringify({ code: "email_exists", message: "User already registered" }),
-            { status: 422 },
-          );
-        }
-        return new Response(
-          JSON.stringify({
-            id: uid,
-            aud: "authenticated",
-            created_at: "2026-01-01T00:00:00Z",
-            email: body?.["email"],
-            email_confirmed_at: "2026-01-01T00:00:00Z",
-            app_metadata: {},
-            user_metadata: {},
-          }),
-          { status: 200 },
-        );
-      }
-      if (method === "DELETE") return new Response(null, { status: 204 });
-      return new Response("{}", { status: 200 });
-    });
-    const admin = createClient<Database>("https://unit-test.example.invalid", "unit-test-key", {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { fetch: fetcher },
-    });
-
-    const result = await provisionAccountsBatch(admin, [
-      createAccountSchema.parse({ ...data, email: "baru1@example.invalid", roles: ["student"] }),
-      createAccountSchema.parse({ ...data, email: "dup@example.invalid", roles: ["student"] }),
-    ]);
-
-    expect(result.created).toHaveLength(1);
-    expect(result.created[0]?.email).toBe("baru1@example.invalid");
-    expect(result.failed).toHaveLength(1);
-    expect(result.failed[0]).toMatchObject({
-      index: 1,
-      email: "dup@example.invalid",
-    });
-    expect(result.failed[0]?.reason).toContain("Email sudah terdaftar");
-  });
-
-  it("mengisi email internal otomatis saat impor akun hanya menyediakan NIM", () => {
-    const parsed = importAccountRowSchema.parse({
-      displayName: "[CONTOH] Mahasiswa NIM",
-      email: "",
-      nim: "2026888",
-      roles: ["student"],
-      password: "Password123",
-    });
-    expect(parsed.nim).toBe("2026888");
-    expect(isInternalPlaceholderEmail(parsed.email)).toBe(true);
-    expect(parsed.email).toBe("nim.2026888@noemail.fhumk.local");
-
-    expect(
-      importAccountRowSchema.safeParse({
-        displayName: "[CONTOH] Tanpa Identitas",
-        email: "",
-        nim: "",
-        roles: ["student"],
-        password: "Password123",
-      }).success,
-    ).toBe(false);
   });
 });
 

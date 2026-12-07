@@ -167,8 +167,6 @@ export function LecturerProfileManager({
         const { prepareHdImage } = await import("@/lib/image-hd");
         const readyPhoto = await prepareHdImage(photoFile, {
           maxBytes: 5 * 1024 * 1024,
-          compressAboveBytes: 400 * 1024,
-          maxLongEdge: 1280,
         });
         const extension =
           readyPhoto.type === "image/png"

@@ -18,7 +18,6 @@ import { ServiceCatalogManager } from "@/components/service-catalog-manager";
 import { PartnersManager } from "@/components/partners-manager";
 import { LetterheadManager } from "@/components/letterhead-manager";
 import { StudentLetters } from "@/components/student-letters";
-import { SuketTemplateSettings } from "@/components/suket-template-settings";
 import { getStudentLetterWorkspace } from "@/lib/student-letters.functions";
 import { listPublishedCustomServices } from "@/lib/service-catalog.functions";
 import {
@@ -765,20 +764,6 @@ function DashboardPage() {
                 )
               ) : active === "letterhead" && isContentAdmin ? (
                 <LetterheadManager />
-              ) : active === "suket-templates" && isSuperAdmin ? (
-                studentLetters ? (
-                  <SuketTemplateSettings
-                    initialData={studentLetters}
-                    onNavigateSubmissions={() => openSection("services")}
-                  />
-                ) : (
-                  <section className="space-y-3">
-                    <p role="alert">Pengaturan template Suket Aktif belum dapat dimuat.</p>
-                    <Button variant="outline" onClick={() => void dashboardRouter.invalidate()}>
-                      Muat ulang
-                    </Button>
-                  </section>
-                )
               ) : active === "partners" && isContentAdmin ? (
                 <PartnersManager />
               ) : active === "backup" && isSuperAdmin ? (

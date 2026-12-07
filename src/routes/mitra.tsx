@@ -152,10 +152,7 @@ function PartnersPage() {
                             <img
                               src={p.logo_url}
                               alt={`Logo ${p.name}`}
-                              width={40}
-                              height={40}
                               loading="lazy"
-                              decoding="async"
                               className="size-10 shrink-0 rounded-md border bg-background object-contain p-0.5"
                             />
                           ) : (

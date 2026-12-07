@@ -17,10 +17,7 @@ export function ProfilePortrait({
           <img
             src={photo}
             alt={`Foto ${name}`}
-            width={detail ? 320 : 120}
-            height={detail ? 400 : 150}
             loading={detail ? "eager" : "lazy"}
-            decoding="async"
             className="h-full w-full object-contain"
           />
         ) : (
@@ -82,7 +79,10 @@ export function PersonProfileCard({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary transition-colors hover:underline"
           >
             Lihat profil
-            <ArrowUpRight aria-hidden="true" className="size-3.5" />
+            <ArrowUpRight
+              aria-hidden="true"
+              className="size-3.5 transition-transform motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5"
+            />
           </Link>
         </div>
       </div>

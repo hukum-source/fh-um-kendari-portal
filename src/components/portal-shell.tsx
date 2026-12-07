@@ -55,7 +55,6 @@ import {
   ThemeToggleButton,
   WhatsAppIcon,
 } from "@/components/portal-floating-tools";
-import { ServicePopupProvider, useServicePopup } from "@/components/service-popup";
 import type { PublicBroadcast } from "@/lib/announcements";
 
 const campusAddress = "Jl. K.H. Ahmad Dahlan No. 10, Kendari, Sulawesi Tenggara";
@@ -110,7 +109,6 @@ export function NavigationLink({
   prefix?: ReactNode;
   isCurrent?: boolean;
 }) {
-  const { hasProvider, openServicePopup } = useServicePopup();
   const normalizedUrl = item.target_url?.replace(/\/+$/, "") || "/";
   const currentProps = isCurrent ? ({ "aria-current": "page" } as const) : {};
 
@@ -205,26 +203,11 @@ export function NavigationLink({
   if (
     ["internal", "module", "service"].includes(item.target_type) &&
     item.target_url?.startsWith("/layanan/")
-  ) {
-    const slug = item.target_url.slice(9).replace(/\/$/, "");
+  )
     return (
       <Link
         to="/layanan/$slug"
-        params={{ slug }}
-        onClick={(event) => {
-          if (
-            !hasProvider ||
-            event.defaultPrevented ||
-            event.button !== 0 ||
-            event.metaKey ||
-            event.ctrlKey ||
-            event.shiftKey ||
-            event.altKey
-          )
-            return;
-          event.preventDefault();
-          openServicePopup(slug);
-        }}
+        params={{ slug: item.target_url.slice(9).replace(/\/$/, "") }}
         className={className}
         activeProps={{ "aria-current": "page" }}
         {...currentProps}
@@ -233,7 +216,6 @@ export function NavigationLink({
         <span>{item.label}</span>
       </Link>
     );
-  }
   if (item.target_type === "page" && item.page_slug)
     return (
       <Link
@@ -485,587 +467,470 @@ export function PortalShell({
 
   return (
     <PortalToolsProvider identity={identity}>
-      <ServicePopupProvider>
-        <PortalShellBody
-          portal={portal}
-          wideContainer={wideContainer}
-          shellContainerClass={shellContainerClass}
-          mobileOpen={mobileOpen}
-          setMobileOpen={setMobileOpen}
-          headerRef={headerRef}
-          closeNavigation={closeNavigation}
-          liveBroadcasts={liveBroadcasts}
-          searchOpen={searchOpen}
-          setSearchOpen={setSearchOpen}
-          search={search}
-          setSearch={setSearch}
-          identity={identity}
-          institutionName={institutionName}
-          shortName={shortName}
-          socialLinks={socialLinks}
-          navigationTree={navigationTree}
-          menuEntries={menuEntries}
-          phoneVisible={phoneVisible}
-          emailVisible={emailVisible}
-          ctaVisible={ctaVisible}
-          openContact={openContact}
-        >
-          {children}
-        </PortalShellBody>
-      </ServicePopupProvider>
-    </PortalToolsProvider>
-  );
-}
-
-function PortalShellBody({
-  portal,
-  children,
-  wideContainer,
-  shellContainerClass,
-  mobileOpen,
-  setMobileOpen,
-  headerRef,
-  closeNavigation,
-  liveBroadcasts,
-  searchOpen,
-  setSearchOpen,
-  search,
-  setSearch,
-  identity,
-  institutionName,
-  shortName,
-  socialLinks,
-  navigationTree,
-  menuEntries,
-  phoneVisible,
-  emailVisible,
-  ctaVisible,
-  openContact,
-}: {
-  portal: PortalData;
-  children: ReactNode;
-  wideContainer: boolean;
-  shellContainerClass: string;
-  mobileOpen: boolean;
-  setMobileOpen: (value: boolean | ((open: boolean) => boolean)) => void;
-  headerRef: React.RefObject<HTMLElement | null>;
-  closeNavigation: () => void;
-  liveBroadcasts: PublicBroadcast[];
-  searchOpen: boolean;
-  setSearchOpen: (open: boolean) => void;
-  search: string;
-  setSearch: (value: string) => void;
-  identity: PortalData["identity"];
-  institutionName: string;
-  shortName: string;
-  socialLinks: NonNullable<PortalData["identity"]>["social_links"];
-  navigationTree: NavigationNode[];
-  menuEntries: ReturnType<typeof navigationEntries>;
-  phoneVisible: boolean;
-  emailVisible: boolean;
-  ctaVisible: boolean;
-  openContact: (url: string) => Promise<void>;
-}) {
-  const { openServicePopup } = useServicePopup();
-  return (
-    <div
-      data-public-portal=""
-      data-wide-container={wideContainer ? "" : undefined}
-      className="min-h-screen bg-background text-foreground"
-    >
-      <a href="#portal-content" className="portal-skip-link">
-        Ke isi halaman
-      </a>
-      <div className="portal-gradient text-primary-foreground">
-        <div
-          className={`mx-auto flex flex-col gap-1 py-1.5 text-[11px] md:flex-row md:items-center md:justify-between ${shellContainerClass}`}
-        >
-          <div className="hidden flex-wrap items-center gap-x-5 gap-y-1 sm:flex">
-            <a
-              className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground"
-              href={campusMapUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <MapPin aria-hidden="true" className="size-3.5" />
-              {campusAddress}
-            </a>
-            {phoneVisible && identity?.contact_phone && (
-              <a
-                className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground"
-                href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}
-              >
-                <Phone aria-hidden="true" className="size-3.5" />
-                {identity.contact_phone}
-              </a>
-            )}
-            {emailVisible && identity?.contact_email && (
-              <a
-                className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground"
-                href={`mailto:${identity.contact_email}`}
-              >
-                <Mail aria-hidden="true" className="size-3.5" />
-                {identity.contact_email}
-              </a>
-            )}
-          </div>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
-            <div className="mr-1 flex [&_[data-language-slot]]:flex sm:[&_button]:min-h-[22px]">
-              <LanguageSwitch />
-            </div>
-            {socialLinks.map((social, socialIndex) => (
-              <a
-                key={`${social.provider}-${socialIndex}`}
-                href={social.url ?? undefined}
-                target="_blank"
-                rel="noreferrer"
-                title={social.label || socialProviderLabels[social.provider]}
-                aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`}
-                className="inline-flex size-7 items-center justify-center rounded-full [&_svg]:size-4 text-primary-foreground/85 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground"
-              >
-                <SocialMark provider={social.provider} />
-              </a>
-            ))}
-            {ctaVisible && identity?.cta_label && identity.cta_url && (
-              <Button
-                type="button"
-                size="sm"
-                className="ml-1 h-6 shrink-0 rounded-full bg-campus-gold px-3 text-[11px] font-bold text-campus-dark hover:bg-campus-gold/85"
-                onClick={() => void openContact(identity.cta_url ?? "")}
-              >
-                {identity.cta_label}
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <header
-        className="portal-header-shadow sticky top-0 z-40 bg-background/95 backdrop-blur"
-        ref={headerRef}
-        onClick={(event) => {
-          if (event.target instanceof Element && event.target.closest("a")) closeNavigation();
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape" || !mobileOpen) return;
-          closeNavigation();
-          headerRef.current
-            ?.querySelector<HTMLButtonElement>('[aria-controls="mobile-primary-navigation"]')
-            ?.focus();
-        }}
+      <div
+        data-public-portal=""
+        data-wide-container={wideContainer ? "" : undefined}
+        className="min-h-screen bg-background text-foreground"
       >
-        <div
-          className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 py-3 sm:gap-3 lg:flex lg:items-center lg:justify-between lg:gap-4 ${shellContainerClass}`}
-        >
-          <Link
-            to="/"
-            className="block w-full min-w-0 max-w-44 sm:max-w-52 lg:w-48 lg:shrink-0 xl:w-52"
-            aria-label={`${institutionName}, beranda`}
+        <a href="#portal-content" className="portal-skip-link">
+          Ke isi halaman
+        </a>
+        <div className="portal-gradient text-primary-foreground">
+          <div
+            className={`mx-auto flex flex-col gap-1 py-1.5 text-[11px] md:flex-row md:items-center md:justify-between ${shellContainerClass}`}
           >
-            <PortalLogo />
-          </Link>
-
-          <nav
-            aria-label="Navigasi utama"
-            className="hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-x-1 gap-y-0.5 lg:flex lg:px-2"
-          >
-            {navigationTree.map((node) => (
-              <NavigationBranch key={node.item.id} node={node} />
-            ))}
-          </nav>
-          <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
-            <ThemeToggleButton className="h-9 w-9 sm:h-10 sm:w-10" />
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-9 w-9 sm:h-10 sm:w-10 dark:border-[#303441] dark:bg-[#171A26] dark:text-[#F5F5F5] dark:hover:border-[#EAB83F]/60 dark:hover:bg-[#1D202C] dark:hover:text-[#EAB83F]"
-              aria-label="Cari halaman"
-              title="Cari halaman"
-              onClick={() => {
-                setSearch("");
-                setSearchOpen(true);
-              }}
-            >
-              <Search aria-hidden="true" />
-            </Button>
-            <div className="hidden lg:block">
-              <AccountActions />
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center lg:hidden">
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <Button
-                size="icon"
-                variant="outline"
-                className="h-9 w-9 sm:h-10 sm:w-10 dark:border-[#303441] dark:bg-[#171A26] dark:text-[#F5F5F5] dark:hover:border-[#EAB83F]/60 dark:hover:bg-[#1D202C] dark:hover:text-[#EAB83F]"
-                aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"}
-                aria-expanded={mobileOpen}
-                aria-controls="mobile-primary-navigation"
-                onClick={() => setMobileOpen((open) => !open)}
-              >
-                {mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
-              </Button>
-              <SheetContent
-                id="mobile-primary-navigation"
-                side="left"
-                className="flex w-[min(88vw,22rem)] flex-col overflow-hidden px-4 pb-4 pt-6 dark:border-[#303441] dark:bg-[#0D1019]"
-                aria-describedby={undefined}
-              >
-                <SheetHeader className="shrink-0 border-b pb-4 pr-10 text-left">
-                  <SheetTitle className="sr-only">Navigasi portal</SheetTitle>
-                  <Link to="/" onClick={closeNavigation} className="block w-full min-w-0 text-left">
-                    <PortalLogo />
-                  </Link>
-                </SheetHeader>
-                <nav
-                  className="min-h-0 flex-1 overflow-y-auto"
-                  aria-label="Navigasi utama"
-                  onClick={(event) => {
-                    if (event.target instanceof Element && event.target.closest("a"))
-                      closeNavigation();
-                  }}
-                >
-                  <div className="flex flex-col gap-1">
-                    {navigationTree.map((node) => (
-                      <NavigationBranch key={node.item.id} node={node} />
-                    ))}
-                  </div>
-                </nav>
-                <div className="mt-auto shrink-0 space-y-3 border-t pt-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {ctaVisible && identity?.cta_url ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="h-auto min-h-8 max-w-full whitespace-normal px-3 py-1.5 text-xs bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85"
-                        onClick={() => {
-                          closeNavigation();
-                          void openContact(identity.cta_url ?? "");
-                        }}
-                      >
-                        {identity.cta_label || "Pendaftaran"}
-                      </Button>
-                    ) : (
-                      <Button
-                        asChild
-                        size="sm"
-                        className="h-8 px-3 text-xs bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85"
-                      >
-                        <Link to="/auth" onClick={closeNavigation}>
-                          Pendaftaran
-                        </Link>
-                      </Button>
-                    )}
-                    <AccountActions stacked />
-                  </div>
-                  <div className="border-t pt-3">
-                    <SidebarUtilityButtons onBeforeOpen={closeNavigation} />
-                  </div>
-                  {socialLinks.length > 0 && (
-                    <div aria-label="Media sosial" className="border-t pt-3">
-                      <div className="flex flex-wrap gap-2">
-                        {socialLinks.map((social, socialIndex) => (
-                          <a
-                            key={`${social.provider}-sidebar-${socialIndex}`}
-                            href={social.url ?? undefined}
-                            target="_blank"
-                            rel="noreferrer"
-                            title={social.label || socialProviderLabels[social.provider]}
-                            aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`}
-                            className="inline-flex size-8 items-center justify-center rounded-full border bg-muted/40 text-foreground/80 transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground [&_svg]:size-3.5"
-                          >
-                            <SocialMark provider={social.provider} />
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </SheetContent>
-            </Sheet>
-          </div>
-        </div>
-        <div aria-hidden="true" className="header-accent" />
-        <BroadcastTicker items={liveBroadcasts} />
-      </header>
-
-      <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Cari halaman</DialogTitle>
-            <DialogDescription>{shortName}</DialogDescription>
-          </DialogHeader>
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="absolute left-3 top-3 size-4 text-muted-foreground"
-            />
-            <Input
-              autoFocus
-              aria-label="Cari halaman portal"
-              placeholder="Nama halaman atau layanan"
-              className="h-10 pl-9"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </div>
-          <nav
-            aria-label="Hasil pencarian halaman"
-            className="max-h-[50dvh] overflow-y-auto space-y-1"
-            onClick={(event) => {
-              if (event.target instanceof Element && event.target.closest("a")) {
-                setSearchOpen(false);
-                setMobileOpen(false);
-              }
-            }}
-          >
-            {menuEntries.map(({ item, category }) => (
-              <div
-                key={item.id}
-                className="border-b pb-2 last:border-0 [&_.nav-link]:min-h-10 [&_.nav-link]:font-medium"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <NavigationLink item={item} />
-                    {category && <p className="px-3 text-xs text-muted-foreground">{category}</p>}
-                  </div>
-                  <ArrowUpRight
-                    aria-hidden="true"
-                    className="mr-2 size-4 shrink-0 text-muted-foreground"
-                  />
-                </div>
-              </div>
-            ))}
-            {menuEntries.length === 0 && (
-              <p role="status" className="py-6 text-center text-sm text-muted-foreground">
-                Halaman tidak ditemukan.
-              </p>
-            )}
-          </nav>
-        </DialogContent>
-      </Dialog>
-      {portal.error && (
-        <div
-          role="status"
-          className="border-b bg-soft-red px-4 py-2 text-center text-sm text-accent-foreground"
-        >
-          {portal.error}
-        </div>
-      )}
-      <div id="portal-content" tabIndex={-1}>
-        {children}
-      </div>
-
-      <footer className="portal-footer campus-dark-section border-t-2 border-campus-gold text-campus-dark-foreground">
-        <div
-          className={`mx-auto grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[1.1fr_1fr_1fr] sm:py-16 ${shellContainerClass}`}
-        >
-          <div>
-            <Link
-              to="/"
-              aria-label={`${institutionName}, beranda`}
-              className="block w-full max-w-60"
-            >
-              <PortalLogo />
-            </Link>
-            {socialLinks.length > 0 && (
-              <div className="mt-6 flex flex-wrap items-center gap-2">
-                {socialLinks.map((social, socialIndex) => (
-                  <a
-                    key={`${social.provider}-${socialIndex}`}
-                    href={social.url ?? undefined}
-                    target="_blank"
-                    rel="noreferrer"
-                    title={social.label || socialProviderLabels[social.provider]}
-                    aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`}
-                    className="inline-flex size-10 items-center justify-center rounded-full bg-campus-dark-foreground/5 text-campus-dark-foreground/70 transition-colors hover:bg-campus-red hover:text-campus-dark-foreground"
-                  >
-                    <SocialMark provider={social.provider} />
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-          <div>
-            <h2 className="border-b border-campus-dark-foreground/15 pb-3 text-sm font-bold text-campus-gold">
-              Menu Akses Cepat
-            </h2>
-            <nav aria-label="Menu akses cepat footer" className="mt-5">
-              <ul className="grid grid-cols-2 gap-x-5 gap-y-2.5 text-sm text-campus-dark-foreground/75">
-                <li>
-                  <Link to="/" className="hover:text-campus-gold hover:underline">
-                    Beranda
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/berita" className="hover:text-campus-gold hover:underline">
-                    Berita
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/agenda" className="hover:text-campus-gold hover:underline">
-                    Agenda Kegiatan
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/dosen" className="hover:text-campus-gold hover:underline">
-                    Direktori Dosen
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/tendik" className="hover:text-campus-gold hover:underline">
-                    Tenaga Kependidikan
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/mitra" className="hover:text-campus-gold hover:underline">
-                    Mitra Kerja Sama
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/inventaris" className="hover:text-campus-gold hover:underline">
-                    Inventaris Barang
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/layanan/$slug"
-                    params={{ slug: "judul-skripsi" }}
-                    onClick={(event) => {
-                      if (
-                        event.defaultPrevented ||
-                        event.button !== 0 ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.shiftKey ||
-                        event.altKey
-                      )
-                        return;
-                      event.preventDefault();
-                      openServicePopup("judul-skripsi");
-                    }}
-                    className="hover:text-campus-gold hover:underline"
-                  >
-                    Judul Tugas Akhir
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/layanan/$slug"
-                    params={{ slug: "cek-plagiasi" }}
-                    onClick={(event) => {
-                      if (
-                        event.defaultPrevented ||
-                        event.button !== 0 ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.shiftKey ||
-                        event.altKey
-                      )
-                        return;
-                      event.preventDefault();
-                      openServicePopup("cek-plagiasi");
-                    }}
-                    className="hover:text-campus-gold hover:underline"
-                  >
-                    Cek Plagiasi
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/layanan/$slug"
-                    params={{ slug: "validasi-jurnal" }}
-                    onClick={(event) => {
-                      if (
-                        event.defaultPrevented ||
-                        event.button !== 0 ||
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.shiftKey ||
-                        event.altKey
-                      )
-                        return;
-                      event.preventDefault();
-                      openServicePopup("validasi-jurnal");
-                    }}
-                    className="hover:text-campus-gold hover:underline"
-                  >
-                    Validasi Jurnal
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/dashboard" className="hover:text-campus-gold hover:underline">
-                    Dashboard Akun
-                  </Link>
-                </li>
-              </ul>
-            </nav>
-          </div>
-          <div className="lg:pl-4">
-            <h2 className="border-b border-campus-dark-foreground/15 pb-3 text-sm font-bold text-campus-gold">
-              Kontak
-            </h2>
-            <div className="mt-5 grid gap-4 text-sm text-campus-dark-foreground/65">
+            <div className="hidden flex-wrap items-center gap-x-5 gap-y-1 sm:flex">
               <a
-                className="flex items-start gap-3 hover:text-campus-dark-foreground"
+                className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground"
                 href={campusMapUrl}
                 target="_blank"
                 rel="noreferrer"
               >
-                <MapPin
-                  aria-hidden="true"
-                  className="mt-0.5 size-4 shrink-0 text-campus-red dark:text-campus-gold"
-                />
+                <MapPin aria-hidden="true" className="size-3.5" />
                 {campusAddress}
               </a>
               {phoneVisible && identity?.contact_phone && (
                 <a
-                  className="flex items-center gap-3 hover:text-campus-dark-foreground"
+                  className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground"
                   href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}
                 >
-                  <Phone
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-campus-red dark:text-campus-gold"
-                  />
+                  <Phone aria-hidden="true" className="size-3.5" />
                   {identity.contact_phone}
                 </a>
               )}
               {emailVisible && identity?.contact_email && (
                 <a
-                  className="flex items-center gap-3 break-all hover:text-campus-dark-foreground"
+                  className="inline-flex items-center gap-1.5 text-primary-foreground/85 hover:text-primary-foreground"
                   href={`mailto:${identity.contact_email}`}
                 >
-                  <Mail
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-campus-red dark:text-campus-gold"
-                  />
+                  <Mail aria-hidden="true" className="size-3.5" />
                   {identity.contact_email}
                 </a>
               )}
             </div>
-            {ctaVisible && identity?.cta_label && identity.cta_url && (
-              <Button
-                type="button"
-                size="sm"
-                className="mt-6 bg-campus-gold text-campus-dark hover:bg-campus-gold/85"
-                onClick={() => void openContact(identity.cta_url ?? "")}
-              >
-                {identity.cta_label}
-              </Button>
-            )}
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+              <div className="mr-1 flex [&_[data-language-slot]]:flex sm:[&_button]:min-h-[22px]">
+                <LanguageSwitch />
+              </div>
+              {socialLinks.map((social, socialIndex) => (
+                <a
+                  key={`${social.provider}-${socialIndex}`}
+                  href={social.url ?? undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={social.label || socialProviderLabels[social.provider]}
+                  aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`}
+                  className="inline-flex size-7 items-center justify-center rounded-full [&_svg]:size-4 text-primary-foreground/85 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground"
+                >
+                  <SocialMark provider={social.provider} />
+                </a>
+              ))}
+              {ctaVisible && identity?.cta_label && identity.cta_url && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="ml-1 h-6 shrink-0 rounded-full bg-campus-gold px-3 text-[11px] font-bold text-campus-dark hover:bg-campus-gold/85"
+                  onClick={() => void openContact(identity.cta_url ?? "")}
+                >
+                  {identity.cta_label}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
-        <div className={`mx-auto pb-6 ${shellContainerClass}`}>
-          <TrafficWidget />
-        </div>
-        <div className="border-t border-campus-dark-foreground/10">
+
+        <header
+          className="portal-header-shadow sticky top-0 z-40 bg-background/95 backdrop-blur"
+          ref={headerRef}
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest("a")) closeNavigation();
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !mobileOpen) return;
+            closeNavigation();
+            headerRef.current
+              ?.querySelector<HTMLButtonElement>('[aria-controls="mobile-primary-navigation"]')
+              ?.focus();
+          }}
+        >
           <div
-            className={`mx-auto py-5 text-xs text-campus-dark-foreground/45 ${shellContainerClass}`}
+            className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 py-3 sm:gap-3 lg:flex lg:items-center lg:justify-between lg:gap-4 ${shellContainerClass}`}
           >
-            © {new Date().getFullYear()} Fakultas Hukum UM Kendari. Hak cipta dilindungi.
+            <Link
+              to="/"
+              className="block w-full min-w-0 max-w-44 sm:max-w-52 lg:w-48 lg:shrink-0 xl:w-52"
+              aria-label={`${institutionName}, beranda`}
+            >
+              <PortalLogo />
+            </Link>
+
+            <nav
+              aria-label="Navigasi utama"
+              className="hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-x-1 gap-y-0.5 lg:flex lg:px-2"
+            >
+              {navigationTree.map((node) => (
+                <NavigationBranch key={node.item.id} node={node} />
+              ))}
+            </nav>
+            <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
+              <ThemeToggleButton className="h-9 w-9 sm:h-10 sm:w-10" />
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-9 w-9 sm:h-10 sm:w-10 dark:border-[#303441] dark:bg-[#171A26] dark:text-[#F5F5F5] dark:hover:border-[#EAB83F]/60 dark:hover:bg-[#1D202C] dark:hover:text-[#EAB83F]"
+                aria-label="Cari halaman"
+                title="Cari halaman"
+                onClick={() => {
+                  setSearch("");
+                  setSearchOpen(true);
+                }}
+              >
+                <Search aria-hidden="true" />
+              </Button>
+              <div className="hidden lg:block">
+                <AccountActions />
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center lg:hidden">
+              <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+                <Button
+                  size="icon"
+                  variant="outline"
+                  className="h-9 w-9 sm:h-10 sm:w-10 dark:border-[#303441] dark:bg-[#171A26] dark:text-[#F5F5F5] dark:hover:border-[#EAB83F]/60 dark:hover:bg-[#1D202C] dark:hover:text-[#EAB83F]"
+                  aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"}
+                  aria-expanded={mobileOpen}
+                  aria-controls="mobile-primary-navigation"
+                  onClick={() => setMobileOpen((open) => !open)}
+                >
+                  {mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+                </Button>
+                <SheetContent
+                  id="mobile-primary-navigation"
+                  side="left"
+                  className="flex w-[min(88vw,22rem)] flex-col overflow-hidden px-4 pb-4 pt-6 dark:border-[#303441] dark:bg-[#0D1019]"
+                  aria-describedby={undefined}
+                >
+                  <SheetHeader className="shrink-0 border-b pb-4 pr-10 text-left">
+                    <SheetTitle className="sr-only">Navigasi portal</SheetTitle>
+                    <Link
+                      to="/"
+                      onClick={closeNavigation}
+                      className="block w-full min-w-0 text-left"
+                    >
+                      <PortalLogo />
+                    </Link>
+                  </SheetHeader>
+                  <nav
+                    className="min-h-0 flex-1 overflow-y-auto"
+                    aria-label="Navigasi utama"
+                    onClick={(event) => {
+                      if (event.target instanceof Element && event.target.closest("a"))
+                        closeNavigation();
+                    }}
+                  >
+                    <div className="flex flex-col gap-1">
+                      {navigationTree.map((node) => (
+                        <NavigationBranch key={node.item.id} node={node} />
+                      ))}
+                    </div>
+                  </nav>
+                  <div className="mt-auto shrink-0 space-y-3 border-t pt-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {ctaVisible && identity?.cta_url ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-auto min-h-8 max-w-full whitespace-normal px-3 py-1.5 text-xs bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85"
+                          onClick={() => {
+                            closeNavigation();
+                            void openContact(identity.cta_url ?? "");
+                          }}
+                        >
+                          {identity.cta_label || "Pendaftaran"}
+                        </Button>
+                      ) : (
+                        <Button
+                          asChild
+                          size="sm"
+                          className="h-8 px-3 text-xs bg-campus-gold font-bold text-campus-dark hover:bg-campus-gold/85"
+                        >
+                          <Link to="/auth" onClick={closeNavigation}>
+                            Pendaftaran
+                          </Link>
+                        </Button>
+                      )}
+                      <AccountActions stacked />
+                    </div>
+                    <div className="border-t pt-3">
+                      <SidebarUtilityButtons onBeforeOpen={closeNavigation} />
+                    </div>
+                    {socialLinks.length > 0 && (
+                      <div aria-label="Media sosial" className="border-t pt-3">
+                        <div className="flex flex-wrap gap-2">
+                          {socialLinks.map((social, socialIndex) => (
+                            <a
+                              key={`${social.provider}-sidebar-${socialIndex}`}
+                              href={social.url ?? undefined}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={social.label || socialProviderLabels[social.provider]}
+                              aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`}
+                              className="inline-flex size-8 items-center justify-center rounded-full border bg-muted/40 text-foreground/80 transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground [&_svg]:size-3.5"
+                            >
+                              <SocialMark provider={social.provider} />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </div>
           </div>
+          <div aria-hidden="true" className="header-accent" />
+          <BroadcastTicker items={liveBroadcasts} />
+        </header>
+
+        <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Cari halaman</DialogTitle>
+              <DialogDescription>{shortName}</DialogDescription>
+            </DialogHeader>
+            <div className="relative">
+              <Search
+                aria-hidden="true"
+                className="absolute left-3 top-3 size-4 text-muted-foreground"
+              />
+              <Input
+                autoFocus
+                aria-label="Cari halaman portal"
+                placeholder="Nama halaman atau layanan"
+                className="h-10 pl-9"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+            <nav
+              aria-label="Hasil pencarian halaman"
+              className="max-h-[50dvh] overflow-y-auto space-y-1"
+              onClick={(event) => {
+                if (event.target instanceof Element && event.target.closest("a")) {
+                  setSearchOpen(false);
+                  setMobileOpen(false);
+                }
+              }}
+            >
+              {menuEntries.map(({ item, category }) => (
+                <div
+                  key={item.id}
+                  className="border-b pb-2 last:border-0 [&_.nav-link]:min-h-10 [&_.nav-link]:font-medium"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <NavigationLink item={item} />
+                      {category && <p className="px-3 text-xs text-muted-foreground">{category}</p>}
+                    </div>
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="mr-2 size-4 shrink-0 text-muted-foreground"
+                    />
+                  </div>
+                </div>
+              ))}
+              {menuEntries.length === 0 && (
+                <p role="status" className="py-6 text-center text-sm text-muted-foreground">
+                  Halaman tidak ditemukan.
+                </p>
+              )}
+            </nav>
+          </DialogContent>
+        </Dialog>
+        {portal.error && (
+          <div
+            role="status"
+            className="border-b bg-soft-red px-4 py-2 text-center text-sm text-accent-foreground"
+          >
+            {portal.error}
+          </div>
+        )}
+        <div id="portal-content" tabIndex={-1}>
+          {children}
         </div>
-      </footer>
-    </div>
+
+        <footer className="portal-footer campus-dark-section border-t-2 border-campus-gold text-campus-dark-foreground">
+          <div
+            className={`mx-auto grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[1.1fr_1fr_1fr] sm:py-16 ${shellContainerClass}`}
+          >
+            <div>
+              <Link
+                to="/"
+                aria-label={`${institutionName}, beranda`}
+                className="block w-full max-w-60"
+              >
+                <PortalLogo />
+              </Link>
+              {socialLinks.length > 0 && (
+                <div className="mt-6 flex flex-wrap items-center gap-2">
+                  {socialLinks.map((social, socialIndex) => (
+                    <a
+                      key={`${social.provider}-${socialIndex}`}
+                      href={social.url ?? undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={social.label || socialProviderLabels[social.provider]}
+                      aria-label={`Buka ${social.label || socialProviderLabels[social.provider]} Fakultas Hukum di tab baru`}
+                      className="inline-flex size-10 items-center justify-center rounded-full bg-campus-dark-foreground/5 text-campus-dark-foreground/70 transition-colors hover:bg-campus-red hover:text-campus-dark-foreground"
+                    >
+                      <SocialMark provider={social.provider} />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div>
+              <h2 className="border-b border-campus-dark-foreground/15 pb-3 text-sm font-bold text-campus-gold">
+                Menu Akses Cepat
+              </h2>
+              <nav aria-label="Menu akses cepat footer" className="mt-5">
+                <ul className="grid grid-cols-2 gap-x-5 gap-y-2.5 text-sm text-campus-dark-foreground/75">
+                  <li>
+                    <Link to="/" className="hover:text-campus-gold hover:underline">
+                      Beranda
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/berita" className="hover:text-campus-gold hover:underline">
+                      Berita
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/agenda" className="hover:text-campus-gold hover:underline">
+                      Agenda Kegiatan
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/dosen" className="hover:text-campus-gold hover:underline">
+                      Direktori Dosen
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/tendik" className="hover:text-campus-gold hover:underline">
+                      Tenaga Kependidikan
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/mitra" className="hover:text-campus-gold hover:underline">
+                      Mitra Kerja Sama
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/inventaris" className="hover:text-campus-gold hover:underline">
+                      Inventaris Barang
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      to="/layanan/$slug"
+                      params={{ slug: "judul-skripsi" }}
+                      className="hover:text-campus-gold hover:underline"
+                    >
+                      Judul Tugas Akhir
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      to="/layanan/$slug"
+                      params={{ slug: "cek-plagiasi" }}
+                      className="hover:text-campus-gold hover:underline"
+                    >
+                      Cek Plagiasi
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      to="/layanan/$slug"
+                      params={{ slug: "validasi-jurnal" }}
+                      className="hover:text-campus-gold hover:underline"
+                    >
+                      Validasi Jurnal
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/dashboard" className="hover:text-campus-gold hover:underline">
+                      Dashboard Akun
+                    </Link>
+                  </li>
+                </ul>
+              </nav>
+            </div>
+            <div className="lg:pl-4">
+              <h2 className="border-b border-campus-dark-foreground/15 pb-3 text-sm font-bold text-campus-gold">
+                Kontak
+              </h2>
+              <div className="mt-5 grid gap-4 text-sm text-campus-dark-foreground/65">
+                <a
+                  className="flex items-start gap-3 hover:text-campus-dark-foreground"
+                  href={campusMapUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MapPin
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-campus-red dark:text-campus-gold"
+                  />
+                  {campusAddress}
+                </a>
+                {phoneVisible && identity?.contact_phone && (
+                  <a
+                    className="flex items-center gap-3 hover:text-campus-dark-foreground"
+                    href={`tel:${identity.contact_phone.replace(/[^\d+]/g, "")}`}
+                  >
+                    <Phone
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-campus-red dark:text-campus-gold"
+                    />
+                    {identity.contact_phone}
+                  </a>
+                )}
+                {emailVisible && identity?.contact_email && (
+                  <a
+                    className="flex items-center gap-3 break-all hover:text-campus-dark-foreground"
+                    href={`mailto:${identity.contact_email}`}
+                  >
+                    <Mail
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-campus-red dark:text-campus-gold"
+                    />
+                    {identity.contact_email}
+                  </a>
+                )}
+              </div>
+              {ctaVisible && identity?.cta_label && identity.cta_url && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="mt-6 bg-campus-gold text-campus-dark hover:bg-campus-gold/85"
+                  onClick={() => void openContact(identity.cta_url ?? "")}
+                >
+                  {identity.cta_label}
+                </Button>
+              )}
+            </div>
+          </div>
+          <div className={`mx-auto pb-6 ${shellContainerClass}`}>
+            <TrafficWidget />
+          </div>
+          <div className="border-t border-campus-dark-foreground/10">
+            <div
+              className={`mx-auto py-5 text-xs text-campus-dark-foreground/45 ${shellContainerClass}`}
+            >
+              © {new Date().getFullYear()} Fakultas Hukum UM Kendari. Hak cipta dilindungi.
+            </div>
+          </div>
+        </footer>
+      </div>
+    </PortalToolsProvider>
   );
 }

@@ -25,7 +25,6 @@ const state = vi.hoisted(() => ({
     service_catalog: [] as Array<Record<string, unknown>>,
     service_catalog_submissions: [] as Array<Record<string, unknown>>,
     student_letters: [] as Array<Record<string, unknown>>,
-    student_letter_events: [] as Array<Record<string, unknown>>,
     letters: [] as Array<Record<string, unknown>>,
     notifications: [] as Array<Record<string, unknown>>,
     user_roles: [] as Array<Record<string, unknown>>,
@@ -291,7 +290,6 @@ import {
   submitServiceRequest,
 } from "./services.functions";
 import {
-  getResultTemplateSettings,
   getServiceResultDownload,
   saveResultTemplateSettings,
   uploadServiceResult,
@@ -331,7 +329,6 @@ function buildDocxBuffer(text: string): Uint8Array {
 
 const studentId = "11111111-1111-4111-8111-111111111111";
 const adminId = "22222222-2222-4222-8222-222222222222";
-const superAdminId = "99999999-9999-4999-8999-999999999999";
 const programId = "33333333-3333-4333-8333-333333333333";
 const templateId = "44444444-4444-4444-8444-444444444444";
 const customServiceId = "55555555-5555-4555-8555-555555555555";
@@ -352,7 +349,6 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
     state.roles.clear();
     state.roles.set(studentId, new Set(["student"]));
     state.roles.set(adminId, new Set(["admin"]));
-    state.roles.set(superAdminId, new Set(["super_admin"]));
     state.storage.clear();
     for (const key of Object.keys(state.tables) as TableName[]) {
       state.tables[key].length = 0;
@@ -507,34 +503,35 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
     );
   });
 
-  it("layanan bawaan dengan template otomatis: pengajuan judul skripsi menerbitkan hasil Word dan pengaturan template validasi jurnal dihapus", async () => {
-    const resultSettings = await callFn<undefined, { services: Array<{ key: string }> }>(
-      getResultTemplateSettings,
-      undefined,
+  it("layanan bawaan dengan template otomatis: pengajuan langsung menerbitkan hasil Word dan dapat diunduh", async () => {
+    const tplBytes = buildDocxBuffer(
+      "Nomor {{nomor_surat}} Mahasiswa {{nama_mahasiswa}} ({{nim}}) Jurnal {{nama_jurnal}} Judul {{judul_artikel}} TTD {{penandatangan}}",
+    );
+    state.storage.set("letter-templates/tpl-jurnal.docx", tplBytes);
+    state.tables.letter_templates.push({
+      id: templateId,
+      name: "Suket Validasi Jurnal",
+      fields: [{ key: "nama_jurnal", label: "Nama jurnal" }],
+      file_path: "tpl-jurnal.docx",
+    });
+
+    await callFn(
+      saveResultTemplateSettings,
+      {
+        service: "validasi_jurnal",
+        value: {
+          template_id: templateId,
+          number_prefix: "SJ/FH-UMK",
+          signer_name: "Dr. Dekan Uji",
+          signer_title: "Dekan",
+          field_mapping: { nama_jurnal: "nama_jurnal" },
+          constants: {},
+        },
+      },
       adminId,
     );
-    expect(resultSettings.services.some((s) => s.key === "validasi_jurnal")).toBe(false);
 
-    await expect(
-      callFn(
-        saveResultTemplateSettings,
-        {
-          service: "validasi_jurnal",
-          value: {
-            template_id: null,
-            numbering_scheme_id: null,
-            number_prefix: "",
-            signer_name: "",
-            signer_title: "",
-            field_mapping: {},
-            constants: {},
-          },
-        },
-        adminId,
-      ),
-    ).rejects.toThrow();
-
-    const manualJournal = await callFn<
+    const submitted = await callFn<
       {
         service: "validasi_jurnal";
         title: string;
@@ -560,67 +557,6 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
       },
       studentId,
     );
-    expect(manualJournal.automatic).toBe(false);
-    expect(manualJournal.status).toBe("submitted");
-
-    const tplBytes = buildDocxBuffer(
-      "Nomor {{nomor_surat}} Mahasiswa {{nama_mahasiswa}} ({{nim}}) Konsentrasi {{konsentrasi}} Judul {{judul_1}} TTD {{penandatangan}}",
-    );
-    state.storage.set("letter-templates/tpl-skripsi.docx", tplBytes);
-    state.tables.letter_templates.push({
-      id: templateId,
-      name: "Surat Penetapan Judul",
-      fields: [
-        { key: "konsentrasi", label: "Konsentrasi" },
-        { key: "judul_1", label: "Judul 1" },
-      ],
-      file_path: "tpl-skripsi.docx",
-    });
-
-    await callFn(
-      saveResultTemplateSettings,
-      {
-        service: "judul_skripsi",
-        value: {
-          template_id: templateId,
-          numbering_scheme_id: "surat-keputusan",
-          number_prefix: "",
-          signer_name: "Dr. Dekan Uji",
-          signer_title: "Dekan",
-          field_mapping: { konsentrasi: "konsentrasi", judul_1: "judul_1" },
-          constants: {},
-        },
-      },
-      adminId,
-    );
-
-    const submitted = await callFn<
-      {
-        service: "judul_skripsi";
-        title: string;
-        details: Record<string, string>;
-        file_path: string | null;
-      },
-      { id: string; status: string; automatic: boolean }
-    >(
-      submitServiceRequest,
-      {
-        service: "judul_skripsi",
-        title: "Perlindungan Data Pribadi di Indonesia",
-        details: {
-          nama_lengkap: "Andi Pratama",
-          nim: "22101001",
-          program_studi: "Ilmu Hukum",
-          konsentrasi: "Pidana",
-          jenis_tugas_akhir: "Skripsi",
-          judul_1: "Perlindungan Data Pribadi di Indonesia",
-          judul_2: "",
-          judul_3: "",
-        },
-        file_path: null,
-      },
-      studentId,
-    );
 
     expect(submitted.automatic).toBe(true);
     expect(submitted.status).toBe("approved");
@@ -635,7 +571,7 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
     const xml = new PizZip(binary).file("word/document.xml")?.asText() ?? "";
     expect(xml).toContain("Andi Pratama");
     expect(xml).toContain("22101001");
-    expect(xml).toContain("Pidana");
+    expect(xml).toContain("Jurnal Hukum Halu Oleo");
     expect(xml).toContain("Dr. Dekan Uji");
     expect(xml).toContain('w:left="2268"');
   });
@@ -862,20 +798,6 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
       fields: [{ key: "semester", label: "Semester" }],
       file_path: "aktif.docx",
     });
-    await expect(
-      callFn(
-        saveStudentLetterSettings,
-        {
-          enabled: true,
-          template_id: templateId,
-          number_prefix: "SKAK/FH",
-          signer_name: "Dr. Dekan Uji",
-          signer_title: "Dekan FH",
-        },
-        adminId,
-      ),
-    ).rejects.toThrow("Super Admin");
-
     await callFn(
       saveStudentLetterSettings,
       {
@@ -885,7 +807,7 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
         signer_name: "Dr. Dekan Uji",
         signer_title: "Dekan FH",
       },
-      superAdminId,
+      adminId,
     );
 
     const autoReqId = "77777777-7777-4777-8777-777777777777";
@@ -896,7 +818,7 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
       issueStudentLetter,
       {
         request_id: autoReqId,
-        answers: { semester: "VII", keperluan: "Beasiswa" },
+        answers: { semester: "VII" },
       },
       studentId,
     );

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSelfProfileUpdate,
-  bulkVerifyStudentNimSchema,
   canManageStudentIdentity,
   canUserEditOwnDisplayName,
   studentIdentitySchema,
@@ -64,20 +63,5 @@ describe("aturan pembaruan profil mahasiswa dan identitas resmi", () => {
     expect(parsed.displayName).toBe("Andi Pratama");
     expect(parsed.nim).toBe("22210099");
     expect(parsed.nimVerified).toBe(true);
-  });
-
-  it("memvalidasi dan menghapus duplikasi userId pada verifikasi NIM massal", () => {
-    const id1 = "11111111-1111-4111-8111-111111111111";
-    const id2 = "22222222-2222-4222-8222-222222222222";
-    const parsed = bulkVerifyStudentNimSchema.parse({
-      userIds: [id1, id2, id1],
-      nimVerified: true,
-    });
-    expect(parsed).toEqual({
-      userIds: [id1, id2],
-      nimVerified: true,
-    });
-
-    expect(bulkVerifyStudentNimSchema.safeParse({ userIds: [] }).success).toBe(false);
   });
 });

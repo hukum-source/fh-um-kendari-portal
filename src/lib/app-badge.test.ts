@@ -16,8 +16,6 @@ describe("Jumlah notifikasi pada ikon aplikasi", () => {
     expect(await updateAppBadge({}, 3)).toBe(false);
   });
   it("tidak mengganggu portal jika perangkat menolak tanda ikon", async () => {
-    expect(
-      await updateAppBadge({ setAppBadge: vi.fn().mockRejectedValue(new Error("Denied")) }, 3),
-    ).toBe(false);
+    expect(await updateAppBadge({ setAppBadge: vi.fn().mockRejectedValue(new Error("Denied")) }, 3)).toBe(false);
   });
 });

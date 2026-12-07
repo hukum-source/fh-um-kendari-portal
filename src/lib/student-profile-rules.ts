@@ -93,14 +93,3 @@ export const studentIdentitySchema = z.object({
   nimVerified: z.boolean().optional(),
   semester: studentSemesterSchema.optional(),
 });
-
-export const MAX_BULK_VERIFY_STUDENTS = 500;
-
-export const bulkVerifyStudentNimSchema = z.object({
-  userIds: z
-    .array(z.string().uuid())
-    .min(1, "Pilih minimal satu mahasiswa.")
-    .max(MAX_BULK_VERIFY_STUDENTS, `Maksimal ${MAX_BULK_VERIFY_STUDENTS} mahasiswa per proses.`)
-    .transform((ids) => [...new Set(ids)]),
-  nimVerified: z.boolean().default(true),
-});

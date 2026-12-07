@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  formatAgendaBadgeParts,
-  resolvePublicationTime,
-  toWitaInputValue,
-  witaInputToIso,
-} from "@/lib/portal-dates";
+import { resolvePublicationTime, toWitaInputValue, witaInputToIso } from "@/lib/portal-dates";
 
 describe("Waktu portal", () => {
   it("mengubah waktu formulir WITA menjadi UTC dengan selisih delapan jam", () => {
@@ -19,24 +14,6 @@ describe("Waktu portal", () => {
     expect(() => witaInputToIso("04/12/2026 21:08")).toThrow(
       "Format tanggal dan waktu belum valid.",
     );
-  });
-
-  it("memecah tanggal agenda menjadi badge WITA huruf kapital", () => {
-    expect(formatAgendaBadgeParts("2026-08-01T01:00:00.000Z")).toEqual({
-      day: "1",
-      monthShort: "AGU",
-      year: "2026",
-    });
-    expect(formatAgendaBadgeParts("2026-08-01T16:30:00.000Z")).toEqual({
-      day: "2",
-      monthShort: "AGU",
-      year: "2026",
-    });
-    expect(formatAgendaBadgeParts("invalid")).toEqual({
-      day: "—",
-      monthShort: "",
-      year: "",
-    });
   });
 });
 

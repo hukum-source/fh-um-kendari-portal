@@ -973,7 +973,8 @@ export function LettersManager({
                             </option>
                             {numberingSchemes.map((s) => (
                               <option key={s.id} value={s.id} disabled={!s.is_active}>
-                                {s.name} ({s.is_active ? previewNextOutgoingNumber(s) : "Nonaktif"})
+                                {s.name} (
+                                {s.is_active ? previewNextOutgoingNumber(s) : "Nonaktif"})
                               </option>
                             ))}
                           </select>
@@ -1604,22 +1605,12 @@ export function LettersManager({
                 )}
                 <Button
                   type="button"
-                  variant="outline"
-                  onClick={() => {
-                    printHtmlDocument(previewState.html);
-                  }}
-                >
-                  <FileDown className="size-4" />
-                  Simpan PDF
-                </Button>
-                <Button
-                  type="button"
                   onClick={() => {
                     printHtmlDocument(previewState.html);
                   }}
                 >
                   <Printer className="size-4" />
-                  Cetak
+                  Cetak / Simpan PDF
                 </Button>
               </DialogFooter>
             </>

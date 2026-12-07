@@ -737,7 +737,7 @@ export function FileManager({ userId }: { userId: string }) {
             {foldersShown.map((entry) => (
               <div
                 key={entry.name}
-                className="group relative flex flex-col rounded-xl border bg-background p-3 transition-colors hover:border-primary/25"
+                className="group relative flex flex-col rounded-xl border bg-background p-3 transition-colors hover:border-primary/40 hover:bg-muted/30"
               >
                 <div className="absolute right-1.5 top-1.5 z-10">
                   <ActionMenu label={entry.name} items={folderActionItems(entry)} />
@@ -747,7 +747,7 @@ export function FileManager({ userId }: { userId: string }) {
                   onClick={() => openFolder(join(path, entry.name))}
                   className="flex flex-1 flex-col items-center pt-3 text-center"
                 >
-                  <Folder className="size-11 text-campus-gold" />
+                  <Folder className="size-11 text-campus-gold transition-transform group-hover:scale-105" />
                   <span className="mt-2.5 line-clamp-2 w-full break-words text-sm font-medium">
                     {entry.name}
                   </span>
@@ -784,7 +784,7 @@ export function FileManager({ userId }: { userId: string }) {
             {foldersShown.map((entry) => (
               <div
                 key={entry.name}
-                className="group relative flex flex-col overflow-hidden rounded-2xl border bg-background transition-colors hover:border-primary/25"
+                className="group relative flex flex-col overflow-hidden rounded-2xl border bg-background transition-all hover:border-primary/40 hover:shadow-sm"
               >
                 <div className="absolute right-2 top-2 z-10">
                   <ActionMenu label={entry.name} items={folderActionItems(entry)} />
@@ -795,7 +795,7 @@ export function FileManager({ userId }: { userId: string }) {
                   className="flex flex-1 flex-col text-left"
                 >
                   <div className="flex h-28 w-full items-center justify-center bg-campus-gold/10">
-                    <Folder className="size-14 text-campus-gold" />
+                    <Folder className="size-14 text-campus-gold transition-transform group-hover:scale-105" />
                   </div>
                   <div className="space-y-1 p-3.5">
                     <span className="block truncate text-sm font-semibold">{entry.name}</span>

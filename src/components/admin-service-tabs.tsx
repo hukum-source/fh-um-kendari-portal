@@ -94,8 +94,7 @@ export function AdminServiceTabs({
           </TabsContent>
         ))}
         <TabsContent value="active-letter" className="mt-5 space-y-5">
-          {(showNativeLetterHistory(activeLetters.length, letters?.letters.length ?? 0) ||
-            Boolean(letters?.available)) &&
+          {showNativeLetterHistory(activeLetters.length, letters?.letters.length ?? 0) &&
             (letters ? (
               <StudentLetters initialData={letters} view="submissions" />
             ) : (
