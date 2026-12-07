@@ -22,7 +22,10 @@ import {
   readTemplateMetaMap,
   writeNumberingSchemes,
 } from "./letter-numbering.server";
-import type { OutgoingNumberingScheme } from "./outgoing-letter-config";
+import {
+  normalizeConfiguredFields,
+  type OutgoingNumberingScheme,
+} from "./outgoing-letter-config";
 import { notifyRecipients, notifyStaffRoles } from "./notifications.server";
 import { statusLabels, type ServiceStatus } from "./service-config";
 
@@ -76,9 +79,7 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
     ]);
     if (letters.error || profile.error || template.error)
       throw new Error("Data surat belum dapat dimuat.");
-    const fields = z
-      .array(z.object({ key: z.string(), label: z.string() }))
-      .parse(template.data?.fields ?? []);
+    const fields = normalizeConfiguredFields(template.data?.fields ?? []);
     const program = profile.data?.study_program_id
       ? await context.supabase
           .from("study_programs")
@@ -90,8 +91,18 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
     return {
       staff: role.staff,
       settings: role.staff ? settings : null,
-      available: Boolean(template.data),
-      fields: template.data ? studentLetterFields(fields) : manualActiveFields,
+      enabled: settings.enabled,
+      available: settings.enabled && Boolean(template.data),
+      fields: template.data
+        ? studentLetterFields(fields)
+        : manualActiveFields.map((field) => ({
+            ...field,
+            type: "text" as const,
+            required: true,
+            options: [],
+            enabled: true,
+            helpText: "",
+          })),
       templateName: template.data?.name ?? "",
       letters: letters.data ?? [],
       identity: {
@@ -171,11 +182,12 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       readSettings(supabaseAdmin),
       readTemplateMetaMap(supabaseAdmin),
     ]);
+    if (!settings.enabled) throw new Error("Layanan Surat Aktif Kuliah sedang dinonaktifkan.");
     const [template, profile] = await Promise.all([
       settings.template_id
         ? supabaseAdmin
             .from("letter_templates")
-            .select("id,name,file_path")
+            .select("id,name,file_path,fields")
             .eq("id", settings.template_id)
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
@@ -242,7 +254,19 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       .download(template.data.file_path);
     if (file.error || !file.data) throw new Error("Template surat belum dapat dibaca.");
     const buffer = await file.data.arrayBuffer();
-    const answers = validateStudentLetterAnswers(extractFields(buffer), data.answers);
+    const detectedFields = extractFields(buffer);
+    const configuredFields = normalizeConfiguredFields(template.data.fields ?? []);
+    const fields = configuredFields.length
+      ? configuredFields.filter((field) => detectedFields.some((detected) => detected.key === field.key))
+      : detectedFields.map((field) => ({
+          ...field,
+          type: "text" as const,
+          required: true,
+          options: [],
+          enabled: true,
+          helpText: "",
+        }));
+    const answers = validateStudentLetterAnswers(fields, data.answers);
 
     const templateMeta = metaMap[template.data.id];
     const schemeId = settings.numbering_scheme_id || templateMeta?.numbering_scheme_id || null;
@@ -251,18 +275,11 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
     let updatedSchemes: OutgoingNumberingScheme[] | null = null;
 
     if (schemeId) {
-      try {
-        const allocated = await allocateUniqueOutgoingNumber(supabaseAdmin, schemeId, now);
-        number = allocated.letterNumber;
-        letterType = allocated.scheme.letter_type || letterType;
-        updatedSchemes = allocated.updatedSchemes;
-      } catch {
-        number = await allocateUniqueFallbackNumber(
-          supabaseAdmin,
-          settings.number_prefix || "SK",
-          now,
-        );
-      }
+      // A selected scheme is authoritative: never silently issue a fallback number if it is invalid or inactive.
+      const allocated = await allocateUniqueOutgoingNumber(supabaseAdmin, schemeId, now);
+      number = allocated.letterNumber;
+      letterType = allocated.scheme.letter_type || letterType;
+      updatedSchemes = allocated.updatedSchemes;
     } else {
       number = await allocateUniqueFallbackNumber(
         supabaseAdmin,
