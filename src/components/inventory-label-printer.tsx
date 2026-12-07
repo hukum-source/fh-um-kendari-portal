@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
+import { useLoaderData } from "@tanstack/react-router";
 import QRCode from "qrcode";
 import { CheckSquare, Printer, QrCode, Search, Square } from "lucide-react";
 import fallbackLogoAsset from "@/assets/umkendari-fakultas-hukum-logo.png.asset.json";
@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { printHtmlDocument } from "@/lib/ebimbingan-reports";
 import type { InventoryItemRow, InventoryUnitRow } from "@/lib/inventory-database";
 import { buildInventoryPublicUrl } from "@/lib/inventory-rules";
-import { getPrintableLetterhead } from "@/lib/letterhead.functions";
+import { normalizePublicMediaText } from "@/lib/public-media-url";
 
 type LabelSize = "small" | "medium" | "large";
 type LabelColumns = 1 | 2 | 3;
@@ -31,7 +31,7 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 40,
     heightMm: 25,
     qrPx: 54,
-    logoPx: 14,
+    logoPx: 20,
     titleFontPt: 6.5,
     codeFontPt: 6.5,
   },
@@ -40,7 +40,7 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 60,
     heightMm: 35,
     qrPx: 78,
-    logoPx: 20,
+    logoPx: 28,
     titleFontPt: 8,
     codeFontPt: 8,
   },
@@ -49,7 +49,7 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 85,
     heightMm: 55,
     qrPx: 112,
-    logoPx: 28,
+    logoPx: 38,
     titleFontPt: 10,
     codeFontPt: 9.5,
   },
@@ -80,7 +80,8 @@ export function InventoryLabelPrinter({
   units,
   initialSelectedIds,
 }: InventoryLabelPrinterProps) {
-  const loadLetterhead = useServerFn(getPrintableLetterhead);
+  const { portal } = useLoaderData({ from: "__root__" });
+  const logoSrc = normalizePublicMediaText(portal.identity?.logo_url || fallbackLogoAsset.url);
 
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
     initialSelectedIds && initialSelectedIds.length > 0
@@ -91,7 +92,6 @@ export function InventoryLabelPrinter({
   const [unitFilter, setUnitFilter] = useState("all");
   const [labelSize, setLabelSize] = useState<LabelSize>("medium");
   const [columns, setColumns] = useState<LabelColumns>(3);
-  const [logoSrc, setLogoSrc] = useState<string>(fallbackLogoAsset.url);
   const [qrDataUrls, setQrDataUrls] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -100,25 +100,7 @@ export function InventoryLabelPrinter({
     }
   }, [initialSelectedIds]);
 
-  useEffect(() => {
-    let active = true;
-    void loadLetterhead()
-      .then((res) => {
-        if (!active) return;
-        const url = res.letterhead?.logo_url;
-        if (url) {
-          setLogoSrc(
-            url.startsWith("/") && typeof window !== "undefined"
-              ? `${window.location.origin}${url}`
-              : url,
-          );
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [loadLetterhead]);
+
 
   const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
 
@@ -501,10 +483,11 @@ export function InventoryLabelPrinter({
                         onError={(e) => {
                           if (!e.currentTarget.dataset["fb"]) {
                             e.currentTarget.dataset["fb"] = "1";
-                            e.currentTarget.src = "/logo-fh-umkendari.webp";
+                            e.currentTarget.src = fallbackLogoAsset.url;
                           }
                         }}
-                        className="size-6 shrink-0 object-contain"
+                        style={{ width: sizeCfg.logoPx, height: sizeCfg.logoPx }}
+                        className="shrink-0 object-contain"
                       />
                       <div className="min-w-0 leading-tight">
                         <p className="truncate text-[10px] font-bold tracking-wider text-slate-900">
