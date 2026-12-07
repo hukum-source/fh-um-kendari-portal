@@ -7,9 +7,11 @@ import {
   extractFields,
 } from "./letter-template";
 import { renderStudentLetter } from "./student-letter-document.server";
-import { convertDocxBytesToPdf } from "./suket-pdf-generator.server";
+import { buildDocxPreviewHtml, convertDocxBytesToPdf } from "./suket-pdf-generator.server";
 import {
+  SUKET_PLACEHOLDER_DICTIONARY,
   analyzeSuketPlaceholders,
+  buildStudentLetterData,
   emptyActiveLetterSettings,
   resolveStudentSubmissionFields,
 } from "./student-letter-schema";
@@ -17,6 +19,7 @@ import {
 const state = vi.hoisted(() => ({
   disableAdmin: false,
   simulatePre0058: false,
+  failMammoth: false,
   roles: new Map<string, Set<string>>(),
   tables: {
     profiles: [] as Array<Record<string, unknown>>,
@@ -288,6 +291,19 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 
+vi.mock("mammoth", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("mammoth")>();
+  return {
+    ...actual,
+    convertToHtml: async (...args: Parameters<typeof actual.convertToHtml>) => {
+      if (state.failMammoth) {
+        throw new TypeError("ExternalPromise.resolve is not a function");
+      }
+      return actual.convertToHtml(...args);
+    },
+  };
+});
+
 vi.mock("@/lib/auth-mfa-middleware", () => ({ requireAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: makeClient(null),
@@ -312,6 +328,7 @@ import {
 function buildComplexDocxBuffer(options?: {
   splitRuns?: boolean;
   includeUnknown?: boolean;
+  extraBodyXml?: string;
 }): Uint8Array {
   const zip = new PizZip();
   zip.file(
@@ -351,6 +368,7 @@ function buildComplexDocxBuffer(options?: {
         <w:tr><w:tc><w:p><w:r><w:t>Keperluan</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>{{keperluan}}</w:t></w:r></w:p></w:tc></w:tr>
       </w:tbl>
       ${unknownXml}
+      ${options?.extraBodyXml ?? ""}
       <w:p><w:r><w:t>{{tempat_surat}}, {{tanggal_surat}} — {{nama_pejabat}} ({{jabatan_pejabat}})</w:t></w:r></w:p>
       <w:sectPr>
         <w:headerReference w:type="default" r:id="rIdH1"/>
@@ -403,6 +421,7 @@ describe("perombakan menyeluruh Suket Aktif: DOCX split-run, PDF renderer, RBAC 
   beforeEach(() => {
     state.disableAdmin = false;
     state.simulatePre0058 = false;
+    state.failMammoth = false;
     state.roles.clear();
     state.roles.set(studentId, new Set(["student"]));
     state.roles.set(student2Id, new Set(["student"]));
@@ -837,5 +856,92 @@ describe("perombakan menyeluruh Suket Aktif: DOCX split-run, PDF renderer, RBAC 
     expect(coalesced).toContain("{{nama}}");
     expect(coalesced).toContain("{{nim}}");
     expect(coalesced).toContain("{{program_studi}}");
+  });
+
+  it("mengenali placeholder {{tempat_lahir}}, {{tanggal_lahir}}, dan {{nidn_pejabat}} dalam kamus sistem, diagnostik, formulir, dan render data surat", () => {
+    const dictKeys = SUKET_PLACEHOLDER_DICTIONARY.map((d) => d.key);
+    expect(dictKeys).toEqual(
+      expect.arrayContaining(["tempat_lahir", "tanggal_lahir", "nidn_pejabat"]),
+    );
+
+    const docxWithTtlNidn = buildComplexDocxBuffer({
+      extraBodyXml:
+        "<w:p><w:r><w:t>TTL: {{tempat_lahir}}, {{tanggal_lahir}} — NIDN: {{nidn_pejabat}}</w:t></w:r></w:p>",
+    });
+
+    const diagWithoutNip = analyzeSuketPlaceholders(docxWithTtlNidn.buffer as ArrayBuffer, {
+      ...emptyActiveLetterSettings,
+      signer_name: "Dr. Dekan",
+      signer_title: "Dekan FH",
+      signer_nip: "",
+    });
+    expect(diagWithoutNip.unknownKeys).toEqual([]);
+    expect(diagWithoutNip.knownKeys).toEqual(
+      expect.arrayContaining(["tempat_lahir", "tanggal_lahir", "nidn_pejabat"]),
+    );
+    expect(diagWithoutNip.missingDataWarnings.some((w) => w.includes("{{nidn_pejabat}}"))).toBe(
+      true,
+    );
+
+    const diagWithNip = analyzeSuketPlaceholders(docxWithTtlNidn.buffer as ArrayBuffer, {
+      ...emptyActiveLetterSettings,
+      signer_name: "Dr. Dekan",
+      signer_title: "Dekan FH",
+      signer_nip: "0912038401",
+    });
+    expect(diagWithNip.missingDataWarnings.some((w) => w.includes("{{nidn_pejabat}}"))).toBe(false);
+
+    const extractedKeys = extractFields(docxWithTtlNidn.buffer as ArrayBuffer).map((f) => f.key);
+    expect(extractedKeys).toContain("tempat_lahir");
+    expect(extractedKeys).toContain("tanggal_lahir");
+    expect(extractedKeys).not.toContain("nidn_pejabat");
+
+    const fieldsMissingTtl = resolveStudentSubmissionFields({
+      templateFields: [
+        { key: "tempat_lahir", label: "Tempat lahir" },
+        { key: "tanggal_lahir", label: "Tanggal lahir" },
+        { key: "keperluan", label: "Keperluan" },
+      ],
+      settings: emptyActiveLetterSettings,
+      identity: {},
+    });
+    expect(fieldsMissingTtl.find((f) => f.key === "tempat_lahir")?.label).toBe("Tempat Lahir");
+    expect(fieldsMissingTtl.find((f) => f.key === "tanggal_lahir")?.type).toBe("date");
+
+    const fieldsWithProfileTtl = resolveStudentSubmissionFields({
+      templateFields: [
+        { key: "tempat_lahir", label: "Tempat lahir" },
+        { key: "tanggal_lahir", label: "Tanggal lahir" },
+        { key: "keperluan", label: "Keperluan" },
+      ],
+      settings: emptyActiveLetterSettings,
+      identity: { birthPlace: "Kendari", birthDate: "2004-08-15" },
+    });
+    expect(fieldsWithProfileTtl.map((f) => f.key)).toEqual(["keperluan"]);
+
+    const renderedData = buildStudentLetterData(
+      { tempat_lahir: "Kendari", tanggal_lahir: "2004-08-15", keperluan: "Beasiswa" },
+      { name: "Andi Pratama", nim: "22101001", program: "Ilmu Hukum" },
+      { ...emptyActiveLetterSettings, signer_nip: "0912038401" },
+      "001/SKAK/FH/2026",
+      new Date("2026-12-07T00:00:00Z"),
+    );
+    expect(renderedData["tempat_lahir"]).toBe("Kendari");
+    expect(renderedData["tanggal_lahir"]).toBe("15 Agustus 2004");
+    expect(renderedData["nidn_pejabat"]).toBe("0912038401");
+  });
+
+  it("tetap menghasilkan HTML pratinjau valid melalui fallback XML jika mammoth melempar ExternalPromise.resolve is not a function", async () => {
+    state.failMammoth = true;
+    try {
+      const docxBytes = buildComplexDocxBuffer();
+      const html = await buildDocxPreviewHtml(docxBytes.buffer as ArrayBuffer);
+      expect(html).toContain("SURAT KETERANGAN AKTIF KULIAH");
+      expect(html).toContain("<table>");
+      expect(html).toContain("NIM / Prodi");
+      expect(html).toContain("Keperluan");
+    } finally {
+      state.failMammoth = false;
+    }
   });
 });

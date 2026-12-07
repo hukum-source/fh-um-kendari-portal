@@ -1182,12 +1182,102 @@ export async function convertDocxBytesToPdf(docxBytes: Uint8Array): Promise<Uint
   return pdfDoc.save();
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderXmlParagraphHtml(pNode: XmlNode): string {
+  const parts: string[] = [];
+  for (const child of pNode.children) {
+    if (child.tag === "w:r") {
+      const rPr = findChild(child, "w:rPr");
+      const isBold = Boolean(rPr && findChild(rPr, "w:b"));
+      const isItalic = Boolean(rPr && findChild(rPr, "w:i"));
+      const isUnderline = Boolean(rPr && findChild(rPr, "w:u"));
+      let textHtml = "";
+      for (const rc of child.children) {
+        if (rc.tag === "w:t") {
+          textHtml += escapeHtml(collectText(rc));
+        } else if (rc.tag === "w:tab") {
+          textHtml += "&nbsp;&nbsp;&nbsp;&nbsp;";
+        } else if (rc.tag === "w:br") {
+          textHtml += "<br/>";
+        }
+      }
+      if (textHtml) {
+        if (isBold) textHtml = `<strong>${textHtml}</strong>`;
+        if (isItalic) textHtml = `<em>${textHtml}</em>`;
+        if (isUnderline) textHtml = `<u>${textHtml}</u>`;
+        parts.push(textHtml);
+      }
+    } else if (child.tag === "w:hyperlink") {
+      for (const sub of findChildren(child, "w:r")) {
+        parts.push(escapeHtml(collectText(sub)));
+      }
+    }
+  }
+  const pPr = findChild(pNode, "w:pPr");
+  const jc = pPr ? findChild(pPr, "w:jc")?.attrs["w:val"] : undefined;
+  const align =
+    jc === "center" ? "center" : jc === "right" ? "right" : jc === "both" ? "justify" : undefined;
+  const style = align ? ` style="text-align:${align}"` : "";
+  return `<p${style}>${parts.join("") || "&nbsp;"}</p>`;
+}
+
+function renderXmlContainerHtml(container: XmlNode): string {
+  const blocks: string[] = [];
+  for (const child of container.children) {
+    if (child.tag === "w:p") {
+      blocks.push(renderXmlParagraphHtml(child));
+    } else if (child.tag === "w:tbl") {
+      const rowsHtml: string[] = [];
+      for (const tr of findChildren(child, "w:tr")) {
+        const cellsHtml: string[] = [];
+        for (const tc of findChildren(tr, "w:tc")) {
+          const inner = renderXmlContainerHtml(tc);
+          cellsHtml.push(`<td>${inner || "&nbsp;"}</td>`);
+        }
+        rowsHtml.push(`<tr>${cellsHtml.join("")}</tr>`);
+      }
+      blocks.push(`<table>${rowsHtml.join("")}</table>`);
+    }
+  }
+  return blocks.join("");
+}
+
+function convertDocxToFallbackHtml(buffer: ArrayBuffer): string {
+  const zip = new PizZip(buffer);
+  const docXml = zip.file("word/document.xml")?.asText();
+  if (!docXml) return "";
+  const root = parseXml(docXml);
+  const doc = findChild(root, "w:document") ?? root;
+  const body = findChild(doc, "w:body") ?? doc;
+  return renderXmlContainerHtml(body);
+}
+
+/**
+ * Converts DOCX bytes to HTML via mammoth with a deterministic PizZip XML fallback
+ * if mammoth fails (e.g. ExternalPromise runtime issues).
+ */
+export async function convertDocxToHtmlSafe(buffer: ArrayBuffer): Promise<string> {
+  try {
+    const result = await mammoth.convertToHtml({ buffer: Buffer.from(buffer) });
+    return result.value;
+  } catch {
+    return convertDocxToFallbackHtml(buffer);
+  }
+}
+
 /**
  * Generates an inline-styled HTML preview of a DOCX file (including body via mammoth
- * and basic header text) for template inspection prior to activation.
+ * with XML fallback and basic header text) for template inspection prior to activation.
  */
 export async function buildDocxPreviewHtml(buffer: ArrayBuffer): Promise<string> {
-  const result = await mammoth.convertToHtml({ buffer: Buffer.from(buffer) });
+  const bodyHtml = await convertDocxToHtmlSafe(buffer);
   const zip = new PizZip(buffer);
   const headerTexts: string[] = [];
   for (const name of Object.keys(zip.files)) {
@@ -1210,5 +1300,5 @@ export async function buildDocxPreviewHtml(buffer: ArrayBuffer): Promise<string>
     td,th{padding:4px 6px;vertical-align:top}
     img{max-width:100%;height:auto}
     p{margin:6px 0}
-  </style></head><body>${headerBanner}${result.value}</body></html>`;
+  </style></head><body>${headerBanner}${bodyHtml}</body></html>`;
 }

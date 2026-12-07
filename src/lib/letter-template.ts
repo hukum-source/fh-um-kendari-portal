@@ -19,6 +19,7 @@ export const autoFields: Record<string, string> = {
   jabatan_penandatangan: "Jabatan penandatangan",
   jabatan_pejabat: "Jabatan pejabat penandatangan",
   nip_pejabat: "NIP/NIDN/NBM pejabat",
+  nidn_pejabat: "NIDN pejabat penandatangan",
   pangkat_pejabat: "Pangkat/golongan pejabat",
   tanda_tangan_pejabat: "Keterangan tanda tangan pejabat",
   isi_surat: "Isi / ringkasan surat",

@@ -126,11 +126,20 @@ async function readSettingsState(
   };
 }
 
-async function readStudentSemesterFromExtras(
+type StudentProfileExtras = {
+  semester: number | null;
+  birthPlace: string;
+  birthDate: string;
+};
+
+async function readStudentProfileExtras(
   db: SupabaseClient<Database>,
   userId: string,
   claims?: Record<string, unknown>,
-): Promise<number | null> {
+): Promise<StudentProfileExtras> {
+  let semester: number | null = null;
+  let birthPlace = "";
+  let birthDate = "";
   try {
     const r = await db
       .from("portal_settings")
@@ -139,18 +148,24 @@ async function readStudentSemesterFromExtras(
       .maybeSingle();
     const val = r.data?.value;
     if (val && typeof val === "object" && !Array.isArray(val)) {
-      const entry = (val as Record<string, { semester?: unknown }>)[userId];
-      const sem = normalizeStudentSemester(entry?.semester);
-      if (sem !== null) return sem;
+      const entry = (val as Record<string, Record<string, unknown>>)[userId];
+      if (entry) {
+        semester = normalizeStudentSemester(entry["semester"]);
+        birthPlace = String(entry["tempat_lahir"] ?? entry["birth_place"] ?? "").trim();
+        birthDate = String(entry["tanggal_lahir"] ?? entry["birth_date"] ?? "").trim();
+      }
     }
   } catch {
     /* ignore extras read error */
   }
   const meta = claims?.["user_metadata"];
   if (meta && typeof meta === "object" && !Array.isArray(meta)) {
-    return normalizeStudentSemester((meta as Record<string, unknown>)["semester"]);
+    const m = meta as Record<string, unknown>;
+    if (semester === null) semester = normalizeStudentSemester(m["semester"]);
+    if (!birthPlace) birthPlace = String(m["tempat_lahir"] ?? m["birth_place"] ?? "").trim();
+    if (!birthDate) birthDate = String(m["tanggal_lahir"] ?? m["birth_date"] ?? "").trim();
   }
-  return null;
+  return { semester, birthPlace, birthDate };
 }
 
 type FallbackTemplateVersionMeta = {
@@ -580,9 +595,9 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
     ]);
     if (profile.error) throw new Error("Data surat belum dapat dimuat.");
 
-    const [template, semesterExtra, program] = await Promise.all([
+    const [template, studentExtras, program] = await Promise.all([
       settings.template_id ? readTemplateRow(db, settings.template_id) : Promise.resolve(null),
-      readStudentSemesterFromExtras(db, context.userId, context.claims),
+      readStudentProfileExtras(db, context.userId, context.claims),
       profile.data?.study_program_id
         ? context.supabase
             .from("study_programs")
@@ -603,9 +618,11 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
       nim: profile.data?.nim ?? "",
       program: program.data?.name ?? "",
       faculty: settings.default_faculty || "Fakultas Hukum",
-      semester: semesterExtra ? String(semesterExtra) : "",
+      semester: studentExtras.semester ? String(studentExtras.semester) : "",
       academicYear: settings.default_academic_year || "",
       academicStatus: settings.default_academic_status || "Aktif Kuliah",
+      birthPlace: studentExtras.birthPlace,
+      birthDate: studentExtras.birthDate,
       nimVerified: Boolean(profile.data?.nim_verified),
     };
 
@@ -977,6 +994,8 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
         keperluan: "Persyaratan Pengajuan Beasiswa Prestasi Akademik",
         semester: "VI (Enam)",
         tahun_akademik: settings.default_academic_year || "2026/2027",
+        tempat_lahir: "Kendari",
+        tanggal_lahir: "2004-08-15",
       },
       {
         name: "Andi Pratama, S.H. (Contoh)",
@@ -986,6 +1005,8 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
         semester: "6",
         academicYear: settings.default_academic_year || "2026/2027",
         academicStatus: settings.default_academic_status || "Aktif Kuliah",
+        birthPlace: "Kendari",
+        birthDate: "2004-08-15",
       },
       {
         ...settings,
@@ -1281,7 +1302,7 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
     const supabaseAdmin = adminClient ?? context.supabase;
     const sdb = suketClient(supabaseAdmin);
 
-    const [{ settings, exists: settingsExists }, metaMap, profile, semesterExtra] =
+    const [{ settings, exists: settingsExists }, metaMap, profile, studentExtras] =
       await Promise.all([
         readSettingsState(supabaseAdmin),
         readTemplateMetaMap(supabaseAdmin),
@@ -1290,7 +1311,7 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
           .select("display_name,nim,study_program_id")
           .eq("user_id", context.userId)
           .maybeSingle(),
-        readStudentSemesterFromExtras(supabaseAdmin, context.userId, context.claims),
+        readStudentProfileExtras(supabaseAdmin, context.userId, context.claims),
       ]);
 
     if (settingsExists && !settings.enabled) {
@@ -1333,9 +1354,11 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       nim: profile.data.nim,
       program: program.data.name,
       faculty: settings.default_faculty || "Fakultas Hukum",
-      semester: semesterExtra ? String(semesterExtra) : "",
+      semester: studentExtras.semester ? String(studentExtras.semester) : "",
       academicYear: settings.default_academic_year || "",
       academicStatus: settings.default_academic_status || "Aktif Kuliah",
+      birthPlace: studentExtras.birthPlace,
+      birthDate: studentExtras.birthDate,
     };
 
     const now = new Date();
@@ -1718,14 +1741,14 @@ export const resubmitStudentLetter = createServerFn({ method: "POST" })
       throw new Error("Lampiran tidak sesuai pemilik akun.");
     }
 
-    const [{ settings }, profile, semesterExtra] = await Promise.all([
+    const [{ settings }, profile, studentExtras] = await Promise.all([
       readSettingsState(supabaseAdmin),
       context.supabase
         .from("profiles")
         .select("display_name,nim,study_program_id")
         .eq("user_id", context.userId)
         .maybeSingle(),
-      readStudentSemesterFromExtras(supabaseAdmin, context.userId, context.claims),
+      readStudentProfileExtras(supabaseAdmin, context.userId, context.claims),
     ]);
     if (!profile.data?.study_program_id) {
       throw new Error("Lengkapi profil dan program studi terlebih dahulu.");
@@ -1741,9 +1764,11 @@ export const resubmitStudentLetter = createServerFn({ method: "POST" })
       nim: profile.data.nim ?? "",
       program: program.data?.name ?? "",
       faculty: settings.default_faculty || "Fakultas Hukum",
-      semester: semesterExtra ? String(semesterExtra) : "",
+      semester: studentExtras.semester ? String(studentExtras.semester) : "",
       academicYear: settings.default_academic_year || "",
       academicStatus: settings.default_academic_status || "Aktif Kuliah",
+      birthPlace: studentExtras.birthPlace,
+      birthDate: studentExtras.birthDate,
     };
 
     const formFields = resolveStudentSubmissionFields({
@@ -2027,7 +2052,10 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
         nextAnswers["jabatan_penandatangan"] = settings.signer_title;
         nextAnswers["jabatan_pejabat"] = settings.signer_title;
       }
-      if (settings.signer_nip) nextAnswers["nip_pejabat"] = settings.signer_nip;
+      if (settings.signer_nip) {
+        nextAnswers["nip_pejabat"] = settings.signer_nip;
+        nextAnswers["nidn_pejabat"] = settings.signer_nip;
+      }
       if (settings.signer_rank) nextAnswers["pangkat_pejabat"] = settings.signer_rank;
 
       if (data.document_base64) {

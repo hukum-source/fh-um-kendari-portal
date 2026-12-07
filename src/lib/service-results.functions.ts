@@ -17,7 +17,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { canUploadServiceResult, validateResultUpload } from "./service-result-upload";
 import { notifyRecipients } from "./notifications.server";
 import { readNumberingSchemes, writeNumberingSchemes } from "./letter-numbering.server";
-import * as mammoth from "mammoth";
+import { convertDocxToHtmlSafe } from "./suket-pdf-generator.server";
 import { letterheadCss, letterheadHtml, pageMarginCss, type Letterhead } from "./letterhead";
 async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
   const [a, s] = await Promise.all([
@@ -212,7 +212,8 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
     }
     if (!row.data.result_file_path.toLowerCase().endsWith(".docx"))
       throw new Error("Format hasil layanan tidak didukung untuk dicetak.");
-    const converted = await mammoth.convertToHtml({ buffer: bytes });
+    const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    const bodyHtml = await convertDocxToHtmlSafe(ab);
     const kopRow = await context.supabase
       .from("portal_settings")
       .select("value")
@@ -221,7 +222,7 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
     const raw = kopRow.data?.value;
     const letterhead =
       raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Letterhead) : null;
-    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.45;margin:0;padding:0}${letterheadCss}table{border-collapse:collapse;max-width:100%}td,th{padding:4px;border:1px solid #777}img{max-width:100%;height:auto}@media print{a{color:inherit;text-decoration:none}}</style></head><body>${letterheadHtml(letterhead)}<main>${converted.value}</main></body></html>`;
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.45;margin:0;padding:0}${letterheadCss}table{border-collapse:collapse;max-width:100%}td,th{padding:4px;border:1px solid #777}img{max-width:100%;height:auto}@media print{a{color:inherit;text-decoration:none}}</style></head><body>${letterheadHtml(letterhead)}<main>${bodyHtml}</main></body></html>`;
     return { html };
   });
 

@@ -122,6 +122,8 @@ function makeWorkspace(overrides: Partial<Workspace> = {}): Workspace {
       semester: "6",
       academicYear: "2026/2027",
       academicStatus: "Aktif Kuliah",
+      birthPlace: "",
+      birthDate: "",
       nimVerified: true,
     },
     ...overrides,
@@ -496,5 +498,57 @@ describe("UI perombakan Suket Aktif (Pengaturan Template Super Admin & Pengajuan
         }),
       }),
     );
+  });
+
+  it("memungkinkan pengetikan penuh dan tempel kode pada Key Placeholder serta tombol Salin placeholder di daftar kamus", async () => {
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+
+    const superAdminWs = makeWorkspace({
+      staff: true,
+      isSuperAdmin: true,
+      settings: { ...emptyActiveLetterSettings },
+      templateVersions: [],
+    });
+
+    render(<SuketTemplateSettings initialData={superAdminWs} />);
+
+    // Buka Tab Mekanisme, Pejabat & Penomoran -> tambah kolom baru dan ketik multi-karakter + tempel {{...}}
+    const settingsTab = screen.getByRole("tab", { name: /Mekanisme, Pejabat & Penomoran/i });
+    fireEvent.mouseDown(settingsTab, { button: 0 });
+    fireEvent.click(settingsTab);
+
+    fireEvent.click(screen.getByRole("button", { name: /Tambah Kolom/i }));
+    const keyInput = document.getElementById("suket-extra-key-1") as HTMLInputElement;
+    expect(keyInput).toBeTruthy();
+    keyInput.focus();
+
+    fireEvent.change(keyInput, { target: { value: "t" } });
+    expect(document.getElementById("suket-extra-key-1")).toBe(keyInput);
+    expect(document.activeElement).toBe(keyInput);
+
+    fireEvent.change(keyInput, { target: { value: "tempat_lahir" } });
+    expect(keyInput.value).toBe("tempat_lahir");
+    expect(document.activeElement).toBe(keyInput);
+    expect(screen.getByRole("button", { name: "Salin {{tempat_lahir}}" })).toBeInTheDocument();
+
+    fireEvent.change(keyInput, { target: { value: "{{tanggal_lahir}}" } });
+    expect(keyInput.value).toBe("tanggal_lahir");
+
+    // Buka Tab Daftar Placeholder -> pastikan placeholder baru ada & tombol Salin bekerja
+    const placeholderTab = screen.getByRole("tab", { name: /Daftar Placeholder/i });
+    fireEvent.mouseDown(placeholderTab, { button: 0 });
+    fireEvent.click(placeholderTab);
+
+    expect(screen.getByText("{{tempat_lahir}}")).toBeInTheDocument();
+    expect(screen.getByText("{{tanggal_lahir}}")).toBeInTheDocument();
+    expect(screen.getByText("{{nidn_pejabat}}")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Salin {{tempat_lahir}}" }));
+    await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith("{{tempat_lahir}}"));
+    expect(await screen.findByText("Tersalin")).toBeInTheDocument();
   });
 });

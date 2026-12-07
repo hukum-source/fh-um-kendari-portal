@@ -258,6 +258,22 @@ export const SUKET_PLACEHOLDER_DICTIONARY: ReadonlyArray<SuketPlaceholderDefinit
     category: "mahasiswa",
   },
   {
+    key: "tempat_lahir",
+    label: "Tempat Lahir Mahasiswa",
+    description:
+      "Kota atau kabupaten tempat lahir mahasiswa (otomatis jika tersedia di profil, atau diisi mahasiswa saat pengajuan).",
+    source: "Profil Mahasiswa / Input Pengajuan",
+    category: "mahasiswa",
+  },
+  {
+    key: "tanggal_lahir",
+    label: "Tanggal Lahir Mahasiswa",
+    description:
+      "Tanggal lahir mahasiswa dalam format resmi Indonesia (otomatis jika tersedia di profil, atau diisi mahasiswa saat pengajuan).",
+    source: "Profil Mahasiswa / Input Pengajuan",
+    category: "mahasiswa",
+  },
+  {
     key: "keperluan",
     label: "Keperluan Pengajuan",
     description: "Alasan atau tujuan pengajuan surat dari mahasiswa.",
@@ -297,6 +313,13 @@ export const SUKET_PLACEHOLDER_DICTIONARY: ReadonlyArray<SuketPlaceholderDefinit
     label: "NIP / NIDN / NBM Pejabat",
     description: "Nomor induk kepegawaian pejabat penandatangan.",
     source: "Pengaturan Pejabat Penandatangan",
+    category: "pejabat",
+  },
+  {
+    key: "nidn_pejabat",
+    label: "NIDN Pejabat",
+    description: "Nomor Induk Dosen Nasional (NIDN) atau NIP/NBM pejabat penandatangan.",
+    source: "Pengaturan Pejabat Penandatangan (kolom NIP/NIDN/NBM)",
     category: "pejabat",
   },
   {
@@ -380,9 +403,12 @@ export function analyzeSuketPlaceholders(
         "Template memuat {{jabatan_pejabat}} / {{jabatan_penandatangan}}, namun jabatan pejabat belum diisi.",
       );
     }
-    if (allKeys.includes("nip_pejabat") && !settings.signer_nip?.trim()) {
+    if (
+      (allKeys.includes("nip_pejabat") || allKeys.includes("nidn_pejabat")) &&
+      !settings.signer_nip?.trim()
+    ) {
       missingDataWarnings.push(
-        "Template memuat {{nip_pejabat}}, namun NIP/NIDN pejabat belum diisi pada pengaturan penandatangan.",
+        "Template memuat {{nip_pejabat}} / {{nidn_pejabat}}, namun NIP/NIDN pejabat belum diisi pada pengaturan penandatangan.",
       );
     }
     if (allKeys.includes("pangkat_pejabat") && !settings.signer_rank?.trim()) {
@@ -425,12 +451,16 @@ export function resolveStudentSubmissionFields(options: {
   identity: {
     semester?: number | string | null;
     academicYear?: string | null;
+    birthPlace?: string | null;
+    birthDate?: string | null;
   };
 }): SuketFormFieldSpec[] {
   const hasSemester = Boolean(String(options.identity.semester ?? "").trim());
   const hasAcademicYear = Boolean(
     (options.identity.academicYear ?? options.settings.default_academic_year ?? "").trim(),
   );
+  const hasBirthPlace = Boolean((options.identity.birthPlace ?? "").trim());
+  const hasBirthDate = Boolean((options.identity.birthDate ?? "").trim());
 
   const byKey = new Map<string, SuketFormFieldSpec>();
 
@@ -439,6 +469,8 @@ export function resolveStudentSubmissionFields(options: {
     if (identityKeys.includes(extra.key)) continue;
     if (extra.key === "semester" && hasSemester) continue;
     if (extra.key === "tahun_akademik" && hasAcademicYear) continue;
+    if (extra.key === "tempat_lahir" && hasBirthPlace) continue;
+    if (extra.key === "tanggal_lahir" && hasBirthDate) continue;
     byKey.set(extra.key, {
       key: extra.key,
       label: extra.label,
@@ -452,11 +484,19 @@ export function resolveStudentSubmissionFields(options: {
   for (const field of studentLetterFields(options.templateFields)) {
     if (field.key === "semester" && hasSemester) continue;
     if (field.key === "tahun_akademik" && hasAcademicYear) continue;
+    if (field.key === "tempat_lahir" && hasBirthPlace) continue;
+    if (field.key === "tanggal_lahir" && hasBirthDate) continue;
     if (!byKey.has(field.key)) {
       byKey.set(field.key, {
         key: field.key,
-        label: field.label,
-        type: field.key === "keperluan" ? "textarea" : "text",
+        label:
+          field.key === "tempat_lahir"
+            ? "Tempat Lahir"
+            : field.key === "tanggal_lahir"
+              ? "Tanggal Lahir"
+              : field.label,
+        type:
+          field.key === "keperluan" ? "textarea" : field.key === "tanggal_lahir" ? "date" : "text",
         required: true,
         options: [],
         helpText: "",
@@ -521,7 +561,25 @@ export type SuketStudentIdentity = {
   semester?: string | number | null;
   academicYear?: string;
   academicStatus?: string;
+  birthPlace?: string | null;
+  birthDate?: string | null;
 };
+
+function formatIndonesianDateValue(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!isoMatch) return trimmed;
+  const year = Number(isoMatch[1]);
+  const month = Number(isoMatch[2]) - 1;
+  const day = Number(isoMatch[3]);
+  const dt = new Date(Date.UTC(year, month, day));
+  if (Number.isNaN(dt.getTime())) return trimmed;
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(dt);
+}
 
 export function buildStudentLetterData(
   answers: Record<string, string>,
@@ -552,6 +610,10 @@ export function buildStudentLetterData(
     String(answers["tahun_akademik"] ?? "").trim() ||
     settings.default_academic_year?.trim() ||
     "";
+  const birthPlaceVal = identity.birthPlace?.trim() || String(answers["tempat_lahir"] ?? "").trim();
+  const birthDateVal = formatIndonesianDateValue(
+    identity.birthDate?.trim() || String(answers["tanggal_lahir"] ?? "").trim(),
+  );
   const academicStatus =
     identity.academicStatus?.trim() || settings.default_academic_status?.trim() || "Aktif Kuliah";
   const purposeVal = String(
@@ -576,6 +638,8 @@ export function buildStudentLetterData(
     universitas: university,
     ...(semesterVal ? { semester: semesterVal } : {}),
     ...(academicYearVal ? { tahun_akademik: academicYearVal } : {}),
+    ...(birthPlaceVal ? { tempat_lahir: birthPlaceVal } : {}),
+    ...(birthDateVal ? { tanggal_lahir: birthDateVal } : {}),
     status_akademik: academicStatus,
     ...(purposeVal ? { keperluan: purposeVal } : {}),
     penerima: identity.name,
@@ -591,6 +655,7 @@ export function buildStudentLetterData(
     jabatan_penandatangan: signerTitle,
     jabatan_pejabat: signerTitle,
     nip_pejabat: signerNip,
+    nidn_pejabat: signerNip,
     pangkat_pejabat: signerRank,
     tanda_tangan_pejabat: signerSigNote,
     ...(extras?.verificationCode ? { kode_verifikasi: extras.verificationCode } : {}),

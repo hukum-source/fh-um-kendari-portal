@@ -10,6 +10,35 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import type { Plugin } from "vite";
 
+function patchMammothExternalPromise(): Plugin {
+  const rewrite = (code: string) => {
+    if (!code.includes("ExternalPromise")) return null;
+    const next = code
+      .replace(
+        /ExternalPromise\.__proto__\s*=\s*Promise\s*;/g,
+        "Object.setPrototypeOf(ExternalPromise, Promise); ExternalPromise.resolve = Promise.resolve.bind(Promise); ExternalPromise.reject = Promise.reject.bind(Promise);",
+      )
+      .replace(
+        /ExternalPromise\.prototype\.__proto__\s*=\s*Promise\.prototype\s*;/g,
+        "Object.setPrototypeOf(ExternalPromise.prototype, Promise.prototype);",
+      )
+      .replace(
+        /return\s+ExternalPromise\.resolve\(promise\)\s*;/g,
+        "return Promise.resolve(promise);",
+      );
+    return next === code ? null : next;
+  };
+  return {
+    name: "fh-patch-mammoth-external-promise",
+    enforce: "pre",
+    transform(code, id) {
+      if (!id.includes("mammoth")) return null;
+      const patched = rewrite(code);
+      return patched ? { code: patched, map: null } : null;
+    },
+  };
+}
+
 function devSsrWarmup(): Plugin {
   return {
     name: "fh-dev-ssr-warmup",
@@ -37,7 +66,7 @@ function devSsrWarmup(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [devSsrWarmup()],
+  plugins: [patchMammothExternalPromise(), devSsrWarmup()],
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
@@ -55,6 +84,31 @@ export default defineConfig({
         "lucide-react",
         "tailwind-merge",
       ],
+      rolldownOptions: {
+        plugins: [
+          {
+            name: "fh-patch-mammoth-optimize-deps",
+            transform(code: string, id: string) {
+              if (!id.includes("mammoth")) return null;
+              if (!code.includes("ExternalPromise")) return null;
+              const next = code
+                .replace(
+                  /ExternalPromise\.__proto__\s*=\s*Promise\s*;/g,
+                  "Object.setPrototypeOf(ExternalPromise, Promise); ExternalPromise.resolve = Promise.resolve.bind(Promise); ExternalPromise.reject = Promise.reject.bind(Promise);",
+                )
+                .replace(
+                  /ExternalPromise\.prototype\.__proto__\s*=\s*Promise\.prototype\s*;/g,
+                  "Object.setPrototypeOf(ExternalPromise.prototype, Promise.prototype);",
+                )
+                .replace(
+                  /return\s+ExternalPromise\.resolve\(promise\)\s*;/g,
+                  "return Promise.resolve(promise);",
+                );
+              return next === code ? null : { code: next, map: null };
+            },
+          },
+        ],
+      },
     },
     server: {
       host: "0.0.0.0",

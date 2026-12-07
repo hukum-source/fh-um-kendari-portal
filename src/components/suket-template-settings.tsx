@@ -3,7 +3,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   Eye,
   FileCheck2,
@@ -136,9 +138,46 @@ export function SuketTemplateSettings({
     mode: "pdf",
   });
 
-  // Placeholder filter state
+  // Placeholder filter & copy state
   const [placeholderCategory, setPlaceholderCategory] = useState<string>("all");
   const [placeholderQuery, setPlaceholderQuery] = useState("");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  async function copyPlaceholderCode(key: string) {
+    const clean = key.replace(/\{\{|\}\}/g, "").trim();
+    if (!clean) return;
+    const token = `{{${clean}}}`;
+    let ok = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(token);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok && typeof document !== "undefined") {
+      try {
+        const el = document.createElement("textarea");
+        el.value = token;
+        el.setAttribute("readonly", "");
+        el.style.position = "fixed";
+        el.style.opacity = "0";
+        document.body.appendChild(el);
+        el.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(el);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCopiedKey(clean);
+      setTimeout(() => {
+        setCopiedKey((prev) => (prev === clean ? null : prev));
+      }, 1600);
+    }
+  }
 
   const reloadWorkspace = useServerFn(getStudentLetterWorkspace);
   const saveSettingsFn = useSavingServerFn(saveStudentLetterSettings);
@@ -1016,20 +1055,54 @@ export function SuketTemplateSettings({
 
                 {settings.extra_fields.map((field, index) => (
                   <div
-                    key={`${field.key}-${index}`}
+                    key={index}
                     className="grid gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-12"
                   >
-                    <label className="grid gap-1 text-xs font-medium sm:col-span-3">
-                      Key Placeholder
+                    <div className="grid gap-1 text-xs font-medium sm:col-span-3">
+                      <Label htmlFor={`suket-extra-key-${index}`} className="text-xs font-medium">
+                        Key Placeholder
+                      </Label>
                       <Input
+                        id={`suket-extra-key-${index}`}
                         value={field.key}
-                        onChange={(e) =>
-                          updateExtraField(index, {
-                            key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_"),
-                          })
-                        }
+                        placeholder="Contoh: tempat_lahir"
+                        maxLength={60}
+                        onChange={(e) => {
+                          const raw = e.target.value
+                            .replace(/\{\{|\}\}/g, "")
+                            .trim()
+                            .toLowerCase()
+                            .replace(/[^a-z0-9_.-]/g, "_")
+                            .slice(0, 60);
+                          updateExtraField(index, { key: raw });
+                        }}
                       />
-                    </label>
+                      {field.key && (
+                        <div className="flex items-center gap-1 text-[11px] font-normal text-muted-foreground">
+                          <code className="select-all rounded bg-muted px-1 py-0.5 font-mono text-primary">
+                            {`{{${field.key}}}`}
+                          </code>
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/10"
+                            onClick={() => void copyPlaceholderCode(field.key)}
+                            aria-label={`Salin {{${field.key}}}`}
+                          >
+                            {copiedKey === field.key ? (
+                              <>
+                                <Check className="size-3" />
+                                Tersalin
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="size-3" />
+                                Salin
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
+                    </div>
                     <label className="grid gap-1 text-xs font-medium sm:col-span-4">
                       Label di Form
                       <Input
@@ -1161,8 +1234,32 @@ export function SuketTemplateSettings({
               <tbody>
                 {allDictionaryItems.map((item) => (
                   <tr key={item.key} className="border-t">
-                    <td className="p-3 font-mono text-xs font-semibold text-primary">
-                      {`{{${item.key}}}`}
+                    <td className="p-3">
+                      <div className="flex items-center gap-2">
+                        <code className="select-all rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold text-primary">
+                          {`{{${item.key}}}`}
+                        </code>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-xs text-muted-foreground hover:text-primary"
+                          onClick={() => void copyPlaceholderCode(item.key)}
+                          aria-label={`Salin {{${item.key}}}`}
+                        >
+                          {copiedKey === item.key ? (
+                            <>
+                              <Check className="size-3.5 text-emerald-600" />
+                              <span className="text-emerald-600">Tersalin</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="size-3.5" />
+                              <span>Salin</span>
+                            </>
+                          )}
+                        </Button>
+                      </div>
                     </td>
                     <td className="p-3 font-medium">{item.label}</td>
                     <td className="p-3 text-xs text-muted-foreground">{item.description}</td>
