@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLoaderData } from "@tanstack/react-router";
 import QRCode from "qrcode";
 import { CheckSquare, Printer, QrCode, Search, Square } from "lucide-react";
 import fallbackLogoAsset from "@/assets/umkendari-fakultas-hukum-logo.png.asset.json";
@@ -8,11 +9,11 @@ import { Label } from "@/components/ui/label";
 import { printHtmlDocument } from "@/lib/ebimbingan-reports";
 import type { InventoryItemRow, InventoryUnitRow } from "@/lib/inventory-database";
 import { buildInventoryPublicUrl } from "@/lib/inventory-rules";
+import { normalizePublicMediaText } from "@/lib/public-media-url";
 
 type LabelSize = "small" | "medium" | "large";
 type LabelColumns = 1 | 2 | 3;
 
-const CREST_LOGO_SRC = "/assets/aistudio/logo__4__2bbbfe8e.png";
 const GREEN_PATTERN_SRC = "/assets/aistudio/green_islamic_lattice_pattern.png";
 const LOGO_GREEN = "#029241";
 const LOGO_GREEN_DARK = "#016B2F";
@@ -35,7 +36,7 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 40,
     heightMm: 25,
     qrPx: 38,
-    logoPx: 42,
+    logoPx: 22,
     titleFontPt: 5.8,
     codeFontPt: 5,
   },
@@ -44,7 +45,7 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 60,
     heightMm: 35,
     qrPx: 54,
-    logoPx: 58,
+    logoPx: 32,
     titleFontPt: 7.6,
     codeFontPt: 7,
   },
@@ -53,7 +54,7 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 85,
     heightMm: 55,
     qrPx: 94,
-    logoPx: 82,
+    logoPx: 46,
     titleFontPt: 9.8,
     codeFontPt: 9,
   },
@@ -84,7 +85,14 @@ export function InventoryLabelPrinter({
   units,
   initialSelectedIds,
 }: InventoryLabelPrinterProps) {
-  const logoSrc = CREST_LOGO_SRC;
+  const rootData = useLoaderData({ from: "__root__" }) as
+    | {
+        portal?: { identity?: { logo_url?: string | null } | null };
+      }
+    | undefined;
+  const logoSrc =
+    normalizePublicMediaText(rootData?.portal?.identity?.logo_url || fallbackLogoAsset.url) ||
+    fallbackLogoAsset.url;
 
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
     initialSelectedIds && initialSelectedIds.length > 0
@@ -192,6 +200,10 @@ export function InventoryLabelPrinter({
     const cfg = LABEL_SIZE_CONFIG[labelSize];
     const padY = labelSize === "small" ? "0.7mm" : labelSize === "medium" ? "1.1mm" : "1.8mm";
     const padX = labelSize === "small" ? "1.3mm" : labelSize === "medium" ? "1.8mm" : "2.6mm";
+    const fallbackPrintLogo =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/logo-fh-umkendari.webp`
+        : "/logo-fh-umkendari.webp";
     const cardsHtml = selectedItems
       .map((item) => {
         const unit = unitMap.get(item.owner_unit_id);
@@ -200,7 +212,7 @@ export function InventoryLabelPrinter({
           <div class="sticker-watermark" aria-hidden="true"></div>
           <div class="sticker-inner">
             <header class="sticker-head">
-              <img src="${escHtml(resolvedLogo)}" alt="Logo" class="sticker-logo" />
+              <img src="${escHtml(resolvedLogo)}" alt="Logo" class="sticker-logo" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${escHtml(fallbackPrintLogo)}';}" />
               <div class="sticker-brand">
                 <div class="sticker-line-1">INVENTARIS</div>
                 <div class="sticker-line-2">FAKULTAS HUKUM</div>
@@ -283,7 +295,7 @@ export function InventoryLabelPrinter({
   .sticker-head {
     display: flex;
     align-items: center;
-    gap: ${labelSize === "small" ? "1.0mm" : "1.8mm"};
+    gap: ${labelSize === "small" ? "0.85mm" : labelSize === "medium" ? "1.5mm" : "1.8mm"};
     padding-bottom: ${labelSize === "small" ? "0.45mm" : "0.75mm"};
     border-bottom: 0.2mm solid rgba(15, 23, 42, 0.08);
     background: transparent;
@@ -291,31 +303,33 @@ export function InventoryLabelPrinter({
   .sticker-logo {
     width: auto;
     height: ${cfg.logoPx}px;
+    max-width: ${labelSize === "small" ? "40%" : labelSize === "medium" ? "45%" : "46%"};
     object-fit: contain;
+    object-position: left center;
     display: block;
     flex-shrink: 0;
     background: transparent;
   }
   .sticker-brand { min-width: 0; flex: 1; line-height: 1.22; }
   .sticker-line-1 {
-    font-size: ${labelSize === "small" ? "5.5pt" : labelSize === "medium" ? "7.4pt" : "10.5pt"};
+    font-size: ${labelSize === "small" ? "4.4pt" : labelSize === "medium" ? "5.8pt" : "8.5pt"};
     font-weight: 800;
     letter-spacing: 0.14em;
     color: ${LOGO_GREEN};
   }
   .sticker-line-2 {
-    font-size: ${labelSize === "small" ? "6.8pt" : labelSize === "medium" ? "9.4pt" : "13.5pt"};
+    font-size: ${labelSize === "small" ? "5.4pt" : labelSize === "medium" ? "7.4pt" : "11pt"};
     font-weight: 800;
     letter-spacing: 0.02em;
     color: #0f172a;
-    margin-top: ${labelSize === "small" ? "0.25mm" : labelSize === "medium" ? "0.4mm" : "0.6mm"};
+    margin-top: ${labelSize === "small" ? "0.25mm" : labelSize === "medium" ? "0.35mm" : "0.5mm"};
   }
   .sticker-line-3 {
-    font-size: ${labelSize === "small" ? "3.45pt" : labelSize === "medium" ? "5.8pt" : "8.2pt"};
+    font-size: ${labelSize === "small" ? "3.2pt" : labelSize === "medium" ? "4.3pt" : "6.2pt"};
     font-weight: 600;
-    ${labelSize === "small" ? "letter-spacing: -0.015em;" : ""}
+    letter-spacing: ${labelSize === "small" ? "-0.02em" : labelSize === "medium" ? "-0.015em" : "-0.01em"};
     color: #475569;
-    margin-top: ${labelSize === "small" ? "0.25mm" : labelSize === "medium" ? "0.4mm" : "0.6mm"};
+    margin-top: ${labelSize === "small" ? "0.2mm" : labelSize === "medium" ? "0.35mm" : "0.5mm"};
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -587,28 +601,32 @@ export function InventoryLabelPrinter({
                       className="pointer-events-none absolute inset-0 z-0"
                     />
                     <div className="relative z-10 flex h-full flex-col justify-between p-3.5 pl-5">
-                      <div className="flex items-center gap-3 border-b border-slate-900/10 pb-2.5">
+                      <div className="flex items-center gap-2.5 border-b border-slate-900/10 pb-2.5">
                         <img
                           src={logoSrc}
                           alt="Logo Portal UM Kendari"
                           onError={(e) => {
                             if (!e.currentTarget.dataset["fb"]) {
                               e.currentTarget.dataset["fb"] = "1";
-                              e.currentTarget.src = fallbackLogoAsset.url;
+                              e.currentTarget.src = "/logo-fh-umkendari.webp";
                             }
                           }}
-                          style={{ height: sizeCfg.logoPx, width: "auto" }}
-                          className="block shrink-0 bg-transparent object-contain"
+                          style={{
+                            height: sizeCfg.logoPx,
+                            width: "auto",
+                            maxWidth: labelSize === "small" ? "40%" : "45%",
+                          }}
+                          className="block shrink-0 bg-transparent object-contain object-left"
                         />
                         <div className="min-w-0 flex-1 leading-tight">
                           <p
                             style={{ color: LOGO_GREEN }}
                             className={`font-extrabold tracking-[0.14em] ${
                               labelSize === "small"
-                                ? "text-[10px]"
+                                ? "text-[9px]"
                                 : labelSize === "medium"
-                                  ? "text-xs"
-                                  : "text-sm"
+                                  ? "text-[10.5px]"
+                                  : "text-xs"
                             }`}
                           >
                             INVENTARIS
@@ -616,21 +634,21 @@ export function InventoryLabelPrinter({
                           <p
                             className={`mt-0.5 font-extrabold tracking-wide text-slate-900 ${
                               labelSize === "small"
-                                ? "text-xs"
+                                ? "text-[11px]"
                                 : labelSize === "medium"
-                                  ? "text-base"
-                                  : "text-xl"
+                                  ? "text-xs"
+                                  : "text-sm"
                             }`}
                           >
                             FAKULTAS HUKUM
                           </p>
                           <p
-                            className={`mt-0.5 truncate font-medium text-slate-600 ${
+                            className={`mt-0.5 truncate font-medium tracking-tight text-slate-600 ${
                               labelSize === "small"
-                                ? "text-[9.5px]"
+                                ? "text-[8px]"
                                 : labelSize === "medium"
-                                  ? "text-[11px]"
-                                  : "text-xs"
+                                  ? "text-[9px]"
+                                  : "text-[10.5px]"
                             }`}
                           >
                             Universitas Muhammadiyah Kendari
