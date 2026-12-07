@@ -76,9 +76,15 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
     ]);
     if (letters.error || profile.error || template.error)
       throw new Error("Data surat belum dapat dimuat.");
-    const fields = z
-      .array(z.object({ key: z.string(), label: z.string() }))
-      .parse(template.data?.fields ?? []);
+    let fields: { key: string; label: string }[] = [];
+    if (template.data) {
+      const templateFile = await supabaseAdmin.storage
+        .from("letter-templates")
+        .download(template.data.file_path);
+      if (templateFile.error || !templateFile.data)
+        throw new Error("Kolom isian pada template surat belum dapat dibaca.");
+      fields = studentLetterFields(extractFields(await templateFile.data.arrayBuffer()));
+    }
     const program = profile.data?.study_program_id
       ? await context.supabase
           .from("study_programs")
@@ -91,7 +97,7 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
       staff: role.staff,
       settings: role.staff ? settings : null,
       available: Boolean(template.data),
-      fields: template.data ? studentLetterFields(fields) : manualActiveFields,
+      fields: template.data ? fields : manualActiveFields,
       templateName: template.data?.name ?? "",
       letters: letters.data ?? [],
       identity: {
