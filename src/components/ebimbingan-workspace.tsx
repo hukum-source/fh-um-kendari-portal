@@ -100,6 +100,7 @@ import {
   withdrawGuidanceProject,
 } from "@/lib/ebimbingan.functions";
 import { filePayload } from "@/lib/file-payload";
+import { deliverFile } from "@/lib/file-download";
 import type { Letterhead } from "@/lib/letterhead";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
 import { markNotificationRead } from "@/lib/announcements.functions";
@@ -555,7 +556,7 @@ export function EbimbinganWorkspace({
 
   async function handleWithdrawProject(projectId: string, title: string) {
     const ok = await confirmAction("Tarik Pengajuan Proyek Bimbingan?", {
-      description: `Pengajuan "${title}" akan dihapus karena belum ada penetapan pembimbing oleh Dekan.`,
+      description: `Pengajuan "${title}" akan ditarik dan dipindahkan ke arsip; riwayatnya tetap tersimpan.`,
       confirmLabel: "Tarik Pengajuan",
       destructive: true,
     });
@@ -1254,13 +1255,12 @@ export function EbimbinganWorkspace({
   async function handleDownloadSignedCert(projectId: string, filePath: string, docNum: string) {
     try {
       const res = await fnGetSignedUrl({ data: { project_id: projectId, file_path: filePath } });
-      const a = document.createElement("a");
-      a.href = res.url;
-      a.download = `Surat-Keterangan-${docNum.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
-      a.rel = "noopener";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      const response = await fetch(res.url);
+      if (!response.ok) throw new Error("Dokumen belum dapat diunduh. Silakan coba kembali.");
+      await deliverFile(
+        await response.blob(),
+        `Surat-Keterangan-${docNum.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`,
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Unduhan PDF final belum tersedia.");
     }
@@ -1269,13 +1269,12 @@ export function EbimbinganWorkspace({
   async function handleDownloadDecisionFile(projectId: string, filePath: string, decNum: string) {
     try {
       const res = await fnGetSignedUrl({ data: { project_id: projectId, file_path: filePath } });
-      const a = document.createElement("a");
-      a.href = res.url;
-      a.download = `SK-Dekan-${decNum.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`;
-      a.rel = "noopener";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      const response = await fetch(res.url);
+      if (!response.ok) throw new Error("Dokumen belum dapat diunduh. Silakan coba kembali.");
+      await deliverFile(
+        await response.blob(),
+        `SK-Dekan-${decNum.replace(/[^a-zA-Z0-9_-]/g, "_")}.pdf`,
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Lampiran SK Dekan belum dapat diunduh.");
     }
@@ -1328,66 +1327,15 @@ export function EbimbinganWorkspace({
   }
 
   if (overview && !overview.schemaReady) {
-    if (!overview.capabilities.isSuperAdmin) {
-      return (
-        <div role="alert" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
-          Menu E-Bimbingan Tugas Akhir belum aktif pada database portal. Hubungi Super Admin untuk
-          menyelesaikan aktivasi tabel E-Bimbingan.
-        </div>
-      );
-    }
     return (
-      <section className="space-y-4 rounded-2xl border bg-card p-6">
-        <div className="flex items-start gap-3">
-          <BookOpenCheck className="mt-0.5 size-6 shrink-0 text-primary" />
-          <div className="space-y-2">
-            <h2 className="text-lg font-bold">Aktivasi Skema Database E-Bimbingan</h2>
-            <p className="text-sm text-muted-foreground">
-              Modul E-Bimbingan Tugas Akhir sudah terpasang di kode aplikasi tanpa mengubah fitur
-              portal yang ada. Jalankan skrip migrasi{" "}
-              <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                /sql/e-bimbingan-migration.sql
-              </code>{" "}
-              diikuti{" "}
-              <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                /sql/e-bimbingan-enhancements.sql
-              </code>{" "}
-              pada Supabase SQL Editor proyek ini, tetapkan akun Dekan, lalu aktifkan menu modul
-              untuk Mahasiswa dan Dosen.
-            </p>
-            <div className="flex flex-wrap gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  void navigator.clipboard?.writeText("/sql/e-bimbingan-migration.sql");
-                  setStatusMsg("Jalur berkas migrasi disalin: /sql/e-bimbingan-migration.sql");
-                }}
-              >
-                <Copy className="size-4" />
-                Salin Jalur Skrip Utama
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  void navigator.clipboard?.writeText("/sql/e-bimbingan-enhancements.sql");
-                  setStatusMsg(
-                    "Jalur berkas pengamanan disalin: /sql/e-bimbingan-enhancements.sql",
-                  );
-                }}
-              >
-                <Copy className="size-4" />
-                Salin Jalur Skrip Pengamanan
-              </Button>
-              <Button type="button" className="portal-gradient" onClick={() => void loadAll()}>
-                <RefreshCw className="size-4" />
-                Periksa Ulang Database
-              </Button>
-            </div>
-            {statusMsg && <p className="text-xs font-medium text-emerald-700">{statusMsg}</p>}
-          </div>
-        </div>
+      <section role="alert" className="space-y-3 py-6">
+        <h2 className="text-lg font-bold">E-Bimbingan belum siap digunakan</h2>
+        <p className="text-sm text-muted-foreground">
+          Pemeriksaan penyimpanan dan akses dokumen belum berhasil. Data bimbingan tetap tersimpan.
+        </p>
+        <Button type="button" variant="outline" onClick={() => void loadAll()}>
+          <RefreshCw className="size-4" /> Periksa Kembali
+        </Button>
       </section>
     );
   }

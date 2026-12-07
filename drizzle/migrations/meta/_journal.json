@@ -351,6 +351,34 @@
       "when": 1796603005539,
       "tag": "0049_guidance_storage_and_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796603613622,
+      "tag": "0050_guidance_checklist_and_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796603936759,
+      "tag": "0051_guidance_owner_insert_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796604416673,
+      "tag": "0052_guidance_test_file_cleanup_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796604492736,
+      "tag": "0053_revoke_guidance_test_cleanup",
+      "breakpoints": true
     }
   ]
 }

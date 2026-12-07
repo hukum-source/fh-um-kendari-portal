@@ -1,0 +1,1 @@
+CREATE POLICY guidance_test_file_cleanup ON storage.objects FOR DELETE TO authenticated USING(bucket_id='guidance-files' AND (select auth.uid())='c4de9677-3914-415c-9ea1-ee7a83894ce8'::uuid AND split_part(name,'/',1)='db555c88-7ce1-4486-873a-d22ef2710072');

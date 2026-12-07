@@ -18,10 +18,10 @@ async function status() { return (await db.query<{ status: string }>("SELECT sta
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
-    CREATE SCHEMA auth; CREATE SCHEMA storage;
+    CREATE SCHEMA auth; GRANT USAGE ON SCHEMA auth TO authenticated; CREATE SCHEMA storage; CREATE PUBLICATION supabase_realtime;
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.actor',true),'')::uuid $$;
     CREATE TABLE user_roles(user_id uuid,role text);
-    CREATE FUNCTION public.has_role(_user uuid,_role text) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT EXISTS(SELECT 1 FROM user_roles WHERE user_id=_user AND role=_role) $$;
+    CREATE FUNCTION public.has_role(_user uuid,_role text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT EXISTS(SELECT 1 FROM user_roles WHERE user_id=_user AND role=_role) $$;
     CREATE TABLE profiles(user_id uuid PRIMARY KEY,display_name text,nim text,nidn text);
     CREATE TABLE study_programs(id uuid PRIMARY KEY,name text,degree text);
     CREATE TABLE portal_settings(key text PRIMARY KEY,value jsonb,is_public boolean,updated_by uuid);
@@ -32,7 +32,7 @@ beforeAll(async () => {
     CREATE TABLE storage.objects(id uuid DEFAULT gen_random_uuid(),bucket_id text,name text,created_at timestamptz DEFAULT now());
     CREATE TABLE storage.buckets(id text,public boolean);
     INSERT INTO storage.buckets VALUES('guidance-files',false);`);
-  for (const file of ["0047_guidance_private_foundation.sql", "0048_guidance_atomic_workflows.sql", "0049_guidance_storage_and_controls.sql"]) {
+  for (const file of ["0047_guidance_private_foundation.sql", "0048_guidance_atomic_workflows.sql", "0049_guidance_storage_and_controls.sql", "0050_guidance_checklist_and_history.sql", "0051_guidance_owner_insert_visibility.sql"]) {
     await db.exec(readFileSync(`drizzle/migrations/${file}`, "utf8"));
   }
   await db.exec(`INSERT INTO profiles VALUES('${student}','Mahasiswa contoh uji','CONTOH-001',NULL),('${dean}','Dekan contoh uji',NULL,NULL),('${p1}','Pembimbing 1 contoh uji',NULL,'CONTOH-101'),('${p2}','Pembimbing 2 contoh uji',NULL,'CONTOH-102'),('${admin}','Admin contoh uji',NULL,NULL),('${other}','Mahasiswa lain contoh uji',NULL,NULL);
@@ -48,6 +48,16 @@ beforeAll(async () => {
 afterAll(async () => { await db?.close(); });
 
 describe("Transaksi E-Bimbingan dan batas akses", () => {
+  it("mahasiswa dapat mengajukan proyek dan membaca hasilnya langsung melalui RLS", async () => {
+    await act(student);
+    await db.exec("SET ROLE authenticated;");
+    try {
+      const created = await db.query<{ title: string }>("INSERT INTO guidance_projects(student_id,title,document_type) VALUES($1,'Pengajuan contoh melalui RLS','Skripsi') RETURNING title", [student]);
+      expect(created.rows).toEqual([{ title: "Pengajuan contoh melalui RLS" }]);
+      await act(other);
+      expect((await db.query("SELECT id FROM guidance_projects WHERE title='Pengajuan contoh melalui RLS'")).rows).toHaveLength(0);
+    } finally { await db.exec("RESET ROLE;"); }
+  });
   it("mendeteksi 17 tabel, ruang berkas privat dan prosedur yang dibutuhkan", async () => {
     expect((await db.query<{ ready: boolean }>("SELECT guidance_readiness() AS ready")).rows[0]?.ready).toBe(true);
   });
@@ -83,6 +93,11 @@ describe("Transaksi E-Bimbingan dan batas akses", () => {
     expect(await status()).toBe("stage_2");
     expect((await db.query("SELECT report_type,status,snapshot->>'student_name' AS name FROM guidance_reports WHERE project_id=$1", [project])).rows).toEqual([{ report_type: "stage_1",status: "valid",name: "Mahasiswa contoh uji" }]);
   });
+  it("menjaga tahap yang telah divalidasi sebagai riwayat tanpa menerima revisi baru", async () => {
+    await act(student);
+    expect((await db.query<{ allowed: boolean }>("SELECT guidance_stage_writer($1,1) AS allowed", [project])).rows[0]?.allowed).toBe(false);
+    expect((await db.query<{ allowed: boolean }>("SELECT guidance_stage_writer($1,2) AS allowed", [project])).rows[0]?.allowed).toBe(true);
+  });
   it("menerbitkan laporan Tahap 2 dan menolak surat mahasiswa lain", async () => {
     await act(p2);
     await db.query("SELECT validate_guidance_stage($1,2,'Tahap kedua selesai')", [project]);
@@ -103,7 +118,7 @@ describe("Transaksi E-Bimbingan dan batas akses", () => {
   it("mengharuskan pemeriksaan administrasi dan tiga penandatangan", async () => {
     await act(admin);
     await expect(db.query("SELECT process_guidance_certificate($1,'prepare','{}')", [certificate])).rejects.toThrow("Kelengkapan administrasi");
-    const checked_items = ["Tahap 1 selesai dan tervalidasi","Tahap 2 selesai dan tervalidasi","Identitas mahasiswa dan judul tugas akhir sesuai"];
+    const checked_items = ["Tahap Pembimbing 1 telah tervalidasi dan laporan tahap 1 tersedia", "Tahap Pembimbing 2 telah tervalidasi dan laporan tahap 2 tersedia", "Seluruh catatan revisi dosen pada dokumen telah ditindaklanjuti", "Kelengkapan berkas administrasi program studi terpenuhi"];
     await db.query("SELECT process_guidance_certificate($1,'prepare',$2::jsonb)", [certificate,JSON.stringify({ checked_items })]);
     expect((await db.query("SELECT party_role,confirmed FROM guidance_report_signatures WHERE report_id=$1 ORDER BY party_role", [certificate])).rows).toEqual([{ party_role: "dekan",confirmed: false },{ party_role: "pembimbing_1",confirmed: false },{ party_role: "pembimbing_2",confirmed: false }]);
   });

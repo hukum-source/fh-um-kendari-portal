@@ -1,0 +1,1 @@
+ALTER POLICY guidance_projects_read ON public.guidance_projects USING(student_id=(select auth.uid()) OR public.is_guidance_participant((select auth.uid()),id));

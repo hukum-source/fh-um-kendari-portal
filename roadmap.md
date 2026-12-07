@@ -1,9 +1,9 @@
 # Roadmap
-- [ ] Cocokkan akun Dr.Ahmad Rustan,S.H.,M.H. yang dipilih pemilik dan tetapkan kewenangan Dekan pada akun tersebut.
+- [x] Akun Dr.Ahmad Rustan,S.H.,M.H. telah dicocokkan dan diberi kewenangan Dekan tanpa mengubah peran Dosen.
 - [x] Periksa kesiapan E-Bimbingan/Inventaris: kode sudah ada, 23 tabel dan 2 ruang berkas belum tersedia; migrasi calon perlu perbaikan akses dan transaksi sebelum aktivasi penuh.
-- [ ] Selesaikan sambungan transaksi dan uji alur E-Bimbingan; 17 tabel dan pemeriksaan akses tersedia, akun Dekan belum disebutkan sehingga aktivasi tetap ditahan.
+- [ ] Selesaikan sambungan transaksi dan uji alur E-Bimbingan; 17 tabel dan pemeriksaan akses tersedia, akun Dekan telah ditetapkan dan pengaturan modul sudah aktif; pemeriksaan langsung dilanjutkan.
 - [x] Fondasi inventaris tersedia: enam tabel, ruang berkas privat, mutasi dan riwayat dalam transaksi tunggal.
-- [ ] Cocokkan unggahan dokumen terbaru dengan dokumen kebutuhan E-Bimbingan tanpa mengubah fitur lama.
+- [x] Dokumen terbaru sudah dicocokkan; pemeriksaan administrasi surat dan perlindungan tahap tervalidasi diselaraskan.
 - [x] Tambahkan pemasangan portal di desktop/ponsel dan badge jumlah notifikasi saat portal berjalan; alur tombol komputer/ponsel dan pembacaan jumlah dari akun masuk diperiksa.
 - [ ] Pemberitahuan dan badge saat aplikasi tertutup menunggu sambungan layanan pengiriman push; dukungan tanda ikon bergantung perangkat/peramban.
 

@@ -1,0 +1,1 @@
+DROP POLICY guidance_test_file_cleanup ON storage.objects;
