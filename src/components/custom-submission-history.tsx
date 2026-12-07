@@ -58,7 +58,10 @@ export function CustomSubmissionHistory({
                     {formatWitaDateTime(r.created_at)}
                   </td>
                   <td className="p-3">
-                    {r.status === "approved" && isActiveLetterService({ slug: r.service_slug ?? "", title: r.service_title }) ? "Terbit — Menunggu Tanda Tangan" : statusLabels[r.status as ServiceStatus] ?? r.status}
+                    {r.status === "approved" &&
+                    isActiveLetterService({ slug: r.service_slug ?? "", title: r.service_title })
+                      ? "Terbit — Menunggu Tanda Tangan"
+                      : (statusLabels[r.status as ServiceStatus] ?? r.status)}
                     {r.admin_note && (
                       <p className="text-xs text-muted-foreground">{r.admin_note}</p>
                     )}
