@@ -511,12 +511,6 @@ export function StudentLetters({
                 </thead>
                 <tbody>
                   {workspace.letters.map((letter) => {
-                    const values =
-                      letter.answers &&
-                      typeof letter.answers === "object" &&
-                      !Array.isArray(letter.answers)
-                        ? letter.answers
-                        : {};
                     return (
                       <tr key={letter.id} className="border-t">
                         <td className="max-w-64 break-all p-3">{letter.letter_number}</td>
