@@ -15,6 +15,8 @@ import {
 } from "./student-letter-schema";
 
 const state = vi.hoisted(() => ({
+  disableAdmin: false,
+  simulatePre0058: false,
   roles: new Map<string, Set<string>>(),
   tables: {
     profiles: [] as Array<Record<string, unknown>>,
@@ -32,9 +34,21 @@ const state = vi.hoisted(() => ({
 
 type TableName = keyof typeof state.tables;
 
+const PRE0058_COLUMNS = [
+  "letter_category",
+  "version_number",
+  "file_name",
+  "is_active",
+  "archived_at",
+  "uploaded_by_name",
+  "placeholder_diagnostics",
+];
+
 function makeQuery(table: TableName, actorUserId: string | null) {
   let op: "select" | "insert" | "update" | "upsert" | "delete" = "select";
   let payload: Record<string, unknown> | Array<Record<string, unknown>> | null = null;
+  let selectCols = "";
+  const filterCols: string[] = [];
   const filters: Array<(row: Record<string, unknown>) => boolean> = [];
   let orderField: string | null = null;
   let orderAsc = true;
@@ -55,7 +69,31 @@ function makeQuery(table: TableName, actorUserId: string | null) {
     return true;
   };
 
-  const exec = (): { data: unknown; error: null | { message: string } } => {
+  const detectMissingPre0058Column = (): string | null => {
+    if (!state.simulatePre0058 || table !== "letter_templates") return null;
+    for (const col of PRE0058_COLUMNS) {
+      if (selectCols.includes(col)) return col;
+      if (filterCols.includes(col)) return col;
+      if (orderField === col) return col;
+      if (payload) {
+        const items = Array.isArray(payload) ? payload : [payload];
+        if (items.some((item) => col in item)) return col;
+      }
+    }
+    return null;
+  };
+
+  const exec = (): { data: unknown; error: null | { code?: string; message: string } } => {
+    const missingCol = detectMissingPre0058Column();
+    if (missingCol) {
+      return {
+        data: null,
+        error: {
+          code: "42703",
+          message: `column letter_templates.${missingCol} does not exist`,
+        },
+      };
+    }
     const rows = state.tables[table];
     if (op === "insert" && payload) {
       const items = Array.isArray(payload) ? payload : [payload];
@@ -132,7 +170,10 @@ function makeQuery(table: TableName, actorUserId: string | null) {
   };
 
   const builder: Record<string, unknown> = {
-    select: () => builder,
+    select: (cols = "*") => {
+      selectCols = cols;
+      return builder;
+    },
     insert: (row: Record<string, unknown> | Array<Record<string, unknown>>) => {
       op = "insert";
       payload = row;
@@ -153,6 +194,7 @@ function makeQuery(table: TableName, actorUserId: string | null) {
       return builder;
     },
     eq: (col: string, val: unknown) => {
+      filterCols.push(col);
       filters.push((row) => row[col] === val);
       return builder;
     },
@@ -179,12 +221,14 @@ function makeQuery(table: TableName, actorUserId: string | null) {
     },
     maybeSingle: async () => {
       const res = exec();
-      const arr = res.data as Array<Record<string, unknown>>;
-      return { data: arr[0] ?? null, error: res.error };
+      if (res.error) return { data: null, error: res.error };
+      const arr = Array.isArray(res.data) ? (res.data as Array<Record<string, unknown>>) : [];
+      return { data: arr[0] ?? null, error: null };
     },
     single: async () => {
       const res = exec();
-      const arr = res.data as Array<Record<string, unknown>>;
+      if (res.error) return { data: null, error: res.error };
+      const arr = Array.isArray(res.data) ? (res.data as Array<Record<string, unknown>>) : [];
       if (!arr[0]) return { data: null, error: { message: "Not found" } };
       return { data: arr[0], error: null };
     },
@@ -249,7 +293,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: makeClient(null),
 }));
 vi.mock("@/lib/supabase-admin.server", () => ({
-  getSupabaseAdmin: async () => makeClient(null),
+  getSupabaseAdmin: async () => (state.disableAdmin ? null : makeClient(null)),
 }));
 
 import {
@@ -348,11 +392,17 @@ const callFn = <TIn, TOut>(
     }) => Promise<TOut>
   )({
     data,
-    context: { userId, supabase: makeClient(userId), claims },
+    context: {
+      userId,
+      supabase: makeClient(userId),
+      ...(claims ? { claims } : {}),
+    },
   });
 
 describe("perombakan menyeluruh Suket Aktif: DOCX split-run, PDF renderer, RBAC Super Admin, versi template & alur pengajuan", () => {
   beforeEach(() => {
+    state.disableAdmin = false;
+    state.simulatePre0058 = false;
     state.roles.clear();
     state.roles.set(studentId, new Set(["student"]));
     state.roles.set(student2Id, new Set(["student"]));
@@ -689,5 +739,103 @@ describe("perombakan menyeluruh Suket Aktif: DOCX split-run, PDF renderer, RBAC 
       studentId,
     );
     expect(ws.letters[0]?.events?.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("tetap menyimpan, mengaktifkan, melihat pratinjau, dan menghapus template saat getSupabaseAdmin null maupun pada skema DB pra-0058", async () => {
+    state.disableAdmin = true;
+    state.simulatePre0058 = true;
+
+    const docxBytes = buildComplexDocxBuffer({ splitRuns: true });
+    const base64 = uint8ToBase64(docxBytes);
+
+    const v1 = await callFn<
+      { name: string; file_name: string; file_base64: string; activate_immediately: boolean },
+      { id: string; version_number: number }
+    >(
+      uploadSuketTemplate,
+      {
+        name: "Template Fallback Pra-0058",
+        file_name: "suket-fallback.docx",
+        file_base64: base64,
+        activate_immediately: true,
+      },
+      superAdminId,
+    );
+    expect(v1.version_number).toBe(1);
+
+    const wsAfterUpload = await callFn<
+      undefined,
+      Awaited<ReturnType<typeof getStudentLetterWorkspace>>
+    >(getStudentLetterWorkspace, undefined, superAdminId);
+    expect(wsAfterUpload.templateVersions).toHaveLength(1);
+    expect(wsAfterUpload.templateVersions[0]?.is_active).toBe(true);
+    expect(wsAfterUpload.templateVersions[0]?.file_name).toBe("suket-fallback.docx");
+
+    // Pengaturan tetap dapat disimpan saat template aktif meski pejabat/awalan belum diisi (memberi warning diagnostik tanpa memblokir)
+    const savedSettings = await callFn<
+      typeof emptyActiveLetterSettings,
+      { saved: boolean; diagnostics: { missingDataWarnings: string[] } | null }
+    >(
+      saveStudentLetterSettings,
+      {
+        ...emptyActiveLetterSettings,
+        enabled: true,
+        template_id: v1.id,
+        issuance_mode: "admin_verification",
+        number_prefix: "",
+        signer_name: "",
+        signer_title: "",
+      },
+      superAdminId,
+    );
+    expect(savedSettings.saved).toBe(true);
+    expect(savedSettings.diagnostics?.missingDataWarnings.length).toBeGreaterThanOrEqual(1);
+
+    const v2 = await callFn<
+      { name: string; file_name: string; file_base64: string; activate_immediately: boolean },
+      { id: string; version_number: number }
+    >(
+      uploadSuketTemplate,
+      {
+        name: "Template Draft v2",
+        file_name: "suket-draft-v2.docx",
+        file_base64: base64,
+        activate_immediately: false,
+      },
+      superAdminId,
+    );
+    expect(v2.version_number).toBe(2);
+
+    await callFn(activateSuketTemplate, { template_id: v2.id, active: true }, superAdminId);
+    const delV1 = await callFn<{ template_id: string }, { deleted: boolean }>(
+      deleteSuketTemplateVersion,
+      { template_id: v1.id },
+      superAdminId,
+    );
+    expect(delV1.deleted).toBe(true);
+  });
+
+  it("menggabungkan placeholder terpisah di dalam kotak teks XML bersarang (<w:p> di dalam <w:txbxContent>) dan multi-placeholder dalam satu node <w:t>", () => {
+    const nestedXml = `
+      <w:p>
+        <w:r><w:t>{{na</w:t></w:r>
+        <w:r><w:t>ma}} &amp; {{ni</w:t></w:r>
+        <w:r><w:t>m}}</w:t></w:r>
+        <w:r>
+          <mc:AlternateContent>
+            <w:txbxContent>
+              <w:p>
+                <w:r><w:t>{{program_</w:t></w:r>
+                <w:r><w:t>studi}}</w:t></w:r>
+              </w:p>
+            </w:txbxContent>
+          </mc:AlternateContent>
+        </w:r>
+      </w:p>
+    `;
+    const coalesced = coalesceSplitPlaceholdersInXml(nestedXml);
+    expect(coalesced).toContain("{{nama}}");
+    expect(coalesced).toContain("{{nim}}");
+    expect(coalesced).toContain("{{program_studi}}");
   });
 });

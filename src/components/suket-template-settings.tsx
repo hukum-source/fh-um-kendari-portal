@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import {
@@ -69,6 +69,24 @@ function base64ToBlob(base64: string, mime: string) {
   return new Blob([bytes], { type: mime });
 }
 
+async function readFileArrayBuffer(file: File): Promise<ArrayBuffer> {
+  if (typeof file.arrayBuffer === "function") {
+    return file.arrayBuffer();
+  }
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) {
+        resolve(reader.result);
+      } else {
+        reject(new Error("Berkas template belum dapat dibaca."));
+      }
+    };
+    reader.onerror = () => reject(new Error("Berkas template belum dapat dibaca."));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
 export function SuketTemplateSettings({
   initialData,
   onNavigateSubmissions,
@@ -86,6 +104,7 @@ export function SuketTemplateSettings({
   const [error, setError] = useState("");
 
   // Upload template form state
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadName, setUploadName] = useState("Template Resmi Suket Aktif Kuliah");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [activateOnUpload, setActivateOnUpload] = useState(false);
@@ -190,20 +209,25 @@ export function SuketTemplateSettings({
     setError("");
     setMessage("");
     try {
-      const bytes = new Uint8Array(await uploadFile.arrayBuffer());
+      const bytes = new Uint8Array(await readFileArrayBuffer(uploadFile));
       let binary = "";
       for (let i = 0; i < bytes.length; i += 8192) {
         binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
       }
+      const uploadedFileName = uploadFile.name;
+      const resolvedName = uploadName.trim() || uploadedFileName.replace(/\.docx$/i, "");
       const res = await uploadTemplateFn({
         data: {
-          name: uploadName.trim() || uploadFile.name.replace(/\.docx$/i, ""),
-          file_name: uploadFile.name,
+          name: resolvedName,
+          file_name: uploadedFileName,
           file_base64: btoa(binary),
           activate_immediately: activateOnUpload,
         },
       });
       setUploadFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
       await refreshWorkspace();
       setMessage(
         activateOnUpload
@@ -211,12 +235,9 @@ export function SuketTemplateSettings({
           : `Template versi ${res.version_number} berhasil diunggah. Anda dapat melihat pratinjau sebelum mengaktifkan.`,
       );
       if (!activateOnUpload) {
-        void openPreviewById(
-          res.id,
-          uploadName.trim() || uploadFile.name,
-          res.version_number,
-          uploadFile.name,
-        );
+        void openPreviewById(res.id, resolvedName, res.version_number, uploadedFileName, {
+          silentError: true,
+        });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Template gagal diunggah.");
@@ -230,6 +251,7 @@ export function SuketTemplateSettings({
     templateName: string,
     versionNumber: number,
     fileName: string,
+    options?: { silentError?: boolean },
   ) {
     if (previewState.pdfUrl) URL.revokeObjectURL(previewState.pdfUrl);
     setPreviewState({
@@ -247,8 +269,9 @@ export function SuketTemplateSettings({
     });
     try {
       const res = await previewTemplateFn({ data: { template_id: templateId } });
-      const blob = base64ToBlob(res.pdfBase64, "application/pdf");
-      const url = URL.createObjectURL(blob);
+      const hasPdf = Boolean(res.pdfBase64);
+      const blob = hasPdf ? base64ToBlob(res.pdfBase64, "application/pdf") : null;
+      const url = blob ? URL.createObjectURL(blob) : "";
       setPreviewState({
         open: true,
         loading: false,
@@ -260,11 +283,13 @@ export function SuketTemplateSettings({
         htmlPreview: res.htmlPreview,
         pdfUrl: url,
         pdfBlob: blob,
-        mode: "pdf",
+        mode: hasPdf ? "pdf" : "html",
       });
     } catch (err) {
       setPreviewState((prev) => ({ ...prev, open: false, loading: false }));
-      setError(err instanceof Error ? err.message : "Pratinjau template gagal dimuat.");
+      if (!options?.silentError) {
+        setError(err instanceof Error ? err.message : "Pratinjau template gagal dimuat.");
+      }
     }
   }
 
@@ -552,6 +577,7 @@ export function SuketTemplateSettings({
                 <Input
                   id="suket-tpl-name"
                   required
+                  minLength={2}
                   maxLength={160}
                   value={uploadName}
                   onChange={(e) => setUploadName(e.target.value)}
@@ -561,6 +587,7 @@ export function SuketTemplateSettings({
               <div className="grid gap-1.5">
                 <Label htmlFor="suket-tpl-file">Berkas Template Word (.docx, maks. 10 MB)</Label>
                 <Input
+                  ref={fileInputRef}
                   id="suket-tpl-file"
                   type="file"
                   accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -1099,13 +1126,15 @@ export function SuketTemplateSettings({
               onChange={(e) => setPlaceholderQuery(e.target.value)}
             />
             <div className="flex flex-wrap gap-1.5">
-              {[
-                ["all", "Semua"],
-                ["surat", "Surat"],
-                ["mahasiswa", "Mahasiswa"],
-                ["pengajuan", "Pengajuan"],
-                ["pejabat", "Pejabat"],
-              ].map(([key, label]) => (
+              {(
+                [
+                  ["all", "Semua"],
+                  ["surat", "Surat"],
+                  ["mahasiswa", "Mahasiswa"],
+                  ["pengajuan", "Pengajuan"],
+                  ["pejabat", "Pejabat"],
+                ] as const
+              ).map(([key, label]) => (
                 <Button
                   key={key}
                   type="button"
@@ -1233,6 +1262,7 @@ export function SuketTemplateSettings({
                   <Button
                     type="button"
                     size="sm"
+                    disabled={!previewState.pdfUrl}
                     variant={previewState.mode === "pdf" ? "default" : "outline"}
                     onClick={() => setPreviewState((p) => ({ ...p, mode: "pdf" }))}
                   >

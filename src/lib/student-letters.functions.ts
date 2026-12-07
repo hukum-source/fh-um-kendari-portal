@@ -3,12 +3,14 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { requireAuth } from "./auth-mfa-middleware";
+import { getSupabaseAdmin } from "./supabase-admin.server";
 import {
   activeLetterInputSchema,
   activeLetterSettingsSchema,
   analyzeSuketPlaceholders,
   buildStudentLetterData,
   emptyActiveLetterSettings,
+  parseActiveLetterSettings,
   resolveStudentSubmissionFields,
   reviseLetterInputSchema,
   studentLetterFields,
@@ -35,12 +37,15 @@ import {
   suketClient,
   type SuketLetterTemplateRow,
   type SuketStudentLetterEventRow,
+  type SuketStudentLetterRow,
 } from "./suket-database";
 import { normalizeStudentSemester } from "./student-profile-rules";
 
 const settingsKey = "active_student_letter";
+const templateMetaSettingsKey = "suket_template_versions_meta";
 const bucket = "student-letter-results";
 const templateBucket = "letter-templates";
+const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const STUDENT_EXTRAS_KEY = "student_profile_extras";
 
 export type SuketTemplateVersionItem = {
@@ -148,6 +153,133 @@ async function readStudentSemesterFromExtras(
   return null;
 }
 
+type FallbackTemplateVersionMeta = {
+  file_name: string;
+  version_number: number;
+  is_active: boolean;
+  archived_at: string | null;
+  uploaded_by_name: string;
+  placeholder_diagnostics: SuketPlaceholderDiagnostics | null;
+};
+
+type FallbackTemplateVersionMetaMap = Record<string, FallbackTemplateVersionMeta>;
+
+function isMissingSuketSchemaError(
+  error: { code?: string | null; message?: string | null } | null | undefined,
+): boolean {
+  if (!error) return false;
+  const code = String(error.code ?? "");
+  const msg = String(error.message ?? "").toLowerCase();
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    code === "PGRST205" ||
+    msg.includes("does not exist") ||
+    msg.includes("schema cache") ||
+    msg.includes("could not find the")
+  );
+}
+
+function isBucketMissingError(error: { message?: string | null } | null | undefined): boolean {
+  const msg = String(error?.message ?? "").toLowerCase();
+  return msg.includes("bucket not found") || msg.includes("does not exist");
+}
+
+async function ensurePrivateBucket(
+  adminClient: SupabaseClient<Database> | null,
+  bucketName: string,
+  fileSizeLimit: number,
+  allowedMimeTypes?: string[],
+): Promise<void> {
+  if (!adminClient) return;
+  const storage = adminClient.storage as unknown as {
+    getBucket?: (id: string) => Promise<{ data: unknown; error: unknown }>;
+    createBucket?: (
+      id: string,
+      options: { public: boolean; fileSizeLimit?: number; allowedMimeTypes?: string[] },
+    ) => Promise<{ error: unknown }>;
+  };
+  if (typeof storage.createBucket !== "function") return;
+  try {
+    if (typeof storage.getBucket === "function") {
+      const existing = await storage.getBucket(bucketName);
+      if (!existing.error && existing.data) return;
+    }
+    await storage.createBucket(bucketName, {
+      public: false,
+      fileSizeLimit,
+      ...(allowedMimeTypes ? { allowedMimeTypes } : {}),
+    });
+  } catch {
+    /* ignore if bucket already exists or storage mock omits bucket API */
+  }
+}
+
+function decodeBase64Bytes(base64: string): Uint8Array {
+  if (typeof Buffer !== "undefined") {
+    const buf = Buffer.from(base64, "base64");
+    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  }
+  return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+}
+
+async function readFallbackTemplateVersionsMeta(
+  db: SupabaseClient<Database>,
+): Promise<FallbackTemplateVersionMetaMap> {
+  try {
+    const res = await db
+      .from("portal_settings")
+      .select("value")
+      .eq("key", templateMetaSettingsKey)
+      .maybeSingle();
+    const val = res.data?.value;
+    if (!val || typeof val !== "object" || Array.isArray(val)) return {};
+    const out: FallbackTemplateVersionMetaMap = {};
+    for (const [id, raw] of Object.entries(val as Record<string, unknown>)) {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+      const entry = raw as Record<string, unknown>;
+      out[id] = {
+        file_name: typeof entry["file_name"] === "string" ? entry["file_name"] : "",
+        version_number:
+          typeof entry["version_number"] === "number" && Number.isFinite(entry["version_number"])
+            ? entry["version_number"]
+            : 1,
+        is_active: Boolean(entry["is_active"]),
+        archived_at: typeof entry["archived_at"] === "string" ? entry["archived_at"] : null,
+        uploaded_by_name:
+          typeof entry["uploaded_by_name"] === "string" ? entry["uploaded_by_name"] : "Super Admin",
+        placeholder_diagnostics:
+          entry["placeholder_diagnostics"] &&
+          typeof entry["placeholder_diagnostics"] === "object" &&
+          !Array.isArray(entry["placeholder_diagnostics"]) &&
+          "allKeys" in entry["placeholder_diagnostics"]
+            ? (entry["placeholder_diagnostics"] as unknown as SuketPlaceholderDiagnostics)
+            : null,
+      };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+async function writeFallbackTemplateVersionsMeta(
+  db: SupabaseClient<Database>,
+  metaMap: FallbackTemplateVersionMetaMap,
+  userId: string,
+) {
+  const res = await db.from("portal_settings").upsert({
+    key: templateMetaSettingsKey,
+    value: metaMap as unknown as NonNullable<Json>,
+    is_public: false,
+    updated_by: userId,
+    updated_at: new Date().toISOString(),
+  });
+  if (res.error) {
+    throw new Error("Metadata versi template belum dapat disimpan.");
+  }
+}
+
 async function readTemplateRow(
   db: SupabaseClient<Database>,
   templateId: string,
@@ -170,15 +302,20 @@ async function readTemplateRow(
     .maybeSingle();
   if (legacy.error) throw new Error("Template surat belum dapat diperiksa.");
   if (!legacy.data) return null;
+  const fallbackMeta = (await readFallbackTemplateVersionsMeta(db))[legacy.data.id];
   return {
     ...legacy.data,
-    letter_category: "general",
-    version_number: 1,
-    file_name: legacy.data.file_path.split("/").pop() || `${legacy.data.name}.docx`,
-    is_active: true,
-    archived_at: null,
-    uploaded_by_name: "",
-    placeholder_diagnostics: {},
+    letter_category:
+      fallbackMeta || legacy.data.file_path.startsWith("suket-aktif/") ? "suket_aktif" : "general",
+    version_number: fallbackMeta?.version_number ?? 1,
+    file_name:
+      fallbackMeta?.file_name ||
+      legacy.data.file_path.split("/").pop() ||
+      `${legacy.data.name}.docx`,
+    is_active: fallbackMeta?.is_active ?? true,
+    archived_at: fallbackMeta?.archived_at ?? null,
+    uploaded_by_name: fallbackMeta?.uploaded_by_name ?? "",
+    placeholder_diagnostics: (fallbackMeta?.placeholder_diagnostics ?? {}) as unknown as Json,
   };
 }
 
@@ -222,7 +359,46 @@ async function readSuketTemplateVersions(
     }));
   }
 
-  return [];
+  // Fallback for schemas before migration 0058
+  const [legacy, fallbackMeta] = await Promise.all([
+    db
+      .from("letter_templates")
+      .select("id,name,file_path,fields,created_at")
+      .order("created_at", { ascending: true })
+      .limit(200),
+    readFallbackTemplateVersionsMeta(db),
+  ]);
+  if (legacy.error) return [];
+
+  const suketRows = (legacy.data ?? []).filter(
+    (row) =>
+      Boolean(fallbackMeta[row.id]) ||
+      row.file_path.startsWith("suket-aktif/") ||
+      row.id === activeTemplateId,
+  );
+
+  return suketRows
+    .map((row, idx) => {
+      const meta = fallbackMeta[row.id];
+      return {
+        id: row.id,
+        name: row.name,
+        letter_type: "Surat Keterangan Aktif Kuliah",
+        file_name: meta?.file_name || row.file_path.split("/").pop() || `${row.name}.docx`,
+        file_path: row.file_path,
+        version_number: meta?.version_number ?? idx + 1,
+        is_active: Boolean(row.id === activeTemplateId || (!activeTemplateId && meta?.is_active)),
+        uploaded_by_name: meta?.uploaded_by_name || "Super Admin",
+        created_at: row.created_at,
+        archived_at: meta?.archived_at ?? null,
+        fields: z
+          .array(z.object({ key: z.string(), label: z.string() }))
+          .catch([])
+          .parse(row.fields),
+        placeholder_diagnostics: meta?.placeholder_diagnostics ?? null,
+      };
+    })
+    .sort((a, b) => b.version_number - a.version_number);
 }
 
 async function readStudentLettersList(
@@ -388,27 +564,25 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
     const role = await permissions(context.supabase, context.userId);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const adminClient = await getSupabaseAdmin();
+    const db = adminClient ?? context.supabase;
+    if (role.isSuperAdmin && adminClient) {
+      await ensurePrivateBucket(adminClient, templateBucket, 10 * 1024 * 1024, [DOCX_MIME]);
+    }
     const [{ settings, exists: settingsExists }, profile, letters] = await Promise.all([
-      readSettingsState(supabaseAdmin),
+      readSettingsState(db),
       context.supabase
         .from("profiles")
         .select("display_name,nim,study_program_id,nim_verified")
         .eq("user_id", context.userId)
         .maybeSingle(),
-      readStudentLettersList(
-        role.staff ? supabaseAdmin : context.supabase,
-        context.userId,
-        role.staff,
-      ),
+      readStudentLettersList(role.staff ? db : context.supabase, context.userId, role.staff),
     ]);
     if (profile.error) throw new Error("Data surat belum dapat dimuat.");
 
     const [template, semesterExtra, program] = await Promise.all([
-      settings.template_id
-        ? readTemplateRow(supabaseAdmin, settings.template_id)
-        : Promise.resolve(null),
-      readStudentSemesterFromExtras(supabaseAdmin, context.userId, context.claims),
+      settings.template_id ? readTemplateRow(db, settings.template_id) : Promise.resolve(null),
+      readStudentSemesterFromExtras(db, context.userId, context.claims),
       profile.data?.study_program_id
         ? context.supabase
             .from("study_programs")
@@ -455,17 +629,15 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
 
     if (role.isSuperAdmin) {
       const [versions, allSchemes] = await Promise.all([
-        readSuketTemplateVersions(supabaseAdmin, settings.template_id),
-        readNumberingSchemes(supabaseAdmin),
+        readSuketTemplateVersions(db, settings.template_id),
+        readNumberingSchemes(db),
       ]);
       templateVersions = versions;
       schemes = allSchemes;
 
       if (template) {
         try {
-          const tplFile = await supabaseAdmin.storage
-            .from(templateBucket)
-            .download(template.file_path);
+          const tplFile = await db.storage.from(templateBucket).download(template.file_path);
           if (tplFile.data) {
             activeDiagnostics = analyzeSuketPlaceholders(
               await tplFile.data.arrayBuffer(),
@@ -478,7 +650,7 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
         }
       }
       try {
-        const sdb = suketClient(supabaseAdmin);
+        const sdb = suketClient(db);
         const ev = await sdb
           .from("student_letter_events")
           .select("id,letter_id,actor_id,actor_name,status,note,metadata,created_at")
@@ -527,7 +699,7 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
 
 export const saveStudentLetterSettings = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((input) => activeLetterSettingsSchema.parse(input))
+  .inputValidator((input) => parseActiveLetterSettings(input))
   .handler(async ({ data, context }) => {
     const role = await permissions(context.supabase, context.userId);
     if (!role.isSuperAdmin) {
@@ -535,31 +707,37 @@ export const saveStudentLetterSettings = createServerFn({ method: "POST" })
         "Hanya Super Admin yang dapat mengelola pengaturan layanan dan template Suket Aktif.",
       );
     }
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const adminClient = await getSupabaseAdmin();
+    const db = adminClient ?? context.supabase;
 
     let diagnostics: SuketPlaceholderDiagnostics | null = null;
     if (data.template_id) {
-      const row = await readTemplateRow(supabaseAdmin, data.template_id);
+      const row = await readTemplateRow(db, data.template_id);
       if (!row) throw new Error("Template tidak ditemukan.");
-      const file = await supabaseAdmin.storage.from(templateBucket).download(row.file_path);
-      if (file.error || !file.data) throw new Error("Berkas template tidak tersedia.");
-      const buf = await file.data.arrayBuffer();
-      try {
-        renderStudentLetter(buf, {}, { preserveLayout: true });
-      } catch {
-        throw new Error("Isian template Word tidak valid. Periksa penulisan {{...}}.");
+      const file = await db.storage.from(templateBucket).download(row.file_path);
+      if (file.error || !file.data) {
+        if (data.enabled) {
+          throw new Error("Berkas template tidak tersedia.");
+        }
+      } else {
+        const buf = await file.data.arrayBuffer();
+        try {
+          renderStudentLetter(buf, {}, { preserveLayout: true });
+        } catch {
+          throw new Error("Isian template Word tidak valid. Periksa penulisan {{...}}.");
+        }
+        diagnostics = analyzeSuketPlaceholders(buf, data, data.extra_fields);
       }
-      diagnostics = analyzeSuketPlaceholders(buf, data, data.extra_fields);
     }
     if (data.numbering_scheme_id) {
-      const schemes = await readNumberingSchemes(supabaseAdmin);
+      const schemes = await readNumberingSchemes(db);
       const scheme = schemes.find((s) => s.id === data.numbering_scheme_id);
       if (!scheme) throw new Error("Skema penomoran surat yang dipilih tidak ditemukan.");
       if (!data.number_prefix.trim()) {
         data.number_prefix = scheme.code;
       }
     }
-    const result = await supabaseAdmin.from("portal_settings").upsert({
+    const result = await db.from("portal_settings").upsert({
       key: settingsKey,
       value: data as unknown as NonNullable<Json>,
       is_public: false,
@@ -571,18 +749,22 @@ export const saveStudentLetterSettings = createServerFn({ method: "POST" })
     return { saved: true, diagnostics };
   });
 
+const uploadSuketTemplateInputSchema = z.object({
+  name: z.string().trim().min(2, "Nama template minimal 2 karakter.").max(160),
+  file_name: z.string().trim().min(1, "Nama berkas template wajib ada.").max(200),
+  file_base64: z.string().min(1, "Berkas template tidak boleh kosong.").max(14_000_000),
+  activate_immediately: z.boolean().optional().default(false),
+});
+
 export const uploadSuketTemplate = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((input) =>
-    z
-      .object({
-        name: z.string().trim().min(2, "Nama template minimal 2 karakter.").max(160),
-        file_name: z.string().trim().min(1).max(200),
-        file_base64: z.string().min(1).max(14_000_000),
-        activate_immediately: z.boolean().optional().default(false),
-      })
-      .parse(input),
-  )
+  .inputValidator((input) => {
+    const parsed = uploadSuketTemplateInputSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new Error(parsed.error.issues[0]?.message || "Data unggahan template tidak valid.");
+    }
+    return parsed.data;
+  })
   .handler(async ({ data, context }) => {
     const role = await permissions(context.supabase, context.userId);
     if (!role.isSuperAdmin) {
@@ -594,9 +776,12 @@ export const uploadSuketTemplate = createServerFn({ method: "POST" })
 
     let bytes: Uint8Array;
     try {
-      bytes = Uint8Array.from(atob(data.file_base64), (c) => c.charCodeAt(0));
+      bytes = decodeBase64Bytes(data.file_base64);
     } catch {
       throw new Error("Berkas Word tidak valid.");
+    }
+    if (bytes.length === 0) {
+      throw new Error("Berkas Word kosong atau tidak dapat dibaca.");
     }
     if (bytes.length > 10 * 1024 * 1024) {
       throw new Error("Ukuran file template maksimal 10 MB.");
@@ -617,12 +802,15 @@ export const uploadSuketTemplate = createServerFn({ method: "POST" })
       );
     }
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const sdb = suketClient(supabaseAdmin);
+    const adminClient = await getSupabaseAdmin();
+    const db = adminClient ?? context.supabase;
+    const sdb = suketClient(db);
+    await ensurePrivateBucket(adminClient, templateBucket, 10 * 1024 * 1024, [DOCX_MIME]);
+
     const [{ settings }, uploaderName, existingVersions] = await Promise.all([
-      readSettingsState(supabaseAdmin),
-      resolveActorName(supabaseAdmin, context.userId),
-      readSuketTemplateVersions(supabaseAdmin, null),
+      readSettingsState(db),
+      resolveActorName(db, context.userId),
+      readSuketTemplateVersions(db, null),
     ]);
 
     const diagnostics = analyzeSuketPlaceholders(buffer, settings, settings.extra_fields);
@@ -630,58 +818,134 @@ export const uploadSuketTemplate = createServerFn({ method: "POST" })
       existingVersions.reduce((max, item) => Math.max(max, item.version_number), 0) + 1;
 
     const storagePath = `suket-aktif/${crypto.randomUUID()}.docx`;
-    const up = await supabaseAdmin.storage.from(templateBucket).upload(storagePath, bytes, {
-      contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    let up = await db.storage.from(templateBucket).upload(storagePath, bytes, {
+      contentType: DOCX_MIME,
     });
+    if (up.error && isBucketMissingError(up.error)) {
+      if (adminClient) {
+        await ensurePrivateBucket(adminClient, templateBucket, 10 * 1024 * 1024, [DOCX_MIME]);
+        up = await db.storage.from(templateBucket).upload(storagePath, bytes, {
+          contentType: DOCX_MIME,
+        });
+      }
+      if (up.error && isBucketMissingError(up.error)) {
+        throw new Error(
+          "Bucket penyimpanan template 'letter-templates' belum tersedia. Hubungi administrator atau periksa konfigurasi penyimpanan.",
+        );
+      }
+    }
     if (up.error) throw new Error("Gagal mengunggah berkas template ke penyimpanan.");
 
+    const nowIso = new Date().toISOString();
+    let supports0058 = true;
     if (data.activate_immediately) {
-      await sdb
+      const deactivateRes = await sdb
         .from("letter_templates")
-        .update({ is_active: false, archived_at: new Date().toISOString() })
+        .update({ is_active: false, archived_at: nowIso })
         .eq("letter_category", "suket_aktif")
         .eq("is_active", true);
+      if (deactivateRes.error) {
+        if (isMissingSuketSchemaError(deactivateRes.error)) {
+          supports0058 = false;
+        } else {
+          await db.storage.from(templateBucket).remove([storagePath]);
+          throw new Error("Template aktif sebelumnya belum dapat diarsipkan.");
+        }
+      }
     }
 
-    const inserted = await sdb
-      .from("letter_templates")
-      .insert({
-        name: data.name,
-        file_path: storagePath,
+    let templateId = "";
+    let versionNumber = nextVersion;
+
+    if (supports0058) {
+      const inserted = await sdb
+        .from("letter_templates")
+        .insert({
+          name: data.name,
+          file_path: storagePath,
+          file_name: data.file_name,
+          fields: extractedFields as unknown as NonNullable<Json>,
+          letter_category: "suket_aktif",
+          version_number: nextVersion,
+          is_active: data.activate_immediately,
+          uploaded_by_name: uploaderName,
+          placeholder_diagnostics: diagnostics as unknown as NonNullable<Json>,
+          created_by: context.userId,
+        })
+        .select("id,version_number")
+        .single();
+
+      if (!inserted.error && inserted.data) {
+        templateId = inserted.data.id;
+        versionNumber = inserted.data.version_number ?? nextVersion;
+      } else if (isMissingSuketSchemaError(inserted.error)) {
+        supports0058 = false;
+      } else {
+        await db.storage.from(templateBucket).remove([storagePath]);
+        throw new Error("Template belum dapat disimpan ke database.");
+      }
+    }
+
+    if (!supports0058) {
+      const legacyInserted = await db
+        .from("letter_templates")
+        .insert({
+          name: data.name,
+          file_path: storagePath,
+          fields: extractedFields as unknown as NonNullable<Json>,
+          created_by: context.userId,
+          updated_at: nowIso,
+        })
+        .select("id")
+        .single();
+
+      if (legacyInserted.error || !legacyInserted.data) {
+        await db.storage.from(templateBucket).remove([storagePath]);
+        throw new Error("Template belum dapat disimpan ke database.");
+      }
+      templateId = legacyInserted.data.id;
+
+      const metaMap = await readFallbackTemplateVersionsMeta(db);
+      if (data.activate_immediately) {
+        for (const [k, v] of Object.entries(metaMap)) {
+          if (v.is_active) {
+            metaMap[k] = { ...v, is_active: false, archived_at: nowIso };
+          }
+        }
+      }
+      metaMap[templateId] = {
         file_name: data.file_name,
-        fields: extractedFields as unknown as NonNullable<Json>,
-        letter_category: "suket_aktif",
         version_number: nextVersion,
         is_active: data.activate_immediately,
+        archived_at: null,
         uploaded_by_name: uploaderName,
-        placeholder_diagnostics: diagnostics as unknown as NonNullable<Json>,
-        created_by: context.userId,
-      })
-      .select("id,version_number")
-      .single();
-
-    if (inserted.error) {
-      await supabaseAdmin.storage.from(templateBucket).remove([storagePath]);
-      throw new Error("Template belum dapat disimpan ke database.");
+        placeholder_diagnostics: diagnostics,
+      };
+      await writeFallbackTemplateVersionsMeta(db, metaMap, context.userId);
     }
 
     if (data.activate_immediately) {
       const nextSettings: ActiveLetterSettings = {
         ...settings,
-        template_id: inserted.data.id,
+        template_id: templateId,
       };
-      await supabaseAdmin.from("portal_settings").upsert({
+      const settingsUpsert = await db.from("portal_settings").upsert({
         key: settingsKey,
         value: nextSettings as unknown as NonNullable<Json>,
         is_public: false,
         updated_by: context.userId,
         updated_at: new Date().toISOString(),
       });
+      if (settingsUpsert.error) {
+        throw new Error(
+          "Template tersimpan, tetapi belum dapat ditetapkan sebagai template aktif.",
+        );
+      }
     }
 
     return {
-      id: inserted.data.id,
-      version_number: inserted.data.version_number,
+      id: templateId,
+      version_number: versionNumber,
       diagnostics,
       fields: extractedFields,
     };
@@ -695,16 +959,17 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
     if (!role.isSuperAdmin) {
       throw new Error("Hanya Super Admin yang dapat melihat pratinjau template.");
     }
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const tpl = await readTemplateRow(supabaseAdmin, data.template_id);
+    const adminClient = await getSupabaseAdmin();
+    const db = adminClient ?? context.supabase;
+    const tpl = await readTemplateRow(db, data.template_id);
     if (!tpl) throw new Error("Template tidak ditemukan.");
 
-    const file = await supabaseAdmin.storage.from(templateBucket).download(tpl.file_path);
+    const file = await db.storage.from(templateBucket).download(tpl.file_path);
     if (file.error || !file.data)
       throw new Error("Berkas template tidak ditemukan di penyimpanan.");
 
     const rawBuf = await file.data.arrayBuffer();
-    const { settings } = await readSettingsState(supabaseAdmin);
+    const { settings } = await readSettingsState(db);
     const diagnostics = analyzeSuketPlaceholders(rawBuf, settings, settings.extra_fields);
 
     const sampleData = buildStudentLetterData(
@@ -747,7 +1012,7 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
 
     const [htmlPreview, pdfBytes] = await Promise.all([
       buildDocxPreviewHtml(renderedBuf),
-      convertDocxBytesToPdf(renderedDocx),
+      convertDocxBytesToPdf(renderedDocx).catch(() => null),
     ]);
 
     return {
@@ -756,7 +1021,7 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
       fileName: tpl.file_name,
       diagnostics,
       htmlPreview,
-      pdfBase64: uint8ToBase64(pdfBytes),
+      pdfBase64: pdfBytes ? uint8ToBase64(pdfBytes) : "",
     };
   });
 
@@ -770,46 +1035,94 @@ export const activateSuketTemplate = createServerFn({ method: "POST" })
     if (!role.isSuperAdmin) {
       throw new Error("Hanya Super Admin yang dapat mengaktifkan atau menonaktifkan template.");
     }
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const sdb = suketClient(supabaseAdmin);
-    const tpl = await readTemplateRow(supabaseAdmin, data.template_id);
+    const adminClient = await getSupabaseAdmin();
+    const db = adminClient ?? context.supabase;
+    const sdb = suketClient(db);
+    const tpl = await readTemplateRow(db, data.template_id);
     if (!tpl) throw new Error("Template tidak ditemukan.");
 
-    const { settings } = await readSettingsState(supabaseAdmin);
+    const { settings } = await readSettingsState(db);
+    const nowIso = new Date().toISOString();
+    let supports0058 = true;
 
     if (data.active) {
-      await sdb
+      const deactivateRes = await sdb
         .from("letter_templates")
-        .update({ is_active: false, archived_at: new Date().toISOString() })
+        .update({ is_active: false, archived_at: nowIso })
         .eq("letter_category", "suket_aktif")
         .eq("is_active", true);
-      await sdb
-        .from("letter_templates")
-        .update({ is_active: true, archived_at: null })
-        .eq("id", data.template_id);
+      if (deactivateRes.error && isMissingSuketSchemaError(deactivateRes.error)) {
+        supports0058 = false;
+      } else if (deactivateRes.error) {
+        throw new Error("Status template aktif sebelumnya belum dapat diperbarui.");
+      }
+
+      if (supports0058) {
+        const activateRes = await sdb
+          .from("letter_templates")
+          .update({ is_active: true, archived_at: null })
+          .eq("id", data.template_id);
+        if (activateRes.error && isMissingSuketSchemaError(activateRes.error)) {
+          supports0058 = false;
+        } else if (activateRes.error) {
+          throw new Error("Template belum dapat diaktifkan.");
+        }
+      }
+
+      if (!supports0058) {
+        const metaMap = await readFallbackTemplateVersionsMeta(db);
+        for (const [k, v] of Object.entries(metaMap)) {
+          metaMap[k] = {
+            ...v,
+            is_active: k === data.template_id,
+            archived_at: k === data.template_id ? null : (v.archived_at ?? nowIso),
+          };
+        }
+        await writeFallbackTemplateVersionsMeta(db, metaMap, context.userId);
+      }
 
       const nextSettings: ActiveLetterSettings = { ...settings, template_id: data.template_id };
-      await supabaseAdmin.from("portal_settings").upsert({
+      const upsertRes = await db.from("portal_settings").upsert({
         key: settingsKey,
         value: nextSettings as unknown as NonNullable<Json>,
         is_public: false,
         updated_by: context.userId,
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso,
       });
+      if (upsertRes.error) {
+        throw new Error("Pengaturan template aktif belum dapat disimpan.");
+      }
     } else {
-      await sdb
+      const deactivateRes = await sdb
         .from("letter_templates")
-        .update({ is_active: false, archived_at: new Date().toISOString() })
+        .update({ is_active: false, archived_at: nowIso })
         .eq("id", data.template_id);
+      if (deactivateRes.error && isMissingSuketSchemaError(deactivateRes.error)) {
+        const metaMap = await readFallbackTemplateVersionsMeta(db);
+        if (metaMap[data.template_id]) {
+          metaMap[data.template_id] = {
+            ...metaMap[data.template_id]!,
+            is_active: false,
+            archived_at: nowIso,
+          };
+          await writeFallbackTemplateVersionsMeta(db, metaMap, context.userId);
+        }
+      } else if (deactivateRes.error) {
+        throw new Error("Template belum dapat dinonaktifkan.");
+      }
+
       if (settings.template_id === data.template_id) {
         const nextSettings: ActiveLetterSettings = { ...settings, template_id: null };
-        await supabaseAdmin.from("portal_settings").upsert({
+        const upsertRes = await db.from("portal_settings").upsert({
           key: settingsKey,
           value: nextSettings as unknown as NonNullable<Json>,
           is_public: false,
           updated_by: context.userId,
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
         });
+        if (upsertRes.error) {
+          throw new Error("Pengaturan template aktif belum dapat disimpan.");
+        }
       }
     }
 
@@ -824,14 +1137,16 @@ export const deleteSuketTemplateVersion = createServerFn({ method: "POST" })
     if (!role.isSuperAdmin) {
       throw new Error("Hanya Super Admin yang dapat menghapus arsip template.");
     }
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const tpl = await readTemplateRow(supabaseAdmin, data.template_id);
+    const adminClient = await getSupabaseAdmin();
+    const db = adminClient ?? context.supabase;
+    const tpl = await readTemplateRow(db, data.template_id);
     if (!tpl) throw new Error("Template tidak ditemukan.");
-    if (tpl.is_active) {
+    const { settings } = await readSettingsState(db);
+    if (tpl.is_active || settings.template_id === data.template_id) {
       throw new Error("Nonaktifkan template ini terlebih dahulu sebelum menghapusnya.");
     }
 
-    const usedByLetters = await supabaseAdmin
+    const usedByLetters = await db
       .from("student_letters")
       .select("id")
       .eq("template_id", data.template_id)
@@ -843,10 +1158,15 @@ export const deleteSuketTemplateVersion = createServerFn({ method: "POST" })
       );
     }
 
-    const del = await supabaseAdmin.from("letter_templates").delete().eq("id", data.template_id);
+    const del = await db.from("letter_templates").delete().eq("id", data.template_id);
     if (del.error) throw new Error("Template belum dapat dihapus.");
     if (tpl.file_path) {
-      await supabaseAdmin.storage.from(templateBucket).remove([tpl.file_path]);
+      await db.storage.from(templateBucket).remove([tpl.file_path]);
+    }
+    const metaMap = await readFallbackTemplateVersionsMeta(db);
+    if (Object.hasOwn(metaMap, data.template_id)) {
+      delete metaMap[data.template_id];
+      await writeFallbackTemplateVersionsMeta(db, metaMap, context.userId).catch(() => undefined);
     }
     return { deleted: true };
   });
@@ -876,12 +1196,7 @@ export const uploadSuketAttachment = createServerFn({ method: "POST" })
           : null;
     if (!ext) throw new Error("Lampiran harus berupa berkas PDF, JPG, atau PNG.");
 
-    let bytes: Uint8Array;
-    try {
-      bytes = Uint8Array.from(atob(data.base64), (c) => c.charCodeAt(0));
-    } catch {
-      throw new Error("Berkas lampiran tidak valid.");
-    }
+    const bytes = decodeBase64Bytes(data.base64);
     if (bytes.length > 5 * 1024 * 1024) {
       throw new Error("Ukuran lampiran maksimal 5 MB.");
     }
@@ -889,9 +1204,11 @@ export const uploadSuketAttachment = createServerFn({ method: "POST" })
       throw new Error("Berkas PDF lampiran tidak valid.");
     }
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const adminClient = await getSupabaseAdmin();
+    const db = adminClient ?? context.supabase;
+    await ensurePrivateBucket(adminClient, bucket, 20 * 1024 * 1024);
     const path = `${context.userId}/attachments/${crypto.randomUUID()}.${ext}`;
-    const up = await supabaseAdmin.storage.from(bucket).upload(path, bytes, {
+    const up = await db.storage.from(bucket).upload(path, bytes, {
       contentType: ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : "image/jpeg",
     });
     if (up.error) throw new Error("Lampiran belum dapat diunggah.");
@@ -960,7 +1277,8 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       return { id: existing.data.id, automatic: existing.data.status === "approved" };
     }
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const adminClient = await getSupabaseAdmin();
+    const supabaseAdmin = adminClient ?? context.supabase;
     const sdb = suketClient(supabaseAdmin);
 
     const [{ settings, exists: settingsExists }, metaMap, profile, semesterExtra] =
@@ -1379,7 +1697,8 @@ export const resubmitStudentLetter = createServerFn({ method: "POST" })
     const role = await permissions(context.supabase, context.userId);
     if (!role.student) throw new Error("Akses ditolak.");
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const adminClient = await getSupabaseAdmin();
+    const supabaseAdmin = adminClient ?? context.supabase;
     const sdb = suketClient(supabaseAdmin);
 
     const existing = await sdb
@@ -1495,7 +1814,8 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const role = await permissions(context.supabase, context.userId);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const adminClient = await getSupabaseAdmin();
+    const supabaseAdmin = adminClient ?? context.supabase;
     const sdb = suketClient(supabaseAdmin);
 
     const extended = await sdb
@@ -1614,7 +1934,8 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const role = await permissions(context.supabase, context.userId);
     if (!role.staff) throw new Error("Akses ditolak.");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const adminClient = await getSupabaseAdmin();
+    const supabaseAdmin = adminClient ?? context.supabase;
     const sdb = suketClient(supabaseAdmin);
 
     const row = await context.supabase
@@ -1815,7 +2136,7 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
         ...(pdfPath ? { pdf_file_path: pdfPath } : {}),
       })
       .eq("id", data.id)
-      .eq("status", row.data.status)
+      .eq("status", row.data.status as SuketStudentLetterRow["status"])
       .select("id")
       .maybeSingle();
 

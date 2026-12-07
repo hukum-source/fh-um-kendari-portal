@@ -89,7 +89,16 @@ function makeWorkspace(overrides: Partial<Workspace> = {}): Workspace {
     attachmentLabel: "",
     settings: null,
     available: true,
-    fields: [{ key: "keperluan", label: "Keperluan" }],
+    fields: [
+      {
+        key: "keperluan",
+        label: "Keperluan",
+        type: "textarea",
+        required: true,
+        options: [],
+        helpText: "",
+      },
+    ],
     templateName: "Template Resmi Suket Aktif",
     templateVersion: 2,
     templateVersions: [],
@@ -174,6 +183,7 @@ describe("UI perombakan Suket Aktif (Pengaturan Template Super Admin & Pengajuan
           placeholder_diagnostics: {
             allKeys: ["nomor_surat", "nama", "nim", "keperluan"],
             knownKeys: ["nomor_surat", "nama", "nim", "keperluan"],
+            extraFieldKeys: [],
             unknownKeys: [],
             missingDataWarnings: [],
           },
@@ -254,6 +264,64 @@ describe("UI perombakan Suket Aktif (Pengaturan Template Super Admin & Pengajuan
         }),
       }),
     );
+  });
+
+  it("mengunggah berkas DOCX baru pada SuketTemplateSettings, menampilkan pesan berhasil, dan mereset input berkas", async () => {
+    const newTplId = "66666666-6666-4666-8666-666666666666";
+    const initialWs = makeWorkspace({
+      staff: true,
+      isSuperAdmin: true,
+      settings: { ...emptyActiveLetterSettings },
+      templateVersions: [],
+    });
+    const refreshedWs = makeWorkspace({
+      staff: true,
+      isSuperAdmin: true,
+      settings: { ...emptyActiveLetterSettings, template_id: newTplId },
+    });
+
+    mocks.uploadSuketTemplate.mockResolvedValue({
+      id: newTplId,
+      version_number: 1,
+      diagnostics: {
+        allKeys: ["nama", "nim"],
+        knownKeys: ["nama", "nim"],
+        extraFieldKeys: [],
+        unknownKeys: [],
+        missingDataWarnings: [],
+      },
+    });
+    mocks.getStudentLetterWorkspace.mockResolvedValue(refreshedWs);
+
+    render(<SuketTemplateSettings initialData={initialWs} />);
+
+    const nameInput = screen.getByLabelText("Nama Template") as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: "Template Uji Unggah" } });
+
+    const fileInput = screen.getByLabelText(
+      "Berkas Template Word (.docx, maks. 10 MB)",
+    ) as HTMLInputElement;
+    const docxFile = new File(["PK\x03\x04dummy-docx-content"], "suket-uji.docx", {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
+    fireEvent.change(fileInput, { target: { files: [docxFile] } });
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /Aktifkan langsung/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Unggah Template DOCX/i }));
+
+    await waitFor(() =>
+      expect(mocks.uploadSuketTemplate).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          name: "Template Uji Unggah",
+          file_name: "suket-uji.docx",
+          activate_immediately: true,
+          file_base64: expect.any(String),
+        }),
+      }),
+    );
+    expect(
+      await screen.findByText(/Template versi 1 berhasil diunggah dan langsung diaktifkan\./i),
+    ).toBeInTheDocument();
   });
 
   it("menampilkan profil otomatis mahasiswa, ringkasan data langsung, unduh/cetak PDF otomatis, serta perbaikan pengajuan", async () => {

@@ -20,52 +20,52 @@ export const DEFAULT_SUKET_EXTRA_FIELDS: ConfiguredTemplateField[] = [
   },
 ];
 
-export const activeLetterSettingsSchema = z
-  .object({
-    enabled: z.boolean(),
-    template_id: z.string().uuid().nullable(),
-    issuance_mode: suketIssuanceModeSchema.optional().default("automatic"),
-    numbering_scheme_id: z.string().trim().max(80).nullable().optional().default(null),
-    number_prefix: z
-      .string()
-      .trim()
-      .max(60)
-      .regex(/^[A-Za-z0-9/_.-]*$/),
-    signer_name: z.string().trim().max(200),
-    signer_title: z.string().trim().max(200),
-    signer_nip: z.string().trim().max(80).optional().default(""),
-    signer_rank: z.string().trim().max(160).optional().default(""),
-    signer_signature_note: z
-      .string()
-      .trim()
-      .max(240)
-      .optional()
-      .default("Ditandatangani secara resmi oleh pejabat berwenang"),
-    issue_city: z.string().trim().max(100).optional().default("Kendari"),
-    default_faculty: z.string().trim().max(160).optional().default("Fakultas Hukum"),
-    default_academic_year: z.string().trim().max(40).optional().default(""),
-    default_academic_status: z.string().trim().max(80).optional().default("Aktif Kuliah"),
-    requirements_text: z.string().trim().max(4000).optional().default(""),
-    attachment_required: z.boolean().optional().default(false),
-    attachment_label: z.string().trim().max(160).optional().default("Dokumen pendukung (opsional)"),
-    extra_fields: z
-      .array(configuredTemplateFieldSchema)
-      .max(30)
-      .optional()
-      .default(DEFAULT_SUKET_EXTRA_FIELDS),
-  })
-  .superRefine((v, ctx) => {
-    if (
-      v.template_id &&
-      ((!v.number_prefix && !v.numbering_scheme_id) || !v.signer_name || !v.signer_title)
-    )
-      ctx.addIssue({
-        code: "custom",
-        message: "Isi skema/awalan nomor surat dan penandatangan untuk template hasil.",
-      });
-  });
+export const activeLetterSettingsSchema = z.object({
+  enabled: z.boolean(),
+  template_id: z.string().uuid().nullable(),
+  issuance_mode: suketIssuanceModeSchema.optional().default("automatic"),
+  numbering_scheme_id: z.string().trim().max(80).nullable().optional().default(null),
+  number_prefix: z
+    .string()
+    .trim()
+    .max(60)
+    .regex(
+      /^[A-Za-z0-9\s/_.-]*$/,
+      "Awalan nomor surat hanya boleh berisi huruf, angka, spasi, /, _, ., atau -.",
+    ),
+  signer_name: z.string().trim().max(200),
+  signer_title: z.string().trim().max(200),
+  signer_nip: z.string().trim().max(80).optional().default(""),
+  signer_rank: z.string().trim().max(160).optional().default(""),
+  signer_signature_note: z
+    .string()
+    .trim()
+    .max(240)
+    .optional()
+    .default("Ditandatangani secara resmi oleh pejabat berwenang"),
+  issue_city: z.string().trim().max(100).optional().default("Kendari"),
+  default_faculty: z.string().trim().max(160).optional().default("Fakultas Hukum"),
+  default_academic_year: z.string().trim().max(40).optional().default(""),
+  default_academic_status: z.string().trim().max(80).optional().default("Aktif Kuliah"),
+  requirements_text: z.string().trim().max(4000).optional().default(""),
+  attachment_required: z.boolean().optional().default(false),
+  attachment_label: z.string().trim().max(160).optional().default("Dokumen pendukung (opsional)"),
+  extra_fields: z
+    .array(configuredTemplateFieldSchema)
+    .max(30)
+    .optional()
+    .default(DEFAULT_SUKET_EXTRA_FIELDS),
+});
 
 export type ActiveLetterSettings = z.infer<typeof activeLetterSettingsSchema>;
+
+export function parseActiveLetterSettings(input: unknown): ActiveLetterSettings {
+  const parsed = activeLetterSettingsSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message || "Pengaturan Suket Aktif tidak valid.");
+  }
+  return parsed.data;
+}
 
 export const emptyActiveLetterSettings: ActiveLetterSettings = {
   enabled: false,
