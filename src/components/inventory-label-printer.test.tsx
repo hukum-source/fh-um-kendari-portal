@@ -83,12 +83,13 @@ describe("InventoryLabelPrinter", () => {
   it("menampilkan nama INVENTARIS HUKUM Universitas Muhammadiyah Kendari dan ukuran logo yang diperbesar pada pratinjau dan hasil cetak", async () => {
     render(<InventoryLabelPrinter items={[ITEM_1]} units={[UNIT_FH]} />);
 
-    expect(
-      screen.getByText("INVENTARIS HUKUM Universitas Muhammadiyah Kendari"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("INVENTARIS")).toBeInTheDocument();
+    expect(screen.getByText("FAKULTAS HUKUM")).toBeInTheDocument();
+    expect(screen.getByText("Universitas Muhammadiyah Kendari")).toBeInTheDocument();
 
     const card = screen.getByTestId("inventory-qr-card");
-    expect(card.style.backgroundImage).toContain("data:image/svg+xml");
+    expect(card.style.backgroundColor).toBe("rgb(255, 255, 255)");
+    expect(card.style.backgroundImage).toContain("green_islamic_lattice_pattern.png");
     expect(card.style.borderColor).toBe("#029241");
 
     await waitFor(() => {
@@ -97,14 +98,14 @@ describe("InventoryLabelPrinter", () => {
 
     const logo = screen.getByAltText("Logo Portal UM Kendari") as HTMLImageElement;
     expect(logo.getAttribute("src")).toBe("/assets/aistudio/logo__4__2bbbfe8e.png");
-    expect(logo.style.width).toBe("40px");
-    expect(logo.style.height).toBe("40px");
+    expect(logo.style.width).toBe("48px");
+    expect(logo.style.height).toBe("48px");
 
     fireEvent.change(screen.getByLabelText("Ukuran Label"), {
       target: { value: "large" },
     });
-    expect(logo.style.width).toBe("58px");
-    expect(logo.style.height).toBe("58px");
+    expect(logo.style.width).toBe("72px");
+    expect(logo.style.height).toBe("72px");
 
     fireEvent.click(screen.getByRole("button", { name: /Cetak 1 Label QR/i }));
     await waitFor(() => {
@@ -112,11 +113,15 @@ describe("InventoryLabelPrinter", () => {
     });
 
     const htmlPrinted = String(printHtmlMock.mock.calls[0]?.[0] ?? "");
-    expect(htmlPrinted).toContain("INVENTARIS HUKUM Universitas Muhammadiyah Kendari");
-    expect(htmlPrinted).toContain("width: 58px;");
-    expect(htmlPrinted).toContain("height: 58px;");
+    expect(htmlPrinted).toContain(">INVENTARIS<");
+    expect(htmlPrinted).toContain(">FAKULTAS HUKUM<");
+    expect(htmlPrinted).toContain(">Universitas Muhammadiyah Kendari<");
+    expect(htmlPrinted).toContain("width: 72px;");
+    expect(htmlPrinted).toContain("height: 72px;");
     expect(htmlPrinted).toContain("#029241");
-    expect(htmlPrinted).toContain("data:image/svg+xml");
+    expect(htmlPrinted).toContain("green_islamic_lattice_pattern.png");
+    expect(htmlPrinted).toContain("background-color: #ffffff;");
+    expect(htmlPrinted).not.toContain("sticker-logo-wrap");
     expect(htmlPrinted).toContain("print-color-adjust: exact");
     expect(htmlPrinted).toContain("INV-FH-2026-0001");
   });

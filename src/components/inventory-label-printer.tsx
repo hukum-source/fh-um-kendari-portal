@@ -15,17 +15,10 @@ type LabelSize = "small" | "medium" | "large";
 type LabelColumns = 1 | 2 | 3;
 
 const CREST_LOGO_SRC = "/assets/aistudio/logo__4__2bbbfe8e.png";
+const GREEN_PATTERN_SRC = "/assets/aistudio/green_islamic_lattice_pattern.png";
 const LOGO_GREEN = "#029241";
 const LOGO_GREEN_DARK = "#016B2F";
-const LOGO_GOLD = "#F5D800";
-
-const BODY_PATTERN_DATA_URI = `data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><path d="M14 0L28 14L14 28L0 14Z" fill="none" stroke="${LOGO_GREEN}" stroke-opacity="0.11" stroke-width="0.9"/><path d="M14 4L24 14L14 24L4 14Z" fill="none" stroke="${LOGO_GREEN}" stroke-opacity="0.07" stroke-width="0.7"/><circle cx="14" cy="14" r="1.4" fill="${LOGO_GREEN}" fill-opacity="0.11"/><circle cx="0" cy="0" r="1.2" fill="${LOGO_GREEN}" fill-opacity="0.09"/><circle cx="28" cy="0" r="1.2" fill="${LOGO_GREEN}" fill-opacity="0.09"/><circle cx="0" cy="28" r="1.2" fill="${LOGO_GREEN}" fill-opacity="0.09"/><circle cx="28" cy="28" r="1.2" fill="${LOGO_GREEN}" fill-opacity="0.09"/></svg>`,
-)}`;
-
-const HEADER_PATTERN_DATA_URI = `data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 22 22"><path d="M11 0L22 11L11 22L0 11Z" fill="none" stroke="#ffffff" stroke-opacity="0.15" stroke-width="0.9"/><circle cx="11" cy="11" r="1.2" fill="${LOGO_GOLD}" fill-opacity="0.22"/></svg>`,
-)}`;
+const LOGO_GOLD = "#EAB308";
 
 const LABEL_SIZE_CONFIG: Record<
   LabelSize,
@@ -44,27 +37,27 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 40,
     heightMm: 25,
     qrPx: 44,
-    logoPx: 26,
-    titleFontPt: 6.2,
-    codeFontPt: 6,
+    logoPx: 32,
+    titleFontPt: 6,
+    codeFontPt: 5,
   },
   medium: {
     label: "Sedang (60 × 35 mm)",
     widthMm: 60,
     heightMm: 35,
-    qrPx: 66,
-    logoPx: 40,
-    titleFontPt: 7.8,
-    codeFontPt: 7.6,
+    qrPx: 64,
+    logoPx: 48,
+    titleFontPt: 7.6,
+    codeFontPt: 7.4,
   },
   large: {
     label: "Besar (85 × 55 mm)",
     widthMm: 85,
     heightMm: 55,
-    qrPx: 112,
-    logoPx: 58,
-    titleFontPt: 10,
-    codeFontPt: 9.5,
+    qrPx: 108,
+    logoPx: 72,
+    titleFontPt: 9.8,
+    codeFontPt: 9.4,
   },
 };
 
@@ -186,6 +179,10 @@ export function InventoryLabelPrinter({
       logoSrc.startsWith("/") && typeof window !== "undefined"
         ? `${window.location.origin}${logoSrc}`
         : logoSrc;
+    const resolvedPattern =
+      GREEN_PATTERN_SRC.startsWith("/") && typeof window !== "undefined"
+        ? `${window.location.origin}${GREEN_PATTERN_SRC}`
+        : GREEN_PATTERN_SRC;
 
     const qrMap: Record<string, string> = { ...qrDataUrls };
     for (const item of selectedItems) {
@@ -207,12 +204,11 @@ export function InventoryLabelPrinter({
         const unit = unitMap.get(item.owner_unit_id);
         return `<article class="sticker">
           <div class="sticker-head">
-            <div class="sticker-logo-wrap">
-              <img src="${escHtml(resolvedLogo)}" alt="Logo" class="sticker-logo" />
-            </div>
+            <img src="${escHtml(resolvedLogo)}" alt="Logo" class="sticker-logo" />
             <div class="sticker-brand">
-              <div class="sticker-campus">INVENTARIS HUKUM Universitas Muhammadiyah Kendari</div>
-              <div class="sticker-unit">${escHtml(unit?.code ?? "FH")}</div>
+              <div class="sticker-line-1">INVENTARIS</div>
+              <div class="sticker-line-2">FAKULTAS HUKUM</div>
+              <div class="sticker-line-3">Universitas Muhammadiyah Kendari</div>
             </div>
           </div>
           <div class="sticker-body">
@@ -222,7 +218,7 @@ export function InventoryLabelPrinter({
             <div class="sticker-info">
               <div class="sticker-name">${escHtml(item.name)}</div>
               <div class="sticker-code">${escHtml(item.inventory_code)}</div>
-              ${labelSize !== "small" ? '<div class="sticker-hint">Pindai QR untuk verifikasi aset</div>' : ""}
+              ${labelSize !== "small" ? `<div class="sticker-hint">${escHtml(unit?.code ?? "FH")} · Pindai QR untuk verifikasi aset</div>` : ""}
             </div>
           </div>
         </article>`;
@@ -253,9 +249,11 @@ export function InventoryLabelPrinter({
     height: ${cfg.heightMm}mm;
     border: 0.45mm solid ${LOGO_GREEN};
     border-radius: 2mm;
-    background-color: #f6fcf8;
-    background-image: url("${BODY_PATTERN_DATA_URI}");
-    background-size: 20px 20px;
+    background-color: #ffffff;
+    background-image: url("${escHtml(resolvedPattern)}");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -265,50 +263,48 @@ export function InventoryLabelPrinter({
   .sticker-head {
     display: flex;
     align-items: center;
-    gap: 1.6mm;
-    padding: 0.9mm 1.3mm;
-    background-color: ${LOGO_GREEN};
-    background-image: url("${HEADER_PATTERN_DATA_URI}"), linear-gradient(135deg, ${LOGO_GREEN} 0%, ${LOGO_GREEN_DARK} 100%);
-    background-size: 16px 16px, 100% 100%;
-    border-bottom: 0.55mm solid ${LOGO_GOLD};
-    color: #ffffff;
-  }
-  .sticker-logo-wrap {
-    background: #ffffff;
-    border-radius: 1.2mm;
-    padding: 0.4mm;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.18);
+    gap: 1.8mm;
+    padding: 0.8mm 1.3mm;
+    background: transparent;
+    border-bottom: 0.45mm solid ${LOGO_GREEN};
+    box-shadow: inset 0 -0.35mm 0 ${LOGO_GOLD};
   }
   .sticker-logo {
     width: ${cfg.logoPx}px;
     height: ${cfg.logoPx}px;
     object-fit: contain;
     display: block;
+    flex-shrink: 0;
+    background: transparent;
   }
-  .sticker-brand { min-width: 0; flex: 1; line-height: 1.12; }
-  .sticker-campus {
-    font-size: ${Math.max(5.1, cfg.titleFontPt - 1.2)}pt;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    line-height: 1.14;
-    color: #ffffff;
+  .sticker-brand { min-width: 0; flex: 1; line-height: 1.15; }
+  .sticker-line-1 {
+    font-size: ${Math.max(5.2, cfg.titleFontPt - 0.5)}pt;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    color: ${LOGO_GREEN_DARK};
   }
-  .sticker-unit {
-    font-size: ${Math.max(4.7, cfg.titleFontPt - 1.8)}pt;
-    color: #fef08a;
-    font-weight: 700;
-    margin-top: 0.3mm;
+  .sticker-line-2 {
+    font-size: ${Math.max(4.8, cfg.titleFontPt - 1)}pt;
+    font-weight: 800;
     letter-spacing: 0.03em;
+    color: ${LOGO_GREEN};
+    margin-top: 0.15mm;
+  }
+  .sticker-line-3 {
+    font-size: ${Math.max(4.1, cfg.titleFontPt - 2.3)}pt;
+    font-weight: 700;
+    color: #1e293b;
+    margin-top: 0.2mm;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .sticker-body {
     display: flex;
     align-items: center;
     gap: 1.8mm;
-    padding: 1mm 1.3mm;
+    padding: 0.9mm 1.3mm;
     flex: 1;
     min-height: 0;
   }
@@ -316,9 +312,8 @@ export function InventoryLabelPrinter({
     background: #ffffff;
     border: 0.35mm solid ${LOGO_GREEN};
     border-radius: 1.2mm;
-    padding: 0.6mm;
+    padding: 0.5mm;
     flex-shrink: 0;
-    box-shadow: 0 1px 2px rgba(2, 146, 65, 0.12);
   }
   .sticker-qr {
     width: ${cfg.qrPx}px;
@@ -338,8 +333,8 @@ export function InventoryLabelPrinter({
   }
   .sticker-code {
     display: inline-block;
-    margin-top: 0.9mm;
-    padding: 0.35mm 1mm;
+    margin-top: 0.8mm;
+    padding: 0.3mm 0.9mm;
     border-radius: 0.8mm;
     border: 0.25mm solid ${LOGO_GREEN};
     background: #ffffff;
@@ -347,11 +342,11 @@ export function InventoryLabelPrinter({
     font-family: "Courier New", monospace;
     font-size: ${cfg.codeFontPt}pt;
     font-weight: 700;
-    word-break: break-all;
+    overflow-wrap: anywhere;
   }
   .sticker-hint {
-    margin-top: 0.7mm;
-    font-size: ${Math.max(4.8, cfg.codeFontPt - 2.1)}pt;
+    margin-top: 0.6mm;
+    font-size: ${Math.max(4.7, cfg.codeFontPt - 2)}pt;
     font-weight: 600;
     color: ${LOGO_GREEN_DARK};
   }
@@ -551,41 +546,48 @@ export function InventoryLabelPrinter({
                     data-testid="inventory-qr-card"
                     style={{
                       borderColor: LOGO_GREEN,
-                      backgroundColor: "#f6fcf8",
-                      backgroundImage: `url("${BODY_PATTERN_DATA_URI}")`,
-                      backgroundSize: "24px 24px",
+                      backgroundColor: "#ffffff",
+                      backgroundImage: `url("${GREEN_PATTERN_SRC}")`,
+                      backgroundSize: "cover",
+                      backgroundPosition: "center",
+                      backgroundRepeat: "no-repeat",
                     }}
                     className="flex flex-col justify-between overflow-hidden rounded-xl border-2 text-slate-900 shadow-sm"
                   >
                     <div
                       style={{
-                        backgroundColor: LOGO_GREEN,
-                        backgroundImage: `url("${HEADER_PATTERN_DATA_URI}"), linear-gradient(135deg, ${LOGO_GREEN} 0%, ${LOGO_GREEN_DARK} 100%)`,
-                        backgroundSize: "18px 18px, 100% 100%",
-                        borderBottomColor: LOGO_GOLD,
+                        borderBottomColor: LOGO_GREEN,
+                        boxShadow: `inset 0 -2px 0 ${LOGO_GOLD}`,
                       }}
-                      className="flex items-center gap-2.5 border-b-[3px] px-3 py-2 text-white"
+                      className="flex items-center gap-2.5 border-b px-3 py-2"
                     >
-                      <div className="shrink-0 rounded-md bg-white p-1 shadow-xs">
-                        <img
-                          src={logoSrc}
-                          alt="Logo Portal UM Kendari"
-                          onError={(e) => {
-                            if (!e.currentTarget.dataset["fb"]) {
-                              e.currentTarget.dataset["fb"] = "1";
-                              e.currentTarget.src = fallbackLogoAsset.url;
-                            }
-                          }}
-                          style={{ width: sizeCfg.logoPx, height: sizeCfg.logoPx }}
-                          className="block shrink-0 object-contain"
-                        />
-                      </div>
-                      <div className="min-w-0 leading-tight">
-                        <p className="text-[11px] font-bold leading-snug tracking-wide text-white">
-                          INVENTARIS HUKUM Universitas Muhammadiyah Kendari
+                      <img
+                        src={logoSrc}
+                        alt="Logo Portal UM Kendari"
+                        onError={(e) => {
+                          if (!e.currentTarget.dataset["fb"]) {
+                            e.currentTarget.dataset["fb"] = "1";
+                            e.currentTarget.src = fallbackLogoAsset.url;
+                          }
+                        }}
+                        style={{ width: sizeCfg.logoPx, height: sizeCfg.logoPx }}
+                        className="block shrink-0 bg-transparent object-contain"
+                      />
+                      <div className="min-w-0 flex-1 leading-tight">
+                        <p
+                          style={{ color: LOGO_GREEN_DARK }}
+                          className="text-[11px] font-extrabold tracking-wider"
+                        >
+                          INVENTARIS
                         </p>
-                        <p className="truncate text-[9px] font-bold tracking-wide text-yellow-200">
-                          {unit?.name ?? "Unit Kampus"}
+                        <p
+                          style={{ color: LOGO_GREEN }}
+                          className="text-[10px] font-extrabold tracking-wide"
+                        >
+                          FAKULTAS HUKUM
+                        </p>
+                        <p className="truncate text-[9px] font-bold text-slate-800">
+                          Universitas Muhammadiyah Kendari
                         </p>
                       </div>
                     </div>
@@ -594,7 +596,7 @@ export function InventoryLabelPrinter({
                       {qrUrl ? (
                         <div
                           style={{ borderColor: LOGO_GREEN }}
-                          className="shrink-0 rounded-lg border bg-white p-1 shadow-xs"
+                          className="shrink-0 rounded-lg border bg-white p-1"
                         >
                           <img
                             src={qrUrl}
