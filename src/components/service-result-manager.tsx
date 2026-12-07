@@ -174,7 +174,22 @@ export function ServiceResultManager() {
             {value.template_id && (
               <>
                 <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
-                  Awalan nomor hasil
+                  Skema nomor surat dari Manajemen Surat
+                  <select
+                    aria-label="Skema nomor surat hasil layanan"
+                    value={value.numbering_scheme_id ?? ""}
+                    className="h-10 rounded-md border bg-background px-3"
+                    onChange={(e) => setValue({ ...value, numbering_scheme_id: e.target.value || null })}
+                  >
+                    <option value="">Pilih skema penomoran</option>
+                    {(data?.numberingSchemes ?? []).map((scheme) => (
+                      <option key={scheme.id} value={scheme.id}>{scheme.name} — {scheme.letter_type}</option>
+                    ))}
+                  </select>
+                  <span className="text-xs text-muted-foreground">Nomor hasil akan mengikuti nomor urut dan pola resmi yang dikelola pada Manajemen Surat.</span>
+                </label>
+                <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
+                  Awalan nomor cadangan (untuk konfigurasi lama)
                   <Input
                     value={value.number_prefix}
                     maxLength={60}
