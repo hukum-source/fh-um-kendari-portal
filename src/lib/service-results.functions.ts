@@ -17,8 +17,22 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { canUploadServiceResult, validateResultUpload } from "./service-result-upload";
 import { notifyRecipients } from "./notifications.server";
 import { readNumberingSchemes, writeNumberingSchemes } from "./letter-numbering.server";
-import { convertDocxToHtmlSafe } from "./suket-pdf-generator.server";
-import { letterheadCss, letterheadHtml, pageMarginCss, type Letterhead } from "./letterhead";
+import {
+  buildDocxPreviewHtml,
+  convertDocxBytesToPdf,
+  convertDocxToHtmlSafe,
+} from "./suket-pdf-generator.server";
+import {
+  ensureSuketKopAndFooterInDocx,
+  readPortalLetterheadForDocx,
+} from "./suket-kop-footer.server";
+import {
+  documentFooterCss,
+  letterheadCss,
+  letterheadHtml,
+  pageMarginCss,
+  type Letterhead,
+} from "./letterhead";
 async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
   const [a, s] = await Promise.all([
     db.rpc("has_role", { _user_id: userId, _role: "admin" }),
@@ -131,7 +145,13 @@ export const saveResultTemplateSettings = createServerFn({ method: "POST" })
 export const getServiceResultDownload = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) =>
-    z.object({ id: z.string().uuid(), kind: z.enum(["builtin", "custom"]) }).parse(input),
+    z
+      .object({
+        id: z.string().uuid(),
+        kind: z.enum(["builtin", "custom"]),
+        format: z.enum(["original", "pdf", "docx"]).optional(),
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     const [adminRole, superAdminRole] = await Promise.all([
@@ -159,19 +179,106 @@ export const getServiceResultDownload = createServerFn({ method: "POST" })
       .from(resultBucket)
       .download(row.data.result_file_path);
     if (file.error || !file.data) throw new Error("Hasil belum dapat diunduh.");
-    const bytes = new Uint8Array(await file.data.arrayBuffer());
+    const isStoredPdf = row.data.result_file_path.toLowerCase().endsWith(".pdf");
+    const isStoredDocx = row.data.result_file_path.toLowerCase().endsWith(".docx");
+    const rawBytes = new Uint8Array(await file.data.arrayBuffer());
+
+    let outBytes: Uint8Array = rawBytes;
+    let outExt = isStoredPdf ? "pdf" : "docx";
+    let outMime = isStoredPdf
+      ? "application/pdf"
+      : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    if (data.format === "pdf" && isStoredDocx) {
+      const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(context.supabase);
+      const enriched = ensureSuketKopAndFooterInDocx(rawBytes, {
+        letterhead,
+        templateDocxBytes,
+      });
+      outBytes = await convertDocxBytesToPdf(enriched);
+      outExt = "pdf";
+      outMime = "application/pdf";
+    } else if (data.format === "docx" && isStoredPdf) {
+      throw new Error("Hasil layanan tersimpan sebagai PDF; format Word tidak tersedia.");
+    }
+
     let binary = "";
-    for (let i = 0; i < bytes.length; i += 8192)
-      binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    const pdf = row.data.result_file_path.toLowerCase().endsWith(".pdf");
+    for (let i = 0; i < outBytes.length; i += 8192)
+      binary += String.fromCharCode(...outBytes.subarray(i, i + 8192));
     return {
       base64: btoa(binary),
-      filename: `hasil-layanan-${data.id}.${pdf ? "pdf" : "docx"}`,
-      mime: pdf
-        ? "application/pdf"
-        : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      filename: `hasil-layanan-${data.id}.${outExt}`,
+      mime: outMime,
     };
   });
+
+export const getServiceResultPreview = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) =>
+    z.object({ id: z.string().uuid(), kind: z.enum(["builtin", "custom"]) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const [adminRole, superAdminRole] = await Promise.all([
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "super_admin" }),
+    ]);
+    if (adminRole.error || superAdminRole.error)
+      throw new Error("Izin akun belum dapat diverifikasi.");
+    const isPrivileged = Boolean(adminRole.data || superAdminRole.data);
+    let query =
+      data.kind === "builtin"
+        ? context.supabase
+            .from("service_requests")
+            .select("result_file_path,status")
+            .eq("id", data.id)
+        : catalogClient(context.supabase)
+            .from("service_catalog_submissions")
+            .select("result_file_path,status")
+            .eq("id", data.id);
+    if (!isPrivileged) query = query.eq("student_id", context.userId);
+    const row = await query.maybeSingle();
+    if (row.error || !row.data?.result_file_path || row.data.status !== "approved")
+      throw new Error("Hasil belum tersedia atau Anda tidak memiliki akses.");
+    const file = await context.supabase.storage
+      .from(resultBucket)
+      .download(row.data.result_file_path);
+    if (file.error || !file.data) throw new Error("Hasil belum dapat dibaca.");
+    const bytes = new Uint8Array(await file.data.arrayBuffer());
+    const lowerPath = row.data.result_file_path.toLowerCase();
+    if (lowerPath.endsWith(".pdf")) {
+      return {
+        format: "pdf" as const,
+        filename: `hasil-layanan-${data.id}.pdf`,
+        pdfBase64: Buffer.from(bytes).toString("base64"),
+        htmlPreview: "",
+        hasDocx: false,
+      };
+    }
+    if (!lowerPath.endsWith(".docx")) {
+      throw new Error("Format hasil layanan tidak didukung untuk pratinjau.");
+    }
+    const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(context.supabase);
+    const enriched = ensureSuketKopAndFooterInDocx(bytes, {
+      letterhead,
+      templateDocxBytes,
+    });
+    const ab = enriched.buffer.slice(
+      enriched.byteOffset,
+      enriched.byteOffset + enriched.byteLength,
+    ) as ArrayBuffer;
+    const [htmlPreview, pdfBytes] = await Promise.all([
+      buildDocxPreviewHtml(ab),
+      convertDocxBytesToPdf(enriched).catch(() => null),
+    ]);
+    return {
+      format: "docx" as const,
+      filename: `hasil-layanan-${data.id}.pdf`,
+      pdfBase64: pdfBytes ? Buffer.from(pdfBytes).toString("base64") : "",
+      htmlPreview,
+      hasDocx: true,
+    };
+  });
+
 export const getServiceResultPrint = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) =>
@@ -222,7 +329,7 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
     const raw = kopRow.data?.value;
     const letterhead =
       raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Letterhead) : null;
-    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.45;margin:0;padding:0}${letterheadCss}table{border-collapse:collapse;max-width:100%}td,th{padding:4px;border:1px solid #777}img{max-width:100%;height:auto}@media print{a{color:inherit;text-decoration:none}}</style></head><body>${letterheadHtml(letterhead)}<main>${bodyHtml}</main></body></html>`;
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.45;margin:0;padding:0}${letterheadCss}${documentFooterCss}table{border-collapse:collapse;max-width:100%}td,th{padding:4px;border:1px solid #777}img{max-width:100%;height:auto}@media print{a{color:inherit;text-decoration:none}}</style></head><body>${letterheadHtml(letterhead)}<main>${bodyHtml}</main></body></html>`;
     return { html };
   });
 

@@ -239,6 +239,7 @@ export function EbimbinganWorkspace({
   const deepLinkHandledRef = useRef("");
 
   // Create & Edit Project state (Student)
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newDocType, setNewDocType] = useState("Skripsi");
   const [newAcadYear, setNewAcadYear] = useState(() => getDefaultAcademicYear());
@@ -518,6 +519,7 @@ export function EbimbinganWorkspace({
         },
       });
       setNewTitle("");
+      setCreateDialogOpen(false);
       setStatusMsg(
         "Proyek tugas akhir berhasil diajukan. Menunggu penetapan pembimbing oleh Dekan.",
       );
@@ -1545,54 +1547,68 @@ export function EbimbinganWorkspace({
           ))}
         </div>
 
-        {/* Student Inline Edit while awaiting_assignment */}
-        {editingProject && isOwnerStudent && detail.project.status === "awaiting_assignment" && (
-          <form
-            onSubmit={(e) => void handleUpdateProject(e)}
-            className="space-y-3 rounded-xl border bg-muted/15 p-4"
-          >
-            <p className="text-xs font-bold">
-              Perbarui Pengajuan Awal (Tersedia Sebelum Penetapan Pembimbing)
-            </p>
-            <div className="grid gap-3 sm:grid-cols-4">
-              <div className="space-y-1 sm:col-span-2">
-                <Label className="text-xs">Judul Tugas Akhir</Label>
-                <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} required />
+        {/* Student Popup Edit while awaiting_assignment */}
+        <Dialog
+          open={Boolean(
+            editingProject && isOwnerStudent && detail.project.status === "awaiting_assignment",
+          )}
+          onOpenChange={(open) => {
+            if (!open && !busy) setEditingProject(false);
+          }}
+        >
+          <DialogContent className="portal-dialog max-w-xl">
+            <DialogHeader>
+              <DialogTitle>Perbarui Pengajuan Awal</DialogTitle>
+              <DialogDescription>
+                Tersedia sebelum penetapan pembimbing oleh Dekan.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={(e) => void handleUpdateProject(e)} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1 sm:col-span-2">
+                  <Label className="text-xs">Judul Tugas Akhir</Label>
+                  <Input
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Jenis Dokumen</Label>
+                  <select
+                    value={editDocType}
+                    onChange={(e) => setEditDocType(e.target.value)}
+                    className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                  >
+                    {docTypes.map((dt) => (
+                      <option key={dt} value={dt}>
+                        {dt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Tahun Akademik</Label>
+                  <Input value={editAcadYear} onChange={(e) => setEditAcadYear(e.target.value)} />
+                </div>
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Jenis Dokumen</Label>
-                <select
-                  value={editDocType}
-                  onChange={(e) => setEditDocType(e.target.value)}
-                  className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setEditingProject(false)}
                 >
-                  {docTypes.map((dt) => (
-                    <option key={dt} value={dt}>
-                      {dt}
-                    </option>
-                  ))}
-                </select>
+                  Batal
+                </Button>
+                <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
+                  Simpan Perubahan
+                </Button>
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Tahun Akademik</Label>
-                <Input value={editAcadYear} onChange={(e) => setEditAcadYear(e.target.value)} />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setEditingProject(false)}
-              >
-                Batal
-              </Button>
-              <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
-                Simpan Perubahan
-              </Button>
-            </div>
-          </form>
-        )}
+            </form>
+          </DialogContent>
+        </Dialog>
 
         {/* Supervisor & Stage summary cards */}
         <div className="grid gap-3 md:grid-cols-2">
@@ -2841,53 +2857,92 @@ export function EbimbinganWorkspace({
             </div>
           )}
 
-          <form
-            onSubmit={(e) => void handleCreateProject(e)}
-            className="space-y-3 rounded-2xl border bg-card p-5"
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-5">
+            <div>
+              <h3 className="flex items-center gap-2 text-base font-bold">
+                <BookOpenCheck className="size-4 text-primary" />
+                Pengajuan Proyek Bimbingan Tugas Akhir
+              </h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Ajukan judul tugas akhir baru untuk ditetapkan Pembimbing 1 dan Pembimbing 2 oleh
+                Dekan.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              className="portal-gradient"
+              onClick={() => setCreateDialogOpen(true)}
+            >
+              <FilePlus2 className="size-4" />
+              Ajukan Proyek Bimbingan Baru
+            </Button>
+          </div>
+
+          <Dialog
+            open={createDialogOpen}
+            onOpenChange={(open) => {
+              if (!open && !busy) setCreateDialogOpen(false);
+            }}
           >
-            <h3 className="flex items-center gap-2 text-base font-bold">
-              <BookOpenCheck className="size-4 text-primary" />
-              Ajukan Proyek Bimbingan Tugas Akhir Baru
-            </h3>
-            <div className="grid gap-3 sm:grid-cols-4">
-              <div className="space-y-1 sm:col-span-2">
-                <Label className="text-xs">Judul Tugas Akhir</Label>
-                <Input
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Tuliskan judul tugas akhir…"
-                  required
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Jenis Dokumen</Label>
-                <select
-                  value={newDocType}
-                  onChange={(e) => setNewDocType(e.target.value)}
-                  className="h-9 w-full rounded-md border bg-background px-2 text-xs"
-                >
-                  {docTypes.map((dt) => (
-                    <option key={dt} value={dt}>
-                      {dt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Tahun Akademik</Label>
-                <Input
-                  value={newAcadYear}
-                  onChange={(e) => setNewAcadYear(e.target.value)}
-                  placeholder={getDefaultAcademicYear()}
-                />
-              </div>
-            </div>
-            <div className="flex justify-end">
-              <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
-                Ajukan Proyek Bimbingan
-              </Button>
-            </div>
-          </form>
+            <DialogContent className="portal-dialog max-w-xl">
+              <DialogHeader>
+                <DialogTitle>Ajukan Proyek Bimbingan Tugas Akhir Baru</DialogTitle>
+                <DialogDescription>
+                  Isi judul tugas akhir, jenis dokumen, dan tahun akademik pengajuan.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={(e) => void handleCreateProject(e)} className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-xs">Judul Tugas Akhir</Label>
+                    <Input
+                      value={newTitle}
+                      onChange={(e) => setNewTitle(e.target.value)}
+                      placeholder="Tuliskan judul tugas akhir…"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Jenis Dokumen</Label>
+                    <select
+                      value={newDocType}
+                      onChange={(e) => setNewDocType(e.target.value)}
+                      className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                    >
+                      {docTypes.map((dt) => (
+                        <option key={dt} value={dt}>
+                          {dt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Tahun Akademik</Label>
+                    <Input
+                      value={newAcadYear}
+                      onChange={(e) => setNewAcadYear(e.target.value)}
+                      placeholder={getDefaultAcademicYear()}
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setCreateDialogOpen(false)}
+                  >
+                    Batal
+                  </Button>
+                  <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
+                    Ajukan Proyek Bimbingan
+                  </Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
       )}
 

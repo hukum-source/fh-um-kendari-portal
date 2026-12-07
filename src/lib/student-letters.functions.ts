@@ -21,6 +21,10 @@ import {
 import { extractFields } from "./letter-template";
 import { renderStudentLetter } from "./student-letter-document.server";
 import { buildDocxPreviewHtml, convertDocxBytesToPdf } from "./suket-pdf-generator.server";
+import {
+  ensureSuketKopAndFooterInDocx,
+  readPortalLetterheadForDocx,
+} from "./suket-kop-footer.server";
 import { manualActiveFields } from "./service-result-schema";
 import {
   allocateUniqueFallbackNumber,
@@ -1025,7 +1029,13 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
       },
     );
 
-    const renderedDocx = renderStudentLetter(rawBuf, sampleData, { preserveLayout: true });
+    const renderedRawDocx = renderStudentLetter(rawBuf, sampleData, { preserveLayout: true });
+    const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(db);
+    const renderedDocx = ensureSuketKopAndFooterInDocx(renderedRawDocx, {
+      letterhead,
+      templateDocxBytes,
+      verificationCode: "0123456789abcdef0123456789abcdef",
+    });
     const renderedBuf = renderedDocx.buffer.slice(
       renderedDocx.byteOffset,
       renderedDocx.byteOffset + renderedDocx.byteLength,
@@ -1242,9 +1252,17 @@ async function generateAndStoreFinalDocuments(options: {
   requestId: string;
   templateBuffer: ArrayBuffer;
   mergedData: Record<string, string>;
+  verificationCode?: string;
 }): Promise<{ docxPath: string; pdfPath: string }> {
-  const docxBytes = renderStudentLetter(options.templateBuffer, options.mergedData, {
+  const renderedRawDocx = renderStudentLetter(options.templateBuffer, options.mergedData, {
     preserveLayout: true,
+  });
+  const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(options.db);
+  const resolvedCode = options.verificationCode ?? options.mergedData["kode_verifikasi"];
+  const docxBytes = ensureSuketKopAndFooterInDocx(renderedRawDocx, {
+    letterhead,
+    templateDocxBytes,
+    ...(resolvedCode ? { verificationCode: resolvedCode } : {}),
   });
   let pdfBytes: Uint8Array;
   try {
@@ -1607,6 +1625,7 @@ async function finishAutomaticIssuance(params: {
     requestId: data.request_id,
     templateBuffer: buffer,
     mergedData: merged,
+    verificationCode,
   });
 
   const studentSnapshot = {
@@ -1911,7 +1930,13 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
       if (letterRow.file_path && letterRow.file_path.toLowerCase().endsWith(".docx")) {
         const docxFile = await supabaseAdmin.storage.from(bucket).download(letterRow.file_path);
         if (!docxFile.error && docxFile.data) {
-          const docxBytes = new Uint8Array(await docxFile.data.arrayBuffer());
+          const rawDocxBytes = new Uint8Array(await docxFile.data.arrayBuffer());
+          const { letterhead, templateDocxBytes } =
+            await readPortalLetterheadForDocx(supabaseAdmin);
+          const docxBytes = ensureSuketKopAndFooterInDocx(rawDocxBytes, {
+            letterhead,
+            templateDocxBytes,
+          });
           const pdfBytes = await convertDocxBytesToPdf(docxBytes);
           return {
             base64: uint8ToBase64(pdfBytes),
@@ -1934,11 +1959,126 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
     if (resolvedFile.error || !resolvedFile.data) {
       throw new Error("Hasil surat belum dapat diunduh.");
     }
-    const bytes = new Uint8Array(await resolvedFile.data.arrayBuffer());
+    const rawDocxBytes = new Uint8Array(await resolvedFile.data.arrayBuffer());
+    const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(supabaseAdmin);
+    const bytes = letterRow.file_path.toLowerCase().endsWith(".docx")
+      ? ensureSuketKopAndFooterInDocx(rawDocxBytes, { letterhead, templateDocxBytes })
+      : rawDocxBytes;
     return {
       base64: uint8ToBase64(bytes),
       filename: `surat-aktif-kuliah-${data.id}.docx`,
       mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    };
+  });
+
+export const getStudentLetterPreview = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const role = await permissions(context.supabase, context.userId);
+    const adminClient = await getSupabaseAdmin();
+    const supabaseAdmin = adminClient ?? context.supabase;
+    const sdb = suketClient(supabaseAdmin);
+
+    const extended = await sdb
+      .from("student_letters")
+      .select(
+        "user_id,file_path,pdf_file_path,status,letter_number,template_name,verification_code",
+      )
+      .eq("id", data.id)
+      .maybeSingle();
+
+    let letterRow: {
+      user_id: string;
+      file_path: string;
+      pdf_file_path: string;
+      status: string;
+      letter_number: string;
+      template_name: string;
+      verification_code: string;
+    } | null = null;
+
+    if (!extended.error && extended.data) {
+      letterRow = {
+        user_id: extended.data.user_id,
+        file_path: extended.data.file_path ?? "",
+        pdf_file_path: extended.data.pdf_file_path ?? "",
+        status: extended.data.status,
+        letter_number: extended.data.letter_number ?? "",
+        template_name: extended.data.template_name ?? "Surat Keterangan Aktif Kuliah",
+        verification_code: extended.data.verification_code ?? "",
+      };
+    } else {
+      const legacy = await context.supabase
+        .from("student_letters")
+        .select("user_id,file_path,status,letter_number,template_name")
+        .eq("id", data.id)
+        .maybeSingle();
+      if (!legacy.error && legacy.data) {
+        letterRow = {
+          user_id: legacy.data.user_id,
+          file_path: legacy.data.file_path ?? "",
+          pdf_file_path: "",
+          status: legacy.data.status,
+          letter_number: legacy.data.letter_number ?? "",
+          template_name: legacy.data.template_name ?? "Surat Keterangan Aktif Kuliah",
+          verification_code: "",
+        };
+      }
+    }
+
+    if (
+      !letterRow ||
+      (!role.staff && letterRow.user_id !== context.userId) ||
+      letterRow.status !== "approved"
+    ) {
+      throw new Error("Pratinjau surat belum tersedia atau Anda tidak memiliki akses.");
+    }
+
+    let pdfBase64 = "";
+    let htmlPreview = "";
+    let docxBytes: Uint8Array | null = null;
+
+    if (letterRow.file_path && letterRow.file_path.toLowerCase().endsWith(".docx")) {
+      const docxRes = await supabaseAdmin.storage.from(bucket).download(letterRow.file_path);
+      if (!docxRes.error && docxRes.data) {
+        const rawBytes = new Uint8Array(await docxRes.data.arrayBuffer());
+        const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(supabaseAdmin);
+        docxBytes = ensureSuketKopAndFooterInDocx(rawBytes, {
+          letterhead,
+          templateDocxBytes,
+          verificationCode: letterRow.verification_code,
+        });
+        const ab = docxBytes.buffer.slice(
+          docxBytes.byteOffset,
+          docxBytes.byteOffset + docxBytes.byteLength,
+        ) as ArrayBuffer;
+        htmlPreview = await buildDocxPreviewHtml(ab);
+      }
+    }
+
+    if (letterRow.pdf_file_path) {
+      const pdfRes = await supabaseAdmin.storage.from(bucket).download(letterRow.pdf_file_path);
+      if (!pdfRes.error && pdfRes.data) {
+        const bytes = new Uint8Array(await pdfRes.data.arrayBuffer());
+        pdfBase64 = uint8ToBase64(bytes);
+      }
+    }
+    if (!pdfBase64 && docxBytes) {
+      const generatedPdf = await convertDocxBytesToPdf(docxBytes).catch(() => null);
+      if (generatedPdf) pdfBase64 = uint8ToBase64(generatedPdf);
+    }
+
+    if (!pdfBase64 && !htmlPreview) {
+      throw new Error("Dokumen surat belum tersedia untuk dipratinjau.");
+    }
+
+    return {
+      letterNumber: letterRow.letter_number,
+      templateName: letterRow.template_name || "Surat Keterangan Aktif Kuliah",
+      hasDocx: Boolean(letterRow.file_path),
+      pdfBase64,
+      htmlPreview,
     };
   });
 
@@ -2072,14 +2212,20 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
         } catch {
           throw new Error("Gunakan dokumen Word .docx yang valid.");
         }
+        const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(supabaseAdmin);
+        const enrichedBytes = ensureSuketKopAndFooterInDocx(bytes, {
+          letterhead,
+          templateDocxBytes,
+          verificationCode,
+        });
         docxPath = `${row.data.user_id}/${crypto.randomUUID()}.docx`;
-        const up = await supabaseAdmin.storage.from(bucket).upload(docxPath, bytes, {
+        const up = await supabaseAdmin.storage.from(bucket).upload(docxPath, enrichedBytes, {
           contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         });
         if (up.error) throw new Error("Hasil surat belum dapat disimpan.");
 
         try {
-          const pdfBytes = await convertDocxBytesToPdf(bytes);
+          const pdfBytes = await convertDocxBytesToPdf(enrichedBytes);
           pdfPath = `${row.data.user_id}/${crypto.randomUUID()}.pdf`;
           const pdfUp = await supabaseAdmin.storage.from(bucket).upload(pdfPath, pdfBytes, {
             contentType: "application/pdf",
@@ -2120,6 +2266,7 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
           requestId: data.id,
           templateBuffer: await file.data.arrayBuffer(),
           mergedData: stringData,
+          verificationCode,
         });
         docxPath = stored.docxPath;
         pdfPath = stored.pdfPath;

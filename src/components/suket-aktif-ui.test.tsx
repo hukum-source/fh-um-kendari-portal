@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   resubmitStudentLetter: vi.fn(),
   uploadSuketAttachment: vi.fn(),
   getStudentLetterDownload: vi.fn(),
+  getStudentLetterPreview: vi.fn(),
   reviewStudentLetter: vi.fn(),
   listPublishedCustomServices: vi.fn(),
   getPrintableLetterhead: vi.fn(),
@@ -47,6 +48,7 @@ vi.mock("@/lib/student-letters.functions", () => ({
   resubmitStudentLetter: mocks.resubmitStudentLetter,
   uploadSuketAttachment: mocks.uploadSuketAttachment,
   getStudentLetterDownload: mocks.getStudentLetterDownload,
+  getStudentLetterPreview: mocks.getStudentLetterPreview,
   reviewStudentLetter: mocks.reviewStudentLetter,
 }));
 
@@ -400,12 +402,23 @@ describe("UI perombakan Suket Aktif (Pengaturan Template Super Admin & Pengajuan
       filename: `surat-aktif-kuliah-${issuedId}.pdf`,
       mime: "application/pdf",
     });
+    mocks.getStudentLetterPreview.mockResolvedValue({
+      letterNumber: "001/SKAK/FH/2026",
+      templateName: "Template Resmi Suket Aktif",
+      hasDocx: true,
+      pdfBase64: samplePdfBase64,
+      htmlPreview:
+        "<html><body><header class='docx-kop'>KOP</header><footer class='docx-footer'>FOOTER</footer></body></html>",
+    });
     mocks.resubmitStudentLetter.mockResolvedValue({ saved: true });
 
     render(<StudentLetters initialData={initialStudentWs} />);
 
-    // Profil otomatis mahasiswa tampil read-only
-    expect(screen.getByText("Andi Pratama")).toBeInTheDocument();
+    // Buka form pengajuan dalam popup
+    fireEvent.click(screen.getByRole("button", { name: /Ajukan Surat Aktif Kuliah/i }));
+
+    // Profil otomatis mahasiswa tampil read-only di dalam popup
+    expect(await screen.findByText("Andi Pratama")).toBeInTheDocument();
     expect(screen.getByText("22101001")).toBeInTheDocument();
     expect(screen.getByText("Ilmu Hukum")).toBeInTheDocument();
     expect(screen.getByText("Semester 6")).toBeInTheDocument();
@@ -421,11 +434,22 @@ describe("UI perombakan Suket Aktif (Pengaturan Template Super Admin & Pengajuan
     await waitFor(() => expect(mocks.issueStudentLetter).toHaveBeenCalled());
     expect(await screen.findByText("Surat siap diunduh")).toBeInTheDocument();
 
-    // Unduh PDF & Cetak PDF
-    fireEvent.click(screen.getByRole("button", { name: /Unduh PDF/i }));
+    // Pratinjau dokumen PDF / Word langsung
+    fireEvent.click(screen.getAllByRole("button", { name: /^Pratinjau$/i })[0]!);
+    await waitFor(() =>
+      expect(mocks.getStudentLetterPreview).toHaveBeenCalledWith({ data: { id: issuedId } }),
+    );
+    expect(
+      await screen.findByRole("button", { name: /Pratinjau Word \(DOCX\)/i }),
+    ).toBeInTheDocument();
+    const closeButtons = screen.getAllByRole("button", { name: /^Tutup$/i });
+    fireEvent.click(closeButtons[0]!);
+
+    // Simpan PDF & Cetak terpisah
+    fireEvent.click(screen.getAllByRole("button", { name: /^Simpan PDF$/i })[0]!);
     await waitFor(() => expect(mocks.deliverFile).toHaveBeenCalled());
 
-    fireEvent.click(screen.getByRole("button", { name: /Cetak Surat/i }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^Cetak$/i })[0]!);
     await waitFor(() => expect(mocks.printPdfBlob).toHaveBeenCalled());
 
     // Alur Perbaiki & Kirim Ulang untuk pengajuan berstatus revision

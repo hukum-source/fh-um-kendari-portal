@@ -51,11 +51,11 @@ export function buildStudentLetterPdfHtml(options: {
       return `<tr><td class="field-label">${escapeHtml(label)}</td><td class="colon">:</td><td>${escapeHtml(displayValue(value)).replace(/\\n/g, "<br>")}</td></tr>`;
     })
     .join("");
-  const name = displayValue(answers.nama_mahasiswa ?? answers.nama_lengkap);
-  const nim = displayValue(answers.nim);
-  const program = displayValue(answers.program_studi);
-  const signer = displayValue(answers.penandatangan);
-  const signerTitle = displayValue(answers.jabatan_penandatangan);
+  const name = displayValue(answers["nama_mahasiswa"] ?? answers["nama_lengkap"]);
+  const nim = displayValue(answers["nim"]);
+  const program = displayValue(answers["program_studi"]);
+  const signer = displayValue(answers["penandatangan"]);
+  const signerTitle = displayValue(answers["jabatan_penandatangan"]);
   const bodyText = `Dengan ini menerangkan bahwa mahasiswa berikut:`;
   const identity = [
     ["Nama", name],
@@ -67,7 +67,12 @@ export function buildStudentLetterPdfHtml(options: {
         `<tr><td class="field-label">${label}</td><td class="colon">:</td><td>${escapeHtml(value || "-")}</td></tr>`,
     )
     .join("");
-  const purpose = displayValue(answers.keperluan ?? answers.maksud ?? answers.tujuan);
+  const purpose = displayValue(answers["keperluan"] ?? answers["maksud"] ?? answers["tujuan"]);
+  const verificationCode = displayValue(answers["kode_verifikasi"]);
+  const hasCustomFooter = Boolean(letterhead?.footer_html?.trim());
+  const defaultFooter = !hasCustomFooter
+    ? `<footer class="document-footer"><div style="border-top:1px solid #444;padding-top:4px;text-align:center;font-size:8.5pt;color:#333">Fakultas Hukum Universitas Muhammadiyah Kendari · ${escapeHtml(letterhead?.address || "Jl. K.H. Ahmad Dahlan No. 10, Kendari")}${verificationCode ? `<br>Kode Verifikasi: ${escapeHtml(verificationCode)}` : ""}</div></footer>`
+    : "";
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Surat Keterangan Aktif Kuliah - ${escapeHtml(nim)}</title><style>
     @page{size:A4;${pageMarginCss}}
     html,body{background:#fff;color:#111}body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.55;margin:0;padding:12px 18px}
@@ -82,7 +87,7 @@ export function buildStudentLetterPdfHtml(options: {
   </style></head><body>
     ${letterheadHtml(letterhead, origin)}
     <div class="title">Surat Keterangan Aktif Kuliah</div>
-    <div class="number">Nomor: ${escapeHtml(displayValue(answers.nomor_surat) || "-")}</div>
+    <div class="number">Nomor: ${escapeHtml(displayValue(answers["nomor_surat"]) || "-")}</div>
     <p>Yang bertanda tangan di bawah ini menerangkan bahwa:</p>
     <table class="fields"><tbody>${identity}</tbody></table>
     <p>${bodyText} Berdasarkan data administrasi akademik, yang bersangkutan tercatat sebagai mahasiswa aktif pada Fakultas Hukum Universitas Muhammadiyah Kendari.</p>
@@ -92,6 +97,7 @@ export function buildStudentLetterPdfHtml(options: {
     <div class="signature">Kendari, ${escapeHtml(date)}<br>${escapeHtml(signerTitle || "Pejabat yang berwenang")}
       <div class="signature-space"></div><div class="signer-name">${escapeHtml(signer || "________________________")}</div>
     </div>
+    ${defaultFooter}
   </body></html>`;
 }
 

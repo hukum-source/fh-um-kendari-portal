@@ -1,6 +1,8 @@
+import { Link } from "@tanstack/react-router";
 import { downloadPrivateFile } from "@/lib/private-files.functions";
 import { payloadBlob } from "@/lib/file-payload";
 import { deliverFile } from "@/lib/file-download";
+import { printStudentLetterPdf } from "@/lib/student-letter-pdf";
 import { useServerFn } from "@tanstack/react-start";
 import { SubmissionEditDialog, type EditableSubmission } from "./submission-edit-dialog";
 import { useBuiltinServices } from "@/hooks/use-builtin-services";
@@ -229,8 +231,6 @@ function printRequest(
   configOverride?: (typeof serviceConfig)[ServiceKey],
 ): boolean {
   const config = configOverride ?? serviceConfig[row.service];
-  const w = window.open("", "_blank", "noopener=no");
-  if (!w) return false;
   const esc = (s: string) =>
     s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const rows = [
@@ -250,11 +250,8 @@ function printRequest(
     ["Diajukan", formatWitaDateTime(row.created_at)],
     ["Diperbarui", formatWitaDateTime(row.updated_at)],
   ].filter(([, v]) => v);
-  w.document.write(
-    `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>@page{size:A4;${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;color:#222}${letterheadCss}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}</style></head><body>${kop || letterheadHtml(null)}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table><script>window.onload=()=>window.print()</script></body></html>`,
-  );
-  w.document.close();
-  return true;
+  const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><base href="${window.location.origin}/"><title>Bukti ${esc(row.code)}</title><style>@page{size:A4;${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;color:#222}${letterheadCss}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}</style></head><body>${kop || letterheadHtml(null)}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table></body></html>`;
+  return printStudentLetterPdf(html);
 }
 
 /* ---------------- Mahasiswa ---------------- */
@@ -263,12 +260,14 @@ export function StudentServices({
   userId,
   initialRequests,
   publicService,
+  autoOpenPublicForm = true,
   profile,
   initialCustomServices,
 }: {
   userId: string;
   initialRequests: ServiceRequestRow[];
   publicService?: ServiceKey;
+  autoOpenPublicForm?: boolean;
   profile?: { display_name: string | null; nim: string | null } | null;
   initialCustomServices?: PublishedCustomService[];
 }) {
@@ -346,7 +345,7 @@ export function StudentServices({
     details: Record<string, string>;
     file_path: string | null;
   } | null>(() =>
-    publicService
+    publicService && autoOpenPublicForm
       ? { service: publicService, title: "", details: identity(publicService), file_path: null }
       : null,
   );
@@ -461,11 +460,7 @@ export function StudentServices({
             : "Pengajuan terkirim ke Admin untuk ditinjau.",
       );
       setFile(null);
-      setForm(
-        publicService
-          ? { service: publicService, title: "", details: identity(publicService), file_path: null }
-          : null,
-      );
+      setForm(null);
       try {
         setRequests((await refresh()).requests);
       } catch {
@@ -695,13 +690,11 @@ export function StudentServices({
                           onSelect: () => start(r.service, r),
                         },
                         {
-                          label: "Cetak bukti (PDF)",
+                          label: "Cetak bukti",
                           icon: Download,
                           onSelect: () => {
                             if (!printRequest(r, kop, serviceConfig[r.service]))
-                              setMessage(
-                                "Jendela cetak diblokir peramban. Izinkan pop-up lalu coba lagi.",
-                              );
+                              setMessage("Jendela cetak tidak dapat dibuka.");
                           },
                         },
                       ]}
@@ -725,23 +718,12 @@ export function StudentServices({
             }}
             className="space-y-4"
           >
-            {publicService ? (
-              <div>
-                <h3 className="text-lg font-bold">
-                  {form.id ? "Perbaiki pengajuan" : config.label}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  Isi data dengan benar. Kolom bertanda * wajib diisi.
-                </p>
-              </div>
-            ) : (
-              <DialogHeader>
-                <DialogTitle>{form.id ? "Perbaiki pengajuan" : config.label}</DialogTitle>
-                <DialogDescription>
-                  Isi data dengan benar. Kolom bertanda * wajib diisi.
-                </DialogDescription>
-              </DialogHeader>
-            )}
+            <DialogHeader>
+              <DialogTitle>{form.id ? "Perbaiki pengajuan" : config.label}</DialogTitle>
+              <DialogDescription>
+                Isi data dengan benar. Kolom bertanda * wajib diisi.
+              </DialogDescription>
+            </DialogHeader>
             {!usesAutoTitle(form.service, config.fields) && (
               <div className="grid gap-1.5">
                 <Label htmlFor="svc-title-input">{config.titleLabel} *</Label>
@@ -871,19 +853,10 @@ export function StudentServices({
                 onClick={() => {
                   setFile(null);
                   setError(null);
-                  setForm(
-                    publicService
-                      ? {
-                          service: publicService,
-                          title: "",
-                          details: identity(publicService),
-                          file_path: null,
-                        }
-                      : null,
-                  );
+                  setForm(null);
                 }}
               >
-                {publicService ? "Reset" : "Batal"}
+                Batal
               </Button>
               <Button type="submit" disabled={busy} className="portal-gradient">
                 {busy ? <LoaderCircle className="animate-spin" /> : <Send />} Kirim
@@ -891,9 +864,7 @@ export function StudentServices({
             </DialogFooter>
           </form>
         );
-        return publicService ? (
-          <div className="rounded-2xl border bg-card p-5">{fields}</div>
-        ) : (
+        return (
           <Dialog
             open={form !== null}
             onOpenChange={(o) => {
@@ -934,6 +905,266 @@ export function StudentServices({
         </DialogContent>
       </Dialog>
     </section>
+  );
+}
+
+export function BuiltinServicePopupForm({
+  userId,
+  serviceKey,
+  profile,
+  onClose,
+}: {
+  userId: string;
+  serviceKey: ServiceKey;
+  profile?: { display_name: string | null; nim: string | null } | null;
+  onClose?: () => void;
+}) {
+  const { config: serviceConfig, settings, ready, error: servicesError } = useBuiltinServices();
+  const submit = useSavingServerFn(submitServiceRequest);
+  const initialDetails = (): Record<string, string> =>
+    ["cek_plagiasi", "judul_skripsi"].includes(serviceKey)
+      ? {
+          nama_lengkap: profile?.display_name || "",
+          nim: profile?.nim || "",
+        }
+      : {};
+  const [title, setTitle] = useState("");
+  const [details, setDetails] = useState<Record<string, string>>(initialDetails);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState<{ id: string; automatic: boolean } | null>(null);
+
+  if (servicesError) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {servicesError}
+      </p>
+    );
+  }
+  if (!ready) {
+    return (
+      <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground" role="status">
+        <LoaderCircle className="size-4 animate-spin text-primary" /> Memuat formulir layanan…
+      </div>
+    );
+  }
+  const isEnabled = settings.find((item) => item.service === serviceKey)?.enabled ?? false;
+  if (!isEnabled) {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Layanan ini sedang dinonaktifkan sementara.
+      </p>
+    );
+  }
+  const activeConfig = serviceConfig[serviceKey];
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    let uploaded: string | null = null;
+    try {
+      let filePath: string | null = null;
+      if (file) {
+        if (!file.size) throw new Error("Berkas kosong tidak dapat diunggah.");
+        if (file.size > 10 * 1024 * 1024) throw new Error("Ukuran berkas maksimal 10 MB.");
+        const ext = file.name.split(".").pop()?.toLowerCase() ?? "pdf";
+        if (!["pdf", "doc", "docx"].includes(ext))
+          throw new Error("Berkas harus PDF, DOC, atau DOCX.");
+        uploaded = `${userId}/${crypto.randomUUID()}.${ext}`;
+        const up = await supabase.storage
+          .from("service-files")
+          .upload(uploaded, file, { contentType: file.type });
+        if (up.error) throw new Error("Berkas belum dapat diunggah.");
+        filePath = uploaded;
+      }
+      for (const f of activeConfig.fields) {
+        if (
+          f.type === "checkboxes" &&
+          f.required &&
+          readChoices(details[f.key] ?? "").length === 0
+        ) {
+          throw new Error(`${f.label} wajib diisi.`);
+        }
+      }
+      const derivedTitle = deriveBuiltinTitle(serviceKey, activeConfig, details, title);
+      const result = await submit({
+        data: {
+          service: serviceKey,
+          title: derivedTitle,
+          details,
+          file_path: filePath,
+        },
+      });
+      setSubmitted({ id: result.id, automatic: Boolean(result.automatic) });
+    } catch (err) {
+      if (uploaded) void supabase.storage.from("service-files").remove([uploaded]);
+      setError(err instanceof Error ? err.message : "Pengajuan belum dapat dikirim.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (submitted) {
+    return (
+      <div className="space-y-4 rounded-xl border bg-muted/30 p-4">
+        <p className="font-semibold text-foreground">
+          {submitted.automatic
+            ? "Hasil layanan sudah tersedia"
+            : "Pengajuan terkirim ke Admin untuk ditinjau"}
+        </p>
+        {submitted.automatic && <ServiceResultDownload id={submitted.id} kind="builtin" />}
+        <div className="flex flex-wrap gap-2 pt-1">
+          <Button asChild size="sm" variant="outline">
+            <Link to="/dashboard" search={{ menu: "student-services" }}>
+              Lihat riwayat di Dashboard
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setSubmitted(null);
+              setTitle("");
+              setDetails(initialDetails());
+              setFile(null);
+              setError(null);
+            }}
+          >
+            Ajukan lagi
+          </Button>
+          {onClose && (
+            <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+              Tutup
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      {!usesAutoTitle(serviceKey, activeConfig.fields) && (
+        <div className="grid gap-1.5">
+          <Label htmlFor="popup-svc-title-input">{activeConfig.titleLabel} *</Label>
+          <Textarea
+            id="popup-svc-title-input"
+            required
+            maxLength={500}
+            rows={2}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </div>
+      )}
+      {activeConfig.fields.map((f) => (
+        <div key={f.key} className="grid gap-1.5">
+          <Label htmlFor={`popup-svc-${f.key}`}>
+            {f.label}
+            {f.required ? " *" : ""}
+          </Label>
+          {f.helpText && <p className="text-xs text-muted-foreground">{f.helpText}</p>}
+          {f.type === "textarea" ? (
+            <Textarea
+              id={`popup-svc-${f.key}`}
+              required={f.required}
+              maxLength={f.max}
+              rows={3}
+              value={details[f.key] ?? ""}
+              onChange={(e) => setDetails({ ...details, [f.key]: e.target.value })}
+            />
+          ) : f.type === "select" ? (
+            <select
+              id={`popup-svc-${f.key}`}
+              required={f.required}
+              value={details[f.key] ?? ""}
+              onChange={(e) => setDetails({ ...details, [f.key]: e.target.value })}
+              className="h-9 rounded-md border bg-background px-2 text-sm"
+            >
+              <option value="">Pilih…</option>
+              {f.options?.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </select>
+          ) : f.type === "checkboxes" ? (
+            <div className="space-y-2 rounded-md border bg-background p-3">
+              {f.options?.map((option) => {
+                const selected = readChoices(details[f.key] ?? "");
+                return (
+                  <label key={option} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(option)}
+                      onChange={(e) =>
+                        setDetails({
+                          ...details,
+                          [f.key]: JSON.stringify(
+                            e.target.checked
+                              ? [...selected, option]
+                              : selected.filter((item) => item !== option),
+                          ),
+                        })
+                      }
+                    />
+                    {option}
+                  </label>
+                );
+              })}
+            </div>
+          ) : (
+            <Input
+              id={`popup-svc-${f.key}`}
+              required={f.required}
+              type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
+              min={f.type === "number" ? 1 : undefined}
+              max={f.type === "number" ? 999999999 : undefined}
+              step={f.type === "number" ? 1 : undefined}
+              readOnly={
+                ["cek_plagiasi", "judul_skripsi"].includes(serviceKey) &&
+                ((f.key === "nama_lengkap" && Boolean(profile?.display_name)) ||
+                  (f.key === "nim" && Boolean(profile?.nim)))
+              }
+              maxLength={f.max}
+              value={details[f.key] ?? ""}
+              onChange={(e) => setDetails({ ...details, [f.key]: e.target.value })}
+            />
+          )}
+        </div>
+      ))}
+      <div className="grid gap-1.5">
+        <Label htmlFor="popup-svc-file">
+          {activeConfig.fileLabel}
+          {activeConfig.fileRequired ? " *" : ""}
+        </Label>
+        <Input
+          id="popup-svc-file"
+          type="file"
+          required={activeConfig.fileRequired}
+          accept=".pdf,.doc,.docx"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <DialogFooter>
+        {onClose && (
+          <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+            Batal
+          </Button>
+        )}
+        <Button type="submit" disabled={busy} className="portal-gradient">
+          {busy ? <LoaderCircle className="animate-spin" /> : <Send />} Kirim
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }
 
@@ -1308,13 +1539,11 @@ export function AdminServices({
                                 },
                               },
                               {
-                                label: "Cetak bukti (PDF)",
+                                label: "Cetak bukti",
                                 icon: Download,
                                 onSelect: () => {
                                   if (!printRequest(r, kop, serviceConfig[r.service]))
-                                    setMessage(
-                                      "Jendela cetak diblokir peramban. Izinkan pop-up lalu coba lagi.",
-                                    );
+                                    setMessage("Jendela cetak tidak dapat dibuka.");
                                 },
                               },
                               {

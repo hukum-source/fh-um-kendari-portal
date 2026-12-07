@@ -1604,12 +1604,22 @@ export function LettersManager({
                 )}
                 <Button
                   type="button"
+                  variant="outline"
+                  onClick={() => {
+                    printHtmlDocument(previewState.html);
+                  }}
+                >
+                  <FileDown className="size-4" />
+                  Simpan PDF
+                </Button>
+                <Button
+                  type="button"
                   onClick={() => {
                     printHtmlDocument(previewState.html);
                   }}
                 >
                   <Printer className="size-4" />
-                  Cetak / Simpan PDF
+                  Cetak
                 </Button>
               </DialogFooter>
             </>

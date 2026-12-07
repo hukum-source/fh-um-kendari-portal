@@ -10,11 +10,12 @@ import {
   ExternalLink,
   Eye,
   FileCheck2,
-  FileText,
+  FileDown,
   FileUp,
   History,
   Info,
   LoaderCircle,
+  Plus,
   Printer,
   RotateCcw,
   Search,
@@ -37,10 +38,12 @@ import { promptInput } from "./confirm-dialog";
 import { SuketTemplateSettings } from "./suket-template-settings";
 import { CustomServiceForm } from "./custom-service-form";
 import { CustomSubmissionHistory } from "./custom-submission-history";
+import { DocumentPreviewDialog, type DocumentPreviewData } from "./document-preview-dialog";
 import { statusLabels, type ServiceStatus } from "@/lib/service-config";
 import { previewNextOutgoingNumber } from "@/lib/outgoing-letter-config";
 import {
   getStudentLetterDownload,
+  getStudentLetterPreview,
   getStudentLetterWorkspace,
   issueStudentLetter,
   resubmitStudentLetter,
@@ -170,6 +173,14 @@ export function StudentLetters({
   const [approvalNote, setApprovalNote] = useState("");
   const [approvalFile, setApprovalFile] = useState<File | null>(null);
 
+  // Popup & document preview states
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [customDialogOpen, setCustomDialogOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewTargetId, setPreviewTargetId] = useState<string | null>(null);
+  const [previewData, setPreviewData] = useState<DocumentPreviewData | null>(null);
+
   // Custom service compatibility
   const [customServices, setCustomServices] = useState<PublishedCustomService[]>(
     initialCustomServices ?? [],
@@ -183,6 +194,7 @@ export function StudentLetters({
   const resubmit = useSavingServerFn(resubmitStudentLetter);
   const uploadAttachmentFn = useServerFn(uploadSuketAttachment);
   const getFile = useServerFn(getStudentLetterDownload);
+  const getPreview = useServerFn(getStudentLetterPreview);
   const loadPrintableLetterhead = useServerFn(getPrintableLetterhead);
   const review = useSavingServerFn(reviewStudentLetter);
 
@@ -294,11 +306,34 @@ export function StudentLetters({
         createdAt: letter.created_at,
       });
       if (!printStudentLetterPdf(html)) throw new Error("Jendela cetak tidak dapat dibuka.");
-      setMessage("Pratinjau cetak dibuka. Pilih “Simpan sebagai PDF” untuk menyimpan surat PDF.");
+      setMessage("Jendela cetak surat dibuka.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "PDF belum dapat disiapkan.");
+      setError(err instanceof Error ? err.message : "Dokumen cetak belum dapat disiapkan.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function openPreview(id: string, label?: string) {
+    setPreviewTargetId(id);
+    setPreviewOpen(true);
+    setPreviewLoading(true);
+    setError("");
+    try {
+      const res = await getPreview({ data: { id } });
+      setPreviewData({
+        title: res.templateName || "Surat Keterangan Aktif Kuliah",
+        ...(label || res.letterNumber ? { subtitle: label || res.letterNumber } : {}),
+        ...(res.pdfBase64 ? { pdfBase64: res.pdfBase64 } : {}),
+        ...(res.htmlPreview ? { htmlPreview: res.htmlPreview } : {}),
+        hasDocx: res.hasDocx,
+      });
+    } catch (err) {
+      setPreviewOpen(false);
+      setPreviewData(null);
+      setError(err instanceof Error ? err.message : "Pratinjau surat belum dapat dimuat.");
+    } finally {
+      setPreviewLoading(false);
     }
   }
 
@@ -354,6 +389,7 @@ export function StudentLetters({
       setAnswers({});
       setAttachmentPath(null);
       setAttachmentName("");
+      setCreateDialogOpen(false);
       if (result.automatic) {
         await prepare(result.id, "pdf");
       }
@@ -406,20 +442,6 @@ export function StudentLetters({
       setMessage("Perbaikan pengajuan berhasil dikirim ulang ke petugas.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Perbaikan belum dapat dikirim ulang.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function prepareHistory(id: string) {
-    setBusy(true);
-    setError("");
-    setMessage("");
-    setReady(null);
-    try {
-      await prepare(id, "pdf");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unduhan belum tersedia.");
     } finally {
       setBusy(false);
     }
@@ -498,16 +520,26 @@ export function StudentLetters({
   if (view === "all" && !workspace.available && activeCustomLetter) {
     return (
       <div className="space-y-6">
-        <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <FileCheck2 />
-          </span>
-          <div>
-            <h2 className="text-xl font-bold">{activeCustomLetter.title}</h2>
-            {activeCustomLetter.description && (
-              <p className="text-sm text-muted-foreground">{activeCustomLetter.description}</p>
-            )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <FileCheck2 />
+            </span>
+            <div>
+              <h2 className="text-xl font-bold">{activeCustomLetter.title}</h2>
+              {activeCustomLetter.description && (
+                <p className="text-sm text-muted-foreground">{activeCustomLetter.description}</p>
+              )}
+            </div>
           </div>
+          <Button
+            type="button"
+            className="portal-gradient"
+            onClick={() => setCustomDialogOpen(true)}
+          >
+            <Plus className="size-4" />
+            Ajukan {activeCustomLetter.title}
+          </Button>
         </div>
         {activeCustomLetters.length > 1 && (
           <div className="flex flex-wrap gap-2">
@@ -517,25 +549,39 @@ export function StudentLetters({
                 type="button"
                 variant={item.slug === activeCustomLetter.slug ? "default" : "outline"}
                 size="sm"
-                onClick={() => setSelectedCustomSlug(item.slug)}
+                onClick={() => {
+                  setSelectedCustomSlug(item.slug);
+                  setCustomDialogOpen(true);
+                }}
               >
                 {item.title}
               </Button>
             ))}
           </div>
         )}
-        <CustomServiceForm
-          key={activeCustomLetter.id}
-          service={activeCustomLetter}
-          embedded
-          onSubmitted={() => setCustomHistoryVersion((v) => v + 1)}
-        />
         <CustomSubmissionHistory
           refreshToken={customHistoryVersion}
           filterSlugs={activeCustomLetters.map((item) => item.slug)}
           title="Riwayat pengajuan aktif kuliah"
           emptyText="Belum ada pengajuan aktif kuliah."
         />
+        <Dialog open={customDialogOpen} onOpenChange={setCustomDialogOpen}>
+          <DialogContent className="portal-dialog max-h-[90vh] max-w-xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{activeCustomLetter.title}</DialogTitle>
+              <DialogDescription>
+                {activeCustomLetter.description ||
+                  "Isi formulir pengajuan surat keterangan aktif kuliah."}
+              </DialogDescription>
+            </DialogHeader>
+            <CustomServiceForm
+              key={activeCustomLetter.id}
+              service={activeCustomLetter}
+              embedded
+              onSubmitted={() => setCustomHistoryVersion((v) => v + 1)}
+            />
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
@@ -594,7 +640,7 @@ export function StudentLetters({
         )}
       </div>
 
-      {/* STUDENT FORM VIEW */}
+      {/* STUDENT POPUP TRIGGER & MECHANISM SUMMARY */}
       {view !== "submissions" && !workspace.staff && (
         <>
           {!serviceEnabled ? (
@@ -606,296 +652,358 @@ export function StudentLetters({
               sementara. Riwayat surat yang pernah Anda ajukan tetap dapat diakses di bawah.
             </div>
           ) : (
-            <form onSubmit={(e) => void submit(e)} className="space-y-5">
-              {/* Info Mekanisme & Syarat */}
-              <div className="flex flex-wrap items-start gap-3 rounded-xl border bg-muted/30 p-4 text-sm">
-                {issuanceMode === "automatic" && workspace.available ? (
-                  <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
-                ) : (
-                  <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
-                )}
-                <div className="space-y-1">
-                  <p className="font-semibold text-foreground">
-                    {issuanceMode === "automatic" && workspace.available
-                      ? "Mekanisme Penerbitan Otomatis Aktif"
-                      : "Mekanisme Verifikasi Admin"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {issuanceMode === "automatic" && workspace.available
-                      ? "Data profil Anda diambil otomatis. Setelah mengirim formulir, nomor surat keluar dialokasikan secara otomatis dan surat PDF resmi langsung tersedia untuk diunduh/dicetak."
-                      : "Data profil Anda diambil otomatis. Setelah pengajuan dikirim, petugas administrasi akan memverifikasi dan menerbitkan dokumen PDF resmi."}
-                  </p>
-                  {workspace.requirementsText && (
-                    <p className="mt-1.5 rounded-md bg-background/80 p-2.5 text-xs text-foreground">
-                      <strong>Ketentuan:</strong> {workspace.requirementsText}
-                    </p>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 p-4 text-sm">
+                <div className="flex flex-1 items-start gap-3">
+                  {issuanceMode === "automatic" && workspace.available ? (
+                    <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
+                  ) : (
+                    <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
                   )}
+                  <div className="space-y-1">
+                    <p className="font-semibold text-foreground">
+                      {issuanceMode === "automatic" && workspace.available
+                        ? "Mekanisme Penerbitan Otomatis Aktif"
+                        : "Mekanisme Verifikasi Admin"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {issuanceMode === "automatic" && workspace.available
+                        ? "Data profil Anda diambil otomatis. Setelah mengirim formulir, nomor surat keluar dialokasikan secara otomatis dan surat PDF resmi langsung tersedia untuk dipratinjau, disimpan PDF, atau dicetak."
+                        : "Data profil Anda diambil otomatis. Setelah pengajuan dikirim, petugas administrasi akan memverifikasi dan menerbitkan dokumen PDF resmi."}
+                    </p>
+                    {workspace.requirementsText && (
+                      <p className="mt-1.5 rounded-md bg-background/80 p-2.5 text-xs text-foreground">
+                        <strong>Ketentuan:</strong> {workspace.requirementsText}
+                      </p>
+                    )}
+                  </div>
                 </div>
+                <Button
+                  type="button"
+                  className="portal-gradient shrink-0"
+                  onClick={() => setCreateDialogOpen(true)}
+                >
+                  <Plus className="size-4" />
+                  Ajukan Surat Aktif Kuliah
+                </Button>
               </div>
 
-              {/* 1. Data Mahasiswa Otomatis dari Profil */}
-              <section className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-bold text-foreground">
-                      1. Data Akademik Otomatis (dari Profil Anda)
-                    </h3>
-                    <p className="text-xs text-muted-foreground">
-                      Informasi di bawah ini terisi otomatis dan tidak perlu diketik ulang.
-                    </p>
-                  </div>
-                  {!hasIdentity && (
-                    <Button asChild size="sm" variant="outline">
-                      <Link to="/dashboard" search={{ menu: "profile" }}>
-                        Lengkapi Profil
-                      </Link>
-                    </Button>
-                  )}
-                </div>
-
-                <dl className="grid gap-3 border-t pt-3 sm:grid-cols-3">
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Nama lengkap</dt>
-                    <dd className="mt-0.5 break-words text-sm font-semibold">
-                      {identity.name || "Belum diisi"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">NIM</dt>
-                    <dd className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm font-semibold">
-                      <span>{identity.nim || "Belum diisi"}</span>
-                      {identity.nimVerified && (
-                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-                          Terverifikasi
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Program studi</dt>
-                    <dd className="mt-0.5 break-words text-sm font-semibold">
-                      {identity.program || "Belum diisi"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Fakultas</dt>
-                    <dd className="mt-0.5 text-sm font-medium">
-                      {identity.faculty || "Fakultas Hukum"}
-                    </dd>
-                  </div>
-                  {identity.semester && (
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Semester berjalan</dt>
-                      <dd className="mt-0.5 text-sm font-medium">Semester {identity.semester}</dd>
-                    </div>
-                  )}
-                  {identity.academicYear && (
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Tahun akademik</dt>
-                      <dd className="mt-0.5 text-sm font-medium">{identity.academicYear}</dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Status akademik</dt>
-                    <dd className="mt-0.5 text-sm font-medium">
-                      {identity.academicStatus || "Aktif Kuliah"}
-                    </dd>
-                  </div>
-                </dl>
-
-                {!hasIdentity && (
-                  <p role="alert" className="text-sm font-medium text-destructive">
+              {!hasIdentity && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+                >
+                  <span>
                     Lengkapi nama, NIM, dan program studi pada profil akun terlebih dahulu.
-                  </p>
-                )}
-              </section>
-
-              {/* 2. Data Tambahan Pengajuan */}
-              <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-                <div>
-                  <h3 className="text-sm font-bold text-foreground">2. Data Tambahan Pengajuan</h3>
-                  <p className="text-xs text-muted-foreground">
-                    Isi keperluan dan keterangan tambahan yang diperlukan untuk penerbitan surat.
-                  </p>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {normalizedFields.map((field) => {
-                    const isWide = field.type === "textarea" || normalizedFields.length === 1;
-                    return (
-                      <label
-                        key={field.key}
-                        className={`grid gap-1.5 text-sm font-medium ${isWide ? "sm:col-span-2" : ""}`}
-                      >
-                        <span>
-                          {field.label}
-                          {field.required !== false && <span className="text-destructive"> *</span>}
-                        </span>
-                        {field.type === "textarea" ? (
-                          <Textarea
-                            rows={3}
-                            required={field.required !== false}
-                            maxLength={5000}
-                            value={answers[field.key] ?? ""}
-                            placeholder={field.helpText || undefined}
-                            onChange={(e) => {
-                              setAnswers({ ...answers, [field.key]: e.target.value });
-                              setRequestId(null);
-                            }}
-                          />
-                        ) : field.type === "select" ? (
-                          <select
-                            required={field.required !== false}
-                            className="h-10 rounded-md border bg-background px-3 text-sm"
-                            value={answers[field.key] ?? ""}
-                            onChange={(e) => {
-                              setAnswers({ ...answers, [field.key]: e.target.value });
-                              setRequestId(null);
-                            }}
-                          >
-                            <option value="">-- Pilih --</option>
-                            {(field.options ?? []).map((opt) => (
-                              <option key={opt} value={opt}>
-                                {opt}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <Input
-                            type={
-                              field.type === "date"
-                                ? "date"
-                                : field.type === "number"
-                                  ? "number"
-                                  : "text"
-                            }
-                            required={field.required !== false}
-                            maxLength={5000}
-                            value={answers[field.key] ?? ""}
-                            placeholder={field.helpText || undefined}
-                            onChange={(e) => {
-                              setAnswers({ ...answers, [field.key]: e.target.value });
-                              setRequestId(null);
-                            }}
-                          />
-                        )}
-                        {field.helpText && (
-                          <span className="text-xs font-normal text-muted-foreground">
-                            {field.helpText}
-                          </span>
-                        )}
-                      </label>
-                    );
-                  })}
-                </div>
-
-                {(workspace.attachmentRequired || workspace.attachmentLabel) && (
-                  <div className="space-y-2 border-t pt-3">
-                    <Label htmlFor="suket-attachment">
-                      {workspace.attachmentLabel || "Dokumen pendukung (opsional)"}
-                      {workspace.attachmentRequired && <span className="text-destructive"> *</span>}
-                    </Label>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <Input
-                        id="suket-attachment"
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        disabled={busy || uploadingAttachment}
-                        className="max-w-sm"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) {
-                            void handleUploadAttachment(f, (res) => {
-                              setAttachmentPath(res.path);
-                              setAttachmentName(res.fileName);
-                            });
-                          }
-                        }}
-                      />
-                      {uploadingAttachment && (
-                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <LoaderCircle className="size-3.5 animate-spin" />
-                          Mengunggah lampiran…
-                        </span>
-                      )}
-                      {attachmentPath && (
-                        <span className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                          <CheckCircle2 className="size-3.5" />
-                          {attachmentName || "Lampiran terunggah"}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Format PDF, JPG, atau PNG maksimal 5 MB.
-                    </p>
-                  </div>
-                )}
-              </section>
-
-              {/* 3. Ringkasan Data Sebelum Dikirim */}
-              <section className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
-                    <ClipboardCheck className="size-4 text-primary" />
-                    3. Ringkasan Data Sebelum Dikirim
-                  </h3>
-                  {hasIdentity && missingRequiredFields.length === 0 && !missingAttachment ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                      <CheckCircle2 className="size-3.5" />
-                      Siap dikirim
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                      <Info className="size-3.5" />
-                      Lengkapi data wajib
-                    </span>
-                  )}
-                </div>
-
-                <dl className="grid gap-2 text-xs sm:grid-cols-2">
-                  <div>
-                    <dt className="text-muted-foreground">Identitas Mahasiswa</dt>
-                    <dd className="font-medium text-foreground">
-                      {identity.name || "—"} ({identity.nim || "—"}) · {identity.program || "—"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Mekanisme Penerbitan</dt>
-                    <dd className="font-medium text-foreground">
-                      {issuanceMode === "automatic" && workspace.available
-                        ? "Otomatis — Langsung Terbit PDF"
-                        : "Verifikasi Admin"}
-                    </dd>
-                  </div>
-                  {normalizedFields.map((f) => (
-                    <div key={f.key} className="sm:col-span-2">
-                      <dt className="text-muted-foreground">{f.label}</dt>
-                      <dd className="whitespace-pre-wrap font-medium text-foreground">
-                        {(answers[f.key] ?? "").trim() || "— (belum diisi)"}
-                      </dd>
-                    </div>
-                  ))}
-                  {attachmentName && (
-                    <div className="sm:col-span-2">
-                      <dt className="text-muted-foreground">Lampiran</dt>
-                      <dd className="font-medium text-foreground">{attachmentName}</dd>
-                    </div>
-                  )}
-                </dl>
-
-                <div className="pt-1">
-                  <Button
-                    type="submit"
-                    disabled={busy || uploadingAttachment || !hasIdentity || missingAttachment}
-                  >
-                    {busy ? <LoaderCircle className="animate-spin" /> : <Send />}
-                    {workspace.available && issuanceMode === "automatic"
-                      ? "Buat surat"
-                      : "Kirim pengajuan surat"}
+                  </span>
+                  <Button asChild size="sm" variant="outline">
+                    <Link to="/dashboard" search={{ menu: "profile" }}>
+                      Lengkapi Profil
+                    </Link>
                   </Button>
                 </div>
-              </section>
-            </form>
+              )}
+
+              <Dialog
+                open={createDialogOpen}
+                onOpenChange={(open) => {
+                  if (!open && !busy) setCreateDialogOpen(false);
+                }}
+              >
+                <DialogContent className="portal-dialog max-h-[90vh] max-w-2xl overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>Ajukan Surat Keterangan Aktif Kuliah</DialogTitle>
+                    <DialogDescription>
+                      Periksa data profil otomatis Anda dan lengkapi data tambahan pengajuan.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <form onSubmit={(e) => void submit(e)} className="space-y-5">
+                    {/* 1. Data Mahasiswa Otomatis dari Profil */}
+                    <section className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-bold text-foreground">
+                            1. Data Akademik Otomatis (dari Profil Anda)
+                          </h3>
+                          <p className="text-xs text-muted-foreground">
+                            Informasi di bawah ini terisi otomatis dan tidak perlu diketik ulang.
+                          </p>
+                        </div>
+                        {!hasIdentity && (
+                          <Button asChild size="sm" variant="outline">
+                            <Link to="/dashboard" search={{ menu: "profile" }}>
+                              Lengkapi Profil
+                            </Link>
+                          </Button>
+                        )}
+                      </div>
+
+                      <dl className="grid gap-3 border-t pt-3 sm:grid-cols-3">
+                        <div>
+                          <dt className="text-xs text-muted-foreground">Nama lengkap</dt>
+                          <dd className="mt-0.5 break-words text-sm font-semibold">
+                            {identity.name || "Belum diisi"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">NIM</dt>
+                          <dd className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm font-semibold">
+                            <span>{identity.nim || "Belum diisi"}</span>
+                            {identity.nimVerified && (
+                              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+                                Terverifikasi
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">Program studi</dt>
+                          <dd className="mt-0.5 break-words text-sm font-semibold">
+                            {identity.program || "Belum diisi"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-muted-foreground">Fakultas</dt>
+                          <dd className="mt-0.5 text-sm font-medium">
+                            {identity.faculty || "Fakultas Hukum"}
+                          </dd>
+                        </div>
+                        {identity.semester && (
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Semester berjalan</dt>
+                            <dd className="mt-0.5 text-sm font-medium">
+                              Semester {identity.semester}
+                            </dd>
+                          </div>
+                        )}
+                        {identity.academicYear && (
+                          <div>
+                            <dt className="text-xs text-muted-foreground">Tahun akademik</dt>
+                            <dd className="mt-0.5 text-sm font-medium">{identity.academicYear}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt className="text-xs text-muted-foreground">Status akademik</dt>
+                          <dd className="mt-0.5 text-sm font-medium">
+                            {identity.academicStatus || "Aktif Kuliah"}
+                          </dd>
+                        </div>
+                      </dl>
+
+                      {!hasIdentity && (
+                        <p role="alert" className="text-sm font-medium text-destructive">
+                          Lengkapi nama, NIM, dan program studi pada profil akun terlebih dahulu.
+                        </p>
+                      )}
+                    </section>
+
+                    {/* 2. Data Tambahan Pengajuan */}
+                    <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+                      <div>
+                        <h3 className="text-sm font-bold text-foreground">
+                          2. Data Tambahan Pengajuan
+                        </h3>
+                        <p className="text-xs text-muted-foreground">
+                          Isi keperluan dan keterangan tambahan yang diperlukan untuk penerbitan
+                          surat.
+                        </p>
+                      </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {normalizedFields.map((field) => {
+                          const isWide = field.type === "textarea" || normalizedFields.length === 1;
+                          return (
+                            <label
+                              key={field.key}
+                              className={`grid gap-1.5 text-sm font-medium ${isWide ? "sm:col-span-2" : ""}`}
+                            >
+                              <span>
+                                {field.label}
+                                {field.required !== false && (
+                                  <span className="text-destructive"> *</span>
+                                )}
+                              </span>
+                              {field.type === "textarea" ? (
+                                <Textarea
+                                  rows={3}
+                                  required={field.required !== false}
+                                  maxLength={5000}
+                                  value={answers[field.key] ?? ""}
+                                  placeholder={field.helpText || undefined}
+                                  onChange={(e) => {
+                                    setAnswers({ ...answers, [field.key]: e.target.value });
+                                    setRequestId(null);
+                                  }}
+                                />
+                              ) : field.type === "select" ? (
+                                <select
+                                  required={field.required !== false}
+                                  className="h-10 rounded-md border bg-background px-3 text-sm"
+                                  value={answers[field.key] ?? ""}
+                                  onChange={(e) => {
+                                    setAnswers({ ...answers, [field.key]: e.target.value });
+                                    setRequestId(null);
+                                  }}
+                                >
+                                  <option value="">-- Pilih --</option>
+                                  {(field.options ?? []).map((opt) => (
+                                    <option key={opt} value={opt}>
+                                      {opt}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <Input
+                                  type={
+                                    field.type === "date"
+                                      ? "date"
+                                      : field.type === "number"
+                                        ? "number"
+                                        : "text"
+                                  }
+                                  required={field.required !== false}
+                                  maxLength={5000}
+                                  value={answers[field.key] ?? ""}
+                                  placeholder={field.helpText || undefined}
+                                  onChange={(e) => {
+                                    setAnswers({ ...answers, [field.key]: e.target.value });
+                                    setRequestId(null);
+                                  }}
+                                />
+                              )}
+                              {field.helpText && (
+                                <span className="text-xs font-normal text-muted-foreground">
+                                  {field.helpText}
+                                </span>
+                              )}
+                            </label>
+                          );
+                        })}
+                      </div>
+
+                      {(workspace.attachmentRequired || workspace.attachmentLabel) && (
+                        <div className="space-y-2 border-t pt-3">
+                          <Label htmlFor="suket-attachment">
+                            {workspace.attachmentLabel || "Dokumen pendukung (opsional)"}
+                            {workspace.attachmentRequired && (
+                              <span className="text-destructive"> *</span>
+                            )}
+                          </Label>
+                          <div className="flex flex-wrap items-center gap-3">
+                            <Input
+                              id="suket-attachment"
+                              type="file"
+                              accept=".pdf,.jpg,.jpeg,.png"
+                              disabled={busy || uploadingAttachment}
+                              className="max-w-sm"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) {
+                                  void handleUploadAttachment(f, (res) => {
+                                    setAttachmentPath(res.path);
+                                    setAttachmentName(res.fileName);
+                                  });
+                                }
+                              }}
+                            />
+                            {uploadingAttachment && (
+                              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <LoaderCircle className="size-3.5 animate-spin" />
+                                Mengunggah lampiran…
+                              </span>
+                            )}
+                            {attachmentPath && (
+                              <span className="flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                                <CheckCircle2 className="size-3.5" />
+                                {attachmentName || "Lampiran terunggah"}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Format PDF, JPG, atau PNG maksimal 5 MB.
+                          </p>
+                        </div>
+                      )}
+                    </section>
+
+                    {/* 3. Ringkasan Data Sebelum Dikirim */}
+                    <section className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="flex items-center gap-2 text-sm font-bold text-foreground">
+                          <ClipboardCheck className="size-4 text-primary" />
+                          3. Ringkasan Data Sebelum Dikirim
+                        </h3>
+                        {hasIdentity && missingRequiredFields.length === 0 && !missingAttachment ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                            <CheckCircle2 className="size-3.5" />
+                            Siap dikirim
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                            <Info className="size-3.5" />
+                            Lengkapi data wajib
+                          </span>
+                        )}
+                      </div>
+
+                      <dl className="grid gap-2 text-xs sm:grid-cols-2">
+                        <div>
+                          <dt className="text-muted-foreground">Identitas Mahasiswa</dt>
+                          <dd className="font-medium text-foreground">
+                            {identity.name || "—"} ({identity.nim || "—"}) ·{" "}
+                            {identity.program || "—"}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground">Mekanisme Penerbitan</dt>
+                          <dd className="font-medium text-foreground">
+                            {issuanceMode === "automatic" && workspace.available
+                              ? "Otomatis — Langsung Terbit PDF"
+                              : "Verifikasi Admin"}
+                          </dd>
+                        </div>
+                        {normalizedFields.map((f) => (
+                          <div key={f.key} className="sm:col-span-2">
+                            <dt className="text-muted-foreground">{f.label}</dt>
+                            <dd className="whitespace-pre-wrap font-medium text-foreground">
+                              {(answers[f.key] ?? "").trim() || "— (belum diisi)"}
+                            </dd>
+                          </div>
+                        ))}
+                        {attachmentName && (
+                          <div className="sm:col-span-2">
+                            <dt className="text-muted-foreground">Lampiran</dt>
+                            <dd className="font-medium text-foreground">{attachmentName}</dd>
+                          </div>
+                        )}
+                      </dl>
+
+                      <div className="flex flex-wrap justify-end gap-2 pt-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => setCreateDialogOpen(false)}
+                        >
+                          Batal
+                        </Button>
+                        <Button
+                          type="submit"
+                          disabled={
+                            busy || uploadingAttachment || !hasIdentity || missingAttachment
+                          }
+                        >
+                          {busy ? <LoaderCircle className="animate-spin" /> : <Send />}
+                          {workspace.available && issuanceMode === "automatic"
+                            ? "Buat surat"
+                            : "Kirim pengajuan surat"}
+                        </Button>
+                      </div>
+                    </section>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            </div>
           )}
         </>
       )}
@@ -918,16 +1026,30 @@ export function StudentLetters({
       )}
 
       {ready && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-campus-gold/50 border-l-4 bg-muted/40 p-4">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-campus-gold/50 border-l-4 bg-muted/40 p-4">
           <FileCheck2 className="text-primary" />
           <span className="font-medium">Surat siap diunduh</span>
-          <Button disabled={busy} onClick={() => void handleDownload(ready.id, "pdf")}>
-            <Download />
-            Unduh PDF
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void openPreview(ready.id, ready.filename)}
+          >
+            <Eye className="size-4" />
+            Pratinjau
           </Button>
-          <Button variant="outline" disabled={busy} onClick={() => void printPdf(ready.id)}>
-            <Printer />
-            Cetak Surat
+          <Button size="sm" disabled={busy} onClick={() => void handleDownload(ready.id, "pdf")}>
+            <FileDown className="size-4" />
+            Simpan PDF
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => void printPdf(ready.id)}
+          >
+            <Printer className="size-4" />
+            Cetak
           </Button>
           <Button
             variant="ghost"
@@ -935,7 +1057,7 @@ export function StudentLetters({
             disabled={busy}
             onClick={() => void handleDownload(ready.id, "docx")}
           >
-            <Download />
+            <Download className="size-4" />
             Unduh surat Word
           </Button>
         </div>
@@ -1103,18 +1225,18 @@ export function StudentLetters({
                                 variant="outline"
                                 size="sm"
                                 disabled={busy}
-                                onClick={() => void prepareHistory(letter.id)}
+                                onClick={() => void openPreview(letter.id, letter.letter_number)}
                               >
-                                <Download className="size-3.5" />
-                                Siapkan unduhan
+                                <Eye className="size-3.5" />
+                                Pratinjau
                               </Button>
                               <Button
                                 size="sm"
                                 disabled={busy}
                                 onClick={() => void handleDownload(letter.id, "pdf")}
                               >
-                                <FileText className="size-3.5" />
-                                PDF
+                                <FileDown className="size-3.5" />
+                                Simpan PDF
                               </Button>
                               <Button
                                 size="sm"
@@ -1328,11 +1450,19 @@ export function StudentLetters({
               {detailLetter.status === "approved" && (
                 <div className="flex flex-wrap gap-2">
                   <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void openPreview(detailLetter.id, detailLetter.letter_number)}
+                  >
+                    <Eye className="size-4" />
+                    Pratinjau
+                  </Button>
+                  <Button
                     disabled={busy}
                     onClick={() => void handleDownload(detailLetter.id, "pdf")}
                   >
-                    <Download className="size-4" />
-                    Unduh PDF
+                    <FileDown className="size-4" />
+                    Simpan PDF
                   </Button>
                   <Button
                     variant="outline"
@@ -1340,7 +1470,7 @@ export function StudentLetters({
                     onClick={() => void printPdf(detailLetter.id)}
                   >
                     <Printer className="size-4" />
-                    Cetak Surat
+                    Cetak
                   </Button>
                   {detailLetter.file_path && (
                     <Button
@@ -1465,10 +1595,10 @@ export function StudentLetters({
               onSubmit={(e) => {
                 e.preventDefault();
                 void reviewManual(approvalTarget.id, "approved", {
-                  file: approvalFile ?? undefined,
-                  note: approvalNote,
-                  letterNumber: approvalNumber.trim() || undefined,
-                  schemeId: approvalSchemeId || undefined,
+                  ...(approvalFile ? { file: approvalFile } : {}),
+                  ...(approvalNote ? { note: approvalNote } : {}),
+                  ...(approvalNumber.trim() ? { letterNumber: approvalNumber.trim() } : {}),
+                  ...(approvalSchemeId ? { schemeId: approvalSchemeId } : {}),
                 });
               }}
               className="space-y-4"
@@ -1558,6 +1688,23 @@ export function StudentLetters({
           )}
         </DialogContent>
       </Dialog>
+
+      <DocumentPreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        preview={previewData}
+        loading={previewLoading}
+        busy={busy}
+        onSavePdf={() => {
+          if (previewTargetId) void handleDownload(previewTargetId, "pdf");
+        }}
+        onPrint={() => {
+          if (previewTargetId) void printPdf(previewTargetId);
+        }}
+        onDownloadWord={() => {
+          if (previewTargetId) void handleDownload(previewTargetId, "docx");
+        }}
+      />
     </div>
   );
 }

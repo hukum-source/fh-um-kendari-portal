@@ -1190,7 +1190,35 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function renderXmlParagraphHtml(pNode: XmlNode): string {
+function resolveImageDataUri(
+  zip: PizZip,
+  rels: Map<string, string>,
+  relId: string | undefined,
+): string | null {
+  if (!relId) return null;
+  const target = rels.get(relId);
+  if (!target) return null;
+  const entry = zip.file(target);
+  if (!entry) return null;
+  const lower = target.toLowerCase();
+  const mime = lower.endsWith(".png")
+    ? "image/png"
+    : lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+      ? "image/jpeg"
+      : lower.endsWith(".webp")
+        ? "image/webp"
+        : lower.endsWith(".gif")
+          ? "image/gif"
+          : null;
+  if (!mime) return null;
+  const base64 = Buffer.from(entry.asUint8Array()).toString("base64");
+  return `data:${mime};base64,${base64}`;
+}
+
+function renderXmlParagraphHtml(
+  pNode: XmlNode,
+  imageCtx?: { zip: PizZip; rels: Map<string, string> },
+): string {
   const parts: string[] = [];
   for (const child of pNode.children) {
     if (child.tag === "w:r") {
@@ -1206,6 +1234,14 @@ function renderXmlParagraphHtml(pNode: XmlNode): string {
           textHtml += "&nbsp;&nbsp;&nbsp;&nbsp;";
         } else if (rc.tag === "w:br") {
           textHtml += "<br/>";
+        } else if (imageCtx && (rc.tag === "w:drawing" || rc.tag === "w:pict")) {
+          const blip = findAll(rc, "a:blip")[0];
+          const imagedata = findAll(rc, "v:imagedata")[0];
+          const relId = blip?.attrs["r:embed"] ?? imagedata?.attrs["r:id"];
+          const dataUri = resolveImageDataUri(imageCtx.zip, imageCtx.rels, relId);
+          if (dataUri) {
+            textHtml += `<img src="${dataUri}" alt="" style="max-height:84px;width:auto;vertical-align:middle" />`;
+          }
         }
       }
       if (textHtml) {
@@ -1224,21 +1260,39 @@ function renderXmlParagraphHtml(pNode: XmlNode): string {
   const jc = pPr ? findChild(pPr, "w:jc")?.attrs["w:val"] : undefined;
   const align =
     jc === "center" ? "center" : jc === "right" ? "right" : jc === "both" ? "justify" : undefined;
-  const style = align ? ` style="text-align:${align}"` : "";
-  return `<p${style}>${parts.join("") || "&nbsp;"}</p>`;
+  const hasBottomBorder = Boolean(
+    pPr &&
+    findChild(
+      findChild(pPr, "w:pBdr") ?? { tag: "", attrs: {}, children: [], text: "" },
+      "w:bottom",
+    ),
+  );
+  const hasTopBorder = Boolean(
+    pPr &&
+    findChild(findChild(pPr, "w:pBdr") ?? { tag: "", attrs: {}, children: [], text: "" }, "w:top"),
+  );
+  const styles: string[] = [];
+  if (align) styles.push(`text-align:${align}`);
+  if (hasBottomBorder) styles.push("border-bottom:3px double #111;padding-bottom:6px");
+  if (hasTopBorder) styles.push("border-top:1px solid #555;padding-top:6px");
+  const styleAttr = styles.length ? ` style="${styles.join(";")}"` : "";
+  return `<p${styleAttr}>${parts.join("") || "&nbsp;"}</p>`;
 }
 
-function renderXmlContainerHtml(container: XmlNode): string {
+function renderXmlContainerHtml(
+  container: XmlNode,
+  imageCtx?: { zip: PizZip; rels: Map<string, string> },
+): string {
   const blocks: string[] = [];
   for (const child of container.children) {
     if (child.tag === "w:p") {
-      blocks.push(renderXmlParagraphHtml(child));
+      blocks.push(renderXmlParagraphHtml(child, imageCtx));
     } else if (child.tag === "w:tbl") {
       const rowsHtml: string[] = [];
       for (const tr of findChildren(child, "w:tr")) {
         const cellsHtml: string[] = [];
         for (const tc of findChildren(tr, "w:tc")) {
-          const inner = renderXmlContainerHtml(tc);
+          const inner = renderXmlContainerHtml(tc, imageCtx);
           cellsHtml.push(`<td>${inner || "&nbsp;"}</td>`);
         }
         rowsHtml.push(`<tr>${cellsHtml.join("")}</tr>`);
@@ -1256,7 +1310,8 @@ function convertDocxToFallbackHtml(buffer: ArrayBuffer): string {
   const root = parseXml(docXml);
   const doc = findChild(root, "w:document") ?? root;
   const body = findChild(doc, "w:body") ?? doc;
-  return renderXmlContainerHtml(body);
+  const docRels = parseRels(zip, "word/_rels/document.xml.rels");
+  return renderXmlContainerHtml(body, { zip, rels: docRels });
 }
 
 /**
@@ -1272,33 +1327,72 @@ export async function convertDocxToHtmlSafe(buffer: ArrayBuffer): Promise<string
   }
 }
 
+function renderHeaderOrFooterPartsHtml(zip: PizZip, kind: "header" | "footer"): string {
+  const pattern = kind === "header" ? /^word\/header\d*\.xml$/ : /^word\/footer\d*\.xml$/;
+  const partNames = Object.keys(zip.files)
+    .filter((name) => pattern.test(name))
+    .sort();
+  if (partNames.length === 0) return "";
+  const docXml = zip.file("word/document.xml")?.asText();
+  const docRels = parseRels(zip, "word/_rels/document.xml.rels");
+  let preferredPath: string | undefined;
+  if (docXml) {
+    const root = parseXml(docXml);
+    const sectPr = findAll(root, "w:sectPr")[0];
+    const refTag = kind === "header" ? "w:headerReference" : "w:footerReference";
+    const refId = sectPr ? findAll(sectPr, refTag)[0]?.attrs["r:id"] : undefined;
+    if (refId) preferredPath = docRels.get(refId);
+  }
+  const targetParts = preferredPath && zip.file(preferredPath) ? [preferredPath] : [partNames[0]!];
+
+  const htmlParts: string[] = [];
+  for (const partPath of targetParts) {
+    const xml = zip.file(partPath)?.asText();
+    if (!xml) continue;
+    const fileName = partPath.split("/").pop()!;
+    const rels = parseRels(zip, `word/_rels/${fileName}.rels`);
+    const root = parseXml(xml);
+    const container = findChild(root, kind === "header" ? "w:hdr" : "w:ftr");
+    if (!container) continue;
+    const rendered = renderXmlContainerHtml(container, { zip, rels });
+    if (
+      rendered
+        .replace(/<[^>]+>/g, "")
+        .replace(/&nbsp;/g, "")
+        .trim() ||
+      rendered.includes("<img")
+    ) {
+      htmlParts.push(rendered);
+    }
+  }
+  return htmlParts.join("");
+}
+
 /**
- * Generates an inline-styled HTML preview of a DOCX file (including body via mammoth
- * with XML fallback and basic header text) for template inspection prior to activation.
+ * Generates an inline-styled HTML preview of a DOCX file (including structured kop header,
+ * body via mammoth with XML fallback, and footer) for template and document preview.
  */
 export async function buildDocxPreviewHtml(buffer: ArrayBuffer): Promise<string> {
   const bodyHtml = await convertDocxToHtmlSafe(buffer);
   const zip = new PizZip(buffer);
-  const headerTexts: string[] = [];
-  for (const name of Object.keys(zip.files)) {
-    if (/^word\/header\d*\.xml$/.test(name)) {
-      const txt = zip
-        .file(name)
-        ?.asText()
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-      if (txt) headerTexts.push(txt);
-    }
-  }
-  const headerBanner = headerTexts.length
-    ? `<div style="border-bottom:2px solid #222;padding-bottom:8px;margin-bottom:14px;text-align:center;font-size:11pt;font-weight:600">${headerTexts.join("<br>")}</div>`
-    : "";
+  const headerInner = renderHeaderOrFooterPartsHtml(zip, "header");
+  const footerInner = renderHeaderOrFooterPartsHtml(zip, "footer");
+
+  const headerBanner = headerInner ? `<header class="docx-kop">${headerInner}</header>` : "";
+  const footerBanner = footerInner ? `<footer class="docx-footer">${footerInner}</footer>` : "";
+
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-    body{font-family:"Times New Roman",serif;font-size:11.5pt;line-height:1.5;color:#111;background:#fff;margin:20px auto;max-width:740px;padding:24px;border:1px solid #e5e7eb}
+    body{font-family:"Times New Roman",serif;font-size:11.5pt;line-height:1.5;color:#111;background:#fff;margin:20px auto;max-width:740px;padding:24px;border:1px solid #e5e7eb;display:flex;flex-direction:column;min-height:920px}
+    .docx-kop{margin-bottom:14px;padding-bottom:6px;border-bottom:2px solid #111}
+    .docx-kop p{margin:2px 0}
+    .docx-kop table{margin:0;border:none}
+    .docx-kop td{border:none;vertical-align:middle}
+    .docx-body{flex:1}
+    .docx-footer{margin-top:24px;padding-top:6px;border-top:1px solid #555;font-size:9pt;color:#444}
+    .docx-footer p{margin:2px 0}
     table{border-collapse:collapse;width:100%;margin:8px 0}
     td,th{padding:4px 6px;vertical-align:top}
     img{max-width:100%;height:auto}
     p{margin:6px 0}
-  </style></head><body>${headerBanner}${bodyHtml}</body></html>`;
+  </style></head><body>${headerBanner}<main class="docx-body">${bodyHtml}</main>${footerBanner}</body></html>`;
 }

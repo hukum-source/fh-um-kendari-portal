@@ -76,6 +76,13 @@ vi.mock("@/lib/services.functions", () => ({
 
 vi.mock("@/lib/service-results.functions", () => ({
   getServiceResultDownload: mocks.getServiceResultDownload,
+  getServiceResultPreview: vi.fn().mockResolvedValue({
+    format: "pdf",
+    filename: "hasil.pdf",
+    pdfBase64: "",
+    htmlPreview: "",
+    hasDocx: false,
+  }),
   getServiceResultPrint: vi.fn().mockResolvedValue({ html: "" }),
   uploadServiceResult: mocks.uploadServiceResult,
   listMyCustomSubmissions: mocks.listMyCustomSubmissions,
@@ -100,6 +107,13 @@ vi.mock("@/lib/student-letters.functions", () => ({
   resubmitStudentLetter: mocks.resubmitStudentLetter,
   uploadSuketAttachment: mocks.uploadSuketAttachment,
   getStudentLetterDownload: mocks.getStudentLetterDownload,
+  getStudentLetterPreview: vi.fn().mockResolvedValue({
+    letterNumber: "SKAK/FH/2026/1",
+    templateName: "Suket Aktif",
+    hasDocx: true,
+    pdfBase64: "",
+    htmlPreview: "",
+  }),
   saveStudentLetterSettings: mocks.saveStudentLetterSettings,
   reviewStudentLetter: mocks.reviewStudentLetter,
   uploadSuketTemplate: mocks.uploadSuketTemplate,
@@ -383,33 +397,76 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
 
     expect(await screen.findByText(/Hasil layanan tersedia/i)).toBeTruthy();
     expect(screen.getByText("KST-1")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Pratinjau$/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Simpan PDF$/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Cetak$/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Unduh hasil/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Cetak \/ Simpan PDF/i })).toBeTruthy();
     unmount();
 
     const letterId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-    const workspace = {
+    const workspaceBase = {
       staff: false,
+      isAdmin: false,
+      isSuperAdmin: false,
+      enabled: true,
+      issuanceMode: "automatic" as const,
+      requirementsText: "",
+      attachmentRequired: false,
+      attachmentLabel: "",
       settings: null,
       available: true,
-      fields: [{ key: "semester", label: "Semester" }],
+      fields: [
+        {
+          key: "semester",
+          label: "Semester",
+          type: "text" as const,
+          required: true,
+          options: [],
+          helpText: "",
+        },
+      ],
       templateName: "Suket Aktif",
+      templateVersion: 1,
+      templateVersions: [],
+      schemes: [],
+      activeDiagnostics: null,
+      stats: { total: 0, submitted: 0, in_review: 0, revision: 0, approved: 0, rejected: 0 },
+      auditActivities: [],
       letters: [],
-      identity: { name: "Andi Pratama", nim: "22101001", program: "Ilmu Hukum" },
+      identity: {
+        name: "Andi Pratama",
+        nim: "22101001",
+        program: "Ilmu Hukum",
+        faculty: "Fakultas Hukum",
+        semester: "7",
+        academicYear: "2026/2027",
+        academicStatus: "Aktif Kuliah",
+        birthPlace: "",
+        birthDate: "",
+        nimVerified: true,
+      },
     };
     mocks.issueStudentLetter.mockResolvedValue({ id: letterId, automatic: true });
     mocks.getStudentLetterWorkspace.mockResolvedValue({
-      ...workspace,
+      ...workspaceBase,
       letters: [
         {
           id: letterId,
           letter_number: "SKAK/FH/2026/1",
           template_name: "Suket Aktif",
+          template_version: 1,
+          scheme_code: "",
           answers: { nama_mahasiswa: "Andi Pratama" },
+          student_snapshot: { nama: "Andi Pratama" },
+          attachments: [],
+          verification_code: "VRF-001",
           status: "approved",
           admin_note: "",
           file_path: `${studentId}/${letterId}.docx`,
+          pdf_path: `${studentId}/${letterId}.pdf`,
+          issued_at: "2026-12-06T00:00:00Z",
           created_at: "2026-12-06T00:00:00Z",
+          updated_at: "2026-12-06T00:00:00Z",
         },
       ],
     });
@@ -418,8 +475,9 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
       filename: `surat-aktif-kuliah-${letterId}.docx`,
     });
 
-    render(<StudentLetters initialData={workspace} />);
-    fireEvent.change(screen.getByLabelText(/Semester/i), { target: { value: "VII" } });
+    render(<StudentLetters initialData={workspaceBase} />);
+    fireEvent.click(screen.getByRole("button", { name: /Ajukan Surat Aktif Kuliah/i }));
+    fireEvent.change(await screen.findByLabelText(/Semester/i), { target: { value: "VII" } });
     fireEvent.click(screen.getByRole("button", { name: /Buat surat/i }));
 
     expect(await screen.findByText(/Surat siap diunduh/i)).toBeTruthy();
@@ -565,15 +623,49 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
 
     const workspace = {
       staff: false,
+      isAdmin: false,
+      isSuperAdmin: false,
+      enabled: true,
+      issuanceMode: "automatic" as const,
+      requirementsText: "",
+      attachmentRequired: false,
+      attachmentLabel: "",
       settings: null,
       available: false,
-      fields: [{ key: "semester", label: "Semester" }],
+      fields: [
+        {
+          key: "semester",
+          label: "Semester",
+          type: "text" as const,
+          required: true,
+          options: [],
+          helpText: "",
+        },
+      ],
       templateName: "",
+      templateVersion: 0,
+      templateVersions: [],
+      schemes: [],
+      activeDiagnostics: null,
+      stats: { total: 0, submitted: 0, in_review: 0, revision: 0, approved: 0, rejected: 0 },
+      auditActivities: [],
       letters: [],
-      identity: { name: "Andi Pratama", nim: "22101001", program: "Ilmu Hukum" },
+      identity: {
+        name: "Andi Pratama",
+        nim: "22101001",
+        program: "Ilmu Hukum",
+        faculty: "Fakultas Hukum",
+        semester: "7",
+        academicYear: "2026/2027",
+        academicStatus: "Aktif Kuliah",
+        birthPlace: "",
+        birthDate: "",
+        nimVerified: true,
+      },
     };
 
     render(<StudentLetters initialData={workspace} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Ajukan Pengajuan Aktif Kuliah/i }));
     expect(await screen.findByLabelText(/Keperluan Khusus/i)).toBeTruthy();
     expect(screen.getByLabelText(/Jenis Pengajuan/i)).toBeTruthy();
     expect(screen.queryByLabelText(/^Semester$/i)).toBeNull();

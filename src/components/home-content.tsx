@@ -1,5 +1,6 @@
 import { activeServiceList } from "@/lib/public-service-list";
 import { CountUp } from "@/components/count-up";
+import { useServicePopup } from "@/components/service-popup";
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
@@ -837,6 +838,7 @@ function PopupBanner({ banner }: { banner: Banner }) {
 
 export function HomeContent({ content }: { content: HomeContentData }) {
   const { home } = content;
+  const { hasProvider, openServicePopup } = useServicePopup();
   const visibleServices = useMemo(
     () => activeServiceList(content.builtinServices, content.customServices),
     [content.builtinServices, content.customServices],
@@ -893,6 +895,20 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                   key={slug}
                   to="/layanan/$slug"
                   params={{ slug }}
+                  onClick={(event) => {
+                    if (
+                      !hasProvider ||
+                      event.defaultPrevented ||
+                      event.button !== 0 ||
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    )
+                      return;
+                    event.preventDefault();
+                    openServicePopup(slug);
+                  }}
                   className="group w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.625rem)] lg:w-auto lg:min-w-[13rem] lg:max-w-md lg:flex-1"
                 >
                   <article className="service-card relative flex h-full min-h-[12rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left shadow-sm transition-colors duration-150 group-hover:border-primary/20 sm:min-h-[13.5rem] sm:p-6">
