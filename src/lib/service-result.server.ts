@@ -6,6 +6,7 @@ import {
   mergeResultData,
 } from "./service-result-schema";
 import { renderStudentLetter } from "./student-letter-document.server";
+import { allocateUniqueFallbackNumber, allocateUniqueOutgoingNumber } from "./letter-numbering.server";
 export const resultBucket = "student-letter-results";
 export async function readResultSettings(db: SupabaseClient<Database>, service: string) {
   const row = await db
@@ -73,10 +74,15 @@ export async function generateServiceResult(
   const file = await db.storage.from("letter-templates").download(template.data.file_path);
   if (file.error || !file.data) throw new Error("Berkas template hasil tidak tersedia.");
   const now = new Date();
-  const year = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Makassar" }).format(
-    now,
-  );
-  const number = `${settings.number_prefix}/${year}/${input.id.replace(/-/g, "").toUpperCase()}`;
+  let number: string;
+  let updatedSchemes: Awaited<ReturnType<typeof allocateUniqueOutgoingNumber>>["updatedSchemes"] | null = null;
+  if (settings.numbering_scheme_id) {
+    const allocated = await allocateUniqueOutgoingNumber(db, settings.numbering_scheme_id, now);
+    number = allocated.letterNumber;
+    updatedSchemes = allocated.updatedSchemes;
+  } else {
+    number = await allocateUniqueFallbackNumber(db, settings.number_prefix || "SK", now);
+  }
   const values = mergeResultData(
     input.answers,
     { name: profile.data.display_name, nim: profile.data.nim, program: program?.data?.name ?? "" },
@@ -93,5 +99,5 @@ export async function generateServiceResult(
     contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   });
   if (upload.error) throw new Error("Hasil surat belum dapat disimpan.");
-  return { path, templateId: template.data.id, number };
+  return { path, templateId: template.data.id, number, updatedSchemes };
 }
