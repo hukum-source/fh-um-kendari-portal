@@ -43,7 +43,7 @@ export function AppInstallControl() {
   }
   if (installed || (!ios && !prompt)) return null;
   return <>
-    <Button size="icon" variant="outline" className="fixed bottom-4 left-4 z-40 size-11 bg-card shadow-md" aria-label="Pasang aplikasi FH UM Kendari" title="Pasang aplikasi" disabled={working} onClick={() => void install()}><Download className="size-5" /></Button>
+    <Button size="icon" variant="outline" className="fixed bottom-4 left-4 z-40 size-11 bg-card shadow-md lg:left-24" aria-label="Pasang aplikasi FH UM Kendari" title="Pasang aplikasi" disabled={working} onClick={() => void install()}><Download className="size-5" /></Button>
     <Dialog open={instructions} onOpenChange={setInstructions}>
       <DialogContent>
         <DialogHeader><DialogTitle>Pasang FH UM Kendari</DialogTitle><DialogDescription>Buka portal di Safari, lalu tambahkan ke layar utama.</DialogDescription></DialogHeader>

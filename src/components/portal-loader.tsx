@@ -62,25 +62,28 @@ export function PortalRouteLoadingOverlay() {
     select: (state) => state.status === "pending" && state.isLoading,
   });
   const [initialBoot, setInitialBoot] = useState(true);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
+    setHydrated(true);
     const timer = window.setTimeout(() => setInitialBoot(false), 550);
     return () => window.clearTimeout(timer);
   }, []);
 
-  const visible = isNavigating || initialBoot;
+  const navigating = hydrated && isNavigating;
+  const visible = navigating || initialBoot;
   if (!visible) return null;
 
   return (
     <div
       data-portal-loading-overlay=""
-      aria-hidden={!isNavigating}
+      aria-hidden={!navigating}
       className={cn(
         "fixed inset-0 z-[80] flex items-center justify-center bg-background/90 backdrop-blur-sm transition-opacity duration-300",
-        initialBoot && !isNavigating ? "pointer-events-none" : "pointer-events-auto",
+        initialBoot && !navigating ? "pointer-events-none" : "pointer-events-auto",
       )}
     >
-      <PortalLoader label={isNavigating ? "Memuat halaman…" : "Menyiapkan portal…"} />
+      <PortalLoader label={navigating ? "Memuat halaman…" : "Menyiapkan portal…"} />
     </div>
   );
 }

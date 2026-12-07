@@ -84,7 +84,7 @@ export type GuidanceStageRow = {
 export type GuidanceDocumentRow = {
   id: string;
   project_id: string;
-  stage_number: number;
+  stage_number: 1 | 2;
   cycle: number;
   category: string;
   title: string;
@@ -131,7 +131,7 @@ export type AnnotationReplyRow = {
 export type GuidanceSessionRow = {
   id: string;
   project_id: string;
-  stage_number: number;
+  stage_number: 1 | 2;
   cycle: number;
   session_date: string;
   topic: string;

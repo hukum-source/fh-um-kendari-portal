@@ -1,6 +1,6 @@
 # Audit awal E-Bimbingan Tugas Akhir
 
-Tanggal: 6 Desember 2026. Audit berdasarkan kode portal dan pembacaan struktur Lovable Cloud yang sedang digunakan. Tidak ada perubahan data, tabel, izin, atau fitur portal pada tahap ini.
+Tanggal: 7 Desember 2026. Audit diperbarui setelah perubahan kode di luar percakapan: tampilan E-Bimbingan dan Inventaris sudah tersedia, tetapi tabel kedua modul belum ada pada Lovable Cloud. Tidak ada perubahan data, tabel atau izin dalam audit; pemasangan aplikasi dan badge saat portal berjalan ditambahkan secara terpisah.
 
 ## 1. Sistem saat ini
 
@@ -42,10 +42,20 @@ Kewenangan Dekan diusulkan sebagai penugasan khusus modul pada akun lama, bukan 
 4. **Pergantian pembimbing:** jangan menimpa riwayat. Keputusan dan penugasan tersimpan sebagai catatan baru; laporan menyimpan identitas saat diterbitkan.
 5. **Berkas akademik privat:** ruang baru privat, tautan unduh berumur singkat, validasi jenis/ukuran dan kepemilikan pada setiap operasi. Versi lama tidak ditimpa.
 6. **PDF belum tentu surat sah:** draf cetak berbeda dari arsip final; tiga konfirmasi pengesahan dan pemeriksaan final wajib terpenuhi sebelum status sah.
-7. **Anotasi Word/PDF:** belum ada PDF.js. Tambahkan penampil PDF khusus setelah persetujuan; PDF dipakai untuk review berposisi stabil, Word dapat dilampirkan sebagai sumber tanpa menjanjikan konversi otomatis.
+7. **Anotasi Word/PDF:** kode penampil PDF dan anotasi kini tersedia; penyimpanan versi/komentar belum tersedia pada Cloud. PDF digunakan untuk posisi stabil, Word sebagai berkas sumber tanpa konversi otomatis.
 8. **Beban dashboard:** data dokumen/chat tidak dimuat sekaligus bersama semua menu lama. Halaman E-Bimbingan mengambil data bertahap dengan pencarian dan pembagian halaman.
 9. **Pemulihan cadangan:** keputusan/validasi dan arsip historis tidak boleh diubah lewat pemulihan biasa. Data modul perlu urutan relasi dan kebijakan pemulihan yang jelas.
 
 ## 5. Batas audit
 
-Audit ini memeriksa struktur aktual, kebijakan akses terkait, pemicu notifikasi/foto/audit, kode menu, login, persuratan dan penyimpanan. Belum ada pengujian alur E-Bimbingan karena modul belum dibuat. Belum ada akun yang ditetapkan sebagai Dekan. Tidak dilakukan perubahan pada temuan keamanan lain atau fitur lama.
+Audit memeriksa struktur aktual, kebijakan akses terkait, kode modul dan skrip calon migrasi. Belum ada pengujian E-Bimbingan/Inventaris dengan data tersimpan karena tabel kedua modul belum dibuat. Tidak ada akun yang ditetapkan sebagai Dekan pada Cloud. Uji otomatis yang menggunakan data tiruan tidak membuktikan aktivasi penuh.
+
+## 6. Temuan tambahan pada kode terbaru
+
+- E-Bimbingan memerlukan 17 tabel dan Inventaris memerlukan 6 tabel; adapter tipe di kode tidak membuat tabel-tabel tersebut.
+- Skrip calon perubahan berada di `sql/e-bimbingan-migration.sql`, `sql/e-bimbingan-enhancements.sql` dan `sql/inventory-migration.sql`, tetapi belum menjadi migrasi yang diterapkan. Skrip pengaturan program studi tidak dijalankan karena juga mengubah data lama.
+- Pelaksanaan keputusan pembimbing dan mutasi barang masih terdiri dari beberapa penyimpanan terpisah; kegagalan dapat meninggalkan penugasan atau barang tanpa riwayat yang lengkap. Perlu transaksi tunggal.
+- Kebijakan calon E-Bimbingan perlu pembatasan kolom sensitif agar perubahan langsung tidak melewati validasi tahap, pengesahan dan identitas penandatangan.
+- Penomoran laporan perlu penguncian bersama dan izin penerbit yang tepat; cadangan penomoran non-atomik tidak aman untuk permintaan bersamaan.
+- Status nonaktif perlu diperiksa konsisten pada semua tindakan. Penyimpanan dokumen perlu membatasi pengunggah berdasarkan tahap aktif, bukan keanggotaan proyek saja.
+- Ruang baru `guidance-files` dan `inventory-files` belum tersedia. Tanda pada ikon aplikasi tidak otomatis tersedia pada semua perangkat; saat portal tertutup perlu pengiriman pemberitahuan latar belakang yang belum dihubungkan.

@@ -624,7 +624,7 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
     expect(created.automatic).toBe(false);
 
     const resultDocx = buildDocxBuffer("Surat Izin Penelitian Resmi");
-    const resultFile = new File([resultDocx], "izin-penelitian.docx", {
+    const resultFile = new File([new Uint8Array(resultDocx)], "izin-penelitian.docx", {
       type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     });
     const formData = new FormData();

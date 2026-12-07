@@ -1,6 +1,8 @@
 # Roadmap
-- [ ] Periksa dan aktifkan E-Bimbingan serta Inventaris Barang, termasuk seluruh alur dan hak akses; pastikan modul tersedia sebelum melaporkan aktif.
-- [ ] Tambahkan pemasangan portal di desktop/ponsel dan tanda jumlah notifikasi pada ikon aplikasi untuk perangkat yang mendukungnya.
+- [x] Periksa kesiapan E-Bimbingan/Inventaris: kode sudah ada, 23 tabel dan 2 ruang berkas belum tersedia; migrasi calon perlu perbaikan akses dan transaksi sebelum aktivasi penuh.
+- [ ] Aktivasi penuh E-Bimbingan/Inventaris menunggu persetujuan rancangan perubahan data sesuai instruksi unggahan; pemilik meminta pengembangan dilanjutkan, tetapi akun Dekan belum disebutkan.
+- [x] Tambahkan pemasangan portal di desktop/ponsel dan badge jumlah notifikasi saat portal berjalan; alur tombol komputer/ponsel dan pembacaan jumlah dari akun masuk diperiksa.
+- [ ] Pemberitahuan dan badge saat aplikasi tertutup menunggu sambungan layanan pengiriman push; dukungan tanda ikon bergantung perangkat/peramban.
 
 - [x] Audit integrasi E-Bimbingan: akun/peran, menu, tabel induk, notifikasi, arsip surat, penyimpanan privat dan batas akses diperiksa tanpa mengubah aplikasi atau data.
 - [x] Susun rancangan E-Bimbingan, menu per kewenangan, penambahan tabel dan rencana migrasi aman untuk persetujuan.

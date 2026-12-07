@@ -31,7 +31,8 @@ vi.mock("@tanstack/react-router", () => ({
   useRouterState: () => false,
 }));
 
-vi.mock("@tanstack/react-start", () => ({
+vi.mock("@tanstack/react-start", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@tanstack/react-start")>(),
   createServerFn: () => ({
     middleware: () => ({
       inputValidator: () => ({

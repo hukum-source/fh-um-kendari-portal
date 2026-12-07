@@ -70,3 +70,5 @@ use the editor.
 - Service results use private owner/admin storage reads; templates generate from validated answers, or Admin uploads PDF/DOCX through an authorized server function. Existing results cannot be overwritten. Why: students cannot issue results.
 - Built-in submission tables use explicit service-specific column keys; actions/detail dialogs hold status and results. Why: avoid unwanted columns.
 - Self-review blocked by prevent_self_review triggers + owner checks; restore keeps live columns only, skips caller-owned rows. Why: no self-approval.
+- Installability uses manifest-only metadata and one shared install control; no offline app-shell worker. Why: install on desktop/mobile without caching private pages or disrupting preview.
+- App icon badges use the authenticated exact unread notification count, refresh on own recipient events/read actions, and clear on sign-out; unsupported APIs fail silently. Why: accurate private counts without platform-wide badge promises.
