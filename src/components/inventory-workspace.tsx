@@ -474,13 +474,15 @@ export function InventoryWorkspace({
           code: unitCode,
           name: unitName,
           unit_type: unitType,
-          is_active: true,
+          is_active: editingUnitId
+            ? (units.find((unit) => unit.id === editingUnitId)?.is_active ?? true)
+            : true,
         },
       });
       setUnitCode("");
       setUnitName("");
       setEditingUnitId(null);
-      setActionMsg("Data fakultas/unit berhasil disimpan.");
+      setActionMsg(editingUnitId ? "Data fakultas/unit berhasil diperbarui." : "Data fakultas/unit berhasil ditambahkan.");
       await refreshWorkspace();
       if (formOpen && result.unit) {
         setItemForm(createEmptyItemForm(result.unit.id));
@@ -1421,7 +1423,7 @@ export function InventoryWorkspace({
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-40">
-                            <DropdownMenuItem onSelect={() => { setEditingUnitId(u.id); setUnitCode(u.code); setUnitName(u.name); setUnitType(u.unit_type); }}>
+                            <DropdownMenuItem onSelect={() => { setActionError(null); setActionMsg(null); setEditingUnitId(u.id); setUnitCode(u.code); setUnitName(u.name); setUnitType(u.unit_type); }}>
                               <Pencil aria-hidden="true" /> Edit
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
