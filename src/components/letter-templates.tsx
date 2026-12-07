@@ -381,13 +381,11 @@ export function LetterTemplates({
                 className="h-9 rounded-md border bg-background px-3 text-sm font-normal"
               >
                 <option value="">Tidak ditentukan</option>
-                {numberingSchemes
-                  .filter((s) => s.is_active)
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.code}) — {previewNextOutgoingNumber(s)}
-                    </option>
-                  ))}
+                {numberingSchemes.map((s) => (
+                  <option key={s.id} value={s.id} disabled={!s.is_active}>
+                    {s.name} ({s.code}) — {s.is_active ? previewNextOutgoingNumber(s) : "Nonaktif"}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="grid gap-1 text-xs font-medium">

@@ -966,10 +966,15 @@ export function LettersManager({
                             }}
                             className="h-10 w-full min-w-0 rounded-md border bg-background px-3 font-normal"
                           >
-                            <option value="">Pilih jenis penomoran…</option>
-                            {activeSchemes.map((s) => (
-                              <option key={s.id} value={s.id}>
-                                {s.name} ({previewNextOutgoingNumber(s)})
+                            <option value="">
+                              {activeSchemes.length > 0
+                                ? "Pilih jenis penomoran…"
+                                : "Belum ada skema aktif"}
+                            </option>
+                            {numberingSchemes.map((s) => (
+                              <option key={s.id} value={s.id} disabled={!s.is_active}>
+                                {s.name} (
+                                {s.is_active ? previewNextOutgoingNumber(s) : "Nonaktif"})
                               </option>
                             ))}
                           </select>
