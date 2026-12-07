@@ -43,6 +43,33 @@ it("rejects missing required template answers", () => {
     "Semester wajib diisi.",
   );
 });
+it("allows optional configured fields to remain blank", () => {
+  expect(
+    validateStudentLetterAnswers(
+      [{ key: "catatan", label: "Catatan", required: false, enabled: true }],
+      {},
+    ),
+  ).toEqual({ catatan: "" });
+});
+it("does not request disabled fields or accept their values", () => {
+  expect(
+    validateStudentLetterAnswers(
+      [
+        { key: "semester", label: "Semester", required: true, enabled: true },
+        { key: "internal", label: "Catatan internal", required: true, enabled: false },
+      ],
+      { semester: "5", internal: "jangan diproses" },
+    ),
+  ).toEqual({ semester: "5" });
+});
+it("validates configured select options", () => {
+  expect(() =>
+    validateStudentLetterAnswers(
+      [{ key: "status", label: "Status", type: "select", required: true, options: ["Aktif", "Cuti"] }],
+      { status: "Lulus" },
+    ),
+  ).toThrow('Pilihan untuk kolom "Status" tidak valid.');
+});
 it("produces a filled downloadable Word document without leaving placeholders", () => {
   const zip = new PizZip();
   zip.file(
