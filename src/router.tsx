@@ -1,6 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
-import { PortalLoader } from "./components/portal-loader";
 import { routeTree } from "./routeTree.gen";
 
 export const getRouter = () => {
@@ -11,8 +10,6 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    defaultPendingMs: 120,
-    defaultPendingComponent: () => <PortalLoader fullScreen label="Memuat halaman…" />,
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
   });

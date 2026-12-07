@@ -22,7 +22,6 @@ import {
 } from "@/components/ui/dialog";
 import { PortalShell } from "@/components/portal-shell";
 import { ServiceWhatsAppButton } from "@/components/portal-floating-tools";
-import { PortalLoader } from "@/components/portal-loader";
 import { getPublicPortal } from "@/lib/portal.functions";
 
 const services = {
@@ -98,18 +97,8 @@ export const Route = createFileRoute("/layanan/$slug")({
       ],
     };
   },
-  pendingMs: 0,
-  pendingComponent: ServicePagePending,
   component: ServicePage,
 });
-
-function ServicePagePending() {
-  return (
-    <main className="mx-auto flex min-h-[65vh] max-w-public-page items-center justify-center px-3 py-16 sm:px-5">
-      <PortalLoader label="Membuka layanan…" />
-    </main>
-  );
-}
 
 function ServicePage() {
   const { portal, service, customService } = Route.useLoaderData();
