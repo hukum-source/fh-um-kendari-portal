@@ -266,7 +266,9 @@ export function StudentLetters({
                         }).format(new Date(letter.created_at))}
                       </td>
                       <td className="p-3">
-                        {letter.status === "approved" ? "Terbit — Menunggu Tanda Tangan" : statusLabels[letter.status as ServiceStatus] ?? letter.status}
+                        {letter.status === "approved"
+                            ? "Terbit — Menunggu Tanda Tangan"
+                            : (statusLabels[letter.status as ServiceStatus] ?? letter.status)}
                         {letter.admin_note && (
                           <p className="text-xs text-muted-foreground">{letter.admin_note}</p>
                         )}
@@ -455,8 +457,12 @@ export function StudentLetters({
               </p>
             )}
             {!workspace.available && (
-              <p role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground">
-                Surat belum dapat diajukan karena template Word belum dipasang oleh Admin. Silakan hubungi Admin Fakultas.
+              <p
+                role="alert"
+                className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground"
+              >
+                Surat belum dapat diajukan karena template Word belum dipasang oleh Admin. Silakan
+                hubungi Admin Fakultas.
               </p>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
@@ -494,7 +500,10 @@ export function StudentLetters({
             <Download />
             Unduh untuk dicetak
           </Button>
-          <p className="w-full text-sm text-muted-foreground">Buka berkas Word yang diunduh, cetak, kemudian ajukan tanda tangan pejabat fakultas. Surat ini belum ditandatangani secara elektronik.</p>
+          <p className="w-full text-sm text-muted-foreground">
+            Buka berkas Word yang diunduh, cetak, kemudian ajukan tanda tangan pejabat fakultas.
+            Surat ini belum ditandatangani secara elektronik.
+          </p>
         </div>
       )}
       {view !== "settings" && (
@@ -527,7 +536,9 @@ export function StudentLetters({
                           }).format(new Date(letter.created_at))}
                         </td>
                         <td className="p-3">
-                          {letter.status === "approved" ? "Terbit — Menunggu Tanda Tangan" : statusLabels[letter.status as ServiceStatus] ?? letter.status}
+                          {letter.status === "approved"
+                            ? "Terbit — Menunggu Tanda Tangan"
+                            : (statusLabels[letter.status as ServiceStatus] ?? letter.status)}
                           {letter.admin_note && (
                             <p className="text-xs text-muted-foreground">{letter.admin_note}</p>
                           )}
