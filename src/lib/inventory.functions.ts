@@ -344,13 +344,16 @@ export const saveInventoryUnit = createServerFn({ method: "POST" })
     const admin = await getSupabaseAdmin();
     const idb = inventoryClient(admin ?? context.supabase);
 
-    const { data: dup } = await idb
+    const { data: duplicates, error: duplicateError } = await idb
       .from("inventory_units")
       .select("id")
       .ilike("code", data.code)
-      .maybeSingle();
-    if (dup && dup.id !== data.id) {
-      throw new Error("Kode fakultas/unit sudah terdaftar.");
+      .limit(10);
+    if (duplicateError) {
+      throw new Error(`Kode unit belum dapat diperiksa: ${duplicateError.message}`);
+    }
+    if ((duplicates ?? []).some((unit) => unit.id !== data.id)) {
+      throw new Error("Kode fakultas/unit sudah digunakan oleh unit lain.");
     }
 
     const payload = {
@@ -368,7 +371,9 @@ export const saveInventoryUnit = createServerFn({ method: "POST" })
         .eq("id", data.id)
         .select("*")
         .single();
-      if (error) throw new Error("Unit belum dapat diperbarui.");
+      if (error) {
+        throw new Error(`Unit belum dapat diperbarui: ${error.message}`);
+      }
       return { unit: updated };
     }
 
@@ -377,7 +382,9 @@ export const saveInventoryUnit = createServerFn({ method: "POST" })
       .insert(payload)
       .select("*")
       .single();
-    if (error) throw new Error("Unit baru belum dapat disimpan.");
+    if (error) {
+      throw new Error(`Unit baru belum dapat disimpan: ${error.message}`);
+    }
     return { unit: inserted };
   });
 
