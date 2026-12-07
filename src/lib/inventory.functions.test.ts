@@ -128,9 +128,9 @@ function createMockSupabase(
       getBucket: vi.fn().mockResolvedValue({ data: { name: "inventory-files" }, error: null }),
       createBucket: vi.fn().mockResolvedValue({ data: { name: "inventory-files" }, error: null }),
       from: () => ({
-        upload: options?.uploadMock ?? vi
-          .fn()
-          .mockResolvedValue({ data: { path: "ok" }, error: options?.uploadError ?? null }),
+        upload:
+          options?.uploadMock ??
+          vi.fn().mockResolvedValue({ data: { path: "ok" }, error: options?.uploadError ?? null }),
         remove: options?.removeMock ?? vi.fn().mockResolvedValue({ data: [], error: null }),
       }),
     },
@@ -321,10 +321,18 @@ describe("inventory.functions server authorization and workflows", () => {
       }),
       context: { userId: USER_1, supabase: officerDb },
     });
-    expect(officerDb.rpc).toHaveBeenCalledWith("mutate_inventory_item", expect.objectContaining({
-      _item_id: ITEM_1, _reason: "Dikirim servis proyektor",
-      _changes: expect.objectContaining({ condition: "minor_damage", operational_status: "in_repair", owner_unit_id: UNIT_A }),
-    }));
+    expect(officerDb.rpc).toHaveBeenCalledWith(
+      "mutate_inventory_item",
+      expect.objectContaining({
+        _item_id: ITEM_1,
+        _reason: "Dikirim servis proyektor",
+        _changes: expect.objectContaining({
+          condition: "minor_damage",
+          operational_status: "in_repair",
+          owner_unit_id: UNIT_A,
+        }),
+      }),
+    );
 
     const archFn = archiveInventoryItem as unknown as MockServerFn<unknown, unknown>;
     await archFn.handler({
@@ -335,10 +343,14 @@ describe("inventory.functions server authorization and workflows", () => {
       }),
       context: { userId: USER_1, supabase: officerDb },
     });
-    expect(officerDb.rpc).toHaveBeenCalledWith("mutate_inventory_item", expect.objectContaining({
-      _item_id: ITEM_1, _reason: "Disimpan ke gudang arsip",
-      _changes: expect.objectContaining({ is_archived: true, operational_status: "archived" }),
-    }));
+    expect(officerDb.rpc).toHaveBeenCalledWith(
+      "mutate_inventory_item",
+      expect.objectContaining({
+        _item_id: ITEM_1,
+        _reason: "Disimpan ke gudang arsip",
+        _changes: expect.objectContaining({ is_archived: true, operational_status: "archived" }),
+      }),
+    );
 
     const corrFn = correctInventoryHistory as unknown as MockServerFn<unknown, unknown>;
     await expect(
@@ -356,19 +368,38 @@ describe("inventory.functions server authorization and workflows", () => {
   it("tidak mengganti atau menghapus foto ketika metadata foto lama gagal dibaca", async () => {
     const uploadMock = vi.fn();
     const removeMock = vi.fn();
-    const photoQuery = vi.fn().mockReturnValue({ data: null, error: { message: "temporary failure" } });
-    const db = createMockSupabase({
-      user_roles: () => ({ data: [{ role: "super_admin" }], error: null }),
-      inventory_permissions: () => ({ data: [], error: null }),
-      profiles: () => ({ data: { display_name: "Petugas contoh" }, error: null }),
-      inventory_items: () => ({ data: { id: ITEM_1, owner_unit_id: UNIT_A, inventory_code: "CONTOH-001" }, error: null }),
-      inventory_item_photos: photoQuery,
-    }, { uploadMock, removeMock });
+    const photoQuery = vi
+      .fn()
+      .mockReturnValue({ data: null, error: { message: "temporary failure" } });
+    const db = createMockSupabase(
+      {
+        user_roles: () => ({ data: [{ role: "super_admin" }], error: null }),
+        inventory_permissions: () => ({ data: [], error: null }),
+        profiles: () => ({ data: { display_name: "Petugas contoh" }, error: null }),
+        inventory_items: () => ({
+          data: { id: ITEM_1, owner_unit_id: UNIT_A, inventory_code: "CONTOH-001" },
+          error: null,
+        }),
+        inventory_item_photos: photoQuery,
+      },
+      { uploadMock, removeMock },
+    );
     const fn = uploadInventoryPhoto as unknown as MockServerFn<unknown, unknown>;
-    await expect(fn.handler({
-      data: fn.validator({ item_id: ITEM_1, side: "front", mime_type: "image/png", base64: Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,1]).toString("base64"), caption: "Contoh", documented_at: "2026-12-07" }),
-      context: { userId: USER_1, supabase: db },
-    })).rejects.toThrow("Foto lama belum dapat diperiksa");
+    await expect(
+      fn.handler({
+        data: fn.validator({
+          item_id: ITEM_1,
+          side: "front",
+          mime_type: "image/png",
+          base64: Buffer.from([
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1,
+          ]).toString("base64"),
+          caption: "Contoh",
+          documented_at: "2026-12-07",
+        }),
+        context: { userId: USER_1, supabase: db },
+      }),
+    ).rejects.toThrow("Foto lama belum dapat diperiksa");
     expect(uploadMock).not.toHaveBeenCalled();
     expect(removeMock).not.toHaveBeenCalled();
     expect(photoQuery).toHaveBeenCalledTimes(1);

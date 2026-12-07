@@ -5,6 +5,8 @@ import { createPublicPortalClient } from "./portal-data.server";
 import { homeSections, isBannerActive, selectHomeAgendas, type HomeSection } from "./home-content";
 import { listPublicLecturers } from "./lecturer-public.functions";
 import { getBuiltinServices } from "./builtin-services.functions";
+import { defaultBuiltinSettings } from "./builtin-service-settings";
+import { serviceKeys } from "./service-config";
 import { catalogClient } from "./service-catalog-database";
 import { listPublicPartners } from "./partners.functions";
 
@@ -98,7 +100,9 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
       .eq("is_published", true)
       .order("created_at", { ascending: false })
       .limit(100),
-    getBuiltinServices(),
+    getBuiltinServices().catch(() => ({
+      services: serviceKeys.map(defaultBuiltinSettings),
+    })),
     listPublicPartners(),
   ]);
   type HomeRow = NonNullable<typeof homeResult.data>[number] & { lecturer_slug?: string | null };
@@ -183,7 +187,7 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
     home,
     banners,
     customServices: serviceResult.data ?? [],
-    builtinServices: builtinResult.services,
+    builtinServices: builtinResult?.services ?? [],
     error:
       slideError ||
       newsResult.error ||

@@ -19,7 +19,7 @@ export function AgendaCard({ item }: { item: AgendaCardItem }) {
     <Link
       to="/agenda/$slug"
       params={{ slug: item.slug }}
-      className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-[#303441] dark:bg-[#171A26] dark:hover:border-campus-gold/50 dark:hover:bg-[#1D202C]"
+      className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-colors duration-150 hover:border-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-[#303441] dark:bg-[#171A26] dark:hover:border-campus-gold/30"
     >
       <div className="portal-gradient flex min-h-[76px] items-center gap-3.5 px-4 py-3 text-white dark:bg-gradient-to-r dark:from-[#781719] dark:to-[#951f29]">
         <div aria-hidden="true" className="w-14 shrink-0 text-center tabular-nums">
@@ -31,12 +31,12 @@ export function AgendaCard({ item }: { item: AgendaCardItem }) {
           )}
         </div>
         <span aria-hidden="true" className="h-9 w-px shrink-0 bg-white/25 dark:bg-campus-gold/30" />
-        <h3 className="min-w-0 flex-1 line-clamp-2 text-sm font-semibold leading-snug text-white transition-colors group-hover:text-campus-gold">
+        <h3 className="min-w-0 flex-1 line-clamp-2 text-sm font-semibold leading-snug text-white">
           {item.title}
         </h3>
       </div>
 
-      <div className="flex flex-1 flex-col justify-center gap-1.5 bg-card px-4 py-3 text-xs text-muted-foreground transition-colors dark:bg-[#171A26] dark:group-hover:bg-[#1D202C]">
+      <div className="flex flex-1 flex-col justify-center gap-1.5 bg-card px-4 py-3 text-xs text-muted-foreground dark:bg-[#171A26]">
         <div className="flex min-w-0 items-center gap-2">
           <MapPin
             aria-hidden="true"

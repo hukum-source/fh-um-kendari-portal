@@ -159,6 +159,8 @@ export function NewsArticle({
           <img
             src={news.cover_image_url}
             alt={news.cover_caption || ""}
+            fetchPriority="high"
+            decoding="async"
             className="mx-auto h-auto max-h-[34rem] w-auto max-w-full rounded-xl object-contain"
           />
           {news.cover_caption && (

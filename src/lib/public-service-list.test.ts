@@ -26,4 +26,8 @@ describe("layanan aktif pada laman utama", () => {
       ).map((item) => item.slug),
     ).toEqual(["aktif-kuliah"]);
   });
+
+  it("tidak error saat daftar layanan bawaan atau tambahan bernilai undefined", () => {
+    expect(activeServiceList(undefined, undefined)).toEqual([]);
+  });
 });

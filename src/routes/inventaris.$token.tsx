@@ -297,8 +297,11 @@ function PublicInventoryDetailPage() {
                           <img
                             src={photoSrc}
                             alt={`${slot.label} ${item.name}`}
+                            width={480}
+                            height={360}
                             loading="lazy"
-                            className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                            decoding="async"
+                            className="size-full object-cover"
                           />
                         </button>
                       ) : (

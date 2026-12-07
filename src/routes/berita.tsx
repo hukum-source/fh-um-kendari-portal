@@ -122,9 +122,11 @@ function NewsArchivePage() {
                   <img
                     src={item.cover_image_url}
                     alt=""
+                    width={400}
+                    height={250}
                     loading="lazy"
                     decoding="async"
-                    className="aspect-[16/10] w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    className="aspect-[16/10] w-full object-cover"
                   />
                 </Link>
               ) : (

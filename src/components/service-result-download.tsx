@@ -2,10 +2,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, LoaderCircle, Printer } from "lucide-react";
 import { Button } from "./ui/button";
-import {
-  getServiceResultDownload,
-  getServiceResultPrint,
-} from "@/lib/service-results.functions";
+import { getServiceResultDownload, getServiceResultPrint } from "@/lib/service-results.functions";
 import { deliverFile } from "@/lib/file-download";
 
 export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin" | "custom" }) {
@@ -53,14 +50,13 @@ export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin
       doc.close();
       const images = Array.from(doc.images);
       await Promise.all(
-        images.map(
-          (image) =>
-            image.complete
-              ? Promise.resolve()
-              : new Promise<void>((resolve) => {
-                  image.onload = () => resolve();
-                  image.onerror = () => resolve();
-                }),
+        images.map((image) =>
+          image.complete
+            ? Promise.resolve()
+            : new Promise<void>((resolve) => {
+                image.onload = () => resolve();
+                image.onerror = () => resolve();
+              }),
         ),
       );
       win.focus();
@@ -113,15 +109,14 @@ export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin
           disabled={busy}
           onClick={() => void printPdf()}
         >
-          {busy ? (
-            <LoaderCircle className="size-4 animate-spin" />
-          ) : (
-            <Printer className="size-4" />
-          )}
+          {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Printer className="size-4" />}
           Cetak / Simpan PDF
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">Jika berkas hasil berupa Word, gunakan “Cetak / Simpan PDF” lalu pilih “Save as PDF” pada dialog cetak.</p>
+      <p className="text-xs text-muted-foreground">
+        Jika berkas hasil berupa Word, gunakan “Cetak / Simpan PDF” lalu pilih “Save as PDF” pada
+        dialog cetak.
+      </p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

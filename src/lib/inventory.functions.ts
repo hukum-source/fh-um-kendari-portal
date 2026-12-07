@@ -460,17 +460,35 @@ export const deleteInventoryUnit = createServerFn({ method: "POST" })
     const admin = await getSupabaseAdmin();
     const idb = inventoryClient(admin ?? context.supabase);
     const [items, rooms, permissions] = await Promise.all([
-      idb.from("inventory_items").select("id", { count: "exact", head: true }).eq("owner_unit_id", data.id),
-      idb.from("inventory_rooms").select("id", { count: "exact", head: true }).eq("unit_id", data.id),
-      idb.from("inventory_permissions").select("id", { count: "exact", head: true }).eq("unit_id", data.id),
+      idb
+        .from("inventory_items")
+        .select("id", { count: "exact", head: true })
+        .eq("owner_unit_id", data.id),
+      idb
+        .from("inventory_rooms")
+        .select("id", { count: "exact", head: true })
+        .eq("unit_id", data.id),
+      idb
+        .from("inventory_permissions")
+        .select("id", { count: "exact", head: true })
+        .eq("unit_id", data.id),
     ]);
-    if (items.error || rooms.error || permissions.error) throw new Error("Relasi master unit belum dapat diperiksa.");
+    if (items.error || rooms.error || permissions.error)
+      throw new Error("Relasi master unit belum dapat diperiksa.");
     if ((items.count ?? 0) > 0 || (rooms.count ?? 0) > 0 || (permissions.count ?? 0) > 0) {
-      throw new Error("Unit tidak dapat dihapus karena masih digunakan oleh barang, gedung/ruangan, atau kewenangan inventaris. Pindahkan atau hapus relasi tersebut terlebih dahulu.");
+      throw new Error(
+        "Unit tidak dapat dihapus karena masih digunakan oleh barang, gedung/ruangan, atau kewenangan inventaris. Pindahkan atau hapus relasi tersebut terlebih dahulu.",
+      );
     }
     const { error } = await idb.from("inventory_units").delete().eq("id", data.id);
     if (error) throw new Error("Master fakultas/unit belum dapat dihapus.");
-    await writeInventoryAudit(context.supabase, context.userId, "delete_inventory_unit", data.id, {});
+    await writeInventoryAudit(
+      context.supabase,
+      context.userId,
+      "delete_inventory_unit",
+      data.id,
+      {},
+    );
     return { deleted: true };
   });
 
@@ -480,18 +498,33 @@ export const deleteInventoryRoom = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const actor = await resolveActorContext(context.supabase, context.userId);
     if (!actor.schemaReady || !actor.access.isInventoryAdmin) {
-      throw new Error("Hanya Admin Inventaris atau Super Admin yang dapat menghapus master gedung/ruangan.");
+      throw new Error(
+        "Hanya Admin Inventaris atau Super Admin yang dapat menghapus master gedung/ruangan.",
+      );
     }
     const admin = await getSupabaseAdmin();
     const idb = inventoryClient(admin ?? context.supabase);
-    const { data: room, error: roomError } = await idb.from("inventory_rooms").select("id,building,room_name").eq("id", data.id).maybeSingle();
+    const { data: room, error: roomError } = await idb
+      .from("inventory_rooms")
+      .select("id,building,room_name")
+      .eq("id", data.id)
+      .maybeSingle();
     if (roomError || !room) throw new Error("Data gedung/ruangan tidak ditemukan.");
-    const { count, error: itemError } = await idb.from("inventory_items").select("id", { count: "exact", head: true }).eq("room_id", data.id);
+    const { count, error: itemError } = await idb
+      .from("inventory_items")
+      .select("id", { count: "exact", head: true })
+      .eq("room_id", data.id);
     if (itemError) throw new Error("Relasi barang pada ruangan belum dapat diperiksa.");
-    if ((count ?? 0) > 0) throw new Error("Lokasi tidak dapat dihapus karena masih digunakan oleh barang inventaris. Pindahkan barang ke lokasi lain terlebih dahulu.");
+    if ((count ?? 0) > 0)
+      throw new Error(
+        "Lokasi tidak dapat dihapus karena masih digunakan oleh barang inventaris. Pindahkan barang ke lokasi lain terlebih dahulu.",
+      );
     const { error } = await idb.from("inventory_rooms").delete().eq("id", data.id);
     if (error) throw new Error("Master gedung/ruangan belum dapat dihapus.");
-    await writeInventoryAudit(context.supabase, context.userId, "delete_inventory_room", data.id, { building: room.building, room_name: room.room_name });
+    await writeInventoryAudit(context.supabase, context.userId, "delete_inventory_room", data.id, {
+      building: room.building,
+      room_name: room.room_name,
+    });
     return { deleted: true };
   });
 
@@ -507,7 +540,13 @@ export const deleteInventoryPermission = createServerFn({ method: "POST" })
     const idb = inventoryClient(admin ?? context.supabase);
     const { error } = await idb.from("inventory_permissions").delete().eq("id", data.id);
     if (error) throw new Error("Data kewenangan inventaris belum dapat dihapus.");
-    await writeInventoryAudit(context.supabase, context.userId, "delete_inventory_permission", data.id, {});
+    await writeInventoryAudit(
+      context.supabase,
+      context.userId,
+      "delete_inventory_permission",
+      data.id,
+      {},
+    );
     return { deleted: true };
   });
 
@@ -854,18 +893,27 @@ export const recordInventoryMutation = createServerFn({ method: "POST" })
       _item_id: existing.id,
       _reason: data.reason,
       _changes: {
-        condition: data.condition, operational_status: data.operational_status,
-        owner_unit_id: data.owner_unit_id, room_id: resolvedLoc.room_id,
-        building_name: resolvedLoc.building_name, floor_name: resolvedLoc.floor_name,
-        room_name: resolvedLoc.room_name, is_archived: isArchived,
+        condition: data.condition,
+        operational_status: data.operational_status,
+        owner_unit_id: data.owner_unit_id,
+        room_id: resolvedLoc.room_id,
+        building_name: resolvedLoc.building_name,
+        floor_name: resolvedLoc.floor_name,
+        room_name: resolvedLoc.room_name,
+        is_archived: isArchived,
         archived_at: isArchived ? (existing.archived_at ?? now) : null,
         archived_by: isArchived ? context.userId : null,
         archive_reason: isArchived ? existing.archive_reason || data.reason : "",
       },
     });
     if (updateErr || !updated) throw new Error("Mutasi dan riwayat belum dapat disimpan.");
-    const { data: historyRow } = await idb.from("inventory_item_histories").select("*")
-      .eq("item_id", existing.id).order("changed_at", { ascending: false }).limit(1).maybeSingle();
+    const { data: historyRow } = await idb
+      .from("inventory_item_histories")
+      .select("*")
+      .eq("item_id", existing.id)
+      .order("changed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
     await writeInventoryAudit(db, context.userId, "record_inventory_mutation", existing.id, {
       inventory_code: existing.inventory_code,
@@ -918,16 +966,24 @@ export const archiveInventoryItem = createServerFn({ method: "POST" })
           : ("active" as const);
 
     const { data: updated, error: updateErr } = await idb.rpc("mutate_inventory_item", {
-      _item_id: existing.id, _reason: data.reason,
+      _item_id: existing.id,
+      _reason: data.reason,
       _changes: {
-        is_archived: nextArchived, operational_status: nextOperational,
-        archived_at: nextArchived ? now : null, archived_by: nextArchived ? context.userId : null,
+        is_archived: nextArchived,
+        operational_status: nextOperational,
+        archived_at: nextArchived ? now : null,
+        archived_by: nextArchived ? context.userId : null,
         archive_reason: nextArchived ? data.reason : "",
       },
     });
     if (updateErr || !updated) throw new Error("Pengarsipan dan riwayat belum dapat disimpan.");
-    const { data: historyRow } = await idb.from("inventory_item_histories").select("*")
-      .eq("item_id", existing.id).order("changed_at", { ascending: false }).limit(1).maybeSingle();
+    const { data: historyRow } = await idb
+      .from("inventory_item_histories")
+      .select("*")
+      .eq("item_id", existing.id)
+      .order("changed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
     await writeInventoryAudit(db, context.userId, `inventory_${data.action}`, existing.id, {
       inventory_code: existing.inventory_code,
@@ -1040,7 +1096,9 @@ export const uploadInventoryPhoto = createServerFn({ method: "POST" })
       .eq("side", data.side)
       .maybeSingle();
     if (existingPhotoError) {
-      throw new Error("Foto lama belum dapat diperiksa. Penggantian dibatalkan agar foto sebelumnya tetap aman.");
+      throw new Error(
+        "Foto lama belum dapat diperiksa. Penggantian dibatalkan agar foto sebelumnya tetap aman.",
+      );
     }
 
     const ext = extensionForPhotoMime(data.mime_type);

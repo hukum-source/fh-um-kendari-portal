@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { defaultBuiltinSettings } from "@/lib/builtin-service-settings";
@@ -270,10 +270,8 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Lihat detail" }));
-    const prepareBtn = await screen.findByRole("button", { name: /Siapkan hasil layanan/i });
-    fireEvent.click(prepareBtn);
-
-    const downloadBtn = await screen.findByRole("button", { name: /Unduh hasil/i });
+    const dialog = await screen.findByRole("dialog");
+    const downloadBtn = await within(dialog).findByRole("button", { name: /Unduh hasil/i });
     fireEvent.click(downloadBtn);
     await waitFor(() => expect(mocks.deliverFile).toHaveBeenCalledTimes(1));
   });
@@ -385,7 +383,8 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
 
     expect(await screen.findByText(/Hasil layanan tersedia/i)).toBeTruthy();
     expect(screen.getByText("KST-1")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Siapkan hasil layanan/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Unduh hasil/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Cetak \/ Simpan PDF/i })).toBeTruthy();
     unmount();
 
     const letterId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";

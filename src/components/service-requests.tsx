@@ -549,7 +549,7 @@ export function StudentServices({
                   key={key}
                   type="button"
                   onClick={() => start(key)}
-                  className="group flex items-start gap-2.5 rounded-2xl border bg-card p-3 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md sm:gap-3 sm:p-4"
+                  className="group flex items-start gap-2.5 rounded-2xl border bg-card p-3 text-left shadow-sm transition-colors hover:border-primary/25 sm:gap-3 sm:p-4"
                 >
                   <span className="portal-gradient flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-10">
                     <Icon className="size-4 text-campus-gold sm:size-5" aria-hidden="true" />
@@ -571,7 +571,7 @@ export function StudentServices({
                 key={service.id}
                 type="button"
                 onClick={() => setActiveCustomForm(service)}
-                className="group flex items-start gap-2.5 rounded-2xl border bg-card p-3 text-left shadow-sm transition hover:border-primary/40 hover:shadow-md sm:gap-3 sm:p-4"
+                className="group flex items-start gap-2.5 rounded-2xl border bg-card p-3 text-left shadow-sm transition-colors hover:border-primary/25 sm:gap-3 sm:p-4"
               >
                 <span className="portal-gradient flex size-9 shrink-0 items-center justify-center rounded-xl sm:size-10">
                   <FileText className="size-4 text-campus-gold sm:size-5" aria-hidden="true" />

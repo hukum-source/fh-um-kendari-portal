@@ -24,30 +24,58 @@ export function AppNotificationBadge() {
     void updateAppBadge(target, 0);
     async function refresh() {
       if (disposed) return;
-      if (fetching) { queued = true; return; }
+      if (fetching) {
+        queued = true;
+        return;
+      }
       fetching = true;
       try {
         const result = await readCount();
         if (!disposed) await updateAppBadge(target, result.count);
-      } catch { /* Session changes or unsupported devices must not interrupt navigation. */ }
-      finally {
+      } catch {
+        /* Session changes or unsupported devices must not interrupt navigation. */
+      } finally {
         fetching = false;
-        if (queued && !disposed) { queued = false; void refresh(); }
+        if (queued && !disposed) {
+          queued = false;
+          void refresh();
+        }
       }
     }
     const schedule = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => void refresh(), 200);
     };
-    const visible = () => { if (document.visibilityState === "visible") schedule(); };
+    const visible = () => {
+      if (document.visibilityState === "visible") schedule();
+    };
     void refresh();
     window.addEventListener("focus", visible);
     document.addEventListener("visibilitychange", visible);
     window.addEventListener(NOTIFICATION_CHANGED_EVENT, schedule);
     const interval = window.setInterval(visible, 30_000);
-    const channel = supabase.channel(`app-badge-${userId}-${crypto.randomUUID()}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `recipient_id=eq.${userId}` }, schedule)
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifications", filter: `recipient_id=eq.${userId}` }, schedule)
+    const channel = supabase
+      .channel(`app-badge-${userId}-${crypto.randomUUID()}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: `recipient_id=eq.${userId}`,
+        },
+        schedule,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "notifications",
+          filter: `recipient_id=eq.${userId}`,
+        },
+        schedule,
+      )
       .subscribe();
     return () => {
       disposed = true;

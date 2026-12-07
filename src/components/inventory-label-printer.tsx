@@ -100,8 +100,6 @@ export function InventoryLabelPrinter({
     }
   }, [initialSelectedIds]);
 
-
-
   const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
 
   const filteredItems = useMemo(() => {

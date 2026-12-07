@@ -61,18 +61,18 @@ export const Route = createFileRoute("/api/public/inventory-photo/$id")({
           return new Response("Not found", { status: 404 });
         }
 
+        const { buildPublicMediaResponse, getCachedPublicMediaResponse } =
+          await import("@/lib/public-media-response.server");
+        const cacheKey = `inventory-photo:${storageKey}`;
+        const cached = getCachedPublicMediaResponse(cacheKey, request);
+        if (cached) return cached;
+
         const file = await client.storage.from(INVENTORY_BUCKET).download(storageKey);
         if (file.error || !file.data) {
           return new Response("Not found", { status: 404 });
         }
 
-        return new Response(file.data, {
-          headers: {
-            "Content-Type": file.data.type || mimeType,
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-          },
-        });
+        return buildPublicMediaResponse(cacheKey, file.data, file.data.type || mimeType, request);
       },
     },
   },

@@ -26,6 +26,10 @@ const {
   deliverFileMock: vi.fn(),
 }));
 
+vi.mock("@tanstack/react-router", () => ({
+  useLoaderData: () => ({ portal: { identity: null } }),
+}));
+
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => {
     if (fn === getInventoryWorkspace) return getWorkspaceMock;
@@ -45,8 +49,11 @@ vi.mock("@/lib/inventory.functions", () => ({
   createInventoryItem: Symbol("createInventoryItem"),
   updateInventoryItem: Symbol("updateInventoryItem"),
   saveInventoryUnit: Symbol("saveInventoryUnit"),
+  deleteInventoryUnit: Symbol("deleteInventoryUnit"),
   saveInventoryRoom: Symbol("saveInventoryRoom"),
+  deleteInventoryRoom: Symbol("deleteInventoryRoom"),
   saveInventoryPermission: Symbol("saveInventoryPermission"),
+  deleteInventoryPermission: Symbol("deleteInventoryPermission"),
   revokeInventoryPermission: Symbol("revokeInventoryPermission"),
   recordInventoryMutation: Symbol("recordInventoryMutation"),
   archiveInventoryItem: Symbol("archiveInventoryItem"),
@@ -266,15 +273,32 @@ describe("InventoryWorkspace UI flows", () => {
     render(<InventoryWorkspace initialWorkspace={empty} />);
     fireEvent.click(screen.getByRole("button", { name: /Tambah Barang/i }));
     fireEvent.change(screen.getByLabelText(/Kode Unit/i), { target: { value: "FH" } });
-    fireEvent.change(screen.getByLabelText(/Nama Fakultas \/ Unit/i), { target: { value: "Fakultas Hukum UM Kendari" } });
+    fireEvent.change(screen.getByLabelText(/Nama Fakultas \/ Unit/i), {
+      target: { value: "Fakultas Hukum UM Kendari" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /Simpan Unit & Lanjutkan/i }));
-    await waitFor(() => expect(saveUnitMock).toHaveBeenCalledWith({ data: { code: "FH", name: "Fakultas Hukum UM Kendari", unit_type: "unit", is_active: true } }));
+    await waitFor(() =>
+      expect(saveUnitMock).toHaveBeenCalledWith({
+        data: { code: "FH", name: "Fakultas Hukum UM Kendari", unit_type: "unit", is_active: true },
+      }),
+    );
     await waitFor(() => expect(screen.getByLabelText(/Nama Barang/i)).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: /Generate/i }));
     fireEvent.change(screen.getByLabelText(/Nama Barang/i), { target: { value: "Scanner Arsip" } });
     fireEvent.change(screen.getByLabelText(/Kategori/i), { target: { value: "Elektronik" } });
-    fireEvent.change(screen.getByLabelText(/Nama Penanggung Jawab/i), { target: { value: "Petugas Uji" } });
+    fireEvent.change(screen.getByLabelText(/Nama Penanggung Jawab/i), {
+      target: { value: "Petugas Uji" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /Simpan & Lanjutkan Upload Foto/i }));
-    await waitFor(() => expect(createItemMock).toHaveBeenCalledWith({ data: expect.objectContaining({ owner_unit_id: UNIT_FH, inventory_code: "INV-FH-2026-0001", name: "Scanner Arsip", category: "Elektronik" }) }));
+    await waitFor(() =>
+      expect(createItemMock).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          owner_unit_id: UNIT_FH,
+          inventory_code: "INV-FH-2026-0001",
+          name: "Scanner Arsip",
+          category: "Elektronik",
+        }),
+      }),
+    );
   });
 });

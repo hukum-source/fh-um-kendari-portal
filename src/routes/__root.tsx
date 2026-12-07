@@ -10,17 +10,25 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthSessionProvider } from "@/lib/auth-session";
-import { PrivateMediaPreview } from "@/components/private-media-preview";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { PortalPreferencesProvider } from "@/lib/portal-theme";
 import { PortalRouteLoadingOverlay } from "@/components/portal-loader";
 import { AppInstallControl } from "@/components/app-install-control";
 import { AppNotificationBadge } from "@/components/app-notification-badge";
+
+const GOOGLE_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Roboto:wght@300;400;500;600;700&display=swap";
+
+const PrivateMediaPreview = lazy(() =>
+  import("@/components/private-media-preview").then((mod) => ({
+    default: mod.PrivateMediaPreview,
+  })),
+);
 
 function NotFoundComponent() {
   return (
@@ -115,10 +123,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Roboto:wght@300;400;500;600;700&display=swap",
-      },
-      {
-        rel: "stylesheet",
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
@@ -137,6 +141,17 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="id" suppressHydrationWarning>
       <head>
         <HeadContent />
+        <link
+          rel="stylesheet"
+          href={GOOGLE_FONTS_URL}
+          media="print"
+          onLoad={(event) => {
+            event.currentTarget.media = "all";
+          }}
+        />
+        <noscript>
+          <link rel="stylesheet" href={GOOGLE_FONTS_URL} />
+        </noscript>
         <script
           dangerouslySetInnerHTML={{
             __html:
@@ -165,7 +180,9 @@ function RootComponent() {
           <LanguageProvider>
             <Outlet />
             <PortalRouteLoadingOverlay />
-            <PrivateMediaPreview />
+            <Suspense fallback={null}>
+              <PrivateMediaPreview />
+            </Suspense>
             <ConfirmHost />
           </LanguageProvider>
         </PortalPreferencesProvider>

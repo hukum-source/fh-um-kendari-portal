@@ -677,12 +677,16 @@ export function EbimbinganWorkspace({
       const res = await fnSyncDueDecisions();
       await refreshBoth();
       if (res.failed.length > 0) {
-        setErrorMsg(`Keputusan belum dapat diaktifkan: ${res.failed.map((d) => d.decision_number).join(", ")}. Periksa penugasan dan status proyek, lalu coba kembali.`);
+        setErrorMsg(
+          `Keputusan belum dapat diaktifkan: ${res.failed.map((d) => d.decision_number).join(", ")}. Periksa penugasan dan status proyek, lalu coba kembali.`,
+        );
       }
       setStatusMsg(
         res.activated > 0
           ? `${res.activated} keputusan Dekan terjadwal telah diaktifkan.`
-          : res.failed.length > 0 ? "Tidak ada keputusan baru yang berhasil diaktifkan." : "Belum ada keputusan terjadwal yang memasuki tanggal efektif.",
+          : res.failed.length > 0
+            ? "Tidak ada keputusan baru yang berhasil diaktifkan."
+            : "Belum ada keputusan terjadwal yang memasuki tanggal efektif.",
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Sinkronisasi keputusan gagal.");
@@ -1379,8 +1383,12 @@ export function EbimbinganWorkspace({
     const currentStageRow = [...detail.stages]
       .filter((s) => s.stage_number === activeStageTab)
       .sort((a, b) => b.cycle - a.cycle)[0];
-    const currentStage1 = [...detail.stages].filter((s) => s.stage_number === 1).sort((a, b) => b.cycle - a.cycle)[0];
-    const currentStage2 = [...detail.stages].filter((s) => s.stage_number === 2).sort((a, b) => b.cycle - a.cycle)[0];
+    const currentStage1 = [...detail.stages]
+      .filter((s) => s.stage_number === 1)
+      .sort((a, b) => b.cycle - a.cycle)[0];
+    const currentStage2 = [...detail.stages]
+      .filter((s) => s.stage_number === 2)
+      .sort((a, b) => b.cycle - a.cycle)[0];
     const currentCycleDocs = stageDocs.filter((d) => d.cycle === currentStageRow?.cycle);
 
     const stageRoom = detail.rooms.find((r) => r.stage_number === activeStageTab) ?? null;
@@ -1842,10 +1850,18 @@ export function EbimbinganWorkspace({
                       annotations={detail.annotations}
                       replies={detail.replies}
                       canAnnotate={
-                        isActiveStageSupervisor && currentStageRow?.status !== "validated" && currentCycleDocs.some((d) => d.id === selectedVersion.document_id)
+                        isActiveStageSupervisor &&
+                        currentStageRow?.status !== "validated" &&
+                        currentCycleDocs.some((d) => d.id === selectedVersion.document_id)
                       }
-                      canParticipate={(isOwnerStudent || isActiveStageSupervisor) && currentCycleDocs.some((d) => d.id === selectedVersion.document_id)}
-                      stageValidated={currentStageRow?.status === "validated" || !currentCycleDocs.some((d) => d.id === selectedVersion.document_id)}
+                      canParticipate={
+                        (isOwnerStudent || isActiveStageSupervisor) &&
+                        currentCycleDocs.some((d) => d.id === selectedVersion.document_id)
+                      }
+                      stageValidated={
+                        currentStageRow?.status === "validated" ||
+                        !currentCycleDocs.some((d) => d.id === selectedVersion.document_id)
+                      }
                       onChanged={() => loadDetail(detail.project.id)}
                     />
                   ) : (

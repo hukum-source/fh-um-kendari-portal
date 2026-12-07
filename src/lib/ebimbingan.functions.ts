@@ -76,7 +76,11 @@ async function readUserContext(db: SupabaseClient<Database>, userId: string) {
   const rawActivation = (actRes.data?.value as { enabled?: boolean } | null | undefined)?.enabled;
   const moduleEnabled = rawActivation === true;
 
-  if (readinessRes.error || readinessRes.data !== true || (permRes.error && isSchemaMissingError(permRes.error))) {
+  if (
+    readinessRes.error ||
+    readinessRes.data !== true ||
+    (permRes.error && isSchemaMissingError(permRes.error))
+  ) {
     return { schemaReady: false as const, isSuperAdmin, moduleEnabled };
   }
   if (assignRes.error && isSchemaMissingError(assignRes.error)) {
@@ -235,11 +239,11 @@ async function allocateSequentialNumber(
   fallbackHint: string,
 ): Promise<string> {
   const { data: rpcNum, error: rpcErr } = await guidanceClient(db).rpc(
-    "allocate_guidance_sequence_number", { _kind: kind, _prefix: prefix },
+    "allocate_guidance_sequence_number",
+    { _kind: kind, _prefix: prefix },
   );
   if (rpcErr || !rpcNum) throw new Error("Nomor dokumen belum dapat dialokasikan.");
   return rpcNum;
-
 }
 
 function makeDocNumber(prefix: string, seqHint: string) {
@@ -261,10 +265,11 @@ async function activateDecisionAssignments(
   },
   executorId: string,
 ): Promise<boolean> {
-  const { data: activated, error } = await gdb.rpc("execute_guidance_decision", { _decision_id: decision.id });
+  const { data: activated, error } = await gdb.rpc("execute_guidance_decision", {
+    _decision_id: decision.id,
+  });
   if (error) throw new Error(error.message);
   return activated === true;
-
 }
 
 export const getEbimbinganOverview = createServerFn({ method: "GET" })
@@ -1487,7 +1492,8 @@ export const syncDueDeanDecisions = createServerFn({ method: "POST" })
       .lte("effective_at", new Date().toISOString())
       .order("effective_at", { ascending: true })
       .limit(100);
-    if (error) throw new Error("Daftar keputusan terjadwal belum dapat dibaca. Silakan coba kembali.");
+    if (error)
+      throw new Error("Daftar keputusan terjadwal belum dapat dibaca. Silakan coba kembali.");
     const now = new Date();
     const dueRows = (pendingRows ?? []).filter((d) => isDeanDecisionDue(d, now));
     // The RPC already commits assignments, audit and participant notifications together.
@@ -1508,7 +1514,8 @@ export const cancelDeanDecision = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { error } = await guidanceClient(context.supabase).rpc("cancel_guidance_decision", {
-      _decision_id: data.decision_id, _reason: data.reason,
+      _decision_id: data.decision_id,
+      _reason: data.reason,
     });
     if (error) throw new Error(error.message);
     return { cancelled: true };
@@ -2172,7 +2179,9 @@ export const deleteGuidanceSession = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ session_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { error } = await guidanceClient(context.supabase).rpc("delete_guidance_session", { _session_id: data.session_id });
+    const { error } = await guidanceClient(context.supabase).rpc("delete_guidance_session", {
+      _session_id: data.session_id,
+    });
     if (error) throw new Error(error.message);
     return { deleted: true };
   });
@@ -2189,9 +2198,14 @@ export const validateGuidanceStage = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { data: report, error } = await guidanceClient(context.supabase).rpc("validate_guidance_stage", {
-      _project_id: data.project_id, _stage: data.stage_number, _summary: data.summary,
-    });
+    const { data: report, error } = await guidanceClient(context.supabase).rpc(
+      "validate_guidance_stage",
+      {
+        _project_id: data.project_id,
+        _stage: data.stage_number,
+        _summary: data.summary,
+      },
+    );
     if (error || !report) throw new Error(error?.message || "Validasi belum dapat disimpan.");
     return { validated: true, report };
   });
@@ -2411,7 +2425,10 @@ export const requestCompletionCertificate = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ project_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { data: report, error } = await guidanceClient(context.supabase).rpc("request_guidance_certificate", { _project_id: data.project_id });
+    const { data: report, error } = await guidanceClient(context.supabase).rpc(
+      "request_guidance_certificate",
+      { _project_id: data.project_id },
+    );
     if (error || !report) throw new Error(error?.message || "Surat belum dapat diajukan.");
     return { report };
   });
@@ -2430,8 +2447,11 @@ export const prepareCompletionCertificate = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { error } = await guidanceClient(context.supabase).rpc("process_guidance_certificate", {
-      _report_id: data.report_id, _action: "prepare", _data: {
-        checked_items: data.checked_items ?? [], verification_note: data.verification_note,
+      _report_id: data.report_id,
+      _action: "prepare",
+      _data: {
+        checked_items: data.checked_items ?? [],
+        verification_note: data.verification_note,
         ...(data.document_number ? { document_number: data.document_number } : {}),
       },
     });
@@ -2452,7 +2472,9 @@ export const confirmCertificateSignature = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { error } = await guidanceClient(context.supabase).rpc("confirm_guidance_signature", {
-      _report_id: data.report_id, _party: data.party_role, _note: data.note,
+      _report_id: data.report_id,
+      _party: data.party_role,
+      _note: data.note,
     });
     if (error) throw new Error(error.message);
     return { confirmed: true };
@@ -2507,7 +2529,9 @@ export const uploadScannedCertificate = createServerFn({ method: "POST" })
     if (up.error) throw new Error("PDF pindai belum dapat diunggah.");
 
     const { error } = await gdb.rpc("process_guidance_certificate", {
-      _report_id: report.id, _action: "scan", _data: { file_path: path },
+      _report_id: report.id,
+      _action: "scan",
+      _data: { file_path: path },
     });
     if (error) throw new Error(error.message);
 
@@ -2531,7 +2555,9 @@ export const finalizeCompletionCertificate = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { error } = await guidanceClient(context.supabase).rpc("process_guidance_certificate", {
-      _report_id: data.report_id, _action: "finalize", _data: { admin_note: data.admin_note },
+      _report_id: data.report_id,
+      _action: "finalize",
+      _data: { admin_note: data.admin_note },
     });
     if (error) throw new Error(error.message);
     return { finalized: true };
@@ -2548,9 +2574,13 @@ export const archiveGuidanceProject = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { data: status, error } = await guidanceClient(context.supabase).rpc("guidance_project_admin_action", {
-      _project_id: data.project_id, _action: data.archive ? "archive" : "restore",
-    });
+    const { data: status, error } = await guidanceClient(context.supabase).rpc(
+      "guidance_project_admin_action",
+      {
+        _project_id: data.project_id,
+        _action: data.archive ? "archive" : "restore",
+      },
+    );
     if (error || !status) throw new Error(error?.message || "Arsip belum dapat disimpan.");
     return { status };
   });
@@ -2613,7 +2643,9 @@ export const withdrawGuidanceProject = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ project_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const { error } = await guidanceClient(context.supabase).rpc("withdraw_guidance_project", { _project_id: data.project_id });
+    const { error } = await guidanceClient(context.supabase).rpc("withdraw_guidance_project", {
+      _project_id: data.project_id,
+    });
     if (error) throw new Error(error.message);
     return { withdrawn: true };
   });
@@ -2629,7 +2661,10 @@ export const revokeGuidanceReport = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const { error } = await guidanceClient(context.supabase).rpc("revoke_guidance_report", { _report_id: data.report_id, _reason: data.reason });
+    const { error } = await guidanceClient(context.supabase).rpc("revoke_guidance_report", {
+      _report_id: data.report_id,
+      _reason: data.reason,
+    });
     if (error) throw new Error(error.message);
     return { revoked: true };
   });
@@ -2646,7 +2681,16 @@ export const getEbimbinganAuditLogs = createServerFn({ method: "GET" })
     const { data, error } = await reader
       .from("audit_logs")
       .select("id,actor_id,action,entity,entity_id,summary,created_at")
-      .in("entity", ["guidance_projects", "dean_decisions", "supervisor_assignments", "guidance_sessions", "guidance_reports", "guidance_report_signatures", "guidance_permissions", "guidance_settings"])
+      .in("entity", [
+        "guidance_projects",
+        "dean_decisions",
+        "supervisor_assignments",
+        "guidance_sessions",
+        "guidance_reports",
+        "guidance_report_signatures",
+        "guidance_permissions",
+        "guidance_settings",
+      ])
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) return { logs: [] };

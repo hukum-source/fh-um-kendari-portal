@@ -78,7 +78,12 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 import { FileManager } from "./file-manager";
 
-type DirEntry = { name: string; id: string | null; updated_at?: string; metadata?: { size?: number } | null };
+type DirEntry = {
+  name: string;
+  id: string | null;
+  updated_at?: string;
+  metadata?: { size?: number } | null;
+};
 
 describe("FileManager untuk folder utama, subfolder, dan sub-subfolder di Berkas", () => {
   const folderTree = new Map<string, DirEntry[]>();

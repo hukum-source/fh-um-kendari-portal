@@ -35,7 +35,7 @@ export function ProfilePhoto({
       : null
     : profilePhotoSource(src);
   return url ? (
-    <img src={url} alt={alt} className={className} />
+    <img src={url} alt={alt} loading="lazy" decoding="async" className={className} />
   ) : (
     <span aria-label={alt} className={className}>
       <UserRound aria-hidden="true" className="size-full p-4 text-muted-foreground" />

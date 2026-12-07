@@ -85,10 +85,12 @@ function InventoryAssetCard({ item }: { item: PublicInventoryItem }) {
           <img
             src={photoUrl}
             alt={item.name}
+            width={400}
+            height={300}
             loading="lazy"
             decoding="async"
             onError={() => setImgBroken(true)}
-            className="size-full object-cover transition-transform duration-300 hover:scale-105"
+            className="size-full object-cover transition-opacity duration-200 hover:opacity-90"
           />
         ) : (
           <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground/60">

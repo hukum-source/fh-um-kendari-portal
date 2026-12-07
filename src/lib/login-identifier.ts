@@ -33,7 +33,10 @@ export function isEmailNotConfirmedError(
 }
 
 export function isRateLimitAuthError(
-  error: { status?: number | undefined; code?: string | undefined; message?: string | undefined } | null | undefined,
+  error:
+    | { status?: number | undefined; code?: string | undefined; message?: string | undefined }
+    | null
+    | undefined,
 ): boolean {
   if (!error) return false;
   if (error.status === 429 || error.code === "over_request_rate_limit") return true;

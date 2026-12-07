@@ -47,15 +47,22 @@ beforeAll(async () => {
     CREATE POLICY inventory_files_read ON storage.objects FOR SELECT TO authenticated USING(bucket_id='inventory-files');
     INSERT INTO storage.objects VALUES('${ownedUnit}/front.png','inventory-files'),('${otherUnit}/front.png','inventory-files'),('unknown/front.png','inventory-files'),('${ownedUnit}/private.pdf','other-bucket');
   `);
-  await db.exec(readFileSync("drizzle/migrations/0057_scope_guidance_settings_inventory_reads.sql", "utf8"));
+  await db.exec(
+    readFileSync("drizzle/migrations/0057_scope_guidance_settings_inventory_reads.sql", "utf8"),
+  );
 }, 30000);
-afterAll(async () => { await db?.close(); });
+afterAll(async () => {
+  await db?.close();
+});
 
 async function readAs(role: "authenticated" | "anon", query: string) {
   await db.query("SELECT set_config('test.actor',$1,false)", [role === "anon" ? "" : caller]);
   await db.exec(`SET ROLE ${role}`);
-  try { return (await db.query(query)).rows; }
-  finally { await db.exec("RESET ROLE"); }
+  try {
+    return (await db.query(query)).rows;
+  } finally {
+    await db.exec("RESET ROLE");
+  }
 }
 
 describe("Selected settings and inventory read policies", () => {
@@ -67,25 +74,35 @@ describe("Selected settings and inventory read policies", () => {
   });
   it.each(["student", "lecturer", "super_admin"])("preserves settings for %s", async (role) => {
     await db.query("INSERT INTO user_roles VALUES($1,$2)", [caller, role]);
-    try { expect(await readAs("authenticated", "SELECT * FROM guidance_settings")).toEqual([{ id: 1 }]); }
-    finally { await db.exec("DELETE FROM user_roles"); }
+    try {
+      expect(await readAs("authenticated", "SELECT * FROM guidance_settings")).toEqual([{ id: 1 }]);
+    } finally {
+      await db.exec("DELETE FROM user_roles");
+    }
   });
   it("allows current dean permissions but denies expired permissions", async () => {
-    await db.query("INSERT INTO guidance_permissions VALUES($1,true,now()+interval '1 day')", [caller]);
+    await db.query("INSERT INTO guidance_permissions VALUES($1,true,now()+interval '1 day')", [
+      caller,
+    ]);
     expect(await readAs("authenticated", "SELECT * FROM guidance_settings")).toEqual([{ id: 1 }]);
     await db.exec("UPDATE guidance_permissions SET valid_until=now()-interval '1 day'");
     expect(await readAs("authenticated", "SELECT * FROM guidance_settings")).toEqual([]);
   });
   it("restricts unit officers to their unit and revokes inactive access", async () => {
-    await db.query("INSERT INTO inventory_permissions VALUES($1,$2,'unit_officer',true)", [caller, ownedUnit]);
-    expect(await readAs("authenticated", "SELECT name FROM storage.objects")).toEqual([{ name: `${ownedUnit}/front.png` }]);
+    await db.query("INSERT INTO inventory_permissions VALUES($1,$2,'unit_officer',true)", [
+      caller,
+      ownedUnit,
+    ]);
+    expect(await readAs("authenticated", "SELECT name FROM storage.objects")).toEqual([
+      { name: `${ownedUnit}/front.png` },
+    ]);
     await db.exec("UPDATE inventory_permissions SET is_active=false");
     expect(await readAs("authenticated", "SELECT name FROM storage.objects")).toEqual([]);
   });
   it("preserves authorized cross-unit readers while denying orphan and other-bucket files", async () => {
     await db.query("INSERT INTO inventory_permissions VALUES($1,NULL,'reader',true)", [caller]);
-    expect(await readAs("authenticated", "SELECT name FROM storage.objects ORDER BY name")).toEqual([
-      { name: `${ownedUnit}/front.png` }, { name: `${otherUnit}/front.png` },
-    ]);
+    expect(await readAs("authenticated", "SELECT name FROM storage.objects ORDER BY name")).toEqual(
+      [{ name: `${ownedUnit}/front.png` }, { name: `${otherUnit}/front.png` }],
+    );
   });
 });

@@ -973,8 +973,7 @@ export function LettersManager({
                             </option>
                             {numberingSchemes.map((s) => (
                               <option key={s.id} value={s.id} disabled={!s.is_active}>
-                                {s.name} (
-                                {s.is_active ? previewNextOutgoingNumber(s) : "Nonaktif"})
+                                {s.name} ({s.is_active ? previewNextOutgoingNumber(s) : "Nonaktif"})
                               </option>
                             ))}
                           </select>

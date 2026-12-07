@@ -16,6 +16,10 @@ export function PortalLogo({ className, src }: { className?: string; src?: strin
         key={source}
         src={source}
         alt="Universitas Muhammadiyah Kendari — Fakultas Hukum"
+        width={180}
+        height={48}
+        loading="eager"
+        fetchPriority="high"
         decoding="async"
         onError={(event) => {
           if (!event.currentTarget.dataset["fallback"]) {

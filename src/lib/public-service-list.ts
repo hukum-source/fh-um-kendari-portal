@@ -1,9 +1,12 @@
 import { builtinSlugs, type BuiltinSettings } from "./builtin-service-settings";
 
 type CustomService = { slug: string; title: string; description: string; is_published: boolean };
-export function activeServiceList(builtins: BuiltinSettings[], custom: CustomService[]) {
+export function activeServiceList(
+  builtins: BuiltinSettings[] | undefined | null = [],
+  custom: CustomService[] | undefined | null = [],
+) {
   return [
-    ...builtins
+    ...(builtins ?? [])
       .filter((item) => item.enabled)
       .map((item) => ({
         slug: builtinSlugs[item.service],
@@ -11,7 +14,7 @@ export function activeServiceList(builtins: BuiltinSettings[], custom: CustomSer
         description: item.description,
         icon: item.service,
       })),
-    ...custom
+    ...(custom ?? [])
       .filter((item) => item.is_published)
       .map((item) => ({
         slug: item.slug,
