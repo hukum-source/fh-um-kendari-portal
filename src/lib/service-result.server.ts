@@ -6,7 +6,7 @@ import {
   mergeResultData,
 } from "./service-result-schema";
 import { renderStudentLetter } from "./student-letter-document.server";
-import { allocateUniqueFallbackNumber, allocateUniqueOutgoingNumber } from "./letter-numbering.server";
+import { allocateUniqueOutgoingNumber } from "./letter-numbering.server";
 export const resultBucket = "student-letter-results";
 export async function readResultSettings(db: SupabaseClient<Database>, service: string) {
   const row = await db
@@ -38,6 +38,7 @@ export async function generateServiceResult(
     .maybeSingle();
   if (template.error) throw new Error("Template hasil belum dapat dibaca.");
   if (!template.data) return null; // Deleted templates restore the normal admin workflow.
+  if (!settings.numbering_scheme_id) return null;
   const profile = await db
     .from("profiles")
     .select("display_name,nim,study_program_id")
@@ -74,15 +75,9 @@ export async function generateServiceResult(
   const file = await db.storage.from("letter-templates").download(template.data.file_path);
   if (file.error || !file.data) throw new Error("Berkas template hasil tidak tersedia.");
   const now = new Date();
-  let number: string;
-  let updatedSchemes: Awaited<ReturnType<typeof allocateUniqueOutgoingNumber>>["updatedSchemes"] | null = null;
-  if (settings.numbering_scheme_id) {
-    const allocated = await allocateUniqueOutgoingNumber(db, settings.numbering_scheme_id, now);
-    number = allocated.letterNumber;
-    updatedSchemes = allocated.updatedSchemes;
-  } else {
-    number = await allocateUniqueFallbackNumber(db, settings.number_prefix || "SK", now);
-  }
+  const allocated = await allocateUniqueOutgoingNumber(db, settings.numbering_scheme_id, now);
+  const number = allocated.letterNumber;
+  const updatedSchemes = allocated.updatedSchemes;
   const values = mergeResultData(
     input.answers,
     { name: profile.data.display_name, nim: profile.data.nim, program: program?.data?.name ?? "" },
