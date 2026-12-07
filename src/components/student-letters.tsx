@@ -352,6 +352,15 @@ export function StudentLetters({
             <section className="space-y-4 border-t pt-5">
               <h3 className="font-semibold">Pengaturan surat aktif kuliah</h3>
               <div className="grid gap-4 sm:grid-cols-2">
+                <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    checked={settings.enabled}
+                    onChange={(e) => setSettings({ ...settings, enabled: e.target.checked })}
+                    className="size-4 rounded border"
+                  />
+                  Aktifkan layanan Surat Keterangan Aktif Kuliah
+                </label>
                 <label className="grid gap-1.5 text-sm font-medium sm:col-span-2">
                   Template hasil surat
                   <select
@@ -467,6 +476,10 @@ export function StudentLetters({
               </Button>
             </section>
           </>
+        ) : !workspace.enabled ? (
+          <p role="alert" className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+            Layanan Surat Keterangan Aktif Kuliah sedang dinonaktifkan. Hubungi Admin Fakultas untuk informasi lebih lanjut.
+          </p>
         ) : (
           <form onSubmit={submit} className="space-y-4">
             <dl className="grid gap-4 border-y py-4 sm:grid-cols-3">
@@ -489,16 +502,54 @@ export function StudentLetters({
             <div className="grid gap-4 sm:grid-cols-2">
               {workspace.fields.map((field) => (
                 <label key={field.key} className="grid gap-1.5 text-sm font-medium">
-                  {field.label}
-                  <Input
-                    required
-                    maxLength={5000}
-                    value={answers[field.key] ?? ""}
-                    onChange={(e) => {
-                      setAnswers({ ...answers, [field.key]: e.target.value });
-                      setRequestId(null);
-                    }}
-                  />
+                  <span>
+                    {field.label}
+                    {field.required && <span className="ml-1 text-destructive">*</span>}
+                  </span>
+                  {field.type === "select" ? (
+                    <select
+                      required={field.required}
+                      value={answers[field.key] ?? ""}
+                      onChange={(e) => {
+                        setAnswers({ ...answers, [field.key]: e.target.value });
+                        setRequestId(null);
+                      }}
+                      className="h-10 rounded-md border bg-background px-3 text-sm font-normal"
+                    >
+                      <option value="">Pilih {field.label.toLowerCase()}</option>
+                      {field.options.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  ) : field.type === "textarea" ? (
+                    <textarea
+                      required={field.required}
+                      maxLength={5000}
+                      rows={4}
+                      value={answers[field.key] ?? ""}
+                      onChange={(e) => {
+                        setAnswers({ ...answers, [field.key]: e.target.value });
+                        setRequestId(null);
+                      }}
+                      className="min-h-24 rounded-md border bg-background px-3 py-2 text-sm font-normal"
+                    />
+                  ) : (
+                    <Input
+                      type={field.type === "date" ? "date" : field.type === "number" ? "number" : "text"}
+                      required={field.required}
+                      maxLength={field.type === "number" ? undefined : 5000}
+                      value={answers[field.key] ?? ""}
+                      onChange={(e) => {
+                        setAnswers({ ...answers, [field.key]: e.target.value });
+                        setRequestId(null);
+                      }}
+                    />
+                  )}
+                  {field.helpText && (
+                    <span className="text-xs font-normal text-muted-foreground">{field.helpText}</span>
+                  )}
                 </label>
               ))}
             </div>
