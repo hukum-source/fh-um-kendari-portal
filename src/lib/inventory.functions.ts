@@ -432,6 +432,68 @@ export const saveInventoryRoom = createServerFn({ method: "POST" })
     return { room: inserted };
   });
 
+export const deleteInventoryUnit = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const actor = await resolveActorContext(context.supabase, context.userId);
+    if (!actor.schemaReady || !actor.access.isInventoryAdmin) {
+      throw new Error("Hanya Admin Inventaris atau Super Admin yang dapat menghapus master unit.");
+    }
+    const admin = await getSupabaseAdmin();
+    const idb = inventoryClient(admin ?? context.supabase);
+    const [items, rooms, permissions] = await Promise.all([
+      idb.from("inventory_items").select("id", { count: "exact", head: true }).eq("owner_unit_id", data.id),
+      idb.from("inventory_rooms").select("id", { count: "exact", head: true }).eq("unit_id", data.id),
+      idb.from("inventory_permissions").select("id", { count: "exact", head: true }).eq("unit_id", data.id),
+    ]);
+    if (items.error || rooms.error || permissions.error) throw new Error("Relasi master unit belum dapat diperiksa.");
+    if ((items.count ?? 0) > 0 || (rooms.count ?? 0) > 0 || (permissions.count ?? 0) > 0) {
+      throw new Error("Unit tidak dapat dihapus karena masih digunakan oleh barang, gedung/ruangan, atau kewenangan inventaris. Pindahkan atau hapus relasi tersebut terlebih dahulu.");
+    }
+    const { error } = await idb.from("inventory_units").delete().eq("id", data.id);
+    if (error) throw new Error("Master fakultas/unit belum dapat dihapus.");
+    await writeInventoryAudit(context.supabase, context.userId, "delete_inventory_unit", data.id, {});
+    return { deleted: true };
+  });
+
+export const deleteInventoryRoom = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const actor = await resolveActorContext(context.supabase, context.userId);
+    if (!actor.schemaReady || !actor.access.isInventoryAdmin) {
+      throw new Error("Hanya Admin Inventaris atau Super Admin yang dapat menghapus master gedung/ruangan.");
+    }
+    const admin = await getSupabaseAdmin();
+    const idb = inventoryClient(admin ?? context.supabase);
+    const { data: room, error: roomError } = await idb.from("inventory_rooms").select("id,building,room_name").eq("id", data.id).maybeSingle();
+    if (roomError || !room) throw new Error("Data gedung/ruangan tidak ditemukan.");
+    const { count, error: itemError } = await idb.from("inventory_items").select("id", { count: "exact", head: true }).eq("room_id", data.id);
+    if (itemError) throw new Error("Relasi barang pada ruangan belum dapat diperiksa.");
+    if ((count ?? 0) > 0) throw new Error("Lokasi tidak dapat dihapus karena masih digunakan oleh barang inventaris. Pindahkan barang ke lokasi lain terlebih dahulu.");
+    const { error } = await idb.from("inventory_rooms").delete().eq("id", data.id);
+    if (error) throw new Error("Master gedung/ruangan belum dapat dihapus.");
+    await writeInventoryAudit(context.supabase, context.userId, "delete_inventory_room", data.id, { building: room.building, room_name: room.room_name });
+    return { deleted: true };
+  });
+
+export const deleteInventoryPermission = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) => z.object({ id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const actor = await resolveActorContext(context.supabase, context.userId);
+    if (!actor.schemaReady || !actor.access.isSuperAdmin) {
+      throw new Error("Hanya Super Admin yang dapat menghapus data kewenangan inventaris.");
+    }
+    const admin = await getSupabaseAdmin();
+    const idb = inventoryClient(admin ?? context.supabase);
+    const { error } = await idb.from("inventory_permissions").delete().eq("id", data.id);
+    if (error) throw new Error("Data kewenangan inventaris belum dapat dihapus.");
+    await writeInventoryAudit(context.supabase, context.userId, "delete_inventory_permission", data.id, {});
+    return { deleted: true };
+  });
+
 export const saveInventoryPermission = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => inventoryPermissionSchema.parse(input))
