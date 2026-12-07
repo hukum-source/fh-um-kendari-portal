@@ -14,6 +14,7 @@ import {
   unlockNotificationAudio,
 } from "@/lib/notification-sound";
 import { PaginationBar, usePagination } from "@/components/paged-list";
+import { NOTIFICATION_CHANGED_EVENT } from "@/lib/app-badge";
 
 type NotificationItem = {
   id: string;
@@ -131,6 +132,7 @@ export function NotificationBell({ userId }: { userId: string }) {
 
   async function markRead(id: string) {
     await markNotificationRead({ data: { id } });
+    window.dispatchEvent(new Event(NOTIFICATION_CHANGED_EVENT));
     setItems((current) =>
       current.map((item) =>
         item.id === id ? { ...item, read_at: new Date().toISOString() } : item,
@@ -140,6 +142,7 @@ export function NotificationBell({ userId }: { userId: string }) {
 
   async function markAllRead() {
     await markNotificationRead({ data: { all: true } });
+    window.dispatchEvent(new Event(NOTIFICATION_CHANGED_EVENT));
     setItems((current) =>
       current.map((item) => ({ ...item, read_at: item.read_at ?? new Date().toISOString() })),
     );

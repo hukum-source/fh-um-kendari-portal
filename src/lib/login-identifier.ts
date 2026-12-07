@@ -25,7 +25,7 @@ export function escapeLikePattern(value: string): string {
 }
 
 export function isEmailNotConfirmedError(
-  error: { code?: string; message?: string } | null | undefined,
+  error: { code?: string | undefined; message?: string | undefined } | null | undefined,
 ): boolean {
   if (!error) return false;
   if (error.code === "email_not_confirmed") return true;
@@ -33,7 +33,7 @@ export function isEmailNotConfirmedError(
 }
 
 export function isRateLimitAuthError(
-  error: { status?: number; code?: string; message?: string } | null | undefined,
+  error: { status?: number | undefined; code?: string | undefined; message?: string | undefined } | null | undefined,
 ): boolean {
   if (!error) return false;
   if (error.status === 429 || error.code === "over_request_rate_limit") return true;

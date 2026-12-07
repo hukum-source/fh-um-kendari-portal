@@ -19,6 +19,8 @@ import { PrivateMediaPreview } from "@/components/private-media-preview";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { PortalPreferencesProvider } from "@/lib/portal-theme";
 import { PortalRouteLoadingOverlay } from "@/components/portal-loader";
+import { AppInstallControl } from "@/components/app-install-control";
+import { AppNotificationBadge } from "@/components/app-notification-badge";
 
 function NotFoundComponent() {
   return (
@@ -96,6 +98,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "Portal Fakultas Hukum Universitas Muhammadiyah Kendari.",
       },
       { name: "author", content: "Fakultas Hukum UM Kendari" },
+      { name: "theme-color", content: "#7A1113" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "FH UM Kendari" },
       { property: "og:title", content: "Portal Fakultas Hukum UM Kendari" },
       {
         property: "og:description",
@@ -117,6 +122,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/app-icon-192.png" },
     ],
   }),
   shellComponent: RootShell,
@@ -151,6 +158,8 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthSessionProvider>
+        <AppNotificationBadge />
+        <AppInstallControl />
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <PortalPreferencesProvider>
           <LanguageProvider>

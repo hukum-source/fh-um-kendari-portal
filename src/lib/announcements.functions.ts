@@ -120,6 +120,16 @@ export const getMyNotifications = createServerFn({ method: "GET" })
     return { notifications: data ?? [] };
   });
 
+export const getMyUnreadNotificationCount = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    const { count, error } = await context.supabase.from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("recipient_id", context.userId).is("read_at", null);
+    if (error) throw new Error("Jumlah notifikasi belum dapat dimuat.");
+    return { count: count ?? 0 };
+  });
+
 export const markNotificationRead = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) =>

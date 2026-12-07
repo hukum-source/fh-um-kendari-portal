@@ -232,9 +232,9 @@ async function allocateSequentialNumber(
   prefix: string,
   fallbackHint: string,
 ): Promise<string> {
-  const { data: rpcNum, error: rpcErr } = await db.rpc(
-    "allocate_guidance_sequence_number" as never,
-    { _kind: kind, _prefix: prefix } as never,
+  const { data: rpcNum, error: rpcErr } = await guidanceClient(db).rpc(
+    "allocate_guidance_sequence_number",
+    { _kind: kind, _prefix: prefix },
   );
   if (!rpcErr && typeof rpcNum === "string" && rpcNum.trim()) {
     return rpcNum.trim();

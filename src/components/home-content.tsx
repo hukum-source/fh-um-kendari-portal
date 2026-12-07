@@ -559,8 +559,7 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
               >
                 <ContentLink
                   item={item}
-                  ariaHidden={isClone || undefined}
-                  tabIndex={isClone ? -1 : undefined}
+                  {...(isClone ? { ariaHidden: true, tabIndex: -1 } : {})}
                   className="quick-access-link group block h-full min-w-0"
                 >
                   <article className="quick-access-card service-card relative flex aspect-square h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-primary/[0.035] p-3.5 text-left shadow-sm transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-primary/45 group-hover:shadow-[0_18px_36px_-14px_color-mix(in_oklab,var(--primary)_28%,transparent)] dark:border-[#303441] dark:bg-[#171A26] dark:bg-none dark:group-hover:border-[#EAB83F]/50 dark:group-hover:bg-[#1D202C] dark:group-hover:shadow-[0_12px_28px_rgb(0_0_0_/_38%)] sm:p-5">

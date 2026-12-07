@@ -47,7 +47,7 @@ describe("Kop privat dan salinan cetak", () => {
     const handler = collected.handlers[0];
     if (!handler) throw new Error("Missing handler");
     await expect(handler({ context: context(false) })).rejects.toThrow("Akses ditolak");
-    expect((await handler({ context: context(true) })).letterhead.template_name).toBe(
+    expect((await handler({ context: context(true) })).letterhead["template_name"]).toBe(
       "private.docx",
     );
   });
@@ -55,8 +55,8 @@ describe("Kop privat dan salinan cetak", () => {
     const handler = collected.handlers[1];
     if (!handler) throw new Error("Missing handler");
     const result = await handler({ context: context(false) });
-    expect(result.letterhead.line1).toBe("Universitas");
-    expect(result.letterhead.logo_url).toBe(
+    expect(result.letterhead["line1"]).toBe("Universitas");
+    expect(result.letterhead["logo_url"]).toBe(
       "/api/public/media/home/00000000-0000-4000-8000-000000000001.png",
     );
     expect(result.letterhead).not.toHaveProperty("template_path");

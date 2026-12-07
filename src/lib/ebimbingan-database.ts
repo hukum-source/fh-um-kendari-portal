@@ -60,7 +60,7 @@ export type DeanDecisionRow = {
 export type SupervisorAssignmentRow = {
   id: string;
   project_id: string;
-  stage_number: number;
+  stage_number: 1 | 2;
   lecturer_id: string;
   decision_id: string;
   effective_from: string;
@@ -289,6 +289,10 @@ export type GuidanceDatabase = Omit<Database, "public"> & {
       >;
     };
     Functions: Database["public"]["Functions"] & {
+      allocate_guidance_sequence_number: {
+        Args: { _kind: "stage_1" | "stage_2" | "certificate"; _prefix: string };
+        Returns: string;
+      };
       verify_guidance_report: {
         Args: { _code: string };
         Returns: Array<{

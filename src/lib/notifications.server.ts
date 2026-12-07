@@ -56,8 +56,8 @@ export async function notifyStaffRoles(
       recipientIds,
       title: input.title,
       body: input.body,
-      href: input.href,
-      notificationType: input.notificationType,
+      ...(input.href !== undefined ? { href: input.href } : {}),
+      ...(input.notificationType !== undefined ? { notificationType: input.notificationType } : {}),
     });
   } catch {
     return 0;

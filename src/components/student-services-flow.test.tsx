@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
 import { defaultBuiltinSettings } from "@/lib/builtin-service-settings";
 import { serviceKeys, type ServiceStatus } from "@/lib/service-config";
 import type { ServiceRequestRow } from "@/lib/services.functions";
@@ -42,7 +43,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ invalidate: mocks.routerInvalidate }),
   useNavigate: () => vi.fn(),
-  Link: ({ children, to }: { children: unknown; to: string }) => <a href={to}>{children}</a>,
+  Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
 
 vi.mock("@tanstack/react-start", async (importOriginal) => {

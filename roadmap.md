@@ -1,4 +1,6 @@
 # Roadmap
+- [ ] Periksa dan aktifkan E-Bimbingan serta Inventaris Barang, termasuk seluruh alur dan hak akses; pastikan modul tersedia sebelum melaporkan aktif.
+- [ ] Tambahkan pemasangan portal di desktop/ponsel dan tanda jumlah notifikasi pada ikon aplikasi untuk perangkat yang mendukungnya.
 
 - [x] Audit integrasi E-Bimbingan: akun/peran, menu, tabel induk, notifikasi, arsip surat, penyimpanan privat dan batas akses diperiksa tanpa mengubah aplikasi atau data.
 - [x] Susun rancangan E-Bimbingan, menu per kewenangan, penambahan tabel dan rencana migrasi aman untuk persetujuan.
