@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   Lock,
   Package,
+  Pencil,
   Plus,
   Printer,
   QrCode,
@@ -16,9 +17,11 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Trash2,
   UserPlus,
 } from "lucide-react";
 import { InventoryItemDetailDialog } from "@/components/inventory-item-detail-dialog";
+import { confirmAction } from "@/components/confirm-dialog";
 import { InventoryLabelPrinter } from "@/components/inventory-label-printer";
 import { InventoryReportsPanel } from "@/components/inventory-reports-panel";
 import { Button } from "@/components/ui/button";
@@ -35,6 +38,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { InventoryItemRow } from "@/lib/inventory-database";
 import {
+  archiveInventoryItem,
   createInventoryItem,
   getInventoryWorkspace,
   revokeInventoryPermission,
@@ -124,6 +128,7 @@ export function InventoryWorkspace({
 }) {
   const fetchWorkspace = useServerFn(getInventoryWorkspace);
   const runCreateItem = useServerFn(createInventoryItem);
+  const runArchiveItem = useServerFn(archiveInventoryItem);
   const runUpdateItem = useServerFn(updateInventoryItem);
   const runSaveUnit = useServerFn(saveInventoryUnit);
   const runSaveRoom = useServerFn(saveInventoryRoom);
@@ -155,6 +160,8 @@ export function InventoryWorkspace({
   const [itemForm, setItemForm] = useState<ItemFormState>(() => createEmptyItemForm(""));
   const [savingItem, setSavingItem] = useState(false);
 
+  const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
+  const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
   const [unitCode, setUnitCode] = useState("");
   const [unitName, setUnitName] = useState("");
   const [unitType, setUnitType] = useState<"university" | "faculty" | "unit">("unit");
@@ -422,6 +429,25 @@ export function InventoryWorkspace({
     }
   }
 
+  async function handleArchiveItem(item: InventoryItemRow) {
+    const ok = await confirmAction(`Hapus barang ${item.name}?`, {
+      description: "Barang akan dipindahkan ke arsip inventaris. Riwayat, foto, dan jejak audit tetap dipertahankan dan barang tidak lagi tampil pada daftar publik.",
+      confirmLabel: "Hapus / Arsipkan",
+      destructive: true,
+    });
+    if (!ok) return;
+    setActionError(null);
+    setActionMsg(null);
+    try {
+      await runArchiveItem({ data: { item_id: item.id, action: "archive", reason: "Dihapus dari daftar aktif melalui pengelolaan inventaris." } });
+      setActionMsg(`Barang "${item.name}" berhasil diarsipkan.`);
+      if (detailItemId === item.id) setDetailItemId(null);
+      await refreshWorkspace();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Barang belum dapat dihapus.");
+    }
+  }
+
   async function handleAddUnit(e: React.FormEvent) {
     e.preventDefault();
     setActionError(null);
@@ -430,6 +456,7 @@ export function InventoryWorkspace({
     try {
       const result = await runSaveUnit({
         data: {
+          ...(editingUnitId ? { id: editingUnitId } : {}),
           code: unitCode,
           name: unitName,
           unit_type: unitType,
@@ -438,7 +465,8 @@ export function InventoryWorkspace({
       });
       setUnitCode("");
       setUnitName("");
-      setActionMsg("Fakultas / Unit baru berhasil ditambahkan.");
+      setEditingUnitId(null);
+      setActionMsg("Data fakultas/unit berhasil disimpan.");
       await refreshWorkspace();
       if (formOpen && result.unit) {
         setItemForm(createEmptyItemForm(result.unit.id));
@@ -458,6 +486,7 @@ export function InventoryWorkspace({
     try {
       await runSaveRoom({
         data: {
+          ...(editingRoomId ? { id: editingRoomId } : {}),
           unit_id: roomUnitId || units[0]?.id || "",
           building: roomBuilding,
           floor: roomFloor,
@@ -468,13 +497,34 @@ export function InventoryWorkspace({
       setRoomBuilding("");
       setRoomFloor("");
       setRoomName("");
-      setActionMsg("Ruangan inventaris berhasil ditambahkan.");
+      setEditingRoomId(null);
+      setActionMsg("Data ruangan berhasil disimpan.");
       await refreshWorkspace();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Ruangan belum dapat disimpan.");
     } finally {
       setSavingSetting(false);
     }
+  }
+
+  async function handleDeactivateUnit(unit: InventoryWorkspaceData["units"][number]) {
+    const ok = await confirmAction(`Nonaktifkan unit ${unit.name}?`, { description: "Unit tidak dihapus permanen agar data barang dan relasi lama tetap aman.", confirmLabel: "Nonaktifkan", destructive: true });
+    if (!ok) return;
+    try {
+      await runSaveUnit({ data: { id: unit.id, code: unit.code, name: unit.name, unit_type: unit.unit_type, is_active: false } });
+      setActionMsg(`Unit ${unit.name} berhasil dinonaktifkan.`);
+      await refreshWorkspace();
+    } catch (err) { setActionError(err instanceof Error ? err.message : "Unit belum dapat dinonaktifkan."); }
+  }
+
+  async function handleDeactivateRoom(room: InventoryWorkspaceData["rooms"][number]) {
+    const ok = await confirmAction(`Nonaktifkan ruangan ${room.room_name}?`, { description: "Ruangan tidak dihapus permanen agar riwayat lokasi barang tetap utuh.", confirmLabel: "Nonaktifkan", destructive: true });
+    if (!ok) return;
+    try {
+      await runSaveRoom({ data: { id: room.id, unit_id: room.unit_id, building: room.building, floor: room.floor, room_name: room.room_name, is_active: false } });
+      setActionMsg(`Ruangan ${room.room_name} berhasil dinonaktifkan.`);
+      await refreshWorkspace();
+    } catch (err) { setActionError(err instanceof Error ? err.message : "Ruangan belum dapat dinonaktifkan."); }
   }
 
   async function handleGrantPermission(e: React.FormEvent) {
@@ -995,6 +1045,16 @@ export function InventoryWorkspace({
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex flex-wrap justify-end gap-1.5">
+                            {(!item.is_archived && (access?.isInventoryAdmin || access?.officerUnitIds.includes(item.owner_unit_id))) && (
+                              <>
+                                <Button type="button" size="sm" variant="outline" onClick={() => openEditDialog(item)} className="h-8 gap-1 px-2.5 text-xs">
+                                  <Pencil aria-hidden="true" className="size-3.5" /> Edit
+                                </Button>
+                                <Button type="button" size="sm" variant="ghost" onClick={() => void handleArchiveItem(item)} className="h-8 gap-1 px-2.5 text-xs text-destructive hover:text-destructive">
+                                  <Trash2 aria-hidden="true" className="size-3.5" /> Hapus
+                                </Button>
+                              </>
+                            )}
                             <Button
                               type="button"
                               size="sm"
@@ -1179,6 +1239,10 @@ export function InventoryWorkspace({
                             {perm.is_active ? "Aktif" : "Nonaktif"}
                           </td>
                           <td className="pl-3 py-2.5 text-right">
+                            <div className="inline-flex gap-1">
+                            <Button type="button" size="sm" variant="outline" disabled={savingSetting} onClick={() => { setPermUserId(perm.user_id); setPermRole(perm.role); setPermUnitId(perm.unit_id ?? ""); setPermNote(perm.note ?? ""); }} className="h-8 text-xs">
+                              <Pencil aria-hidden="true" className="mr-1 size-3" /> Edit
+                            </Button>
                             {perm.is_active && (
                               <Button
                                 type="button"
@@ -1191,6 +1255,7 @@ export function InventoryWorkspace({
                                 Nonaktifkan
                               </Button>
                             )}
+                          </div>
                           </td>
                         </tr>
                       ))}
@@ -1266,8 +1331,9 @@ export function InventoryWorkspace({
                   </div>
                   <div className="flex items-end">
                     <Button type="submit" size="sm" disabled={savingSetting} className="h-9 w-full">
-                      Tambah Unit
+                      {editingUnitId ? "Simpan Perubahan" : "Tambah Unit"}
                     </Button>
+                    {editingUnitId && <Button type="button" size="sm" variant="ghost" onClick={() => { setEditingUnitId(null); setUnitCode(""); setUnitName(""); }}>Batal</Button>}
                   </div>
                 </form>
 
@@ -1278,9 +1344,11 @@ export function InventoryWorkspace({
                         <span className="font-mono text-xs font-bold text-primary">{u.code}</span>{" "}
                         <span className="font-medium text-foreground">{u.name}</span>
                       </div>
-                      <span className="text-xs text-muted-foreground">
-                        {INVENTORY_UNIT_TYPE_LABELS[u.unit_type]}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs text-muted-foreground">{INVENTORY_UNIT_TYPE_LABELS[u.unit_type]}</span>
+                        <Button type="button" size="icon" variant="ghost" aria-label={`Edit ${u.name}`} onClick={() => { setEditingUnitId(u.id); setUnitCode(u.code); setUnitName(u.name); setUnitType(u.unit_type); }}><Pencil className="size-3.5" /></Button>
+                        {u.is_active && <Button type="button" size="icon" variant="ghost" aria-label={`Nonaktifkan ${u.name}`} onClick={() => void handleDeactivateUnit(u)}><Trash2 className="size-3.5 text-destructive" /></Button>}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -1352,8 +1420,9 @@ export function InventoryWorkspace({
                   </div>
                   <div className="flex items-end">
                     <Button type="submit" size="sm" disabled={savingSetting} className="h-9 w-full">
-                      Tambah Ruangan
+                      {editingRoomId ? "Simpan Perubahan" : "Tambah Ruangan"}
                     </Button>
+                    {editingRoomId && <Button type="button" size="sm" variant="ghost" onClick={() => { setEditingRoomId(null); setRoomBuilding(""); setRoomFloor(""); setRoomName(""); }}>Batal</Button>}
                   </div>
                 </form>
 
@@ -1363,9 +1432,13 @@ export function InventoryWorkspace({
                       <p className="font-medium text-foreground">
                         {r.building} · {r.floor || "-"} · {r.room_name}
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        {unitMap.get(r.unit_id)?.name ?? "-"}
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs text-muted-foreground">{unitMap.get(r.unit_id)?.name ?? "-"}</p>
+                        <div className="flex gap-1">
+                          <Button type="button" size="icon" variant="ghost" aria-label={`Edit ${r.room_name}`} onClick={() => { setEditingRoomId(r.id); setRoomUnitId(r.unit_id); setRoomBuilding(r.building); setRoomFloor(r.floor); setRoomName(r.room_name); }}><Pencil className="size-3.5" /></Button>
+                          {r.is_active && <Button type="button" size="icon" variant="ghost" aria-label={`Nonaktifkan ${r.room_name}`} onClick={() => void handleDeactivateRoom(r)}><Trash2 className="size-3.5 text-destructive" /></Button>}
+                        </div>
+                      </div>
                     </li>
                   ))}
                 </ul>
