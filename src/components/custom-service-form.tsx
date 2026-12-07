@@ -125,8 +125,8 @@ export function CustomServiceForm({
         {resultId && <ServiceResultDownload id={resultId} kind="custom" />}
         {resultId && isActiveLetterService(service) && (
           <p className="text-sm text-muted-foreground">
-            Unduh dokumen Word, cetak, kemudian ajukan tanda tangan pejabat fakultas. Surat ini belum
-            ditandatangani secara elektronik.
+            Unduh dokumen Word, cetak, kemudian ajukan tanda tangan pejabat fakultas. Surat ini
+            belum ditandatangani secara elektronik.
           </p>
         )}
         <Button
