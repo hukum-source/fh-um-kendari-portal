@@ -83,6 +83,13 @@ export const saveResultTemplateSettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     if (data.value.template_id) {
+      if (!data.value.numbering_scheme_id) {
+        throw new Error("Pilih skema nomor surat aktif dari Manajemen Surat terlebih dahulu.");
+      }
+      const schemes = await readNumberingSchemes(context.supabase);
+      if (!schemes.some((scheme) => scheme.id === data.value.numbering_scheme_id && scheme.is_active)) {
+        throw new Error("Skema penomoran yang dipilih tidak ditemukan atau sedang nonaktif.");
+      }
       const t = await context.supabase
         .from("letter_templates")
         .select("file_path")
