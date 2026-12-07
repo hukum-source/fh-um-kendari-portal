@@ -1,5 +1,10 @@
 import { z } from "zod";
 import type { TemplateField } from "./letter-template";
+import {
+  normalizeConfiguredFields,
+  validateTemplateAnswers,
+  type ConfiguredTemplateField,
+} from "./outgoing-letter-config";
 
 export const activeLetterSettingsSchema = z
   .object({
@@ -47,23 +52,22 @@ export const activeLetterInputSchema = z
 
 export const identityKeys = ["nama_mahasiswa", "nama_lengkap", "nim", "program_studi"];
 
-export function studentLetterFields(fields: TemplateField[]) {
-  return fields.filter((f) => !identityKeys.includes(f.key));
+export function studentLetterFields(
+  fields: Array<TemplateField & Partial<ConfiguredTemplateField>>,
+): ConfiguredTemplateField[] {
+  return normalizeConfiguredFields(
+    fields.map((field) => ({ ...field, required: field.required ?? true })),
+  ).filter((field) => !identityKeys.includes(field.key) && field.enabled);
 }
 
 export function validateStudentLetterAnswers(
-  fields: TemplateField[],
+  fields: Array<TemplateField & Partial<ConfiguredTemplateField>>,
   answers: Record<string, string>,
 ) {
   const allowed = studentLetterFields(fields);
-  const result: Record<string, string> = {};
-  for (const field of allowed) {
-    const value = answers[field.key]?.trim() ?? "";
-    if (!value) throw new Error(`${field.label} wajib diisi.`);
-    if (value.length > 5000) throw new Error(`${field.label} terlalu panjang.`);
-    result[field.key] = value;
-  }
-  return result;
+  const validated = validateTemplateAnswers(allowed, answers);
+  // Only accept configured template fields; identity and system placeholders are server-owned.
+  return Object.fromEntries(allowed.map((field) => [field.key, validated[field.key] ?? ""]));
 }
 
 export function buildStudentLetterData(
