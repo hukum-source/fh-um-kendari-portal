@@ -501,7 +501,7 @@ export function InventoryWorkspace({
       await runSaveRoom({
         data: {
           ...(editingRoomId ? { id: editingRoomId } : {}),
-          unit_id: roomUnitId || units[0]?.id || "",
+          unit_id: roomUnitId || units.find((unit) => unit.is_active)?.id || "",
           building: roomBuilding,
           floor: roomFloor,
           room_name: roomName,
@@ -1451,11 +1451,11 @@ export function InventoryWorkspace({
                     <select
                       id="room-unit"
                       required
-                      value={roomUnitId || units[0]?.id || ""}
+                      value={roomUnitId || units.find((unit) => unit.is_active)?.id || ""}
                       onChange={(e) => setRoomUnitId(e.target.value)}
                       className="mt-1 h-9 w-full rounded-md border bg-background px-2.5 text-sm"
                     >
-                      {units.map((u) => (
+                      {units.filter((u) => u.is_active).map((u) => (
                         <option key={u.id} value={u.id}>
                           {u.code} · {u.name}
                         </option>
@@ -1501,7 +1501,7 @@ export function InventoryWorkspace({
                     />
                   </div>
                   <div className="flex items-end">
-                    <Button type="submit" size="sm" disabled={savingSetting} className="h-9 w-full">
+                    <Button type="submit" size="sm" disabled={savingSetting || !units.some((u) => u.is_active)} className="h-9 w-full">
                       {editingRoomId ? "Simpan Perubahan" : "Tambah Ruangan"}
                     </Button>
                     {editingRoomId && <Button type="button" size="sm" variant="ghost" onClick={() => { setEditingRoomId(null); setRoomBuilding(""); setRoomFloor(""); setRoomName(""); }}>Batal</Button>}

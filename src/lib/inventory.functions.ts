@@ -393,6 +393,16 @@ export const saveInventoryRoom = createServerFn({ method: "POST" })
     const admin = await getSupabaseAdmin();
     const idb = inventoryClient(admin ?? context.supabase);
 
+    const { data: selectedUnit, error: unitError } = await idb
+      .from("inventory_units")
+      .select("id,is_active")
+      .eq("id", data.unit_id)
+      .maybeSingle();
+    if (unitError) throw new Error(`Unit pemilik ruangan gagal diperiksa: ${unitError.message}`);
+    if (!selectedUnit || !selectedUnit.is_active) {
+      throw new Error("Pilih fakultas/unit yang masih aktif sebelum membuat ruangan.");
+    }
+
     const payload = {
       unit_id: data.unit_id,
       building: data.building,
@@ -413,7 +423,7 @@ export const saveInventoryRoom = createServerFn({ method: "POST" })
         if (error.code === "23505") {
           throw new Error("Kombinasi unit, gedung, lantai, dan ruangan tersebut sudah ada.");
         }
-        throw new Error("Ruangan belum dapat diperbarui.");
+        throw new Error(`Ruangan belum dapat diperbarui: ${error.message}`);
       }
       return { room: updated };
     }
@@ -427,7 +437,7 @@ export const saveInventoryRoom = createServerFn({ method: "POST" })
       if (error.code === "23505") {
         throw new Error("Kombinasi unit, gedung, lantai, dan ruangan tersebut sudah ada.");
       }
-      throw new Error("Ruangan baru belum dapat disimpan.");
+      throw new Error(`Ruangan baru belum dapat disimpan: ${error.message}`);
     }
     return { room: inserted };
   });
