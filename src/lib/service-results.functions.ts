@@ -132,18 +132,24 @@ export const getServiceResultDownload = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), kind: z.enum(["builtin", "custom"]) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const query =
+    const [adminRole, superAdminRole] = await Promise.all([
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "super_admin" }),
+    ]);
+    if (adminRole.error || superAdminRole.error)
+      throw new Error("Izin akun belum dapat diverifikasi.");
+    const isPrivileged = Boolean(adminRole.data || superAdminRole.data);
+    let query =
       data.kind === "builtin"
         ? context.supabase
             .from("service_requests")
             .select("result_file_path,status")
             .eq("id", data.id)
-            .eq("student_id", context.userId)
         : catalogClient(context.supabase)
             .from("service_catalog_submissions")
             .select("result_file_path,status")
-            .eq("id", data.id)
-            .eq("student_id", context.userId);
+            .eq("id", data.id);
+    if (!isPrivileged) query = query.eq("student_id", context.userId);
     const row = await query.maybeSingle();
     if (row.error || !row.data?.result_file_path || row.data.status !== "approved")
       throw new Error("Hasil belum tersedia atau Anda tidak memiliki akses.");
@@ -170,18 +176,24 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
     z.object({ id: z.string().uuid(), kind: z.enum(["builtin", "custom"]) }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const query =
+    const [adminRole, superAdminRole] = await Promise.all([
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "super_admin" }),
+    ]);
+    if (adminRole.error || superAdminRole.error)
+      throw new Error("Izin akun belum dapat diverifikasi.");
+    const isPrivileged = Boolean(adminRole.data || superAdminRole.data);
+    let query =
       data.kind === "builtin"
         ? context.supabase
             .from("service_requests")
             .select("result_file_path,status")
             .eq("id", data.id)
-            .eq("student_id", context.userId)
         : catalogClient(context.supabase)
             .from("service_catalog_submissions")
             .select("result_file_path,status")
-            .eq("id", data.id)
-            .eq("student_id", context.userId);
+            .eq("id", data.id);
+    if (!isPrivileged) query = query.eq("student_id", context.userId);
     const row = await query.maybeSingle();
     if (row.error || !row.data?.result_file_path || row.data.status !== "approved")
       throw new Error("Hasil belum tersedia atau Anda tidak memiliki akses.");
