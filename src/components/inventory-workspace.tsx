@@ -466,7 +466,7 @@ export function InventoryWorkspace({
       setUnitCode("");
       setUnitName("");
       setEditingUnitId(null);
-      setActionMsg(editingUnitId ? "Data fakultas/unit berhasil diperbarui." : "Fakultas / Unit baru berhasil ditambahkan.");
+      setActionMsg("Data fakultas/unit berhasil disimpan.");
       await refreshWorkspace();
       if (formOpen && result.unit) {
         setItemForm(createEmptyItemForm(result.unit.id));
@@ -498,7 +498,7 @@ export function InventoryWorkspace({
       setRoomFloor("");
       setRoomName("");
       setEditingRoomId(null);
-      setActionMsg(editingRoomId ? "Data ruangan berhasil diperbarui." : "Ruangan inventaris berhasil ditambahkan.");
+      setActionMsg("Data ruangan berhasil disimpan.");
       await refreshWorkspace();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Ruangan belum dapat disimpan.");
