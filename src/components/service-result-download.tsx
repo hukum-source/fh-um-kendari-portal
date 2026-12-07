@@ -4,17 +4,21 @@ import { Download, LoaderCircle } from "lucide-react";
 import { Button } from "./ui/button";
 import { getServiceResultDownload, getServiceResultPrint } from "@/lib/service-results.functions";
 import { deliverFile } from "@/lib/file-download";
+
 export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin" | "custom" }) {
-  const get = useServerFn(getServiceResultDownload), print = useServerFn(getServiceResultPrint);
-  const [ready, setReady] = useState<{ blob: Blob; filename: string } | null>(null),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+  const get = useServerFn(getServiceResultDownload);
+  const print = useServerFn(getServiceResultPrint);
+  const [ready, setReady] = useState<{ blob: Blob; filename: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
   async function printPdf() {
     setBusy(true);
     setError("");
+    let frame: HTMLIFrameElement | null = null;
     try {
       const result = await print({ data: { id, kind } });
-      const frame = document.createElement("iframe");
+      frame = document.createElement("iframe");
       Object.assign(frame.style, {
         position: "fixed",
         width: "1px",
@@ -42,14 +46,17 @@ export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin
                 }),
         ),
       );
-      win.focus(); win.print();
-      window.setTimeout(() => frame.remove(), 60_000);
+      win.focus();
+      win.print();
+      window.setTimeout(() => frame?.remove(), 60_000);
     } catch (e) {
+      frame?.remove();
       setError(e instanceof Error ? e.message : "PDF belum dapat disiapkan.");
     } finally {
       setBusy(false);
     }
   }
+
   async function prepare() {
     setBusy(true);
     setError("");
@@ -63,22 +70,38 @@ export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin
       setBusy(false);
     }
   }
+
   return (
     <div className="space-y-1">
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={busy}
-        onClick={() => (ready ? void deliverFile(ready.blob, ready.filename) : void prepare())}
-      >
-        {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
-        {ready ? "Unduh hasil" : "Siapkan hasil layanan"}
-      </Button>
-      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void printPdf()}>
-        {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
-        Cetak / Simpan PDF
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => (ready ? void deliverFile(ready.blob, ready.filename) : void prepare())}
+        >
+          {busy ? (
+            <LoaderCircle className="size-4 animate-spin" />
+          ) : (
+            <Download className="size-4" />
+          )}
+          {ready ? "Unduh hasil" : "Siapkan hasil layanan"}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void printPdf()}
+        >
+          {busy ? (
+            <LoaderCircle className="size-4 animate-spin" />
+          ) : (
+            <Download className="size-4" />
+          )}
+          Cetak / Simpan PDF
+        </Button>
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
