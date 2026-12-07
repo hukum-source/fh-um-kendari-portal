@@ -197,9 +197,10 @@ export function AccountImportDialog({
               {ACCOUNT_TEMPLATE_HEADERS.map((header, index) => (
                 <span key={header}>
                   {index > 0 ? " · " : ""}
-                  <span className={index < 2 ? "font-semibold text-foreground" : ""}>
+                  <span className={index === 0 ? "font-semibold text-foreground" : ""}>
                     {header}
-                    {index < 2 ? " (Wajib)" : ""}
+                    {index === 0 ? " (Wajib)" : ""}
+                    {header === "Email" ? " (Opsional jika ada NIM/NIDN/Username)" : ""}
                   </span>
                 </span>
               ))}
@@ -413,7 +414,9 @@ export function AccountImportDialog({
                                 <span className="italic text-muted-foreground">—</span>
                               )}
                             </p>
-                            <p className="break-all text-muted-foreground">{row.email || "—"}</p>
+                            <p className="break-all text-muted-foreground">
+                              {row.email || "Tanpa email (login via NIM/ID)"}
+                            </p>
                           </td>
                           <td className="px-3 py-2 align-top text-foreground">
                             {row.roles.length > 0

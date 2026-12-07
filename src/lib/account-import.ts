@@ -4,7 +4,7 @@ import {
   accountIdentityFields,
   accountRoles,
   MAX_ACCOUNT_IMPORT_ROWS,
-  type CreateAccountInput,
+  type ImportAccountRowInput,
 } from "@/lib/account-create-schema";
 import { parseCsvMatrix } from "@/lib/lecturer-import";
 import { workbook } from "@/lib/report-workbook";
@@ -41,7 +41,7 @@ export type AccountImportExisting = {
 export type ParsedAccountRow = {
   rowNumber: number;
   displayName: string;
-  email: string;
+  email: string | null;
   roles: AccountImportRole[];
   nim: string | null;
   nidn: string | null;
@@ -342,7 +342,14 @@ export function evaluateAccountMatrix(
 
   const missingColumns: string[] = [];
   if (!columnKeys.includes("displayName")) missingColumns.push("Nama Lengkap");
-  if (!columnKeys.includes("email")) missingColumns.push("Email");
+  if (
+    !columnKeys.includes("email") &&
+    !columnKeys.includes("nim") &&
+    !columnKeys.includes("nidn") &&
+    !columnKeys.includes("username")
+  ) {
+    missingColumns.push("Email atau NIM/NIDN/Username");
+  }
 
   const existingEmails = new Set<string>();
   const existingUsernames = new Set<string>();
@@ -402,17 +409,17 @@ export function evaluateAccountMatrix(
       errors.push("Nama maksimal 150 karakter.");
     }
 
-    const email = rawEmail.toLowerCase();
-    if (!email) {
-      errors.push("Email wajib diisi.");
-    } else if (email.length > 255 || !emailSchema.safeParse(email).success) {
-      errors.push("Format email tidak valid.");
-    } else if (existingEmails.has(email)) {
-      errors.push("Email sudah terdaftar.");
-    } else if (seenEmails.has(email)) {
-      errors.push("Email duplikat di dalam berkas.");
-    } else {
-      seenEmails.add(email);
+    const email = rawEmail ? rawEmail.toLowerCase() : null;
+    if (email) {
+      if (email.length > 255 || !emailSchema.safeParse(email).success) {
+        errors.push("Format email tidak valid.");
+      } else if (existingEmails.has(email)) {
+        errors.push("Email sudah terdaftar.");
+      } else if (seenEmails.has(email)) {
+        errors.push("Email duplikat di dalam berkas.");
+      } else {
+        seenEmails.add(email);
+      }
     }
 
     const parsedRoles = parseRolesCell(rawRoles, options?.defaultRole ?? null);
@@ -421,16 +428,21 @@ export function evaluateAccountMatrix(
 
     const fields = accountIdentityFields(roles);
 
+    let hasIdentifierValidationError = false;
+
     let nim: string | null = null;
     if (fields.nim && rawNim) {
       if (rawNim.length > 30) {
         errors.push("NIM maksimal 30 karakter.");
+        hasIdentifierValidationError = true;
       } else {
         nim = rawNim.toUpperCase();
         if (existingNims.has(nim)) {
           errors.push("NIM sudah digunakan akun lain.");
+          hasIdentifierValidationError = true;
         } else if (seenNims.has(nim)) {
           errors.push("NIM duplikat di dalam berkas.");
+          hasIdentifierValidationError = true;
         } else {
           seenNims.add(nim);
         }
@@ -441,12 +453,15 @@ export function evaluateAccountMatrix(
     if (fields.nidn && rawNidn) {
       if (rawNidn.length > 30) {
         errors.push("NIDN maksimal 30 karakter.");
+        hasIdentifierValidationError = true;
       } else {
         nidn = rawNidn.toUpperCase();
         if (existingNidns.has(nidn)) {
           errors.push("NIDN sudah digunakan akun lain.");
+          hasIdentifierValidationError = true;
         } else if (seenNidns.has(nidn)) {
           errors.push("NIDN duplikat di dalam berkas.");
+          hasIdentifierValidationError = true;
         } else {
           seenNidns.add(nidn);
         }
@@ -457,19 +472,36 @@ export function evaluateAccountMatrix(
     if (fields.username && rawUsername) {
       if (rawUsername.length > 30) {
         errors.push("Username maksimal 30 karakter.");
+        hasIdentifierValidationError = true;
       } else if (!/^[a-zA-Z0-9._-]+$/.test(rawUsername)) {
         errors.push(
           "Username hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung.",
         );
+        hasIdentifierValidationError = true;
       } else {
         username = rawUsername.toLowerCase();
         if (existingUsernames.has(username)) {
           errors.push("Username sudah digunakan akun lain.");
+          hasIdentifierValidationError = true;
         } else if (seenUsernames.has(username)) {
           errors.push("Username duplikat di dalam berkas.");
+          hasIdentifierValidationError = true;
         } else {
           seenUsernames.add(username);
         }
+      }
+    }
+
+    if (!email && roles.length > 0 && !hasIdentifierValidationError) {
+      const hasAltIdentifier = Boolean(
+        (fields.nim && nim) || (fields.nidn && nidn) || (fields.username && username),
+      );
+      if (!hasAltIdentifier) {
+        errors.push(
+          fields.nim
+            ? "Isi Email atau NIM sebagai identitas masuk."
+            : "Isi Email atau identitas masuk (NIM/NIDN/Username).",
+        );
       }
     }
 
@@ -496,7 +528,7 @@ export function evaluateAccountMatrix(
   return { headers: rawHeaders, rows, missingColumns };
 }
 
-export function toCreateAccountInput(row: ParsedAccountRow): CreateAccountInput {
+export function toCreateAccountInput(row: ParsedAccountRow): ImportAccountRowInput {
   return {
     displayName: row.displayName,
     email: row.email,

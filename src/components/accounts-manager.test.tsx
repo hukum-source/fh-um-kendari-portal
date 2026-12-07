@@ -196,3 +196,57 @@ it("mengimpor banyak akun pengguna melalui file CSV", async () => {
   );
   expect(await screen.findByText("[CONTOH] Impor Satu")).toBeVisible();
 });
+
+it("mengimpor akun mahasiswa via CSV tanpa kolom email menggunakan NIM", async () => {
+  save.mockResolvedValue({
+    created: [
+      {
+        id: "00000000-0000-4000-8000-000000000004",
+        email: "nim.2026777@noemail.fhumk.local",
+        emailConfirmed: true,
+        displayName: "[CONTOH] Tanpa Email",
+        username: null,
+        nim: "2026777",
+        nidn: null,
+        roles: ["student"],
+      },
+    ],
+    failed: [],
+  });
+  render(
+    <AccountsManager
+      initialData={{ accounts: [account], currentUserId: account.id, limited: false }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Impor Excel / CSV" }));
+  const dialog = await screen.findByRole("dialog");
+  const fileInput = within(dialog).getByLabelText("Pilih berkas Excel (.xlsx) atau CSV (.csv)");
+  const csvBody =
+    "Nama Lengkap,Peran,NIM,Kata Sandi\n[CONTOH] Tanpa Email,Mahasiswa,2026777,Awal1234";
+  const csvFile = new File([csvBody], "mahasiswa.csv", { type: "text/csv" });
+  Object.defineProperty(csvFile, "text", { value: async () => csvBody });
+  fireEvent.change(fileInput, { target: { files: [csvFile] } });
+
+  await within(dialog).findByText("Tanpa email (login via NIM/ID)");
+  fireEvent.click(within(dialog).getByRole("button", { name: /Impor 1 akun/i }));
+
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith({
+      data: {
+        accounts: [
+          {
+            displayName: "[CONTOH] Tanpa Email",
+            email: null,
+            nim: "2026777",
+            nidn: null,
+            username: null,
+            password: "Awal1234",
+            roles: ["student"],
+          },
+        ],
+      },
+    }),
+  );
+  expect(await screen.findByText("[CONTOH] Tanpa Email")).toBeVisible();
+  expect(screen.getByText("Tanpa email (login NIM/ID)")).toBeVisible();
+});

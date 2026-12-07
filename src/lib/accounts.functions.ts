@@ -84,7 +84,9 @@ export const createPortalAccount = createServerFn({ method: "POST" })
 
 export const importPortalAccounts = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((input) => importAccountsSchema.parse(input))
+  .inputValidator((input: z.input<typeof importAccountsSchema>) =>
+    importAccountsSchema.parse(input),
+  )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

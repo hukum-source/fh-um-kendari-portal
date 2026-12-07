@@ -119,4 +119,34 @@ describe("impor akun pengguna Excel dan CSV", () => {
     const file = new File(["dummy"], "legacy.xls", { type: "application/vnd.ms-excel" });
     await expect(parseAccountImportFile(file)).rejects.toThrow("Format .xls lama belum didukung");
   });
+
+  it("mengizinkan impor tanpa kolom email jika tersedia NIM sebagai identitas masuk", async () => {
+    const bytes = workbook([
+      {
+        name: "Mahasiswa",
+        headers: ["Nama Lengkap", "NIM", "Kata Sandi"],
+        rows: [
+          ["[CONTOH] Mahasiswa Tanpa Email", "2026555", "Awal1234"],
+          ["[CONTOH] Mahasiswa Kosong", "", "Awal1234"],
+        ],
+      },
+    ]);
+    const copy = new Uint8Array(bytes.byteLength);
+    copy.set(bytes);
+    const file = new File([copy], "mahasiswa-nim.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+
+    const parsed = await parseAccountImportFile(file);
+    const evaluated = evaluateAccountMatrix(parsed.sheets[0]!.matrix, {
+      defaultRole: "student",
+    });
+
+    expect(evaluated.missingColumns).toEqual([]);
+    expect(evaluated.rows).toHaveLength(2);
+    expect(evaluated.rows[0]?.errors).toEqual([]);
+    expect(evaluated.rows[0]?.email).toBeNull();
+    expect(evaluated.rows[0]?.nim).toBe("2026555");
+    expect(evaluated.rows[1]?.errors).toContain("Isi Email atau NIM sebagai identitas masuk.");
+  });
 });

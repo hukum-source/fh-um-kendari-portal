@@ -1,7 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import type { Database } from "@/integrations/supabase/types";
-import { accountIdentityFields, createAccountSchema } from "./account-create-schema";
+import {
+  accountIdentityFields,
+  createAccountSchema,
+  importAccountRowSchema,
+  isInternalPlaceholderEmail,
+} from "./account-create-schema";
 import {
   provisionAccount,
   provisionAccountsBatch,
@@ -245,6 +250,29 @@ describe("pembuatan akun manual", () => {
       email: "dup@example.invalid",
     });
     expect(result.failed[0]?.reason).toContain("Email sudah terdaftar");
+  });
+
+  it("mengisi email internal otomatis saat impor akun hanya menyediakan NIM", () => {
+    const parsed = importAccountRowSchema.parse({
+      displayName: "[CONTOH] Mahasiswa NIM",
+      email: "",
+      nim: "2026888",
+      roles: ["student"],
+      password: "Password123",
+    });
+    expect(parsed.nim).toBe("2026888");
+    expect(isInternalPlaceholderEmail(parsed.email)).toBe(true);
+    expect(parsed.email).toBe("nim.2026888@noemail.fhumk.local");
+
+    expect(
+      importAccountRowSchema.safeParse({
+        displayName: "[CONTOH] Tanpa Identitas",
+        email: "",
+        nim: "",
+        roles: ["student"],
+        password: "Password123",
+      }).success,
+    ).toBe(false);
   });
 });
 

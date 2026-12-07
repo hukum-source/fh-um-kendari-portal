@@ -48,6 +48,7 @@ import {
   setPortalAccountRole,
   updatePortalAccount,
 } from "@/lib/accounts.functions";
+import { isInternalPlaceholderEmail } from "@/lib/account-create-schema";
 
 type AccountList = Awaited<ReturnType<typeof listPortalAccounts>>;
 type Account = AccountList["accounts"][number];
@@ -367,7 +368,13 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
                       </p>
                     )}
                   </TableCell>
-                  <TableCell className="break-all text-sm">{account.email || "—"}</TableCell>
+                  <TableCell className="break-all text-sm">
+                    {isInternalPlaceholderEmail(account.email) ? (
+                      <span className="text-muted-foreground">Tanpa email (login NIM/ID)</span>
+                    ) : (
+                      account.email || "—"
+                    )}
+                  </TableCell>
                   <TableCell className="text-sm">
                     {(tab === "lecturer"
                       ? account.nidn
@@ -594,14 +601,20 @@ export function AccountsManager({ initialData }: { initialData: AccountList }) {
               </DialogHeader>
               <div className="rounded-xl border bg-muted/40 p-3">
                 <p className="text-sm text-foreground">
-                  Kirim tautan ke email pemilik akun agar ia membuat kata sandi sendiri.
+                  {isInternalPlaceholderEmail(dialog.account.email)
+                    ? "Akun ini tidak memiliki email aktif; atur kata sandi baru secara langsung di bawah."
+                    : "Kirim tautan ke email pemilik akun agar ia membuat kata sandi sendiri."}
                 </p>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   className="mt-2 rounded-full"
-                  disabled={busy || !dialog.account.email}
+                  disabled={
+                    busy ||
+                    !dialog.account.email ||
+                    isInternalPlaceholderEmail(dialog.account.email)
+                  }
                   onClick={() => void sendResetLink(dialog.account)}
                 >
                   <Mail className="text-campus-gold" /> Kirim tautan reset
