@@ -13,6 +13,7 @@ import {
 import { isPrivateProfilePhoto } from "./profile-photo";
 import {
   buildSelfProfileUpdate,
+  bulkVerifyStudentNimSchema,
   canManageStudentIdentity,
   normalizeStudentSemester,
   studentIdentitySchema,
@@ -346,6 +347,110 @@ export const updateStudentIdentity = createServerFn({ method: "POST" })
         ...updated,
         ...(resolvedSemester !== undefined ? { semester: resolvedSemester } : {}),
       },
+    };
+  });
+
+export const bulkVerifyStudentNim = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input: z.input<typeof bulkVerifyStudentNimSchema>) =>
+    bulkVerifyStudentNimSchema.parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const callerRole = await assertStudentIdentityManager(context.supabase, context.userId);
+    const db = (await getSupabaseAdmin()) ?? context.supabase;
+
+    const rolesByUser = new Map<string, string[]>();
+    for (let offset = 0; offset < data.userIds.length; offset += 200) {
+      const chunk = data.userIds.slice(offset, offset + 200);
+      const { data: roleRows, error: rolesError } = await db
+        .from("user_roles")
+        .select("user_id,role")
+        .in("user_id", chunk);
+      if (rolesError) throw new Error("Peran mahasiswa belum dapat diperiksa.");
+      for (const row of roleRows ?? []) {
+        const list = rolesByUser.get(row.user_id) ?? [];
+        list.push(row.role);
+        rolesByUser.set(row.user_id, list);
+      }
+    }
+
+    const candidateIds: string[] = [];
+    let skippedProtected = 0;
+    for (const userId of data.userIds) {
+      const roles = rolesByUser.get(userId) ?? [];
+      if (!roles.includes("student")) {
+        skippedProtected++;
+        continue;
+      }
+      if (callerRole !== "super_admin" && roles.includes("super_admin")) {
+        skippedProtected++;
+        continue;
+      }
+      candidateIds.push(userId);
+    }
+
+    if (candidateIds.length === 0) {
+      throw new Error("Tidak ada akun mahasiswa yang valid atau diizinkan untuk diperbarui.");
+    }
+
+    let eligibleIds = candidateIds;
+    let skippedNoNim = 0;
+    if (data.nimVerified) {
+      eligibleIds = [];
+      for (let offset = 0; offset < candidateIds.length; offset += 200) {
+        const chunk = candidateIds.slice(offset, offset + 200);
+        const { data: profiles, error: profileError } = await db
+          .from("profiles")
+          .select("user_id,nim")
+          .in("user_id", chunk);
+        if (profileError) throw new Error("Data NIM mahasiswa belum dapat diperiksa.");
+        for (const profile of profiles ?? []) {
+          if (profile.nim && profile.nim.trim() !== "") {
+            eligibleIds.push(profile.user_id);
+          } else {
+            skippedNoNim++;
+          }
+        }
+      }
+      if (eligibleIds.length === 0) {
+        throw new Error(
+          "Mahasiswa yang dipilih belum memiliki NIM sehingga tidak dapat diverifikasi.",
+        );
+      }
+    }
+
+    const now = new Date().toISOString();
+    const updated: Array<{ user_id: string; nim_verified: boolean; updated_at: string }> = [];
+    for (let offset = 0; offset < eligibleIds.length; offset += 200) {
+      const chunk = eligibleIds.slice(offset, offset + 200);
+      const { data: rows, error } = await db
+        .from("profiles")
+        .update({
+          nim_verified: data.nimVerified,
+          updated_at: now,
+        })
+        .in("user_id", chunk)
+        .select("user_id,nim_verified,updated_at");
+
+      if (error) {
+        if (
+          error.code === "42501" ||
+          error.message.toLowerCase().includes("permission denied") ||
+          error.message.toLowerCase().includes("row-level security")
+        ) {
+          throw new Error(
+            "Izin basis data untuk mengubah verifikasi NIM belum aktif. Jalankan /sql/student-profile-controls.sql di Supabase SQL Editor atau aktifkan SUPABASE_SERVICE_ROLE_KEY.",
+          );
+        }
+        throw new Error("Verifikasi NIM massal belum dapat disimpan.");
+      }
+      updated.push(...(rows ?? []));
+    }
+
+    return {
+      updated,
+      skippedNoNim,
+      skippedProtected,
     };
   });
 
