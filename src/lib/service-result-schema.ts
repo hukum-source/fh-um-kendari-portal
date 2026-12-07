@@ -15,11 +15,16 @@ export const resultSettingsSchema = z
     constants: z.record(z.string().max(60), z.string().max(5000)).default({}),
   })
   .superRefine((v, ctx) => {
-    if (v.template_id && ((!v.numbering_scheme_id && !v.number_prefix) || !v.signer_name || !v.signer_title))
+    if (
+      v.template_id &&
+      ((!v.numbering_scheme_id && !v.number_prefix) || !v.signer_name || !v.signer_title)
+    ) {
       ctx.addIssue({
         code: "custom",
-        message: "Pilih skema penomoran Manajemen Surat (atau isi awalan lama) dan penandatangan untuk template hasil.",
+        message:
+          "Pilih skema penomoran Manajemen Surat (atau isi awalan lama) dan penandatangan untuk template hasil.",
       });
+    }
   });
 export type ResultSettings = z.infer<typeof resultSettingsSchema>;
 export const emptyResultSettings: ResultSettings = {
