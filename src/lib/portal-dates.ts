@@ -42,6 +42,29 @@ export function formatWitaDate(value: string): string {
   }).format(new Date(value));
 }
 
+export function formatAgendaBadgeParts(value: string): {
+  day: string;
+  monthShort: string;
+  year: string;
+} {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return { day: "—", monthShort: "", year: "" };
+  }
+  const parts = new Intl.DateTimeFormat("id-ID", {
+    timeZone: PORTAL_TIMEZONE,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).formatToParts(date);
+  const day = parts.find((part) => part.type === "day")?.value ?? "—";
+  const month = (parts.find((part) => part.type === "month")?.value ?? "")
+    .replace(".", "")
+    .toUpperCase();
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  return { day, monthShort: month, year };
+}
+
 export function formatWitaDateTime(value: string): string {
   return `${new Intl.DateTimeFormat("id-ID", {
     timeZone: PORTAL_TIMEZONE,

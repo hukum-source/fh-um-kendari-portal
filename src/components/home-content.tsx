@@ -15,7 +15,6 @@ import {
   GraduationCap,
   Handshake,
   Library,
-  MapPin,
   Newspaper,
   Play,
   Quote,
@@ -27,8 +26,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { AgendaCard } from "@/components/agenda-card";
 import { Button } from "@/components/ui/button";
-import { formatWitaDate, formatWitaDateTime } from "@/lib/portal-dates";
+import { formatWitaDate } from "@/lib/portal-dates";
 import {
   toYoutubeHdThumbnailUrl,
   toYoutubeThumbnailUrl,
@@ -1204,90 +1204,10 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         {content.agendas.length === 0 ? (
           <EmptyState>Belum ada agenda yang dipublikasikan.</EmptyState>
         ) : (
-          <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] table-auto border-collapse text-sm">
-                <thead className="portal-gradient text-primary-foreground">
-                  <tr>
-                    <th className="w-12 whitespace-nowrap px-3 py-3.5 text-center font-semibold">
-                      No
-                    </th>
-                    <th className="min-w-[240px] px-4 py-3.5 text-left font-semibold">Kegiatan</th>
-                    <th className="min-w-[210px] whitespace-nowrap px-4 py-3.5 text-left font-semibold">
-                      Waktu (WITA)
-                    </th>
-                    <th className="min-w-[160px] px-4 py-3.5 text-left font-semibold">Lokasi</th>
-                    <th className="w-28 whitespace-nowrap px-4 py-3.5 text-center font-semibold">
-                      Aksi
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {content.agendas.map((item, index) => (
-                    <tr
-                      key={item.id}
-                      className="transition-colors odd:bg-background even:bg-muted/20 hover:bg-muted/40 dark:odd:bg-[#171A26] dark:even:bg-[#1D202C]/70 dark:hover:bg-[#241319]"
-                    >
-                      <td className="px-3 py-3.5 text-center align-middle text-muted-foreground">
-                        {index + 1}
-                      </td>
-                      <td className="px-4 py-3.5 align-middle">
-                        <Link
-                          to="/agenda/$slug"
-                          params={{ slug: item.slug }}
-                          className="font-semibold text-foreground transition-colors hover:text-primary"
-                        >
-                          {item.title}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3.5 align-middle text-muted-foreground">
-                        <span className="inline-flex items-start gap-2">
-                          <CalendarDays
-                            aria-hidden="true"
-                            className="mt-0.5 size-4 shrink-0 text-primary"
-                          />
-                          <span>
-                            <time dateTime={item.starts_at}>
-                              {formatWitaDateTime(item.starts_at)}
-                            </time>
-                            {item.ends_at && (
-                              <span className="block text-xs">
-                                s.d.{" "}
-                                <time dateTime={item.ends_at}>
-                                  {formatWitaDateTime(item.ends_at)}
-                                </time>
-                              </span>
-                            )}
-                          </span>
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 align-middle text-muted-foreground">
-                        {item.location ? (
-                          <span className="inline-flex items-start gap-2">
-                            <MapPin
-                              aria-hidden="true"
-                              className="mt-0.5 size-4 shrink-0 text-primary"
-                            />
-                            <span>{item.location}</span>
-                          </span>
-                        ) : (
-                          <span>—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 text-center align-middle">
-                        <Link
-                          to="/agenda/$slug"
-                          params={{ slug: item.slug }}
-                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-primary/30 px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-                        >
-                          Detail <ArrowRight aria-hidden="true" className="size-3" />
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {content.agendas.map((item) => (
+              <AgendaCard key={item.id} item={item} />
+            ))}
           </div>
         )}
       </Section>

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, CalendarDays, MapPin, Search } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { CalendarDays, Search } from "lucide-react";
+import { AgendaCard } from "@/components/agenda-card";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublishedAgendas } from "@/lib/public-content.functions";
-import { formatWitaDateTime } from "@/lib/portal-dates";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { PublicPageShell } from "@/components/public-page-shell";
 
@@ -103,7 +103,7 @@ function AgendaArchivePage() {
 type AgendaItems = Awaited<ReturnType<typeof listPublishedAgendas>>["agendas"];
 
 function AgendaSection({ title, items }: { title: string; items: AgendaItems }) {
-  const pager = usePagination(items, 10);
+  const pager = usePagination(items, 9);
   return (
     <section
       className="space-y-4 rounded-2xl border bg-card p-6 shadow-sm"
@@ -118,82 +118,10 @@ function AgendaSection({ title, items }: { title: string; items: AgendaItems }) 
         </h2>
         <span className="text-xs font-medium text-muted-foreground">{items.length} kegiatan</span>
       </div>
-      <div className="overflow-hidden rounded-xl border bg-background">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] table-auto border-collapse text-sm">
-            <thead className="portal-gradient text-primary-foreground">
-              <tr>
-                <th className="w-12 whitespace-nowrap px-3 py-3 text-center font-semibold">No</th>
-                <th className="min-w-[240px] px-4 py-3 text-left font-semibold">Kegiatan</th>
-                <th className="min-w-[210px] whitespace-nowrap px-4 py-3 text-left font-semibold">
-                  Waktu (WITA)
-                </th>
-                <th className="min-w-[160px] px-4 py-3 text-left font-semibold">Lokasi</th>
-                <th className="w-28 whitespace-nowrap px-4 py-3 text-center font-semibold">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {pager.pageItems.map((item, index) => (
-                <tr
-                  key={item.id}
-                  className="transition-colors odd:bg-background even:bg-muted/20 hover:bg-muted/40"
-                >
-                  <td className="px-3 py-3.5 text-center align-middle text-muted-foreground">
-                    {(pager.page - 1) * pager.pageSize + index + 1}
-                  </td>
-                  <td className="px-4 py-3.5 align-middle">
-                    <Link
-                      to="/agenda/$slug"
-                      params={{ slug: item.slug }}
-                      className="font-semibold text-foreground transition-colors hover:text-primary"
-                    >
-                      {item.title}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3.5 align-middle text-muted-foreground">
-                    <span className="inline-flex items-start gap-2">
-                      <CalendarDays
-                        aria-hidden="true"
-                        className="mt-0.5 size-4 shrink-0 text-primary"
-                      />
-                      <span>
-                        <time dateTime={item.starts_at}>{formatWitaDateTime(item.starts_at)}</time>
-                        {item.ends_at && (
-                          <span className="block text-xs">
-                            s.d.{" "}
-                            <time dateTime={item.ends_at}>{formatWitaDateTime(item.ends_at)}</time>
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5 align-middle text-muted-foreground">
-                    {item.location ? (
-                      <span className="inline-flex items-start gap-2">
-                        <MapPin
-                          aria-hidden="true"
-                          className="mt-0.5 size-4 shrink-0 text-primary"
-                        />
-                        <span>{item.location}</span>
-                      </span>
-                    ) : (
-                      <span>—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3.5 text-center align-middle">
-                    <Link
-                      to="/agenda/$slug"
-                      params={{ slug: item.slug }}
-                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-primary/30 px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-                    >
-                      Detail <ArrowRight aria-hidden="true" className="size-3" />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {pager.pageItems.map((item) => (
+          <AgendaCard key={item.id} item={item} />
+        ))}
       </div>
       <PaginationBar {...pager} onPage={pager.setPage} label="agenda" />
     </section>

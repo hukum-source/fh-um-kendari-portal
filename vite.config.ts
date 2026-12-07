@@ -8,8 +8,36 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import type { Plugin } from "vite";
+
+function devSsrWarmup(): Plugin {
+  return {
+    name: "fh-dev-ssr-warmup",
+    apply: "serve",
+    enforce: "post",
+    async configureServer(server) {
+      if (server.config.mode === "test" || server.config.server.middlewareMode) {
+        return;
+      }
+      const ssrEnv = server.environments.ssr as
+        { runner?: { import: (id: string) => Promise<unknown> } } | undefined;
+      if (!ssrEnv?.runner) return;
+      try {
+        await Promise.all([
+          ssrEnv.runner.import("virtual:tanstack-start-server-entry"),
+          ssrEnv.runner.import("@tanstack/react-start/server-entry"),
+          ssrEnv.runner.import("#tanstack-start-entry"),
+          ssrEnv.runner.import("#tanstack-router-entry"),
+        ]);
+      } catch {
+        // Non-fatal: SSR middleware will still load on demand if warmup fails.
+      }
+    },
+  };
+}
 
 export default defineConfig({
+  plugins: [devSsrWarmup()],
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
@@ -21,49 +49,17 @@ export default defineConfig({
   vite: {
     optimizeDeps: {
       include: [
-        "@radix-ui/react-checkbox",
-        "@radix-ui/react-dialog",
-        "@radix-ui/react-dropdown-menu",
-        "@radix-ui/react-label",
-        "@radix-ui/react-slot",
-        "@radix-ui/react-switch",
-        "@radix-ui/react-tabs",
         "@supabase/supabase-js",
         "@tanstack/react-query",
-        "@tiptap/extension-highlight",
-        "@tiptap/extension-image",
-        "@tiptap/extension-table",
-        "@tiptap/extension-text-align",
-        "@tiptap/extension-text-style",
-        "@tiptap/extension-youtube",
-        "@tiptap/react",
-        "@tiptap/starter-kit",
-        "class-variance-authority",
         "clsx",
-        "docxtemplater",
         "lucide-react",
-        "mammoth/mammoth.browser",
-        "pdfjs-dist",
-        "pizzip",
-        "qrcode",
-        "recharts",
-        "sanitize-html",
         "tailwind-merge",
-        "zod",
       ],
     },
     server: {
       host: "0.0.0.0",
       port: 3000,
       allowedHosts: true,
-      warmup: {
-        clientFiles: [
-          "./src/client.tsx",
-          "./src/router.tsx",
-          "./src/routes/__root.tsx",
-          "./src/routes/index.tsx",
-        ],
-      },
     },
   },
 });
