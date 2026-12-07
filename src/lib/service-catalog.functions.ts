@@ -12,6 +12,7 @@ import {
 import { catalogClient } from "./service-catalog-database";
 import { generateServiceResult, resultBucket } from "./service-result.server";
 import { resultRoute } from "./service-result-schema";
+import { isActiveLetterService } from "./service-tab-groups";
 import { filePayload } from "./file-payload";
 import { createPublicPortalClient } from "./portal-data.server";
 import { getSupabaseAdmin } from "./supabase-admin.server";
@@ -281,7 +282,13 @@ export const submitCustomServiceRequest = createServerFn({ method: "POST" })
       answers: details,
       title: service.title,
       label: service.title,
+      serviceSlug: service.slug,
     });
+    if (!output && isActiveLetterService({ slug: service.slug, title: service.title })) {
+      throw new Error(
+        "Surat Aktif Kuliah belum dapat diterbitkan otomatis. Admin harus memasang dan menyimpan template hasil surat terlebih dahulu.",
+      );
+    }
     const status = resultRoute(output);
     const { data: created, error: insertError } = await catalogClient(
       output ? supabaseAdmin : context.supabase,
