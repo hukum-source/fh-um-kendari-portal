@@ -113,7 +113,11 @@ export function CustomServiceForm({
     return (
       <div className={`${embedded ? "" : "mt-8 "}space-y-3 rounded-lg border bg-muted/30 p-5`}>
         <h2 className="font-semibold">
-          {resultId && isActiveLetterService(service) ? "Surat resmi telah diterbitkan" : resultId ? "Hasil layanan tersedia" : "Pengajuan berhasil dikirim ke Admin"}
+          {resultId && isActiveLetterService(service)
+            ? "Surat resmi telah diterbitkan"
+            : resultId
+              ? "Hasil layanan tersedia"
+              : "Pengajuan berhasil dikirim ke Admin"}
         </h2>
         <p className="text-sm">
           Nomor pengajuan: <strong>{code}</strong>
@@ -121,7 +125,8 @@ export function CustomServiceForm({
         {resultId && <ServiceResultDownload id={resultId} kind="custom" />}
         {resultId && isActiveLetterService(service) && (
           <p className="text-sm text-muted-foreground">
-            Unduh dokumen Word, cetak, kemudian ajukan tanda tangan pejabat fakultas. Surat ini belum ditandatangani secara elektronik.
+            Unduh dokumen Word, cetak, kemudian ajukan tanda tangan pejabat fakultas. Surat ini belum
+            ditandatangani secara elektronik.
           </p>
         )}
         <Button
