@@ -39,6 +39,9 @@ import { Textarea } from "@/components/ui/textarea";
 import type { InventoryItemRow } from "@/lib/inventory-database";
 import {
   archiveInventoryItem,
+  deleteInventoryPermission,
+  deleteInventoryRoom,
+  deleteInventoryUnit,
   createInventoryItem,
   getInventoryWorkspace,
   revokeInventoryPermission,
@@ -129,6 +132,9 @@ export function InventoryWorkspace({
   const fetchWorkspace = useServerFn(getInventoryWorkspace);
   const runCreateItem = useServerFn(createInventoryItem);
   const runArchiveItem = useServerFn(archiveInventoryItem);
+  const runDeleteUnit = useServerFn(deleteInventoryUnit);
+  const runDeleteRoom = useServerFn(deleteInventoryRoom);
+  const runDeletePermission = useServerFn(deleteInventoryPermission);
   const runUpdateItem = useServerFn(updateInventoryItem);
   const runSaveUnit = useServerFn(saveInventoryUnit);
   const runSaveRoom = useServerFn(saveInventoryRoom);
@@ -525,6 +531,65 @@ export function InventoryWorkspace({
       setActionMsg(`Ruangan ${room.room_name} berhasil dinonaktifkan.`);
       await refreshWorkspace();
     } catch (err) { setActionError(err instanceof Error ? err.message : "Ruangan belum dapat dinonaktifkan."); }
+  }
+
+  async function handleDeleteUnit(unit: InventoryWorkspaceData["units"][number]) {
+    const ok = await confirmAction(`Hapus master fakultas/unit ${unit.name}?`, {
+      description: "Penghapusan hanya dapat dilakukan jika unit tidak memiliki barang, gedung/ruangan, atau kewenangan yang masih terhubung.",
+      confirmLabel: "Hapus Master",
+      destructive: true,
+    });
+    if (!ok) return;
+    setActionError(null);
+    setActionMsg(null);
+    setSavingSetting(true);
+    try {
+      await runDeleteUnit({ data: { id: unit.id } });
+      if (editingUnitId === unit.id) { setEditingUnitId(null); setUnitCode(""); setUnitName(""); }
+      setActionMsg(`Master unit ${unit.name} berhasil dihapus.`);
+      await refreshWorkspace();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Master unit belum dapat dihapus.");
+    } finally { setSavingSetting(false); }
+  }
+
+  async function handleDeleteRoom(room: InventoryWorkspaceData["rooms"][number]) {
+    const ok = await confirmAction(`Hapus lokasi ${room.building} · ${room.floor || "-"} · ${room.room_name}?`, {
+      description: "Lokasi hanya dapat dihapus jika tidak lagi digunakan oleh barang inventaris. Data barang dan riwayat tidak akan dihapus.",
+      confirmLabel: "Hapus Lokasi",
+      destructive: true,
+    });
+    if (!ok) return;
+    setActionError(null);
+    setActionMsg(null);
+    setSavingSetting(true);
+    try {
+      await runDeleteRoom({ data: { id: room.id } });
+      if (editingRoomId === room.id) { setEditingRoomId(null); setRoomBuilding(""); setRoomFloor(""); setRoomName(""); }
+      setActionMsg(`Lokasi ${room.room_name} berhasil dihapus.`);
+      await refreshWorkspace();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Lokasi belum dapat dihapus.");
+    } finally { setSavingSetting(false); }
+  }
+
+  async function handleDeletePermission(id: string, userName: string) {
+    const ok = await confirmAction(`Hapus kewenangan inventaris untuk ${userName}?`, {
+      description: "Pengguna portal tetap ada. Yang dihapus hanya pemberian akses ke modul inventaris.",
+      confirmLabel: "Hapus Kewenangan",
+      destructive: true,
+    });
+    if (!ok) return;
+    setActionError(null);
+    setActionMsg(null);
+    setSavingSetting(true);
+    try {
+      await runDeletePermission({ data: { id } });
+      setActionMsg("Data kewenangan inventaris berhasil dihapus.");
+      await refreshWorkspace();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Kewenangan belum dapat dihapus.");
+    } finally { setSavingSetting(false); }
   }
 
   async function handleGrantPermission(e: React.FormEvent) {
@@ -1243,18 +1308,16 @@ export function InventoryWorkspace({
                             <Button type="button" size="sm" variant="outline" disabled={savingSetting} onClick={() => { setPermUserId(perm.user_id); setPermRole(perm.role); setPermUnitId(perm.unit_id ?? ""); setPermNote(perm.note ?? ""); }} className="h-8 text-xs">
                               <Pencil aria-hidden="true" className="mr-1 size-3" /> Edit
                             </Button>
-                            {perm.is_active && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                disabled={savingSetting}
-                                onClick={() => void handleRevokePermission(perm.id)}
-                                className="h-8 text-xs text-destructive hover:text-destructive"
-                              >
-                                Nonaktifkan
-                              </Button>
-                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              disabled={savingSetting}
+                              onClick={() => void handleDeletePermission(perm.id, perm.user_name)}
+                              className="h-8 text-xs text-destructive hover:text-destructive"
+                            >
+                              <Trash2 className="mr-1 size-3" /> Hapus
+                            </Button>
                           </div>
                           </td>
                         </tr>
@@ -1347,7 +1410,7 @@ export function InventoryWorkspace({
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs text-muted-foreground">{INVENTORY_UNIT_TYPE_LABELS[u.unit_type]}</span>
                         <Button type="button" size="icon" variant="ghost" aria-label={`Edit ${u.name}`} onClick={() => { setEditingUnitId(u.id); setUnitCode(u.code); setUnitName(u.name); setUnitType(u.unit_type); }}><Pencil className="size-3.5" /></Button>
-                        {u.is_active && <Button type="button" size="icon" variant="ghost" aria-label={`Nonaktifkan ${u.name}`} onClick={() => void handleDeactivateUnit(u)}><Trash2 className="size-3.5 text-destructive" /></Button>}
+                        <Button type="button" size="icon" variant="ghost" disabled={savingSetting} aria-label={`Hapus ${u.name}`} title="Hapus master unit" onClick={() => void handleDeleteUnit(u)}><Trash2 className="size-3.5 text-destructive" /></Button>
                       </div>
                     </li>
                   ))}
@@ -1436,7 +1499,7 @@ export function InventoryWorkspace({
                         <p className="text-xs text-muted-foreground">{unitMap.get(r.unit_id)?.name ?? "-"}</p>
                         <div className="flex gap-1">
                           <Button type="button" size="icon" variant="ghost" aria-label={`Edit ${r.room_name}`} onClick={() => { setEditingRoomId(r.id); setRoomUnitId(r.unit_id); setRoomBuilding(r.building); setRoomFloor(r.floor); setRoomName(r.room_name); }}><Pencil className="size-3.5" /></Button>
-                          {r.is_active && <Button type="button" size="icon" variant="ghost" aria-label={`Nonaktifkan ${r.room_name}`} onClick={() => void handleDeactivateRoom(r)}><Trash2 className="size-3.5 text-destructive" /></Button>}
+                          <Button type="button" size="icon" variant="ghost" disabled={savingSetting} aria-label={`Hapus ${r.room_name}`} title="Hapus master lokasi" onClick={() => void handleDeleteRoom(r)}><Trash2 className="size-3.5 text-destructive" /></Button>
                         </div>
                       </div>
                     </li>
