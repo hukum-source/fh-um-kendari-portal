@@ -400,6 +400,13 @@
       "when": 1796608119182,
       "tag": "0056_cleanup_module_flow_tests",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796608291028,
+      "tag": "0057_scope_guidance_settings_inventory_reads",
+      "breakpoints": true
     }
   ]
 }

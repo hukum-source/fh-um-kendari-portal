@@ -33,6 +33,8 @@ use the editor.
 
 ## Portal architecture
 
+- Guidance settings reads follow module roles/Dean assignments; inventory file reads explicitly require the caller's unit permission. Why: avoid blanket settings access and implicit storage authorization through nested RLS alone.
+
 - All admin submissions use per-service tabs in Layanan Mahasiswa; Form Layanan holds settings/templates. Why: one review location.
 
 - Custom submission tables group by service slug and use current fields plus historical snapshots as columns. Why: form-specific answers and retired fields remain visible.
