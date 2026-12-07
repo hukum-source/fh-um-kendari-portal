@@ -89,8 +89,8 @@ describe("InventoryLabelPrinter", () => {
 
     const card = screen.getByTestId("inventory-qr-card");
     expect(card.style.backgroundColor).toBe("rgb(255, 255, 255)");
-    expect(card.style.backgroundImage).toContain("green_islamic_lattice_pattern.png");
-    expect(card.style.borderColor).toBe("#029241");
+    const watermark = screen.getByTestId("inventory-qr-watermark");
+    expect(watermark.style.backgroundImage).toContain("green_islamic_lattice_pattern.png");
 
     await waitFor(() => {
       expect(screen.getByAltText("QR INV-FH-2026-0001")).toBeInTheDocument();
@@ -98,14 +98,14 @@ describe("InventoryLabelPrinter", () => {
 
     const logo = screen.getByAltText("Logo Portal UM Kendari") as HTMLImageElement;
     expect(logo.getAttribute("src")).toBe("/assets/aistudio/logo__4__2bbbfe8e.png");
-    expect(logo.style.width).toBe("48px");
-    expect(logo.style.height).toBe("48px");
+    expect(logo.style.width).toBe("58px");
+    expect(logo.style.height).toBe("58px");
 
     fireEvent.change(screen.getByLabelText("Ukuran Label"), {
       target: { value: "large" },
     });
-    expect(logo.style.width).toBe("72px");
-    expect(logo.style.height).toBe("72px");
+    expect(logo.style.width).toBe("82px");
+    expect(logo.style.height).toBe("82px");
 
     fireEvent.click(screen.getByRole("button", { name: /Cetak 1 Label QR/i }));
     await waitFor(() => {
@@ -116,11 +116,12 @@ describe("InventoryLabelPrinter", () => {
     expect(htmlPrinted).toContain(">INVENTARIS<");
     expect(htmlPrinted).toContain(">FAKULTAS HUKUM<");
     expect(htmlPrinted).toContain(">Universitas Muhammadiyah Kendari<");
-    expect(htmlPrinted).toContain("width: 72px;");
-    expect(htmlPrinted).toContain("height: 72px;");
+    expect(htmlPrinted).toContain("width: 82px;");
+    expect(htmlPrinted).toContain("height: 82px;");
     expect(htmlPrinted).toContain("#029241");
     expect(htmlPrinted).toContain("green_islamic_lattice_pattern.png");
     expect(htmlPrinted).toContain("background-color: #ffffff;");
+    expect(htmlPrinted).toContain("sticker-watermark");
     expect(htmlPrinted).not.toContain("sticker-logo-wrap");
     expect(htmlPrinted).toContain("print-color-adjust: exact");
     expect(htmlPrinted).toContain("INV-FH-2026-0001");
