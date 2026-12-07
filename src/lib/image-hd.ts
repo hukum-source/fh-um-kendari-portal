@@ -6,6 +6,7 @@ const BASE_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 export type HdImageOptions = {
   maxBytes: number;
+  compressAboveBytes?: number;
   allowGif?: boolean;
   maxLongEdge?: number;
 };
@@ -83,9 +84,9 @@ function hasTransparency(ctx: CanvasRenderingContext2D, width: number, height: n
 }
 
 /**
- * Preserves crisp original files that already fit within `maxBytes`, and automatically
- * encodes oversized photos/logos at Full HD+ resolution (>= 1920px long edge when source permits)
- * using high-quality resampling instead of rejecting high-resolution uploads.
+ * Preserves crisp original files that already fit within `compressAboveBytes` / `maxBytes`,
+ * and automatically compresses oversized photos/logos at Full HD+ resolution using
+ * high-quality resampling and WebP/JPEG encoding without visibly sacrificing sharpness.
  */
 export async function prepareHdImage(file: File, options: HdImageOptions): Promise<File> {
   const allowGif = options.allowGif ?? false;
@@ -99,10 +100,14 @@ export async function prepareHdImage(file: File, options: HdImageOptions): Promi
   if (file.size > MAX_RAW_UPLOAD_BYTES) {
     throw new Error("Ukuran gambar mentah maksimal 25 MB.");
   }
-  if (file.size <= options.maxBytes) {
+  const triggerBytes = Math.min(options.maxBytes, options.compressAboveBytes ?? options.maxBytes);
+  if (file.size <= triggerBytes) {
     return file;
   }
   if (file.type === "image/gif" || typeof document === "undefined") {
+    if (file.size <= options.maxBytes) {
+      return file;
+    }
     const limitMb = Math.round(options.maxBytes / (1024 * 1024));
     throw new Error(`Ukuran gambar maksimal ${limitMb} MB.`);
   }
@@ -121,6 +126,9 @@ export async function prepareHdImage(file: File, options: HdImageOptions): Promi
       ),
     ];
 
+    const softCompressOnly = file.size <= options.maxBytes && options.compressAboveBytes != null;
+    const qualities = softCompressOnly ? [0.88, 0.84, 0.8] : [0.94, 0.9, 0.86, 0.82];
+
     for (const targetLongEdge of candidateEdges) {
       const scale = targetLongEdge < srcLongEdge ? targetLongEdge / srcLongEdge : 1;
       const width = Math.max(1, Math.round(decoded.width * scale));
@@ -137,18 +145,21 @@ export async function prepareHdImage(file: File, options: HdImageOptions): Promi
       const transparent =
         (file.type === "image/png" || file.type === "image/webp") &&
         hasTransparency(ctx, width, height);
-      const outputMime = transparent
-        ? "image/webp"
-        : file.type === "image/webp"
-          ? "image/webp"
-          : "image/jpeg";
-      const qualities = [0.96, 0.94, 0.92, 0.9, 0.86];
+      const outputMime = "image/webp";
 
       for (const quality of qualities) {
-        const blob = await canvasToBlob(canvas, outputMime, quality);
+        let blob = await canvasToBlob(canvas, outputMime, quality);
+        let actualMime = outputMime;
+        if ((!blob || (blob.type && blob.type !== "image/webp")) && !transparent) {
+          blob = await canvasToBlob(canvas, "image/jpeg", quality);
+          actualMime = "image/jpeg";
+        }
         if (blob && blob.size <= options.maxBytes) {
-          return new File([blob], replaceExtension(file.name, extensionForMime(outputMime)), {
-            type: outputMime,
+          if (softCompressOnly && blob.size >= file.size) {
+            return file;
+          }
+          return new File([blob], replaceExtension(file.name, extensionForMime(actualMime)), {
+            type: actualMime,
             lastModified: file.lastModified,
           });
         }
@@ -157,12 +168,19 @@ export async function prepareHdImage(file: File, options: HdImageOptions): Promi
       if (transparent) {
         const pngBlob = await canvasToBlob(canvas, "image/png");
         if (pngBlob && pngBlob.size <= options.maxBytes) {
+          if (softCompressOnly && pngBlob.size >= file.size) {
+            return file;
+          }
           return new File([pngBlob], replaceExtension(file.name, "png"), {
             type: "image/png",
             lastModified: file.lastModified,
           });
         }
       }
+    }
+
+    if (softCompressOnly) {
+      return file;
     }
 
     const limitMb = Math.round(options.maxBytes / (1024 * 1024));

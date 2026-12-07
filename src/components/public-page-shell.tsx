@@ -171,7 +171,7 @@ export function PublicPageShell({
       parsed.searchParams.set("auto", "format");
       parsed.searchParams.set("fit", "crop");
       parsed.searchParams.set("w", String(width));
-      parsed.searchParams.set("q", "75");
+      parsed.searchParams.set("q", "82");
       return parsed.toString();
     } catch {
       return url;
@@ -179,7 +179,7 @@ export function PublicPageShell({
   };
   const visual = isUnsplash ? buildUnsplashUrl(rawVisual, 1280) : rawVisual;
   const visualSrcSet = isUnsplash
-    ? `${buildUnsplashUrl(rawVisual, 640)} 640w, ${buildUnsplashUrl(rawVisual, 1024)} 1024w, ${buildUnsplashUrl(rawVisual, 1440)} 1440w`
+    ? `${buildUnsplashUrl(rawVisual, 640)} 640w, ${buildUnsplashUrl(rawVisual, 1024)} 1024w, ${buildUnsplashUrl(rawVisual, 1440)} 1440w, ${buildUnsplashUrl(rawVisual, 1920)} 1920w`
     : undefined;
   const navigationTree = buildNavigationTree(portal.navigation);
 

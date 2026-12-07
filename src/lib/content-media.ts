@@ -10,6 +10,8 @@ export async function uploadContentImage(
 ) {
   const ready = await prepareHdImage(file, {
     maxBytes: MAX_MEDIA_BYTES,
+    compressAboveBytes: 450 * 1024,
+    maxLongEdge: 1920,
     allowGif: true,
   });
   const ext =

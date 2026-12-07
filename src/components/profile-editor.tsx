@@ -101,6 +101,8 @@ export function ProfileEditor({
         const { prepareHdImage } = await import("@/lib/image-hd");
         const readyPhoto = await prepareHdImage(photoFile, {
           maxBytes: 3 * 1024 * 1024,
+          compressAboveBytes: 300 * 1024,
+          maxLongEdge: 1080,
         });
         const extension =
           readyPhoto.type === "image/png"
