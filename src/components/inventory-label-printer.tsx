@@ -36,7 +36,7 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 40,
     heightMm: 25,
     qrPx: 38,
-    logoPx: 22,
+    logoPx: 19,
     titleFontPt: 5.8,
     codeFontPt: 5,
   },
@@ -45,7 +45,7 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 60,
     heightMm: 35,
     qrPx: 54,
-    logoPx: 32,
+    logoPx: 29,
     titleFontPt: 7.6,
     codeFontPt: 7,
   },
@@ -54,7 +54,7 @@ const LABEL_SIZE_CONFIG: Record<
     widthMm: 85,
     heightMm: 55,
     qrPx: 94,
-    logoPx: 46,
+    logoPx: 44,
     titleFontPt: 9.8,
     codeFontPt: 9,
   },
@@ -212,12 +212,14 @@ export function InventoryLabelPrinter({
           <div class="sticker-watermark" aria-hidden="true"></div>
           <div class="sticker-inner">
             <header class="sticker-head">
-              <img src="${escHtml(resolvedLogo)}" alt="Logo" class="sticker-logo" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${escHtml(fallbackPrintLogo)}';}" />
-              <div class="sticker-brand">
-                <div class="sticker-line-1">INVENTARIS</div>
-                <div class="sticker-line-2">FAKULTAS HUKUM</div>
-                <div class="sticker-line-3">Universitas Muhammadiyah Kendari</div>
+              <div class="sticker-head-top">
+                <img src="${escHtml(resolvedLogo)}" alt="Logo" class="sticker-logo" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${escHtml(fallbackPrintLogo)}';}" />
+                <div class="sticker-brand">
+                  <div class="sticker-line-1">INVENTARIS</div>
+                  <div class="sticker-line-2">FAKULTAS HUKUM</div>
+                </div>
               </div>
+              <div class="sticker-line-3">Universitas Muhammadiyah Kendari</div>
             </header>
             <div class="sticker-body">
               <div class="sticker-info">
@@ -294,42 +296,46 @@ export function InventoryLabelPrinter({
   }
   .sticker-head {
     display: flex;
-    align-items: center;
-    gap: ${labelSize === "small" ? "0.85mm" : labelSize === "medium" ? "1.5mm" : "1.8mm"};
-    padding-bottom: ${labelSize === "small" ? "0.45mm" : "0.75mm"};
+    flex-direction: column;
+    padding-bottom: ${labelSize === "small" ? "0.45mm" : labelSize === "medium" ? "0.65mm" : "0.9mm"};
     border-bottom: 0.2mm solid rgba(15, 23, 42, 0.08);
     background: transparent;
+  }
+  .sticker-head-top {
+    display: flex;
+    align-items: center;
+    gap: ${labelSize === "small" ? "1.2mm" : labelSize === "medium" ? "1.8mm" : "2.2mm"};
   }
   .sticker-logo {
     width: auto;
     height: ${cfg.logoPx}px;
-    max-width: ${labelSize === "small" ? "40%" : labelSize === "medium" ? "45%" : "46%"};
+    max-width: ${labelSize === "small" ? "44%" : labelSize === "medium" ? "46%" : "47%"};
     object-fit: contain;
     object-position: left center;
     display: block;
     flex-shrink: 0;
     background: transparent;
   }
-  .sticker-brand { min-width: 0; flex: 1; line-height: 1.22; }
+  .sticker-brand { min-width: 0; flex: 1; line-height: 1.18; }
   .sticker-line-1 {
-    font-size: ${labelSize === "small" ? "4.4pt" : labelSize === "medium" ? "5.8pt" : "8.5pt"};
+    font-size: ${labelSize === "small" ? "4.6pt" : labelSize === "medium" ? "6.6pt" : "9.5pt"};
     font-weight: 800;
     letter-spacing: 0.14em;
     color: ${LOGO_GREEN};
   }
   .sticker-line-2 {
-    font-size: ${labelSize === "small" ? "5.4pt" : labelSize === "medium" ? "7.4pt" : "11pt"};
+    font-size: ${labelSize === "small" ? "5.6pt" : labelSize === "medium" ? "8.4pt" : "12pt"};
     font-weight: 800;
     letter-spacing: 0.02em;
     color: #0f172a;
-    margin-top: ${labelSize === "small" ? "0.25mm" : labelSize === "medium" ? "0.35mm" : "0.5mm"};
+    margin-top: ${labelSize === "small" ? "0.2mm" : labelSize === "medium" ? "0.3mm" : "0.45mm"};
   }
   .sticker-line-3 {
-    font-size: ${labelSize === "small" ? "3.2pt" : labelSize === "medium" ? "4.3pt" : "6.2pt"};
+    font-size: ${labelSize === "small" ? "4.2pt" : labelSize === "medium" ? "5.8pt" : "8.2pt"};
     font-weight: 600;
-    letter-spacing: ${labelSize === "small" ? "-0.02em" : labelSize === "medium" ? "-0.015em" : "-0.01em"};
+    letter-spacing: 0.01em;
     color: #475569;
-    margin-top: ${labelSize === "small" ? "0.2mm" : labelSize === "medium" ? "0.35mm" : "0.5mm"};
+    margin-top: ${labelSize === "small" ? "0.35mm" : labelSize === "medium" ? "0.5mm" : "0.7mm"};
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -601,59 +607,61 @@ export function InventoryLabelPrinter({
                       className="pointer-events-none absolute inset-0 z-0"
                     />
                     <div className="relative z-10 flex h-full flex-col justify-between p-3.5 pl-5">
-                      <div className="flex items-center gap-2.5 border-b border-slate-900/10 pb-2.5">
-                        <img
-                          src={logoSrc}
-                          alt="Logo Portal UM Kendari"
-                          onError={(e) => {
-                            if (!e.currentTarget.dataset["fb"]) {
-                              e.currentTarget.dataset["fb"] = "1";
-                              e.currentTarget.src = "/logo-fh-umkendari.webp";
-                            }
-                          }}
-                          style={{
-                            height: sizeCfg.logoPx,
-                            width: "auto",
-                            maxWidth: labelSize === "small" ? "40%" : "45%",
-                          }}
-                          className="block shrink-0 bg-transparent object-contain object-left"
-                        />
-                        <div className="min-w-0 flex-1 leading-tight">
-                          <p
-                            style={{ color: LOGO_GREEN }}
-                            className={`font-extrabold tracking-[0.14em] ${
-                              labelSize === "small"
-                                ? "text-[9px]"
-                                : labelSize === "medium"
-                                  ? "text-[10.5px]"
-                                  : "text-xs"
-                            }`}
-                          >
-                            INVENTARIS
-                          </p>
-                          <p
-                            className={`mt-0.5 font-extrabold tracking-wide text-slate-900 ${
-                              labelSize === "small"
-                                ? "text-[11px]"
-                                : labelSize === "medium"
+                      <div className="border-b border-slate-900/10 pb-2.5">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={logoSrc}
+                            alt="Logo Portal UM Kendari"
+                            onError={(e) => {
+                              if (!e.currentTarget.dataset["fb"]) {
+                                e.currentTarget.dataset["fb"] = "1";
+                                e.currentTarget.src = "/logo-fh-umkendari.webp";
+                              }
+                            }}
+                            style={{
+                              height: sizeCfg.logoPx,
+                              width: "auto",
+                              maxWidth: labelSize === "small" ? "44%" : "47%",
+                            }}
+                            className="block shrink-0 bg-transparent object-contain object-left"
+                          />
+                          <div className="min-w-0 flex-1 leading-tight">
+                            <p
+                              style={{ color: LOGO_GREEN }}
+                              className={`font-extrabold tracking-[0.14em] ${
+                                labelSize === "small"
+                                  ? "text-[9.5px]"
+                                  : labelSize === "medium"
+                                    ? "text-[11px]"
+                                    : "text-xs"
+                              }`}
+                            >
+                              INVENTARIS
+                            </p>
+                            <p
+                              className={`mt-0.5 font-extrabold tracking-wide text-slate-900 ${
+                                labelSize === "small"
                                   ? "text-xs"
-                                  : "text-sm"
-                            }`}
-                          >
-                            FAKULTAS HUKUM
-                          </p>
-                          <p
-                            className={`mt-0.5 truncate font-medium tracking-tight text-slate-600 ${
-                              labelSize === "small"
-                                ? "text-[8px]"
-                                : labelSize === "medium"
-                                  ? "text-[9px]"
-                                  : "text-[10.5px]"
-                            }`}
-                          >
-                            Universitas Muhammadiyah Kendari
-                          </p>
+                                  : labelSize === "medium"
+                                    ? "text-sm"
+                                    : "text-base"
+                              }`}
+                            >
+                              FAKULTAS HUKUM
+                            </p>
+                          </div>
                         </div>
+                        <p
+                          className={`mt-1.5 truncate font-semibold tracking-[0.01em] text-slate-600 ${
+                            labelSize === "small"
+                              ? "text-[10px]"
+                              : labelSize === "medium"
+                                ? "text-[11px]"
+                                : "text-xs"
+                          }`}
+                        >
+                          Universitas Muhammadiyah Kendari
+                        </p>
                       </div>
 
                       <div className="flex items-center justify-between gap-3 pt-3">

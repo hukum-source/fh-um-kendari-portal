@@ -98,14 +98,14 @@ describe("InventoryLabelPrinter", () => {
 
     const logo = screen.getByAltText("Logo Portal UM Kendari") as HTMLImageElement;
     expect(logo.getAttribute("src")).toBe("/logo-fh-umkendari.webp");
-    expect(logo.style.height).toBe("32px");
+    expect(logo.style.height).toBe("29px");
     expect(logo.style.width).toBe("auto");
-    expect(logo.style.maxWidth).toBe("45%");
+    expect(logo.style.maxWidth).toBe("47%");
 
     fireEvent.change(screen.getByLabelText("Ukuran Label"), {
       target: { value: "large" },
     });
-    expect(logo.style.height).toBe("46px");
+    expect(logo.style.height).toBe("44px");
     expect(logo.style.width).toBe("auto");
 
     fireEvent.click(screen.getByRole("button", { name: /Cetak 1 Label QR/i }));
@@ -118,7 +118,7 @@ describe("InventoryLabelPrinter", () => {
     expect(htmlPrinted).toContain(">INVENTARIS<");
     expect(htmlPrinted).toContain(">FAKULTAS HUKUM<");
     expect(htmlPrinted).toContain(">Universitas Muhammadiyah Kendari<");
-    expect(htmlPrinted).toContain("height: 46px;");
+    expect(htmlPrinted).toContain("height: 44px;");
     expect(htmlPrinted).toContain("#029241");
     expect(htmlPrinted).toContain("green_islamic_lattice_pattern.png");
     expect(htmlPrinted).toContain("background-color: #ffffff;");
