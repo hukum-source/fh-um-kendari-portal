@@ -267,8 +267,8 @@ export function StudentLetters({
                       </td>
                       <td className="p-3">
                         {letter.status === "approved"
-                            ? "Terbit — Menunggu Tanda Tangan"
-                            : (statusLabels[letter.status as ServiceStatus] ?? letter.status)}
+                          ? "Terbit — Menunggu Tanda Tangan"
+                          : (statusLabels[letter.status as ServiceStatus] ?? letter.status)}
                         {letter.admin_note && (
                           <p className="text-xs text-muted-foreground">{letter.admin_note}</p>
                         )}
@@ -537,8 +537,8 @@ export function StudentLetters({
                         </td>
                         <td className="p-3">
                           {letter.status === "approved"
-                            ? "Terbit — Menunggu Tanda Tangan"
-                            : (statusLabels[letter.status as ServiceStatus] ?? letter.status)}
+                          ? "Terbit — Menunggu Tanda Tangan"
+                          : (statusLabels[letter.status as ServiceStatus] ?? letter.status)}
                           {letter.admin_note && (
                             <p className="text-xs text-muted-foreground">{letter.admin_note}</p>
                           )}
