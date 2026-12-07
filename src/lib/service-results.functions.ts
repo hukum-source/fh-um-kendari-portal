@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "./auth-mfa-middleware";
+import { getSupabaseAdmin } from "./supabase-admin.server";
+import { normalizePublicMediaValue } from "./public-media-url";
 import { readResultSettings, resultBucket } from "./service-result.server";
 import {
   automaticResultKeys,
@@ -189,15 +191,22 @@ export const getServiceResultDownload = createServerFn({ method: "POST" })
       ? "application/pdf"
       : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-    if (data.format === "pdf" && isStoredDocx) {
-      const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(context.supabase);
+    if (isStoredDocx) {
+      const adminDb = (await getSupabaseAdmin()) ?? context.supabase;
+      const { letterhead, templateDocxBytes, logoImage } =
+        await readPortalLetterheadForDocx(adminDb);
       const enriched = ensureSuketKopAndFooterInDocx(rawBytes, {
         letterhead,
         templateDocxBytes,
+        logoImage,
       });
-      outBytes = await convertDocxBytesToPdf(enriched);
-      outExt = "pdf";
-      outMime = "application/pdf";
+      if (data.format === "pdf") {
+        outBytes = await convertDocxBytesToPdf(enriched);
+        outExt = "pdf";
+        outMime = "application/pdf";
+      } else {
+        outBytes = enriched;
+      }
     } else if (data.format === "docx" && isStoredPdf) {
       throw new Error("Hasil layanan tersimpan sebagai PDF; format Word tidak tersedia.");
     }
@@ -257,10 +266,12 @@ export const getServiceResultPreview = createServerFn({ method: "POST" })
     if (!lowerPath.endsWith(".docx")) {
       throw new Error("Format hasil layanan tidak didukung untuk pratinjau.");
     }
-    const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(context.supabase);
+    const adminDb = (await getSupabaseAdmin()) ?? context.supabase;
+    const { letterhead, templateDocxBytes, logoImage } = await readPortalLetterheadForDocx(adminDb);
     const enriched = ensureSuketKopAndFooterInDocx(bytes, {
       letterhead,
       templateDocxBytes,
+      logoImage,
     });
     const ab = enriched.buffer.slice(
       enriched.byteOffset,
@@ -321,12 +332,16 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
       throw new Error("Format hasil layanan tidak didukung untuk dicetak.");
     const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
     const bodyHtml = await convertDocxToHtmlSafe(ab);
-    const kopRow = await context.supabase
+    const adminDb = (await getSupabaseAdmin()) ?? context.supabase;
+    const kopRow = await adminDb
       .from("portal_settings")
       .select("value")
       .eq("key", "letterhead_print")
       .maybeSingle();
-    const raw = kopRow.data?.value;
+    const fallbackRow = !kopRow.data?.value
+      ? await adminDb.from("portal_settings").select("value").eq("key", "letterhead").maybeSingle()
+      : null;
+    const raw = normalizePublicMediaValue(kopRow.data?.value ?? fallbackRow?.data?.value ?? null);
     const letterhead =
       raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Letterhead) : null;
     const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.45;margin:0;padding:0}${letterheadCss}${documentFooterCss}table{border-collapse:collapse;max-width:100%}td,th{padding:4px;border:1px solid #777}img{max-width:100%;height:auto}@media print{a{color:inherit;text-decoration:none}}</style></head><body>${letterheadHtml(letterhead)}<main>${bodyHtml}</main></body></html>`;

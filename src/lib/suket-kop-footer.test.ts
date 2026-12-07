@@ -185,4 +185,70 @@ describe("jaminan kop surat & footer surat Suket Aktif pada DOCX, PDF, pratinjau
     expect(html).toContain('class="document-footer"');
     expect(html).toContain("verif999");
   });
+
+  it("menggantikan header lama template dengan Kop Surat yang diatur pada Manajemen Surat (DOCX body-based maupun logo manual)", async () => {
+    const oldTemplate = buildBareDocx({
+      withHeader: true,
+      headerXml:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>KOP LAMA TEMPLATE</w:t></w:r></w:p></w:hdr>',
+      withFooter: true,
+      footerXml:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>FOOTER LAMA</w:t></w:r></w:p></w:ftr>',
+    });
+
+    // 1. Word kop yang kop-nya berada di word/document.xml (tanpa word/header1.xml)
+    const bodyOnlyKopZip = new PizZip(
+      buildBareDocx({
+        withFooter: true,
+        footerXml:
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>FOOTER MANAJEMEN SURAT</w:t></w:r></w:p></w:ftr>',
+      }),
+    );
+    bodyOnlyKopZip.file(
+      "word/document.xml",
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>KOP DARI BODY DOCX MANAJEMEN SURAT</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>',
+    );
+    const kopBuf = bodyOnlyKopZip.generate({ type: "arraybuffer" });
+
+    const withWordKop = ensureSuketKopAndFooterInDocx(oldTemplate, {
+      letterhead: sampleLetterhead,
+      templateDocxBytes: kopBuf,
+    });
+    const wordKopPreview = await buildDocxPreviewHtml(
+      withWordKop.buffer.slice(
+        withWordKop.byteOffset,
+        withWordKop.byteOffset + withWordKop.byteLength,
+      ) as ArrayBuffer,
+    );
+    expect(wordKopPreview).toContain("KOP DARI BODY DOCX MANAJEMEN SURAT");
+    expect(wordKopPreview).not.toContain("KOP LAMA TEMPLATE");
+    expect(wordKopPreview).toContain("FOOTER MANAJEMEN SURAT");
+
+    // 2. Kop manual dengan logo PNG dari Manajemen Surat menggantikan header lama template
+    const png1x1 = Uint8Array.from(
+      atob(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      ),
+      (c) => c.charCodeAt(0),
+    );
+    const withManualLogo = ensureSuketKopAndFooterInDocx(oldTemplate, {
+      letterhead: sampleLetterhead,
+      logoImage: { bytes: png1x1, ext: "png" },
+    });
+    const manualZip = new PizZip(withManualLogo);
+    expect(manualZip.file("word/media/portal_kop_logo.png")).toBeTruthy();
+
+    const manualPreview = await buildDocxPreviewHtml(
+      withManualLogo.buffer.slice(
+        withManualLogo.byteOffset,
+        withManualLogo.byteOffset + withManualLogo.byteLength,
+      ) as ArrayBuffer,
+    );
+    expect(manualPreview).toContain("UNIVERSITAS MUHAMMADIYAH KENDARI");
+    expect(manualPreview).toContain("data:image/png;base64,");
+    expect(manualPreview).not.toContain("KOP LAMA TEMPLATE");
+
+    const pdfBytes = await convertDocxBytesToPdf(withManualLogo);
+    expect(new TextDecoder().decode(pdfBytes.slice(0, 8)).startsWith("%PDF-")).toBe(true);
+  });
 });

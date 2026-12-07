@@ -119,8 +119,12 @@ export function printStudentLetterPdf(html: string): boolean {
     frame.remove();
     return false;
   }
+  const printableHtml =
+    !html.includes("<base ") && typeof window !== "undefined" && window.location?.origin
+      ? html.replace("<head>", `<head><base href="${window.location.origin}/">`)
+      : html;
   doc.open();
-  doc.write(html);
+  doc.write(printableHtml);
   doc.close();
   win.focus();
   win.print();

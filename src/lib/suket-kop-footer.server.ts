@@ -4,14 +4,21 @@ import type { Database } from "@/integrations/supabase/types";
 import { emptyLetterhead, type Letterhead } from "./letterhead";
 
 const TEMPLATE_BUCKET = "letter-templates";
+const CONTENT_MEDIA_BUCKET = "content-media";
 const HEADER_REL_TYPE =
   "http://schemas.openxmlformats.org/officeDocument/2006/relationships/header";
 const FOOTER_REL_TYPE =
   "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer";
+const IMAGE_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
 const HEADER_CONTENT_TYPE =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml";
 const FOOTER_CONTENT_TYPE =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml";
+
+export type PortalLogoAsset = {
+  bytes: Uint8Array;
+  ext: "png" | "jpg" | "jpeg" | "webp";
+};
 
 function escapeXmlText(value: string): string {
   return value
@@ -64,9 +71,95 @@ function parseLetterheadValue(raw: unknown): Letterhead | null {
   };
 }
 
+function detectImageExtension(
+  bytes: Uint8Array,
+  hintUrl = "",
+): "png" | "jpg" | "jpeg" | "webp" | null {
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return "png";
+  }
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "jpg";
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "webp";
+  }
+  const cleanHint = hintUrl.split("?")[0]?.toLowerCase() ?? "";
+  if (cleanHint.endsWith(".png")) return "png";
+  if (cleanHint.endsWith(".jpg") || cleanHint.endsWith(".jpeg")) return "jpg";
+  if (cleanHint.endsWith(".webp")) return "webp";
+  return null;
+}
+
+function extractFirstImageSrcFromHtml(html: string): string {
+  const m = /<img\b[^>]*\bsrc=["']([^"']+)["']/i.exec(html);
+  return m?.[1]?.trim() ?? "";
+}
+
+async function resolvePortalLogoForDocx(
+  db: SupabaseClient<Database>,
+  letterhead: Letterhead,
+): Promise<PortalLogoAsset | null> {
+  const candidateUrl =
+    letterhead.logo_url.trim() ||
+    (letterhead.template_html ? extractFirstImageSrcFromHtml(letterhead.template_html) : "");
+  if (!candidateUrl) return null;
+
+  const mediaMatch = /\/(?:api\/public\/)?media\/([^?#]+)/i.exec(candidateUrl);
+  if (mediaMatch?.[1]) {
+    try {
+      const storagePath = decodeURIComponent(mediaMatch[1]);
+      const dl = await db.storage.from(CONTENT_MEDIA_BUCKET).download(storagePath);
+      if (!dl.error && dl.data) {
+        const bytes = new Uint8Array(await dl.data.arrayBuffer());
+        const ext = detectImageExtension(bytes, storagePath);
+        if (ext) return { bytes, ext };
+      }
+    } catch {
+      /* fallback to fetch if HTTPS */
+    }
+  }
+
+  if (/^https:\/\//i.test(candidateUrl)) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      const res = await fetch(candidateUrl, { signal: controller.signal }).finally(() =>
+        clearTimeout(timer),
+      );
+      if (res.ok) {
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        const ext = detectImageExtension(bytes, candidateUrl);
+        if (ext) return { bytes, ext };
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  return null;
+}
+
 export async function readPortalLetterheadForDocx(db: SupabaseClient<Database>): Promise<{
   letterhead: Letterhead;
   templateDocxBytes: ArrayBuffer | null;
+  logoImage: PortalLogoAsset | null;
 }> {
   let letterhead: Letterhead = emptyLetterhead;
   try {
@@ -88,7 +181,7 @@ export async function readPortalLetterheadForDocx(db: SupabaseClient<Database>):
       if (parsedPrintable) letterhead = parsedPrintable;
     }
   } catch {
-    return { letterhead: emptyLetterhead, templateDocxBytes: null };
+    return { letterhead: emptyLetterhead, templateDocxBytes: null, logoImage: null };
   }
 
   let templateDocxBytes: ArrayBuffer | null = null;
@@ -103,7 +196,9 @@ export async function readPortalLetterheadForDocx(db: SupabaseClient<Database>):
     }
   }
 
-  return { letterhead, templateDocxBytes };
+  const logoImage = await resolvePortalLogoForDocx(db, letterhead).catch(() => null);
+
+  return { letterhead, templateDocxBytes, logoImage };
 }
 
 function partHasVisibleContent(xml: string | undefined): boolean {
@@ -187,6 +282,31 @@ function ensureDefaultExtensionType(contentTypesXml: string, ext: string): strin
   return contentTypesXml;
 }
 
+function convertSourceDocumentBodyToHeaderXml(docXml: string): string | null {
+  const docOpenMatch = /<w:document\b([^>]*)>/i.exec(docXml);
+  const bodyMatch = /<w:body\b[^>]*>([\s\S]*?)<\/w:body>/i.exec(docXml);
+  if (!bodyMatch?.[1]) return null;
+  let inner = bodyMatch[1].replace(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/gi, "");
+  inner = inner.replace(/<w:sectPr\b[^>]*\/>/gi, "");
+  // Strip trailing empty spacer paragraphs without text, drawings, or borders
+  while (
+    /(?:<w:p(?:\s[^>]*)?\/>|<w:p(?:\s[^>]*)?>(?:<w:pPr>(?:(?!<w:pBdr\b)[\s\S])*<\/w:pPr>)?\s*<\/w:p>)\s*$/i.test(
+      inner,
+    )
+  ) {
+    const next = inner.replace(
+      /(?:<w:p(?:\s[^>]*)?\/>|<w:p(?:\s[^>]*)?>(?:<w:pPr>(?:(?!<w:pBdr\b)[\s\S])*<\/w:pPr>)?\s*<\/w:p>)\s*$/i,
+      "",
+    );
+    if (next === inner) break;
+    inner = next;
+  }
+  if (!partHasVisibleContent(inner)) return null;
+  const attrs =
+    docOpenMatch?.[1] ?? ' xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr${attrs}>${inner}</w:hdr>`;
+}
+
 function copyHeaderOrFooterFromLetterheadDocx(options: {
   outZip: PizZip;
   sourceZip: PizZip;
@@ -199,16 +319,32 @@ function copyHeaderOrFooterFromLetterheadDocx(options: {
   const pattern = kind === "header" ? /^word\/header\d+\.xml$/ : /^word\/footer\d+\.xml$/;
   const sourcePartPath = Object.keys(sourceZip.files)
     .filter((n) => pattern.test(n))
-    .sort()[0];
-  if (!sourcePartPath) return { copied: false, contentTypesXml };
+    .sort()
+    .find((n) => partHasVisibleContent(sourceZip.file(n)?.asText()));
 
-  const sourcePartXml = sourceZip.file(sourcePartPath)?.asText();
-  if (!partHasVisibleContent(sourcePartXml)) return { copied: false, contentTypesXml };
+  let partXml: string | null = null;
+  let sourceRelsPath: string | null = null;
 
-  outZip.file(`word/${destPartName}`, sourcePartXml!);
+  if (sourcePartPath) {
+    partXml = sourceZip.file(sourcePartPath)?.asText() ?? null;
+    const sourceBase = sourcePartPath.split("/").pop()!;
+    sourceRelsPath = `word/_rels/${sourceBase}.rels`;
+  } else if (kind === "header") {
+    // Word kop files created without a Word header store the kop inside word/document.xml
+    const sourceDocXml = sourceZip.file("word/document.xml")?.asText();
+    if (sourceDocXml) {
+      partXml = convertSourceDocumentBodyToHeaderXml(sourceDocXml);
+      if (partXml) {
+        sourceRelsPath = "word/_rels/document.xml.rels";
+      }
+    }
+  }
 
-  const sourceBase = sourcePartPath.split("/").pop()!;
-  const sourceRelsXml = sourceZip.file(`word/_rels/${sourceBase}.rels`)?.asText();
+  if (!partXml) return { copied: false, contentTypesXml };
+
+  outZip.file(`word/${destPartName}`, partXml);
+
+  const sourceRelsXml = sourceRelsPath ? sourceZip.file(sourceRelsPath)?.asText() : undefined;
   if (sourceRelsXml) {
     const updatedRelsXml = sourceRelsXml.replace(
       /Target="([^"]+)"/g,
@@ -230,7 +366,7 @@ function copyHeaderOrFooterFromLetterheadDocx(options: {
   return { copied: true, contentTypesXml };
 }
 
-function buildFallbackKopHeaderXml(letterhead: Letterhead | null): string {
+function buildFallbackKopHeaderXml(letterhead: Letterhead | null, logoRelId?: string): string {
   const h = letterhead ?? emptyLetterhead;
   const htmlLines = h.template_html ? htmlToPlainLines(h.template_html) : [];
   const line1 = h.line1.trim() || htmlLines[0] || "UNIVERSITAS MUHAMMADIYAH KENDARI";
@@ -242,25 +378,37 @@ function buildFallbackKopHeaderXml(letterhead: Letterhead | null): string {
     "Jl. K.H. Ahmad Dahlan No. 10, Kendari, Sulawesi Tenggara";
   const contact = h.contact.trim();
 
-  const paragraphs: string[] = [];
-  paragraphs.push(
+  const textParagraphs: string[] = [];
+  textParagraphs.push(
     `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:sz w:val="24"/></w:rPr><w:t>${escapeXmlText(line1)}</w:t></w:r></w:p>`,
   );
-  paragraphs.push(
+  textParagraphs.push(
     `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:sz w:val="28"/></w:rPr><w:t>${escapeXmlText(line2)}</w:t></w:r></w:p>`,
   );
   if (line3) {
-    paragraphs.push(
+    textParagraphs.push(
       `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:sz w:val="22"/></w:rPr><w:t>${escapeXmlText(line3)}</w:t></w:r></w:p>`,
     );
   }
   const subParts = [address, contact].filter(Boolean);
   const lastText = subParts.join(" · ");
-  paragraphs.push(
+
+  if (logoRelId) {
+    textParagraphs.push(
+      `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="18"/></w:rPr><w:t>${escapeXmlText(lastText)}</w:t></w:r></w:p>`,
+    );
+    const logoSizeEmu = 685800; // 54pt
+    const logoParagraph = `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${logoSizeEmu}" cy="${logoSizeEmu}"/><wp:docPr id="1" name="Logo Kop"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="Logo Kop"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${escapeXmlText(logoRelId)}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${logoSizeEmu}" cy="${logoSizeEmu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+    const tableXml = `<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="1350"/><w:gridCol w:w="7650"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="1350" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${logoParagraph}</w:tc><w:tc><w:tcPr><w:tcW w:w="7650" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${textParagraphs.join("")}</w:tc></w:tr></w:tbl>`;
+    const ruleParagraph = `<w:p><w:pPr><w:pBdr><w:bottom w:val="double" w:sz="12" w:space="4" w:color="000000"/></w:pBdr><w:spacing w:before="0" w:after="60"/></w:pPr></w:p>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">${tableXml}${ruleParagraph}</w:hdr>`;
+  }
+
+  textParagraphs.push(
     `<w:p><w:pPr><w:jc w:val="center"/><w:pBdr><w:bottom w:val="double" w:sz="12" w:space="4" w:color="000000"/></w:pBdr><w:spacing w:before="0" w:after="60"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="18"/></w:rPr><w:t>${escapeXmlText(lastText)}</w:t></w:r></w:p>`,
   );
 
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${paragraphs.join("")}</w:hdr>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${textParagraphs.join("")}</w:hdr>`;
 }
 
 function buildFallbackFooterXml(letterhead: Letterhead | null, verificationCode?: string): string {
@@ -293,16 +441,55 @@ function buildFallbackFooterXml(letterhead: Letterhead | null, verificationCode?
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${paragraphs.join("")}</w:ftr>`;
 }
 
+function hasPortalKopConfigured(
+  letterhead: Letterhead | null | undefined,
+  letterheadZip: PizZip | null,
+  logoImage?: PortalLogoAsset | null,
+): boolean {
+  if (letterheadZip) {
+    const hasHeader = Object.keys(letterheadZip.files)
+      .filter((n) => /^word\/header\d+\.xml$/.test(n))
+      .some((n) => partHasVisibleContent(letterheadZip.file(n)?.asText()));
+    if (hasHeader) return true;
+    if (partHasVisibleContent(letterheadZip.file("word/document.xml")?.asText())) return true;
+  }
+  if (logoImage) return true;
+  if (!letterhead) return false;
+  return Boolean(
+    letterhead.template_html?.trim() ||
+    letterhead.logo_url.trim() ||
+    letterhead.line1.trim() ||
+    letterhead.line2.trim() ||
+    letterhead.line3.trim() ||
+    letterhead.address.trim() ||
+    letterhead.contact.trim(),
+  );
+}
+
+function hasPortalFooterConfigured(
+  letterhead: Letterhead | null | undefined,
+  letterheadZip: PizZip | null,
+): boolean {
+  if (letterheadZip) {
+    const hasFooter = Object.keys(letterheadZip.files)
+      .filter((n) => /^word\/footer\d+\.xml$/.test(n))
+      .some((n) => partHasVisibleContent(letterheadZip.file(n)?.asText()));
+    if (hasFooter) return true;
+  }
+  return Boolean(letterhead?.footer_html?.trim());
+}
+
 /**
- * Ensures any rendered Suket Aktif DOCX has both an official kop surat (word/header*.xml)
- * and footer surat (word/footer*.xml) referenced in w:sectPr, so DOCX downloads,
- * PDF conversions, and HTML previews always render both header and footer.
+ * Ensures any rendered Suket Aktif / service DOCX uses the portal's configured
+ * Manajemen Surat (Kop Surat) header and footer when configured, or falls back to
+ * official kop & footer so DOCX downloads, PDF conversions, and previews always match.
  */
 export function ensureSuketKopAndFooterInDocx(
   docxBytes: Uint8Array | ArrayBuffer,
   options: {
     letterhead?: Letterhead | null;
     templateDocxBytes?: ArrayBuffer | null;
+    logoImage?: PortalLogoAsset | null;
     verificationCode?: string;
   } = {},
 ): Uint8Array {
@@ -358,10 +545,17 @@ export function ensureSuketKopAndFooterInDocx(
     }
   }
 
+  const portalKopConfigured = hasPortalKopConfigured(
+    options.letterhead,
+    letterheadZip,
+    options.logoImage,
+  );
+  const portalFooterConfigured = hasPortalFooterConfigured(options.letterhead, letterheadZip);
+
   let injectedHeaderRid: string | null = null;
   let injectedFooterRid: string | null = null;
 
-  if (!hasHeaderContent) {
+  if (portalKopConfigured || !hasHeaderContent) {
     const destHeaderName = findNextPartName(zip, "header");
     let copied = false;
     if (letterheadZip) {
@@ -376,7 +570,24 @@ export function ensureSuketKopAndFooterInDocx(
       contentTypesXml = res.contentTypesXml;
     }
     if (!copied) {
-      zip.file(`word/${destHeaderName}`, buildFallbackKopHeaderXml(options.letterhead ?? null));
+      let logoRelId: string | undefined;
+      if (options.logoImage) {
+        const mediaName = `portal_kop_logo.${options.logoImage.ext}`;
+        zip.file(`word/media/${mediaName}`, options.logoImage.bytes);
+        contentTypesXml = ensureDefaultExtensionType(contentTypesXml, options.logoImage.ext);
+        logoRelId = "rId1";
+        const headerRels = appendRelationship(
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>',
+          logoRelId,
+          IMAGE_REL_TYPE,
+          `media/${mediaName}`,
+        );
+        zip.file(`word/_rels/${destHeaderName}.rels`, headerRels);
+      }
+      zip.file(
+        `word/${destHeaderName}`,
+        buildFallbackKopHeaderXml(options.letterhead ?? null, logoRelId),
+      );
     }
     contentTypesXml = ensureContentTypeOverride(
       contentTypesXml,
@@ -391,7 +602,7 @@ export function ensureSuketKopAndFooterInDocx(
     relsXml = appendRelationship(relsXml, injectedHeaderRid, HEADER_REL_TYPE, relTarget);
   }
 
-  if (!hasFooterContent) {
+  if (portalFooterConfigured || !hasFooterContent) {
     const destFooterName = findNextPartName(zip, "footer");
     let copied = false;
     if (letterheadZip) {
@@ -426,10 +637,12 @@ export function ensureSuketKopAndFooterInDocx(
 
   if (injectedHeaderRid || injectedFooterRid) {
     if (injectedHeaderRid) {
-      docXml = docXml.replace(/<w:headerReference\b[^>]*w:type="default"[^>]*\/>/g, "");
+      docXml = docXml.replace(/<w:headerReference\b[^>]*\/>/g, "");
+      docXml = docXml.replace(/<w:titlePg\b[^>]*\/>/g, "");
     }
     if (injectedFooterRid) {
-      docXml = docXml.replace(/<w:footerReference\b[^>]*w:type="default"[^>]*\/>/g, "");
+      docXml = docXml.replace(/<w:footerReference\b[^>]*\/>/g, "");
+      docXml = docXml.replace(/<w:titlePg\b[^>]*\/>/g, "");
     }
     const refs =
       (injectedHeaderRid

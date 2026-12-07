@@ -1030,10 +1030,11 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
     );
 
     const renderedRawDocx = renderStudentLetter(rawBuf, sampleData, { preserveLayout: true });
-    const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(db);
+    const { letterhead, templateDocxBytes, logoImage } = await readPortalLetterheadForDocx(db);
     const renderedDocx = ensureSuketKopAndFooterInDocx(renderedRawDocx, {
       letterhead,
       templateDocxBytes,
+      logoImage,
       verificationCode: "0123456789abcdef0123456789abcdef",
     });
     const renderedBuf = renderedDocx.buffer.slice(
@@ -1257,11 +1258,14 @@ async function generateAndStoreFinalDocuments(options: {
   const renderedRawDocx = renderStudentLetter(options.templateBuffer, options.mergedData, {
     preserveLayout: true,
   });
-  const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(options.db);
+  const { letterhead, templateDocxBytes, logoImage } = await readPortalLetterheadForDocx(
+    options.db,
+  );
   const resolvedCode = options.verificationCode ?? options.mergedData["kode_verifikasi"];
   const docxBytes = ensureSuketKopAndFooterInDocx(renderedRawDocx, {
     letterhead,
     templateDocxBytes,
+    logoImage,
     ...(resolvedCode ? { verificationCode: resolvedCode } : {}),
   });
   let pdfBytes: Uint8Array;
@@ -1915,31 +1919,35 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
       (!data.format && !letterRow.file_path && Boolean(letterRow.pdf_file_path));
 
     if (wantsPdf) {
+      if (letterRow.file_path && letterRow.file_path.toLowerCase().endsWith(".docx")) {
+        const docxFile = await supabaseAdmin.storage.from(bucket).download(letterRow.file_path);
+        if (!docxFile.error && docxFile.data) {
+          const rawDocxBytes = new Uint8Array(await docxFile.data.arrayBuffer());
+          const { letterhead, templateDocxBytes, logoImage } =
+            await readPortalLetterheadForDocx(supabaseAdmin);
+          const docxBytes = ensureSuketKopAndFooterInDocx(rawDocxBytes, {
+            letterhead,
+            templateDocxBytes,
+            logoImage,
+          });
+          try {
+            const pdfBytes = await convertDocxBytesToPdf(docxBytes);
+            return {
+              base64: uint8ToBase64(pdfBytes),
+              filename: `surat-aktif-kuliah-${data.id}.pdf`,
+              mime: "application/pdf",
+            };
+          } catch {
+            /* Fall back to stored PDF if live conversion fails */
+          }
+        }
+      }
       if (letterRow.pdf_file_path) {
         const pdfFile = await supabaseAdmin.storage.from(bucket).download(letterRow.pdf_file_path);
         if (!pdfFile.error && pdfFile.data) {
           const bytes = new Uint8Array(await pdfFile.data.arrayBuffer());
           return {
             base64: uint8ToBase64(bytes),
-            filename: `surat-aktif-kuliah-${data.id}.pdf`,
-            mime: "application/pdf",
-          };
-        }
-      }
-      // On-the-fly conversion for legacy records that only stored .docx
-      if (letterRow.file_path && letterRow.file_path.toLowerCase().endsWith(".docx")) {
-        const docxFile = await supabaseAdmin.storage.from(bucket).download(letterRow.file_path);
-        if (!docxFile.error && docxFile.data) {
-          const rawDocxBytes = new Uint8Array(await docxFile.data.arrayBuffer());
-          const { letterhead, templateDocxBytes } =
-            await readPortalLetterheadForDocx(supabaseAdmin);
-          const docxBytes = ensureSuketKopAndFooterInDocx(rawDocxBytes, {
-            letterhead,
-            templateDocxBytes,
-          });
-          const pdfBytes = await convertDocxBytesToPdf(docxBytes);
-          return {
-            base64: uint8ToBase64(pdfBytes),
             filename: `surat-aktif-kuliah-${data.id}.pdf`,
             mime: "application/pdf",
           };
@@ -1960,9 +1968,10 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
       throw new Error("Hasil surat belum dapat diunduh.");
     }
     const rawDocxBytes = new Uint8Array(await resolvedFile.data.arrayBuffer());
-    const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(supabaseAdmin);
+    const { letterhead, templateDocxBytes, logoImage } =
+      await readPortalLetterheadForDocx(supabaseAdmin);
     const bytes = letterRow.file_path.toLowerCase().endsWith(".docx")
-      ? ensureSuketKopAndFooterInDocx(rawDocxBytes, { letterhead, templateDocxBytes })
+      ? ensureSuketKopAndFooterInDocx(rawDocxBytes, { letterhead, templateDocxBytes, logoImage })
       : rawDocxBytes;
     return {
       base64: uint8ToBase64(bytes),
@@ -2043,30 +2052,33 @@ export const getStudentLetterPreview = createServerFn({ method: "POST" })
       const docxRes = await supabaseAdmin.storage.from(bucket).download(letterRow.file_path);
       if (!docxRes.error && docxRes.data) {
         const rawBytes = new Uint8Array(await docxRes.data.arrayBuffer());
-        const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(supabaseAdmin);
+        const { letterhead, templateDocxBytes, logoImage } =
+          await readPortalLetterheadForDocx(supabaseAdmin);
         docxBytes = ensureSuketKopAndFooterInDocx(rawBytes, {
           letterhead,
           templateDocxBytes,
+          logoImage,
           verificationCode: letterRow.verification_code,
         });
         const ab = docxBytes.buffer.slice(
           docxBytes.byteOffset,
           docxBytes.byteOffset + docxBytes.byteLength,
         ) as ArrayBuffer;
-        htmlPreview = await buildDocxPreviewHtml(ab);
+        const [renderedHtml, generatedPdf] = await Promise.all([
+          buildDocxPreviewHtml(ab),
+          convertDocxBytesToPdf(docxBytes).catch(() => null),
+        ]);
+        htmlPreview = renderedHtml;
+        if (generatedPdf) pdfBase64 = uint8ToBase64(generatedPdf);
       }
     }
 
-    if (letterRow.pdf_file_path) {
+    if (!pdfBase64 && letterRow.pdf_file_path) {
       const pdfRes = await supabaseAdmin.storage.from(bucket).download(letterRow.pdf_file_path);
       if (!pdfRes.error && pdfRes.data) {
         const bytes = new Uint8Array(await pdfRes.data.arrayBuffer());
         pdfBase64 = uint8ToBase64(bytes);
       }
-    }
-    if (!pdfBase64 && docxBytes) {
-      const generatedPdf = await convertDocxBytesToPdf(docxBytes).catch(() => null);
-      if (generatedPdf) pdfBase64 = uint8ToBase64(generatedPdf);
     }
 
     if (!pdfBase64 && !htmlPreview) {
@@ -2212,10 +2224,12 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
         } catch {
           throw new Error("Gunakan dokumen Word .docx yang valid.");
         }
-        const { letterhead, templateDocxBytes } = await readPortalLetterheadForDocx(supabaseAdmin);
+        const { letterhead, templateDocxBytes, logoImage } =
+          await readPortalLetterheadForDocx(supabaseAdmin);
         const enrichedBytes = ensureSuketKopAndFooterInDocx(bytes, {
           letterhead,
           templateDocxBytes,
+          logoImage,
           verificationCode,
         });
         docxPath = `${row.data.user_id}/${crypto.randomUUID()}.docx`;

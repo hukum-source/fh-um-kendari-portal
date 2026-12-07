@@ -7,6 +7,10 @@ import {
 } from "./service-result-schema";
 import { renderStudentLetter } from "./student-letter-document.server";
 import { allocateUniqueOutgoingNumber } from "./letter-numbering.server";
+import {
+  ensureSuketKopAndFooterInDocx,
+  readPortalLetterheadForDocx,
+} from "./suket-kop-footer.server";
 export const resultBucket = "student-letter-results";
 export async function readResultSettings(db: SupabaseClient<Database>, service: string) {
   const row = await db
@@ -89,7 +93,13 @@ export async function generateServiceResult(
     now,
     kopData,
   );
-  const output = renderStudentLetter(await file.data.arrayBuffer(), values);
+  const renderedRaw = renderStudentLetter(await file.data.arrayBuffer(), values);
+  const { letterhead, templateDocxBytes, logoImage } = await readPortalLetterheadForDocx(db);
+  const output = ensureSuketKopAndFooterInDocx(renderedRaw, {
+    letterhead,
+    templateDocxBytes,
+    logoImage,
+  });
   const path = `${input.userId}/${crypto.randomUUID()}.docx`;
   const upload = await db.storage.from(resultBucket).upload(path, output, {
     contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
