@@ -6,6 +6,13 @@ import {
   mergeResultData,
 } from "./service-result-schema";
 import { renderStudentLetter } from "./student-letter-document.server";
+import { activeLetterSettingsSchema, emptyActiveLetterSettings } from "./student-letter-schema";
+import {
+  allocateUniqueOutgoingNumber,
+  readTemplateMetaMap,
+  writeNumberingSchemes,
+} from "./letter-numbering.server";
+import { isActiveLetterService } from "./service-tab-groups";
 export const resultBucket = "student-letter-results";
 export async function readResultSettings(db: SupabaseClient<Database>, service: string) {
   const row = await db
@@ -26,6 +33,7 @@ export async function generateServiceResult(
     answers: Record<string, string>;
     title: string;
     label: string;
+    serviceSlug?: string;
   },
 ) {
   const settings = await readResultSettings(db, input.service);
@@ -76,7 +84,27 @@ export async function generateServiceResult(
   const year = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Makassar" }).format(
     now,
   );
-  const number = `${settings.number_prefix}/${year}/${input.id.replace(/-/g, "").toUpperCase()}`;
+  let number = `${settings.number_prefix}/${year}/${input.id.replace(/-/g, "").toUpperCase()}`;
+  if (input.serviceSlug && isActiveLetterService({ slug: input.serviceSlug, title: input.label })) {
+    const activeSettingsRow = await db
+      .from("portal_settings")
+      .select("value")
+      .eq("key", "active_student_letter")
+      .maybeSingle();
+    if (activeSettingsRow.error)
+      throw new Error("Pengaturan penomoran surat aktif kuliah belum dapat dibaca.");
+    const activeSettings = activeSettingsRow.data
+      ? activeLetterSettingsSchema.parse(activeSettingsRow.data.value)
+      : emptyActiveLetterSettings;
+    const templateMeta = await readTemplateMetaMap(db);
+    const schemeId =
+      activeSettings.numbering_scheme_id ??
+      templateMeta[template.data.id]?.numbering_scheme_id ??
+      "surat-keterangan";
+    const allocated = await allocateUniqueOutgoingNumber(db, schemeId, now);
+    number = allocated.letterNumber;
+    await writeNumberingSchemes(db, allocated.updatedSchemes, input.userId);
+  }
   const values = mergeResultData(
     input.answers,
     { name: profile.data.display_name, nim: profile.data.nim, program: program?.data?.name ?? "" },
