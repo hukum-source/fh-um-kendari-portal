@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { recoveryRedirect } from "./recovery-redirect";
-import { createAccountSchema } from "./account-create-schema";
+import { createAccountSchema, importAccountsSchema } from "./account-create-schema";
 
 async function assertSuperAdmin(supabase: SupabaseClient<Database>, userId: string) {
   const { data, error } = await supabase.rpc("has_role", {
@@ -80,6 +80,16 @@ export const createPortalAccount = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { provisionAccount } = await import("./account-provision.server");
     return provisionAccount(supabaseAdmin, data);
+  });
+
+export const importPortalAccounts = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) => importAccountsSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { provisionAccountsBatch } = await import("./account-provision.server");
+    return provisionAccountsBatch(supabaseAdmin, data.accounts);
   });
 
 export const setPortalAccountRole = createServerFn({ method: "POST" })

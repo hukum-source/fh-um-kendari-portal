@@ -30,6 +30,10 @@ export const createAccountSchema = z
       .string()
       .trim()
       .max(30)
+      .regex(
+        /^[a-zA-Z0-9._-]*$/,
+        "Username hanya boleh berisi huruf, angka, titik, garis bawah, atau tanda hubung.",
+      )
       .nullable()
       .default("")
       .transform((value) => value?.toLowerCase() || null),
@@ -50,3 +54,13 @@ export const createAccountSchema = z
     };
   });
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
+
+export const MAX_ACCOUNT_IMPORT_ROWS = 200;
+
+export const importAccountsSchema = z.object({
+  accounts: z
+    .array(createAccountSchema)
+    .min(1, "Minimal satu akun valid untuk diimpor.")
+    .max(MAX_ACCOUNT_IMPORT_ROWS, `Maksimal ${MAX_ACCOUNT_IMPORT_ROWS} akun per impor.`),
+});
+export type ImportAccountsInput = z.infer<typeof importAccountsSchema>;

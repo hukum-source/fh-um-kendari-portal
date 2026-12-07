@@ -6,6 +6,7 @@ vi.mock("@/hooks/use-saving-server-fn", () => ({ useSavingServerFn: () => save }
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
 vi.mock("@/lib/accounts.functions", () => ({
   createPortalAccount: vi.fn(),
+  importPortalAccounts: vi.fn(),
   setPortalAccountRole: vi.fn(),
   deletePortalAccount: vi.fn(),
   listPortalAccounts: vi.fn(),
@@ -134,4 +135,64 @@ it("mengonfirmasi status akun otomatis setelah reset kata sandi", async () => {
   );
   expect(await screen.findByText("Terkonfirmasi")).toBeVisible();
   expect(screen.queryByText("Menunggu")).toBeNull();
+});
+
+it("mengimpor banyak akun pengguna melalui file CSV", async () => {
+  save.mockResolvedValue({
+    created: [
+      {
+        id: "00000000-0000-4000-8000-000000000003",
+        email: "impor1@example.invalid",
+        emailConfirmed: true,
+        displayName: "[CONTOH] Impor Satu",
+        username: null,
+        nim: "2026999",
+        nidn: null,
+        roles: ["student"],
+      },
+    ],
+    failed: [],
+  });
+  render(
+    <AccountsManager
+      initialData={{ accounts: [account], currentUserId: account.id, limited: false }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Impor Excel / CSV" }));
+  const dialog = await screen.findByRole("dialog");
+  const fileInput = within(dialog).getByLabelText("Pilih berkas Excel (.xlsx) atau CSV (.csv)");
+  const csvFile = new File(
+    [
+      "Nama Lengkap,Email,Peran,NIM,Kata Sandi\n[CONTOH] Impor Satu,impor1@example.invalid,Mahasiswa,2026999,Awal1234",
+    ],
+    "akun.csv",
+    { type: "text/csv" },
+  );
+  Object.defineProperty(csvFile, "text", {
+    value: async () =>
+      "Nama Lengkap,Email,Peran,NIM,Kata Sandi\n[CONTOH] Impor Satu,impor1@example.invalid,Mahasiswa,2026999,Awal1234",
+  });
+  fireEvent.change(fileInput, { target: { files: [csvFile] } });
+
+  await within(dialog).findByText("Siap impor");
+  fireEvent.click(within(dialog).getByRole("button", { name: /Impor 1 akun/i }));
+
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith({
+      data: {
+        accounts: [
+          {
+            displayName: "[CONTOH] Impor Satu",
+            email: "impor1@example.invalid",
+            nim: "2026999",
+            nidn: null,
+            username: null,
+            password: "Awal1234",
+            roles: ["student"],
+          },
+        ],
+      },
+    }),
+  );
+  expect(await screen.findByText("[CONTOH] Impor Satu")).toBeVisible();
 });
