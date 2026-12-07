@@ -17,6 +17,8 @@ beforeAll(async () => {
     CREATE TABLE storage.objects(id uuid,bucket_id text,name text);
     CREATE FUNCTION public.write_audit_log() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;`);
   await db.exec(readFileSync("drizzle/migrations/0046_inventory_secure_foundation.sql", "utf8"));
+  await db.exec(readFileSync("drizzle/migrations/0055_inventory_photo_storage_path.sql", "utf8"));
+  await db.exec("GRANT USAGE ON SCHEMA auth, storage TO authenticated; GRANT SELECT,INSERT,DELETE ON storage.objects TO authenticated; ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;");
   await db.exec(`INSERT INTO public.inventory_units(id,code,name,unit_type) VALUES('${unit}','CONTOH','Unit contoh uji','unit');
     INSERT INTO public.inventory_items(id,inventory_code,name,category,purchase_year,condition,ownership_type,owner_unit_id,responsible_name,recorded_by)
     VALUES('${item}','CONTOH-001','Barang contoh uji','Peralatan',2026,'good','faculty_unit','${unit}','Petugas contoh uji','${actor}');`);
@@ -24,6 +26,16 @@ beforeAll(async () => {
 afterAll(async () => { await db?.close(); });
 
 describe("Riwayat inventaris satu transaksi", () => {
+  it("membaca alamat berkas bukan nama barang untuk mengunggah, membaca dan menghapus foto milik barang", async () => {
+    await db.exec("SET ROLE authenticated;");
+    try {
+      const key = `${item}/front-example.png`;
+      await db.query("INSERT INTO storage.objects(id,bucket_id,name) VALUES(gen_random_uuid(),'inventory-files',$1)", [key]);
+      expect((await db.query("SELECT name FROM storage.objects WHERE name=$1", [key])).rows).toEqual([{ name:key }]);
+      await expect(db.query("INSERT INTO storage.objects(id,bucket_id,name) VALUES(gen_random_uuid(),'inventory-files','unknown/front-example.png')")).rejects.toThrow("row-level security");
+      expect((await db.query("DELETE FROM storage.objects WHERE name=$1 RETURNING name", [key])).rows).toEqual([{ name:key }]);
+    } finally { await db.exec("RESET ROLE;"); }
+  });
   it("membuat riwayat awal bersama barang tanpa penyimpanan kedua", async () => {
     expect((await db.query("SELECT entry_kind,condition_after FROM public.inventory_item_histories WHERE item_id=$1", [item])).rows)
       .toEqual([{ entry_kind: "initial", condition_after: "good" }]);

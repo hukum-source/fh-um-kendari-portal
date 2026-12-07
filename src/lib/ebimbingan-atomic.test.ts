@@ -149,4 +149,49 @@ describe("Transaksi E-Bimbingan dan batas akses", () => {
     expect(Object.keys(verified ?? {})).not.toContain("signed_file_path");
     expect(Object.keys(verified ?? {})).not.toContain("snapshot");
   });
+  it("menolak keputusan masa depan tanpa mengubah pembimbing atau tahap", async () => {
+    await act(dean);
+    const inserted = await db.query<{ id: string }>("INSERT INTO dean_decisions(project_id,decision_kind,pembimbing_1_id,reason,effective_at,decided_by) VALUES($1,'replace_p1',$2,'Pergantian contoh terjadwal',now()+interval '1 day',$3) RETURNING id", [project,p1,dean]);
+    const id = inserted.rows[0]?.id;
+    if (!id) throw new Error("Keputusan uji tidak tersimpan");
+    await act(admin);
+    await expect(db.query("SELECT execute_guidance_decision($1)", [id])).rejects.toThrow("Keputusan belum dapat dilaksanakan");
+    expect(await status()).toBe("certified");
+    expect((await db.query("SELECT lecturer_id FROM supervisor_assignments WHERE project_id=$1 AND stage_number=1 AND is_active", [project])).rows).toEqual([{ lecturer_id: p1 }]);
+  });
+  it("mengganti pembimbing tanpa menghapus riwayat atau mengulang tahap secara otomatis", async () => {
+    await db.query("INSERT INTO user_roles(user_id,role) VALUES($1,'lecturer')", [other]);
+    await act(dean);
+    const inserted = await db.query<{ id: string }>("INSERT INTO dean_decisions(project_id,decision_kind,pembimbing_1_id,reason,effective_at,decided_by) VALUES($1,'replace_p1',$2,'Pergantian contoh berlaku',now()-interval '1 second',$3) RETURNING id", [project,other,dean]);
+    const id = inserted.rows[0]?.id;
+    if (!id) throw new Error("Keputusan uji tidak tersimpan");
+    await act(admin);
+    await db.query("SELECT execute_guidance_decision($1)", [id]);
+    expect((await db.query("SELECT lecturer_id,is_active,effective_to IS NOT NULL AS ended FROM supervisor_assignments WHERE project_id=$1 AND stage_number=1 ORDER BY created_at", [project])).rows).toEqual([{ lecturer_id:p1,is_active:false,ended:true },{ lecturer_id:other,is_active:true,ended:false }]);
+    expect(await status()).toBe("certified");
+    expect((await db.query("SELECT cycle,status FROM guidance_stages WHERE project_id=$1 AND stage_number=1", [project])).rows).toEqual([{ cycle:1,status:"validated" }]);
+  });
+  it("mengulang tahap 1 dalam siklus baru dan mengunci kembali tahap 2 tanpa menimpa laporan lama", async () => {
+    await act(dean);
+    const inserted = await db.query<{ id: string }>("INSERT INTO dean_decisions(project_id,decision_kind,pembimbing_1_id,reason,repeat_stage,decided_by) VALUES($1,'replace_p1',$2,'Pengulangan contoh eksplisit',1,$3) RETURNING id", [project,other,dean]);
+    const id = inserted.rows[0]?.id;
+    if (!id) throw new Error("Keputusan uji tidak tersimpan");
+    await act(admin);
+    await db.query("SELECT execute_guidance_decision($1)", [id]);
+    expect(await status()).toBe("stage_1");
+    expect((await db.query("SELECT stage_number,cycle,status FROM guidance_stages WHERE project_id=$1 ORDER BY cycle,stage_number", [project])).rows).toEqual([
+      {stage_number:1,cycle:1,status:"validated"},{stage_number:2,cycle:1,status:"validated"},
+      {stage_number:1,cycle:2,status:"in_progress"},{stage_number:2,cycle:2,status:"locked"},
+    ]);
+    expect((await db.query("SELECT id FROM guidance_reports WHERE project_id=$1 AND report_type IN ('stage_1','stage_2') AND cycle=1", [project])).rows).toHaveLength(2);
+    await act(p2);
+    await expect(db.query("SELECT validate_guidance_stage($1,2,'Validasi terlalu awal')", [project])).rejects.toThrow("Tahap terkunci");
+  });
+  it("validasi siklus ulang hanya membuka siklus terbaru dan menerbitkan laporan terpisah", async () => {
+    await act(other);
+    await db.query("SELECT validate_guidance_stage($1,1,'Siklus kedua selesai')", [project]);
+    expect(await status()).toBe("stage_2");
+    expect((await db.query("SELECT cycle,status FROM guidance_stages WHERE project_id=$1 AND stage_number=2 ORDER BY cycle", [project])).rows).toEqual([{cycle:1,status:"validated"},{cycle:2,status:"in_progress"}]);
+    expect((await db.query("SELECT cycle,snapshot->>'supervisor_name' AS name FROM guidance_reports WHERE project_id=$1 AND report_type='stage_1' ORDER BY cycle", [project])).rows).toEqual([{cycle:1,name:"Pembimbing 1 contoh uji"},{cycle:2,name:"Mahasiswa lain contoh uji"}]);
+  });
 });

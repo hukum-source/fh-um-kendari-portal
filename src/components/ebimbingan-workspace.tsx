@@ -675,12 +675,15 @@ export function EbimbinganWorkspace({
     setStatusMsg("");
     try {
       const res = await fnSyncDueDecisions();
+      await refreshBoth();
+      if (res.failed.length > 0) {
+        setErrorMsg(`Keputusan belum dapat diaktifkan: ${res.failed.map((d) => d.decision_number).join(", ")}. Periksa penugasan dan status proyek, lalu coba kembali.`);
+      }
       setStatusMsg(
         res.activated > 0
           ? `${res.activated} keputusan Dekan terjadwal telah diaktifkan.`
-          : "Belum ada keputusan terjadwal yang memasuki tanggal efektif.",
+          : res.failed.length > 0 ? "Tidak ada keputusan baru yang berhasil diaktifkan." : "Belum ada keputusan terjadwal yang memasuki tanggal efektif.",
       );
-      await refreshBoth();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Sinkronisasi keputusan gagal.");
     } finally {
@@ -1376,6 +1379,9 @@ export function EbimbinganWorkspace({
     const currentStageRow = [...detail.stages]
       .filter((s) => s.stage_number === activeStageTab)
       .sort((a, b) => b.cycle - a.cycle)[0];
+    const currentStage1 = [...detail.stages].filter((s) => s.stage_number === 1).sort((a, b) => b.cycle - a.cycle)[0];
+    const currentStage2 = [...detail.stages].filter((s) => s.stage_number === 2).sort((a, b) => b.cycle - a.cycle)[0];
+    const currentCycleDocs = stageDocs.filter((d) => d.cycle === currentStageRow?.cycle);
 
     const stageRoom = detail.rooms.find((r) => r.stage_number === activeStageTab) ?? null;
     const roomMessages = stageRoom ? detail.messages.filter((m) => m.room_id === stageRoom.id) : [];
@@ -1402,11 +1408,11 @@ export function EbimbinganWorkspace({
       { label: "Penetapan Dekan", done: detail.project.status !== "awaiting_assignment" },
       {
         label: "Tahap 1 (P1)",
-        done: detail.stages.some((s) => s.stage_number === 1 && s.status === "validated"),
+        done: currentStage1?.status === "validated",
       },
       {
         label: "Tahap 2 (P2)",
-        done: detail.stages.some((s) => s.stage_number === 2 && s.status === "validated"),
+        done: currentStage2?.status === "validated",
       },
       { label: "Surat Keterangan Sah", done: detail.project.status === "certified" },
     ];
@@ -1586,7 +1592,7 @@ export function EbimbinganWorkspace({
             <div className="flex items-center justify-between">
               <span className="font-bold text-primary">Tahap 1 — Pembimbing 1</span>
               <Badge variant={s1Access.allowed ? "default" : "secondary"}>
-                {detail.stages.find((s) => s.stage_number === 1)?.status === "validated"
+                {currentStage1?.status === "validated"
                   ? "Tervalidasi"
                   : s1Access.allowed
                     ? "Aktif"
@@ -1607,7 +1613,7 @@ export function EbimbinganWorkspace({
                   <span className="inline-flex items-center gap-1">
                     <Lock className="size-3" /> Terkunci
                   </span>
-                ) : detail.stages.find((s) => s.stage_number === 2)?.status === "validated" ? (
+                ) : currentStage2?.status === "validated" ? (
                   "Tervalidasi"
                 ) : (
                   "Terbuka / Aktif"
@@ -1689,9 +1695,9 @@ export function EbimbinganWorkspace({
                           className="h-9 w-full rounded-md border bg-background px-2 text-xs"
                         >
                           <option value="new">+ Buat Dokumen Baru</option>
-                          {stageDocs.map((d) => (
+                          {currentCycleDocs.map((d) => (
                             <option key={d.id} value={d.id}>
-                              Revisi: {d.title}
+                              Revisi: {d.title} (Siklus {d.cycle})
                             </option>
                           ))}
                         </select>
@@ -1836,10 +1842,10 @@ export function EbimbinganWorkspace({
                       annotations={detail.annotations}
                       replies={detail.replies}
                       canAnnotate={
-                        isActiveStageSupervisor && currentStageRow?.status !== "validated"
+                        isActiveStageSupervisor && currentStageRow?.status !== "validated" && currentCycleDocs.some((d) => d.id === selectedVersion.document_id)
                       }
-                      canParticipate={isOwnerStudent || isActiveStageSupervisor}
-                      stageValidated={currentStageRow?.status === "validated"}
+                      canParticipate={(isOwnerStudent || isActiveStageSupervisor) && currentCycleDocs.some((d) => d.id === selectedVersion.document_id)}
+                      stageValidated={currentStageRow?.status === "validated" || !currentCycleDocs.some((d) => d.id === selectedVersion.document_id)}
                       onChanged={() => loadDetail(detail.project.id)}
                     />
                   ) : (

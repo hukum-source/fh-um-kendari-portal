@@ -71,6 +71,7 @@ function createMockSupabase(
   handlers: HandlersMap,
   options?: {
     uploadError?: unknown;
+    uploadMock?: ReturnType<typeof vi.fn>;
     removeMock?: ReturnType<typeof vi.fn>;
     rpcResult?: TableResult;
   },
@@ -127,7 +128,7 @@ function createMockSupabase(
       getBucket: vi.fn().mockResolvedValue({ data: { name: "inventory-files" }, error: null }),
       createBucket: vi.fn().mockResolvedValue({ data: { name: "inventory-files" }, error: null }),
       from: () => ({
-        upload: vi
+        upload: options?.uploadMock ?? vi
           .fn()
           .mockResolvedValue({ data: { path: "ok" }, error: options?.uploadError ?? null }),
         remove: options?.removeMock ?? vi.fn().mockResolvedValue({ data: [], error: null }),
@@ -350,6 +351,28 @@ describe("inventory.functions server authorization and workflows", () => {
         context: { userId: USER_1, supabase: officerDb },
       }),
     ).rejects.toThrow("Hanya Admin Inventaris atau Super Admin");
+  });
+
+  it("tidak mengganti atau menghapus foto ketika metadata foto lama gagal dibaca", async () => {
+    const uploadMock = vi.fn();
+    const removeMock = vi.fn();
+    const photoQuery = vi.fn().mockReturnValue({ data: null, error: { message: "temporary failure" } });
+    const db = createMockSupabase({
+      user_roles: () => ({ data: [{ role: "super_admin" }], error: null }),
+      inventory_permissions: () => ({ data: [], error: null }),
+      profiles: () => ({ data: { display_name: "Petugas contoh" }, error: null }),
+      inventory_items: () => ({ data: { id: ITEM_1, owner_unit_id: UNIT_A, inventory_code: "CONTOH-001" }, error: null }),
+      inventory_item_photos: photoQuery,
+    }, { uploadMock, removeMock });
+    const fn = uploadInventoryPhoto as unknown as MockServerFn<unknown, unknown>;
+    await expect(fn.handler({
+      data: fn.validator({ item_id: ITEM_1, side: "front", mime_type: "image/png", base64: Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,1]).toString("base64"), caption: "Contoh", documented_at: "2026-12-07" }),
+      context: { userId: USER_1, supabase: db },
+    })).rejects.toThrow("Foto lama belum dapat diperiksa");
+    expect(uploadMock).not.toHaveBeenCalled();
+    expect(removeMock).not.toHaveBeenCalled();
+    expect(photoQuery).toHaveBeenCalledTimes(1);
+    expect(photoQuery).toHaveBeenCalledWith({ action: "select", payload: undefined });
   });
 
   it("memvalidasi magic bytes foto dan menghapus object lama saat foto 6 sisi diganti", async () => {

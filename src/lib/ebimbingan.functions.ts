@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import type { PortalRole } from "./access-rules";
+import { processGuidanceDecisionBatch } from "./guidance-decision-batch";
 import {
   aggregateUnreadByProjectAndStage,
   canAccessEbimbinganModule,
@@ -1479,49 +1480,20 @@ export const syncDueDeanDecisions = createServerFn({ method: "POST" })
       throw new Error("Hanya Dekan atau Super Admin yang dapat mengaktifkan keputusan terjadwal.");
     }
     const gdb = guidanceClient(context.supabase);
-    const { data: pendingRows } = await gdb
+    const { data: pendingRows, error } = await gdb
       .from("dean_decisions")
       .select("*")
       .eq("approval_status", "approved")
+      .lte("effective_at", new Date().toISOString())
       .order("effective_at", { ascending: true })
       .limit(100);
-
+    if (error) throw new Error("Daftar keputusan terjadwal belum dapat dibaca. Silakan coba kembali.");
     const now = new Date();
     const dueRows = (pendingRows ?? []).filter((d) => isDeanDecisionDue(d, now));
-    let activated = 0;
-    for (const d of dueRows) {
-      const didActivate = await activateDecisionAssignments(gdb, d, context.userId);
-      if (didActivate) {
-        await writeAudit(
-          context.supabase,
-          context.userId,
-          "ebimbingan_decision_executed",
-          "dean_decisions",
-          d.id,
-          { project_id: d.project_id, synced: true },
-        );
-        const { data: project } = await gdb
-          .from("guidance_projects")
-          .select("student_id,title")
-          .eq("id", d.project_id)
-          .maybeSingle();
-        await notifyUsers(
-          context.supabase,
-          [
-            project?.student_id ?? "",
-            d.pembimbing_1_id ?? "",
-            d.pembimbing_2_id ?? "",
-            d.decided_by,
-          ],
-          "Keputusan Pembimbing Terjadwal Diaktifkan",
-          `Keputusan ${d.decision_number} untuk "${project?.title ?? "Proyek Tugas Akhir"}" telah memasuki tanggal efektif dan diaktifkan.`,
-          "ebimbingan_decision_executed",
-          ebimbinganHref(d.project_id),
-        );
-        activated++;
-      }
-    }
-    return { activated };
+    // The RPC already commits assignments, audit and participant notifications together.
+    return processGuidanceDecisionBatch(dueRows, (d) =>
+      activateDecisionAssignments(gdb, d, context.userId),
+    );
   });
 
 export const cancelDeanDecision = createServerFn({ method: "POST" })
@@ -1606,13 +1578,14 @@ export const uploadGuidanceDocument = createServerFn({ method: "POST" })
     if (documentId) {
       const { data: targetDoc } = await gdb
         .from("guidance_documents")
-        .select("id,project_id,stage_number")
+        .select("id,project_id,stage_number,cycle")
         .eq("id", documentId)
         .maybeSingle();
       const ownershipErr = validateDocumentStageOwnership(
         targetDoc,
         data.project_id,
         data.stage_number,
+        stageAccess.currentCycle,
       );
       if (ownershipErr) throw new Error(ownershipErr);
     }

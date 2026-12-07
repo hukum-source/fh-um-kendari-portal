@@ -954,12 +954,15 @@ export const uploadInventoryPhoto = createServerFn({ method: "POST" })
 
     await ensureInventoryBucket(admin);
 
-    const { data: existingPhoto } = await idb
+    const { data: existingPhoto, error: existingPhotoError } = await idb
       .from("inventory_item_photos")
       .select("id,storage_key")
       .eq("item_id", item.id)
       .eq("side", data.side)
       .maybeSingle();
+    if (existingPhotoError) {
+      throw new Error("Foto lama belum dapat diperiksa. Penggantian dibatalkan agar foto sebelumnya tetap aman.");
+    }
 
     const ext = extensionForPhotoMime(data.mime_type);
     const storageKey = `${item.id}/${data.side}-${randomUUID()}.${ext}`;

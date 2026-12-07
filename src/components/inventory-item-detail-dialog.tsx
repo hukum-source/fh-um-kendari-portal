@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import QRCode from "qrcode";
 import {
@@ -130,12 +130,19 @@ export function InventoryItemDetailDialog({
   const [corrStatus, setCorrStatus] = useState<string>("");
   const [corrLocation, setCorrLocation] = useState<string>("");
   const [corrReason, setCorrReason] = useState<string>("");
+  const openedItemId = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!item) return;
-    setTab("info");
-    setErrorMsg(null);
-    setStatusMsg(null);
+    if (!item) {
+      openedItemId.current = null;
+      return;
+    }
+    if (openedItemId.current !== item.id) {
+      setTab("info");
+      setErrorMsg(null);
+      setStatusMsg(null);
+      openedItemId.current = item.id;
+    }
     setMutCondition(item.condition);
     setMutStatus(item.operational_status);
     setMutUnitId(item.owner_unit_id);

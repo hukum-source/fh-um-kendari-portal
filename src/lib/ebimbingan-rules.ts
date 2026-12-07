@@ -486,13 +486,17 @@ export function isDeanDecisionDue(
 }
 
 export function validateDocumentStageOwnership(
-  doc: { project_id: string; stage_number: number } | null | undefined,
+  doc: { project_id: string; stage_number: number; cycle?: number } | null | undefined,
   projectId: string,
   stageNumber: 1 | 2,
+  currentCycle?: number,
 ): string | null {
   if (!doc) return "Dokumen target tidak ditemukan.";
   if (doc.project_id !== projectId || doc.stage_number !== stageNumber) {
     return "Dokumen target tidak sesuai dengan proyek atau tahap bimbingan aktif.";
+  }
+  if (currentCycle !== undefined && doc.cycle !== currentCycle) {
+    return "Dokumen berasal dari siklus sebelumnya. Buat dokumen baru untuk siklus bimbingan aktif.";
   }
   return null;
 }

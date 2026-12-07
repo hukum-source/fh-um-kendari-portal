@@ -75,3 +75,4 @@ use the editor.
 
 - Guidance decisions, validations, certificate transitions, withdrawal, session deletion and revocation use authenticated transactional RPCs; activation requires the readiness RPC. Why: enforce stage order and preserve official history atomically.
 - Inventory item creation keeps its authorized entry point visible when units are empty and creates the first owner unit within the same dialog using saveInventoryUnit. Why: an empty catalog must not hide the data-entry workflow.
+- Scheduled guidance batches isolate each decision failure and rely on the transactional RPC for audit/notifications; progress and revision targets use the newest stage cycle. Why: one invalid decision must not block other projects or make an old completed cycle appear current.
