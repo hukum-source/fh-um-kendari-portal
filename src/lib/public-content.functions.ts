@@ -2,7 +2,7 @@ import { newsSlideId, resolveNewsSlides } from "./news-slider";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createPublicPortalClient } from "./portal-data.server";
-import { homeSections, isBannerActive, type HomeSection } from "./home-content";
+import { homeSections, isBannerActive, selectHomeAgendas, type HomeSection } from "./home-content";
 import { listPublicLecturers } from "./lecturer-public.functions";
 import { getBuiltinServices } from "./builtin-services.functions";
 import { catalogClient } from "./service-catalog-database";
@@ -41,7 +41,8 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
   const now = new Date().toISOString();
   const [
     newsResult,
-    agendaResult,
+    upcomingAgendaResult,
+    recentAgendaResult,
     homeResult,
     bannerResult,
     lecturerResult,
@@ -63,6 +64,14 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
       .lte("published_at", now)
       .gte("starts_at", now)
       .order("starts_at", { ascending: true })
+      .limit(6),
+    client
+      .from("agendas")
+      .select(agendaFields)
+      .eq("status", "published")
+      .lte("published_at", now)
+      .lt("starts_at", now)
+      .order("starts_at", { ascending: false })
       .limit(6),
     client
       .from("home_content_items")
@@ -163,9 +172,14 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
   const banners = (bannerResult.data ?? []).filter((banner) =>
     isBannerActive(banner, new Date(now)),
   );
+  const agendas = selectHomeAgendas(
+    [...(upcomingAgendaResult.data ?? []), ...(recentAgendaResult.data ?? [])],
+    new Date(now),
+    6,
+  );
   return {
     news: newsResult.data ?? [],
-    agendas: agendaResult.data ?? [],
+    agendas,
     home,
     banners,
     customServices: serviceResult.data ?? [],
@@ -173,7 +187,8 @@ export const getPublicHomeContent = createServerFn({ method: "GET" }).handler(as
     error:
       slideError ||
       newsResult.error ||
-      agendaResult.error ||
+      upcomingAgendaResult.error ||
+      recentAgendaResult.error ||
       homeResult.error ||
       bannerResult.error ||
       lecturerResult.error ||

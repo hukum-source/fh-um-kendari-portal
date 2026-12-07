@@ -1202,7 +1202,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
         }
       >
         {content.agendas.length === 0 ? (
-          <EmptyState>Belum ada agenda mendatang.</EmptyState>
+          <EmptyState>Belum ada agenda yang dipublikasikan.</EmptyState>
         ) : (
           <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
             <div className="overflow-x-auto">

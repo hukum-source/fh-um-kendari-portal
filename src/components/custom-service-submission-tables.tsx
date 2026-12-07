@@ -12,6 +12,7 @@ import { ServiceResultDownload } from "./service-result-download";
 import { readChoices } from "@/lib/custom-service-answers";
 import { statusLabels } from "@/lib/service-config";
 import { submissionColumns, type SubmissionColumn } from "@/lib/service-submission-columns";
+import { isActiveLetterService } from "@/lib/service-tab-groups";
 import type { listCustomServiceSubmissions } from "@/lib/service-catalog.functions";
 
 type Submission = Awaited<ReturnType<typeof listCustomServiceSubmissions>>["submissions"][number];
@@ -50,6 +51,7 @@ export function CustomServiceSubmissionTables({
           service.fields,
           rows.map((row) => row.fields_snapshot as unknown as SubmissionColumn[]),
         );
+        const showStudentIdentity = !isActiveLetterService(service);
         return (
           <section key={service.slug} className="min-w-0 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -61,7 +63,9 @@ export function CustomServiceSubmissionTables({
                 <TableHeader className="portal-gradient [&_th]:text-primary-foreground">
                   <TableRow className="hover:bg-transparent">
                     <TableHead>Kode</TableHead>
-                    <TableHead className="min-w-44">Mahasiswa / NIM</TableHead>
+                    {showStudentIdentity && (
+                      <TableHead className="min-w-44">Mahasiswa / NIM</TableHead>
+                    )}
                     {columns.map((field) => (
                       <TableHead key={field.id} className="min-w-40 whitespace-nowrap">
                         {field.label}
@@ -77,10 +81,12 @@ export function CustomServiceSubmissionTables({
                   {rows.map((row) => (
                     <TableRow key={row.id}>
                       <TableCell className="font-medium">{row.code}</TableCell>
-                      <TableCell>
-                        <p>{row.student_name}</p>
-                        <p className="text-xs text-muted-foreground">{row.student_nim || "—"}</p>
-                      </TableCell>
+                      {showStudentIdentity && (
+                        <TableCell>
+                          <p>{row.student_name}</p>
+                          <p className="text-xs text-muted-foreground">{row.student_nim || "—"}</p>
+                        </TableCell>
+                      )}
                       {columns.map((field) => {
                         const snapshot = (
                           row.fields_snapshot as unknown as SubmissionColumn[]
@@ -127,7 +133,7 @@ export function CustomServiceSubmissionTables({
                   {!rows.length && (
                     <TableRow>
                       <TableCell
-                        colSpan={columns.length + 6}
+                        colSpan={columns.length + (showStudentIdentity ? 6 : 5)}
                         className="py-8 text-center text-muted-foreground"
                       >
                         Belum ada pengajuan layanan ini.
