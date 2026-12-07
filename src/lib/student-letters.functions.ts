@@ -13,7 +13,7 @@ import {
 } from "./student-letter-schema";
 import { extractFields } from "./letter-template";
 import { renderStudentLetter } from "./student-letter-document.server";
-import { manualActiveFields, resultRoute } from "./service-result-schema";
+import { resultRoute } from "./service-result-schema";
 import {
   allocateUniqueFallbackNumber,
   allocateUniqueOutgoingNumber,
@@ -76,9 +76,15 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
     ]);
     if (letters.error || profile.error || template.error)
       throw new Error("Data surat belum dapat dimuat.");
-    const fields = z
-      .array(z.object({ key: z.string(), label: z.string() }))
-      .parse(template.data?.fields ?? []);
+    let fields: { key: string; label: string }[] = [];
+    if (template.data) {
+      const templateFile = await supabaseAdmin.storage
+        .from("letter-templates")
+        .download(template.data.file_path);
+      if (templateFile.error || !templateFile.data)
+        throw new Error("Kolom isian pada template surat belum dapat dibaca.");
+      fields = studentLetterFields(extractFields(await templateFile.data.arrayBuffer()));
+    }
     const program = profile.data?.study_program_id
       ? await context.supabase
           .from("study_programs")
@@ -91,7 +97,7 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
       staff: role.staff,
       settings: role.staff ? settings : null,
       available: Boolean(template.data),
-      fields: template.data ? studentLetterFields(fields) : manualActiveFields,
+      fields: template.data ? fields : manualActiveFields,
       templateName: template.data?.name ?? "",
       letters: letters.data ?? [],
       identity: {
@@ -197,44 +203,9 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
 
     const now = new Date();
     if (!template.data) {
-      const answers = validateStudentLetterAnswers(manualActiveFields, data.answers);
-      const number = await allocateUniqueFallbackNumber(supabaseAdmin, "PENGAJUAN", now);
-      const merged = buildStudentLetterData(
-        answers,
-        {
-          name: profile.data.display_name,
-          nim: profile.data.nim ?? "",
-          program: program.data.name,
-        },
-        settings,
-        number,
-        now,
+      throw new Error(
+        "Surat belum dapat diterbitkan otomatis. Admin harus memasang template Word Surat Keterangan Aktif Kuliah terlebih dahulu.",
       );
-      const saved = await supabaseAdmin
-        .from("student_letters")
-        .insert({
-          id: data.request_id,
-          user_id: context.userId,
-          letter_number: number,
-          template_name: "",
-          file_path: "",
-          answers: merged,
-          status: resultRoute(null),
-        })
-        .select("id")
-        .single();
-      if (saved.error) throw new Error("Pengajuan surat belum dapat dikirim.");
-      const studentTag = profile.data.nim?.trim()
-        ? `${profile.data.display_name} (NIM ${profile.data.nim.trim()})`
-        : profile.data.display_name;
-      await notifyStaffRoles(context.supabase, ["admin", "super_admin"], {
-        excludeUserId: context.userId,
-        title: "Pengajuan Surat Aktif Kuliah baru",
-        body: `${studentTag} mengajukan Surat Keterangan Aktif Kuliah (${number}). Menunggu peninjauan petugas.`,
-        href: "/dashboard?menu=services",
-        notificationType: "student_letter",
-      });
-      return { id: saved.data.id, automatic: false };
     }
 
     const file = await supabaseAdmin.storage

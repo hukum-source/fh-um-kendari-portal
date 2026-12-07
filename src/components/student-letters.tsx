@@ -266,7 +266,9 @@ export function StudentLetters({
                         }).format(new Date(letter.created_at))}
                       </td>
                       <td className="p-3">
-                        {statusLabels[letter.status as ServiceStatus] ?? letter.status}
+                        {letter.status === "approved"
+                          ? "Terbit — Menunggu Tanda Tangan"
+                          : (statusLabels[letter.status as ServiceStatus] ?? letter.status)}
                         {letter.admin_note && (
                           <p className="text-xs text-muted-foreground">{letter.admin_note}</p>
                         )}
@@ -294,10 +296,10 @@ export function StudentLetters({
             {ready && (
               <div className="flex flex-wrap items-center gap-3 border-l-4 border-campus-gold bg-muted/40 p-4">
                 <FileCheck2 className="text-primary" />
-                <span className="font-medium">Surat siap diunduh</span>
+                <span className="font-medium">Surat resmi telah diterbitkan dan siap dicetak</span>
                 <Button onClick={() => void deliverFile(ready.blob, ready.filename)}>
                   <Download />
-                  Unduh surat Word
+                  Unduh untuk dicetak
                 </Button>
               </div>
             )}
@@ -454,6 +456,15 @@ export function StudentLetters({
                 Lengkapi nama, NIM, dan program studi pada profil akun terlebih dahulu.
               </p>
             )}
+            {!workspace.available && (
+              <p
+                role="alert"
+                className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground"
+              >
+                Surat belum dapat diajukan karena template Word belum dipasang oleh Admin. Silakan
+                hubungi Admin Fakultas.
+              </p>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               {workspace.fields.map((field) => (
                 <label key={field.key} className="grid gap-1.5 text-sm font-medium">
@@ -470,9 +481,9 @@ export function StudentLetters({
                 </label>
               ))}
             </div>
-            <Button type="submit" disabled={busy || !hasIdentity}>
+            <Button type="submit" disabled={busy || !hasIdentity || !workspace.available}>
               {busy ? <LoaderCircle className="animate-spin" /> : <FileCheck2 />}
-              {workspace.available ? "Buat surat" : "Kirim pengajuan surat"}
+              Buat dan terbitkan surat
             </Button>
           </form>
         ))}
@@ -484,11 +495,15 @@ export function StudentLetters({
       {ready && (
         <div className="flex flex-wrap items-center gap-3 border-l-4 border-campus-gold bg-muted/40 p-4">
           <FileCheck2 className="text-primary" />
-          <span className="font-medium">Surat siap diunduh</span>
+          <span className="font-medium">Surat resmi telah diterbitkan dan siap dicetak</span>
           <Button onClick={() => void deliverFile(ready.blob, ready.filename)}>
             <Download />
-            Unduh surat Word
+            Unduh untuk dicetak
           </Button>
+          <p className="w-full text-sm text-muted-foreground">
+            Buka berkas Word yang diunduh, cetak, kemudian ajukan tanda tangan pejabat fakultas.
+            Surat ini belum ditandatangani secara elektronik.
+          </p>
         </div>
       )}
       {view !== "settings" && (
@@ -521,7 +536,9 @@ export function StudentLetters({
                           }).format(new Date(letter.created_at))}
                         </td>
                         <td className="p-3">
-                          {statusLabels[letter.status as ServiceStatus] ?? letter.status}
+                          {letter.status === "approved"
+                          ? "Terbit — Menunggu Tanda Tangan"
+                          : (statusLabels[letter.status as ServiceStatus] ?? letter.status)}
                           {letter.admin_note && (
                             <p className="text-xs text-muted-foreground">{letter.admin_note}</p>
                           )}
