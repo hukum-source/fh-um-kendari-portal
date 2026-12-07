@@ -3,6 +3,7 @@ import { emptyActiveLetterSettings } from "./student-letter-schema";
 export const resultSettingsSchema = z
   .object({
     template_id: z.string().uuid().nullable(),
+    numbering_scheme_id: z.string().trim().max(80).nullable().optional().default(null),
     number_prefix: z
       .string()
       .trim()
@@ -14,15 +15,16 @@ export const resultSettingsSchema = z
     constants: z.record(z.string().max(60), z.string().max(5000)).default({}),
   })
   .superRefine((v, ctx) => {
-    if (v.template_id && (!v.number_prefix || !v.signer_name || !v.signer_title))
+    if (v.template_id && ((!v.numbering_scheme_id && !v.number_prefix) || !v.signer_name || !v.signer_title))
       ctx.addIssue({
         code: "custom",
-        message: "Isi awalan nomor surat dan penandatangan untuk template hasil.",
+        message: "Pilih skema penomoran Manajemen Surat (atau isi awalan lama) dan penandatangan untuk template hasil.",
       });
   });
 export type ResultSettings = z.infer<typeof resultSettingsSchema>;
 export const emptyResultSettings: ResultSettings = {
   template_id: null,
+  numbering_scheme_id: null,
   number_prefix: "",
   signer_name: "",
   signer_title: "",
