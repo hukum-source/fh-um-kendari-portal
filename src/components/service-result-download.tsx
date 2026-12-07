@@ -19,8 +19,23 @@ export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin
     setBusy(true);
     setError("");
     let frame: HTMLIFrameElement | null = null;
+    const printWindow = window.open("", "_blank");
     try {
       const result = await print({ data: { id, kind } });
+      if ("pdfBase64" in result) {
+        const bytes = Uint8Array.from(atob(result.pdfBase64), (value) => value.charCodeAt(0));
+        const blob = new Blob([bytes], { type: "application/pdf" });
+        if (printWindow) {
+          const url = URL.createObjectURL(blob);
+          printWindow.location.href = url;
+          window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
+        } else {
+          await deliverFile(blob, result.filename);
+          setError("PDF sudah diunduh. Izinkan pop-up agar PDF dapat dibuka untuk dicetak.");
+        }
+        return;
+      }
+      printWindow?.close();
       frame = document.createElement("iframe");
       Object.assign(frame.style, {
         position: "fixed",
@@ -53,6 +68,7 @@ export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin
       win.print();
       window.setTimeout(() => frame?.remove(), 60_000);
     } catch (e) {
+      printWindow?.close();
       frame?.remove();
       setError(e instanceof Error ? e.message : "PDF belum dapat disiapkan.");
     } finally {
