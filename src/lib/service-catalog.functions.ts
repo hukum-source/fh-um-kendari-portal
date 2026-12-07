@@ -11,6 +11,7 @@ import {
 } from "./custom-service-answers";
 import { catalogClient } from "./service-catalog-database";
 import { generateServiceResult, resultBucket } from "./service-result.server";
+import { writeNumberingSchemes } from "./letter-numbering.server";
 import { resultRoute } from "./service-result-schema";
 import { filePayload } from "./file-payload";
 import { createPublicPortalClient } from "./portal-data.server";
@@ -309,6 +310,10 @@ export const submitCustomServiceRequest = createServerFn({ method: "POST" })
     if (insertError || !created) {
       if (output) await supabaseAdmin.storage.from(resultBucket).remove([output.path]);
       throw new Error("Pengajuan belum dapat dikirim.");
+    }
+
+    if (output?.updatedSchemes) {
+      await writeNumberingSchemes(supabaseAdmin, output.updatedSchemes, context.userId);
     }
 
     const studentLabel = await getUserDisplayLabel(context.supabase, context.userId);

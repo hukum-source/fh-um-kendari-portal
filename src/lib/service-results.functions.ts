@@ -16,6 +16,9 @@ import type { Database } from "@/integrations/supabase/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canUploadServiceResult, validateResultUpload } from "./service-result-upload";
 import { notifyRecipients } from "./notifications.server";
+import { readNumberingSchemes, writeNumberingSchemes } from "./letter-numbering.server";
+import * as mammoth from "mammoth";
+import { letterheadCss, letterheadHtml, pageMarginCss, type Letterhead } from "./letterhead";
 async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
   const [a, s] = await Promise.all([
     db.rpc("has_role", { _user_id: userId, _role: "admin" }),
@@ -27,7 +30,7 @@ export const getResultTemplateSettings = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const [templates, catalog] = await Promise.all([
+    const [templates, catalog, numberingSchemes] = await Promise.all([
       context.supabase
         .from("letter_templates")
         .select("id,name,fields,file_path")
@@ -38,6 +41,7 @@ export const getResultTemplateSettings = createServerFn({ method: "GET" })
         .select("id,title,fields")
         .order("title")
         .limit(200),
+      readNumberingSchemes(context.supabase),
     ]);
     if (templates.error || catalog.error) throw new Error("Template hasil belum dapat dimuat.");
     const services = [
@@ -63,6 +67,7 @@ export const getResultTemplateSettings = createServerFn({ method: "GET" })
     );
     return {
       services,
+      numberingSchemes: numberingSchemes.filter((scheme) => scheme.is_active),
       templates: (templates.data ?? []).map((t) => ({
         ...t,
         fields: normalizeConfiguredFields(t.fields),
@@ -78,6 +83,15 @@ export const saveResultTemplateSettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     if (data.value.template_id) {
+      if (!data.value.numbering_scheme_id) {
+        throw new Error("Pilih skema nomor surat aktif dari Manajemen Surat terlebih dahulu.");
+      }
+      const schemes = await readNumberingSchemes(context.supabase);
+      if (
+        !schemes.some((scheme) => scheme.id === data.value.numbering_scheme_id && scheme.is_active)
+      ) {
+        throw new Error("Skema penomoran yang dipilih tidak ditemukan atau sedang nonaktif.");
+      }
       const t = await context.supabase
         .from("letter_templates")
         .select("file_path")
@@ -148,6 +162,45 @@ export const getServiceResultDownload = createServerFn({ method: "POST" })
         : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     };
   });
+export const getServiceResultPrint = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) =>
+    z.object({ id: z.string().uuid(), kind: z.enum(["builtin", "custom"]) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const query =
+      data.kind === "builtin"
+        ? context.supabase
+            .from("service_requests")
+            .select("result_file_path,status")
+            .eq("id", data.id)
+        : catalogClient(context.supabase)
+            .from("service_catalog_submissions")
+            .select("result_file_path,status")
+            .eq("id", data.id);
+    const row = await query.maybeSingle();
+    if (row.error || !row.data?.result_file_path || row.data.status !== "approved")
+      throw new Error("Hasil belum tersedia atau Anda tidak memiliki akses.");
+    if (!row.data.result_file_path.toLowerCase().endsWith(".docx"))
+      throw new Error("Berkas ini sudah PDF. Gunakan tombol Unduh hasil.");
+    const file = await context.supabase.storage
+      .from(resultBucket)
+      .download(row.data.result_file_path);
+    if (file.error || !file.data) throw new Error("Hasil belum dapat dibaca.");
+    const bytes = Buffer.from(await file.data.arrayBuffer());
+    const converted = await mammoth.convertToHtml({ buffer: bytes });
+    const kopRow = await context.supabase
+      .from("portal_settings")
+      .select("value")
+      .eq("key", "letterhead_print")
+      .maybeSingle();
+    const raw = kopRow.data?.value;
+    const letterhead =
+      raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Letterhead) : null;
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.45;margin:0;padding:0}${letterheadCss}table{border-collapse:collapse;max-width:100%}td,th{padding:4px;border:1px solid #777}img{max-width:100%;height:auto}@media print{a{color:inherit;text-decoration:none}}</style></head><body>${letterheadHtml(letterhead)}<main>${converted.value}</main></body></html>`;
+    return { html };
+  });
+
 export const uploadServiceResult = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input: FormData) => {

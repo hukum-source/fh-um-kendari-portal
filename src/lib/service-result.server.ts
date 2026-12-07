@@ -6,6 +6,7 @@ import {
   mergeResultData,
 } from "./service-result-schema";
 import { renderStudentLetter } from "./student-letter-document.server";
+import { allocateUniqueOutgoingNumber } from "./letter-numbering.server";
 export const resultBucket = "student-letter-results";
 export async function readResultSettings(db: SupabaseClient<Database>, service: string) {
   const row = await db
@@ -37,6 +38,7 @@ export async function generateServiceResult(
     .maybeSingle();
   if (template.error) throw new Error("Template hasil belum dapat dibaca.");
   if (!template.data) return null; // Deleted templates restore the normal admin workflow.
+  if (!settings.numbering_scheme_id) return null;
   const profile = await db
     .from("profiles")
     .select("display_name,nim,study_program_id")
@@ -73,10 +75,9 @@ export async function generateServiceResult(
   const file = await db.storage.from("letter-templates").download(template.data.file_path);
   if (file.error || !file.data) throw new Error("Berkas template hasil tidak tersedia.");
   const now = new Date();
-  const year = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Makassar" }).format(
-    now,
-  );
-  const number = `${settings.number_prefix}/${year}/${input.id.replace(/-/g, "").toUpperCase()}`;
+  const allocated = await allocateUniqueOutgoingNumber(db, settings.numbering_scheme_id, now);
+  const number = allocated.letterNumber;
+  const updatedSchemes = allocated.updatedSchemes;
   const values = mergeResultData(
     input.answers,
     { name: profile.data.display_name, nim: profile.data.nim, program: program?.data?.name ?? "" },
@@ -93,5 +94,5 @@ export async function generateServiceResult(
     contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   });
   if (upload.error) throw new Error("Hasil surat belum dapat disimpan.");
-  return { path, templateId: template.data.id, number };
+  return { path, templateId: template.data.id, number, updatedSchemes };
 }

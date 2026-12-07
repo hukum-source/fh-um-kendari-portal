@@ -2,13 +2,64 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, LoaderCircle } from "lucide-react";
 import { Button } from "./ui/button";
-import { getServiceResultDownload } from "@/lib/service-results.functions";
+import {
+  getServiceResultDownload,
+  getServiceResultPrint,
+} from "@/lib/service-results.functions";
 import { deliverFile } from "@/lib/file-download";
+
 export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin" | "custom" }) {
   const get = useServerFn(getServiceResultDownload);
-  const [ready, setReady] = useState<{ blob: Blob; filename: string } | null>(null),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+  const print = useServerFn(getServiceResultPrint);
+  const [ready, setReady] = useState<{ blob: Blob; filename: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function printPdf() {
+    setBusy(true);
+    setError("");
+    let frame: HTMLIFrameElement | null = null;
+    try {
+      const result = await print({ data: { id, kind } });
+      frame = document.createElement("iframe");
+      Object.assign(frame.style, {
+        position: "fixed",
+        width: "1px",
+        height: "1px",
+        opacity: "0",
+        border: "0",
+      });
+      frame.setAttribute("aria-hidden", "true");
+      document.body.appendChild(frame);
+      const doc = frame.contentDocument;
+      const win = frame.contentWindow;
+      if (!doc || !win) throw new Error("Jendela cetak tidak tersedia.");
+      doc.open();
+      doc.write(result.html.replace("<head>", `<head><base href="${window.location.origin}/">`));
+      doc.close();
+      const images = Array.from(doc.images);
+      await Promise.all(
+        images.map(
+          (image) =>
+            image.complete
+              ? Promise.resolve()
+              : new Promise<void>((resolve) => {
+                  image.onload = () => resolve();
+                  image.onerror = () => resolve();
+                }),
+        ),
+      );
+      win.focus();
+      win.print();
+      window.setTimeout(() => frame?.remove(), 60_000);
+    } catch (e) {
+      frame?.remove();
+      setError(e instanceof Error ? e.message : "PDF belum dapat disiapkan.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function prepare() {
     setBusy(true);
     setError("");
@@ -22,18 +73,39 @@ export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin
       setBusy(false);
     }
   }
+
   return (
     <div className="space-y-1">
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={busy}
-        onClick={() => (ready ? void deliverFile(ready.blob, ready.filename) : void prepare())}
-      >
-        {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Download className="size-4" />}
-        {ready ? "Unduh hasil" : "Siapkan hasil layanan"}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => (ready ? void deliverFile(ready.blob, ready.filename) : void prepare())}
+        >
+          {busy ? (
+            <LoaderCircle className="size-4 animate-spin" />
+          ) : (
+            <Download className="size-4" />
+          )}
+          {ready ? "Unduh hasil" : "Siapkan hasil layanan"}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void printPdf()}
+        >
+          {busy ? (
+            <LoaderCircle className="size-4 animate-spin" />
+          ) : (
+            <Download className="size-4" />
+          )}
+          Cetak / Simpan PDF
+        </Button>
+      </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
