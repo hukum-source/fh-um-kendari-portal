@@ -2,7 +2,10 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, LoaderCircle } from "lucide-react";
 import { Button } from "./ui/button";
-import { getServiceResultDownload, getServiceResultPrint } from "@/lib/service-results.functions";
+import {
+  getServiceResultDownload,
+  getServiceResultPrint,
+} from "@/lib/service-results.functions";
 import { deliverFile } from "@/lib/file-download";
 
 export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin" | "custom" }) {
