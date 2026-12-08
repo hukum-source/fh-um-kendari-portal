@@ -596,7 +596,7 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
                   {...(isClone ? { ariaHidden: true, tabIndex: -1 } : {})}
                   className="quick-access-link group block h-full min-w-0"
                 >
-                  <article className="quick-access-card service-card relative flex aspect-square h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left transition-colors duration-150 group-hover:border-primary/40 dark:border-[#303441] dark:bg-[#171A26] dark:group-hover:border-[#EAB83F]/45 dark:group-hover:bg-[#1D202C] sm:p-5">
+                  <article className="quick-access-card service-card relative flex aspect-square h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/40 dark:border-[#303441] dark:bg-[#171A26] dark:group-hover:border-[#EAB83F]/45 dark:group-hover:bg-[#1D202C] sm:p-5">
                     <span
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-x-0 top-0 h-1 portal-gradient opacity-85"
@@ -639,7 +639,10 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
                         <span className="truncate">
                           {item.link_label?.trim() || "Buka layanan"}
                         </span>
-                        <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                        />
                       </span>
                     )}
                   </article>
@@ -905,7 +908,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                   }}
                   className="group w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.625rem)] lg:w-auto lg:min-w-[13rem] lg:max-w-md lg:flex-1"
                 >
-                  <article className="service-card relative flex h-full min-h-[12rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left transition-colors duration-150 group-hover:border-primary/40 sm:min-h-[13.5rem] sm:p-6">
+                  <article className="service-card relative flex h-full min-h-[12rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/40 sm:min-h-[13.5rem] sm:p-6">
                     <span
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-x-0 top-0 h-1 portal-gradient opacity-85"
@@ -923,7 +926,10 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                     </p>
                     <span className="mt-auto flex items-center justify-between border-t border-border/60 pt-3 text-xs font-semibold text-primary sm:pt-3.5">
                       <span>Ajukan layanan</span>
-                      <ArrowRight aria-hidden="true" className="size-4" />
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                      />
                     </span>
                   </article>
                 </Link>
