@@ -176,7 +176,7 @@ describe("jaminan kop surat & footer surat Suket Aktif pada DOCX, PDF, pratinjau
         keperluan: "Beasiswa",
         kode_verifikasi: "verif999",
       },
-      letterhead: { ...emptyLetterhead, footer_html: "" },
+      letterhead: { ...emptyLetterhead, footer_html: "", address: "Alamat pengujian" },
       origin: "https://fh.umkendari.ac.id",
       createdAt: "2026-12-06T00:00:00Z",
     });

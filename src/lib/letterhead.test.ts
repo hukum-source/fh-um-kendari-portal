@@ -29,10 +29,6 @@ test("preview and print include both Word header and footer", () => {
 });
 test("old templates without footer do not invent footer text", () =>
   expect(letterFooterHtml(emptyLetterhead)).toBe(""));
-test("print reserves space for footer without adding a page", () => {
-  expect(documentFooterCss).toContain("padding-bottom:2cm");
-  expect(documentFooterCss).toContain("bottom:0;max-height:2cm");
-});
 test("imported Word content cannot persist scripts", () =>
   expect(
     sanitizeRichHtml('<p>Kop</p><script>alert(1)</script><a href="javascript:alert(1)">link</a>'),

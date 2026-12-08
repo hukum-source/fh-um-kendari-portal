@@ -18,7 +18,7 @@ import { canUploadServiceResult, validateResultUpload } from "./service-result-u
 import { notifyRecipients } from "./notifications.server";
 import { readNumberingSchemes, writeNumberingSchemes } from "./letter-numbering.server";
 import * as mammoth from "mammoth";
-import { letterheadCss, letterheadHtml, noTrailingPageCss, pageMarginCss, trimTrailingEmptyBlocks, type Letterhead } from "./letterhead";
+import { documentFooterCss, letterheadCss, letterheadHtml, noTrailingPageCss, pageMarginCss, trimTrailingEmptyBlocks, type Letterhead } from "./letterhead";
 async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
   const [a, s] = await Promise.all([
     db.rpc("has_role", { _user_id: userId, _role: "admin" }),
@@ -219,7 +219,7 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
     const raw = kopRow.data?.value;
     const letterhead =
       raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Letterhead) : null;
-    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.45;margin:0;padding:0}${letterheadCss}table{border-collapse:collapse;max-width:100%}td,th{padding:4px;border:1px solid #777}img{max-width:100%;height:auto}@media print{a{color:inherit;text-decoration:none}}${noTrailingPageCss}</style></head><body>${letterheadHtml(letterhead)}<main>${trimTrailingEmptyBlocks(converted.value)}</main></body></html>`;
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.45;margin:0;padding:0}${letterheadCss}${documentFooterCss}table{border-collapse:collapse;max-width:100%}td,th{padding:4px;border:1px solid #777}img{max-width:100%;height:auto}@media print{a{color:inherit;text-decoration:none}}${noTrailingPageCss}</style></head><body>${letterheadHtml(letterhead)}<main>${trimTrailingEmptyBlocks(converted.value)}</main></body></html>`;
     return { html };
   });
 

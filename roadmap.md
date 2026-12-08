@@ -1,4 +1,7 @@
 # Roadmap
+- [ ] Stabilkan tinggi slider foto dan ruang teks agar pergantian gambar tidak menggeser konten berikutnya.
+- [ ] Hapus panah kiri dan kanan pada slider foto utama beranda; pertahankan pergantian otomatis dan indikator slide.
+- [ ] Pisahkan kop ke margin atas kertas dan footer/alamat ke margin bawah, tanpa mengambil ruang badan laporan; periksa PDF potret/landscape A4/F4.
 - [x] Dua temuan pilihan: pembacaan surat mahasiswa menggunakan izin pemanggil; 15 tes lulus dan register diperiksa sebagai Tendik sementara. Kunci Google Scholar hanya dibaca dari rahasia runtime, bukan berkas atau alias lama; temuan akses surat ditandai selesai.
 - [ ] Cabut kunci Google Scholar yang terekspos di SerpApi serta hapus kunci dari sumber tersimpan; menunggu pemilik layanan dan perubahan berkas lingkungan yang dikelola platform.
 - [x] Informasi proses judul satu minggu dan penyampaian kepada pimpinan/Dekan setiap Senin pada waktu kerja aktif tampil dan diperiksa pada dashboard Mahasiswa; tidak ada pengiriman otomatis atau perubahan alur pengajuan.

@@ -1394,17 +1394,19 @@ export async function buildDocxPreviewHtml(buffer: ArrayBuffer): Promise<string>
   const footerBanner = footerInner ? `<footer class="docx-footer">${footerInner}</footer>` : "";
 
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-    body{font-family:"Times New Roman",serif;font-size:11.5pt;line-height:1.5;color:#111;background:#fff;margin:20px auto;max-width:740px;padding:24px;border:1px solid #e5e7eb;display:flex;flex-direction:column;min-height:920px}
-    .docx-kop{margin-bottom:14px;padding-bottom:6px;border-bottom:2px solid #111}
+    @page{size:A4;margin:4cm 3cm 3cm 4cm}
+    body{font-family:"Times New Roman",serif;font-size:11.5pt;line-height:1.5;color:#111;background:#fff;margin:20px auto;width:210mm;box-sizing:border-box;padding:40mm 30mm 30mm 40mm;border:1px solid #e5e7eb;position:relative;min-height:297mm}
+    .docx-kop{position:absolute;top:10mm;left:40mm;right:30mm;height:28mm;box-sizing:border-box;padding-bottom:6px;border-bottom:2px solid #111}
     .docx-kop p{margin:2px 0}
     .docx-kop table{margin:0;border:none}
     .docx-kop td{border:none;vertical-align:middle}
-    .docx-body{flex:1}
-    .docx-footer{margin-top:24px;padding-top:6px;border-top:1px solid #555;font-size:9pt;color:#444}
+    .docx-footer{position:absolute;bottom:5mm;left:40mm;right:30mm;height:20mm;text-align:center;padding-top:6px;border-top:1px solid #555;font-size:9pt;color:#444}
     .docx-footer p{margin:2px 0}
     table{border-collapse:collapse;width:100%;margin:8px 0}
     td,th{padding:4px 6px;vertical-align:top}
     img{max-width:100%;height:auto}
     p{margin:6px 0}
+    .docx-footer p,.docx-footer td{text-align:center!important}
+    @media print{body{width:auto;min-height:0;margin:0;padding:0;border:0}.docx-kop{position:fixed;top:-30mm;left:0;right:0}.docx-footer{position:fixed;bottom:-25mm;left:0;right:0}}
   </style></head><body>${headerBanner}<main class="docx-body">${bodyHtml}</main>${footerBanner}</body></html>`;
 }
