@@ -1,5 +1,7 @@
 # Profile photos
 
+- Profile uploads use revocable local previews and normalize known legacy portal photo URLs to configured public storage; private photo paths retain authenticated reads. Why: new selections render immediately without exposing private images or reusing stale preview hosts.
+
 - Identity changes immediately unmount account views, cancel and clear query caches, clear router preloads, and await fresh loaders before remounting a user-keyed subtree; token refreshes do not invalidate routes. Why: account switching must never briefly reuse another user's data.
 
 - Dashboard loaders depend only on the selected menu and fetch that section's data; menus use existing role capabilities, not fetched-list availability, and large module views load lazily. Why: unopened modules must not delay navigation or disappear when their data is not loaded.

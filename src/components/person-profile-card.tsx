@@ -18,6 +18,7 @@ export function ProfilePortrait({
             src={photo}
             alt={`Foto ${name}`}
             loading={detail ? "eager" : "lazy"}
+            decoding="async"
             className="h-full w-full object-contain"
           />
         ) : (

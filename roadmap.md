@@ -1,6 +1,7 @@
 # Roadmap
-- [ ] Bersihkan cache dan tampilan akun sebelumnya saat sesi berganti; uji perpindahan dua akun tanpa sisa data lama.
-- [ ] Ringankan beranda dan dashboard berdasarkan data kunjungan: data per menu, modul sesuai kebutuhan, gambar bertahap dan tanpa penutup loading paksa; uji menu dengan akun nyata.
+- [x] Foto pilihan langsung tampil sebagai pratinjau; URL foto akun dari host portal lama dinormalisasi, kegagalan gambar menampilkan pengganti. Unggah/simpan/muat ulang/hapus foto diuji sebagai mahasiswa; 45 tes gabungan lulus.
+- [x] Cache query/router dan state tampilan dibuang saat identitas berubah; perpindahan Super Admin ke Mahasiswa diperiksa tanpa data/menu lama, layanan dan muat ulang tetap bekerja; peran uji dibersihkan.
+- [x] Dashboard mengambil data dan memuat modul sesuai menu, beranda memakai data induk serta gambar bertahap tanpa penutup loading paksa. Beranda ponsel dan empat menu Super Admin diuji tanpa error; waktu kunjungan nyata setelah penerbitan belum dapat dibandingkan.
 - [x] Informasi otomatis/manual tampil pada formulir layanan bawaan, tambahan dan Surat Aktif Kuliah tanpa mengubah penerbitan hasil; 12 tes lulus, formulir Validasi Jurnal manual dan Suket Aktif Kuliah otomatis diperiksa sebagai mahasiswa pada ponsel, peran uji dibersihkan.
 - [x] Stabilkan tinggi slider foto dan ruang teks; kelima slide memiliki tinggi identik pada ponsel 411 piksel dan komputer 1280 piksel.
 - [x] Hapus panah kiri dan kanan slider foto utama; indikator dan pergantian otomatis tetap, ketiadaan panah diperiksa pada ponsel/komputer.
