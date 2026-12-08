@@ -11,6 +11,7 @@ import {
 describe("google-scholar helper", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it("mengekstrak author_id vtW-bxYAAAAJ dari URL Google Scholar dan menolak host lain", () => {
@@ -153,35 +154,25 @@ describe("google-scholar helper", () => {
   });
 
   it("memprioritaskan SERPAPI_API_KEY dan mewajibkan ketersediaannya", () => {
-    const prevGoogle = process.env["GOOGLE_SCHOLAR_API_KEY"];
-    const prevSerp = process.env["SERPAPI_API_KEY"];
-
-    try {
-      delete process.env["GOOGLE_SCHOLAR_API_KEY"];
-      delete process.env["SERPAPI_API_KEY"];
-
-      expect(() => resolveScholarServerConfig()).toThrow(/SERPAPI_API_KEY/);
-
-      process.env["GOOGLE_SCHOLAR_API_KEY"] = "fallback-key";
-      expect(resolveScholarServerConfig()).toEqual({
-        apiKey: "fallback-key",
-        provider: "serpapi",
-      });
-
-      process.env["SERPAPI_API_KEY"] = "primary-serpapi-key";
-      expect(resolveScholarServerConfig()).toEqual({
-        apiKey: "primary-serpapi-key",
-        provider: "serpapi",
-      });
-    } finally {
-      if (prevGoogle === undefined) delete process.env["GOOGLE_SCHOLAR_API_KEY"];
-      else process.env["GOOGLE_SCHOLAR_API_KEY"] = prevGoogle;
-      if (prevSerp === undefined) delete process.env["SERPAPI_API_KEY"];
-      else process.env["SERPAPI_API_KEY"] = prevSerp;
-    }
+    vi.stubEnv("APIkey_serpapi", "");
+    vi.stubEnv("SERPAPI_API_KEY", "");
+    vi.stubEnv("SERP_API_KEY", "");
+    vi.stubEnv("GOOGLE_SCHOLAR_API_KEY", "compromised-test-key");
+    expect(() => resolveScholarServerConfig()).toThrow(/SERPAPI_API_KEY/);
+    vi.stubEnv("SERPAPI_API_KEY", "primary-serpapi-key");
+    expect(resolveScholarServerConfig()).toEqual({
+      apiKey: "primary-serpapi-key",
+      provider: "serpapi",
+    });
+    vi.stubEnv("APIkey_serpapi", "encrypted-store-test-key");
+    expect(resolveScholarServerConfig()).toEqual({
+      apiKey: "encrypted-store-test-key",
+      provider: "serpapi",
+    });
   });
 
   it("memanggil SerpApi google_scholar_author dengan hl=id, memvalidasi search_metadata.status/author, dan tidak membocorkan API key ke log", async () => {
+    vi.stubEnv("APIkey_serpapi", "");
     const prevSerp = process.env["SERPAPI_API_KEY"];
     process.env["SERPAPI_API_KEY"] = "secret-serpapi-token-xyz";
 

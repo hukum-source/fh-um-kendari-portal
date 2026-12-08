@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Dua temuan pilihan: pembacaan surat mahasiswa menggunakan izin pemanggil; 15 tes lulus dan register diperiksa sebagai Tendik sementara. Kunci Google Scholar hanya dibaca dari rahasia runtime, bukan berkas atau alias lama; temuan akses surat ditandai selesai.
+- [ ] Cabut kunci Google Scholar yang terekspos di SerpApi serta hapus kunci dari sumber tersimpan; menunggu pemilik layanan dan perubahan berkas lingkungan yang dikelola platform.
 - [x] Informasi proses judul satu minggu dan penyampaian kepada pimpinan/Dekan setiap Senin pada waktu kerja aktif tampil dan diperiksa pada dashboard Mahasiswa; tidak ada pengiriman otomatis atau perubahan alur pengajuan.
 - [x] Lebar kolom cetak/PDF/Excel mengikuti isi; No tetap ringkas tanpa terpotong, kolom pendek memiliki lebar minimum dan judul panjang lebih luas. Unduh Excel serta PDF A4 landscape/F4 potret dengan enam pengajuan diuji; 18 tes lulus, ruang footer aman diperiksa pada semua halaman.
 - [x] Pilihan potret/landscape A4/F4 tersedia; kop aktif di atas dan footer/alamat di tengah bawah. Pemeriksaan gambar PDF menemukan footer berpindah halaman dan kolom terlalu sempit; posisi/footer serta lebar diperbaiki dan seluruh halaman diperiksa ulang.
