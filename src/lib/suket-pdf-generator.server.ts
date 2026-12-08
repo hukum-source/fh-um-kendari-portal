@@ -730,6 +730,12 @@ type TableData = {
   rows: RowData[];
 };
 
+function isEmptyParagraph(p: ParagraphData) {
+  return !p.bottomBorder?.present && p.pieces.every((piece) =>
+    piece.kind === "break" || piece.kind === "tab" || (piece.kind === "text" && !piece.text.trim()),
+  );
+}
+
 type BodyBlock = { kind: "paragraph"; data: ParagraphData } | { kind: "table"; data: TableData };
 
 function resolveTableBorders(tblPr: XmlNode | undefined) {
@@ -1098,6 +1104,12 @@ export async function convertDocxBytesToPdf(docxBytes: Uint8Array): Promise<Uint
     defaultSans,
   };
   const bodyBlocks = await parseBlocks(wBody, bodyCtx, contentWidth);
+  // Word documents often end with empty paragraphs; when they overflow they create a blank extra page.
+  while (bodyBlocks.length > 1) {
+    const last = bodyBlocks[bodyBlocks.length - 1]!;
+    if (last.kind !== "paragraph" || !isEmptyParagraph(last.data)) break;
+    bodyBlocks.pop();
+  }
 
   const headerHeight = measureBlocksHeight(headerBlocks, contentWidth, fonts, defaultSizePt);
   const footerHeight = measureBlocksHeight(footerBlocks, contentWidth, fonts, defaultSizePt);
