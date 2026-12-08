@@ -246,6 +246,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
                   src={item.media_url}
                   alt=""
                   loading={index === 0 ? "eager" : "lazy"}
+                  fetchPriority={index === 0 ? "high" : "low"}
                   decoding="async"
                   className="hero-image size-full object-cover object-center"
                 />
@@ -560,6 +561,8 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
                           <img
                             src={item.media_url}
                             alt={isClone ? "" : item.title}
+                            loading="lazy"
+                            decoding="async"
                             className="max-h-full max-w-full object-contain"
                           />
                         </span>
@@ -911,6 +914,8 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                         <img
                           src={dean.media_url}
                           alt={dean.title}
+                          loading="lazy"
+                          decoding="async"
                           className="dean-photo relative aspect-[4/5] w-52 rounded-2xl bg-muted object-cover shadow-xl transition-opacity hover:opacity-90 sm:w-60"
                         />
                       </Link>
@@ -918,6 +923,8 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                       <img
                         src={dean.media_url}
                         alt={dean.title}
+                        loading="lazy"
+                        decoding="async"
                         className="dean-photo relative aspect-[4/5] w-52 rounded-2xl bg-muted object-cover shadow-xl sm:w-60"
                       />
                     )
@@ -1006,6 +1013,8 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 <img
                   src={about.media_url}
                   alt="Fakultas Hukum"
+                  loading="lazy"
+                  decoding="async"
                   className="aspect-[4/3] w-full rounded-xl object-cover"
                 />
               ) : (
@@ -1064,6 +1073,8 @@ export function HomeContent({ content }: { content: HomeContentData }) {
               <img
                 src={horizontalBanner.image_url}
                 alt={horizontalBanner.title}
+                loading="lazy"
+                decoding="async"
                 className="block aspect-[16/5] w-full object-cover sm:aspect-[16/4]"
               />
             </ContentLink>
@@ -1092,6 +1103,8 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 <img
                   src={featuredNews.cover_image_url}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               )}
@@ -1133,6 +1146,8 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                       <img
                         src={item.cover_image_url}
                         alt=""
+                        loading="lazy"
+                        decoding="async"
                         className="h-20 w-24 shrink-0 rounded-lg object-cover sm:h-24 sm:w-32"
                       />
                     ) : (
@@ -1301,6 +1316,8 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                         <img
                           src={item.media_url}
                           alt={item.title}
+                          loading="lazy"
+                          decoding="async"
                           className="max-h-full max-w-full object-contain"
                         />
                       ) : (
@@ -1343,6 +1360,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                     <img
                       src={thumbnail}
                       alt=""
+                      loading="lazy"
                       decoding="async"
                       onError={(event) => {
                         if (fallbackThumb && event.currentTarget.src !== fallbackThumb) {

@@ -61,29 +61,24 @@ export function PortalRouteLoadingOverlay() {
   const isNavigating = useRouterState({
     select: (state) => state.status === "pending" && state.isLoading,
   });
-  const [initialBoot, setInitialBoot] = useState(true);
-  const [hydrated, setHydrated] = useState(false);
-
+  const [visible, setVisible] = useState(false);
   useEffect(() => {
-    setHydrated(true);
-    const timer = window.setTimeout(() => setInitialBoot(false), 550);
+    if (!isNavigating) {
+      setVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisible(true), 400);
     return () => window.clearTimeout(timer);
-  }, []);
-
-  const navigating = hydrated && isNavigating;
-  const visible = navigating || initialBoot;
-  if (!visible) return null;
+  }, [isNavigating]);
+  if (!visible || !isNavigating) return null;
 
   return (
     <div
       data-portal-loading-overlay=""
-      aria-hidden={!navigating}
-      className={cn(
-        "fixed inset-0 z-[80] flex items-center justify-center bg-background/90 backdrop-blur-sm transition-opacity duration-300",
-        initialBoot && !navigating ? "pointer-events-none" : "pointer-events-auto",
-      )}
+      role="status"
+      className="pointer-events-none fixed right-4 top-4 z-[80] max-w-[calc(100%-2rem)] rounded-md border bg-background px-3 py-2 text-sm text-muted-foreground shadow-sm"
     >
-      <PortalLoader label={navigating ? "Memuat halaman…" : "Menyiapkan portal…"} />
+      Memuat halaman…
     </div>
   );
 }
