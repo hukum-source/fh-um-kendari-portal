@@ -202,13 +202,22 @@ function ContentLink({
 function HeroSlider({ items }: { items: HomeItem[] }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
-  const current = items[active] ?? items[0];
+  const touchStartX = useRef<number | null>(null);
+  const activeIndex = items.length > 0 ? active % items.length : 0;
+  const current = items[activeIndex] ?? items[0];
+  const hasMedia = items.some((item) => Boolean(item.media_url));
+
   useEffect(() => {
-    if (items.length < 2 || paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+    if (items.length < 2 || paused) return;
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
       return;
     const timer = window.setTimeout(() => setActive((index) => (index + 1) % items.length), 7000);
     return () => window.clearTimeout(timer);
-  }, [items.length, active, paused]);
+  }, [items.length, activeIndex, paused]);
 
   if (!current) {
     return (
@@ -236,9 +245,23 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       onMouseLeave={() => setPaused(false)}
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
+      onTouchStart={(event) => {
+        setPaused(true);
+        touchStartX.current = event.touches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(event) => {
+        const startX = touchStartX.current;
+        const endX = event.changedTouches[0]?.clientX ?? null;
+        touchStartX.current = null;
+        setPaused(false);
+        if (items.length < 2 || startX === null || endX === null) return;
+        const delta = endX - startX;
+        if (delta > 40) setActive((index) => (index - 1 + items.length) % items.length);
+        else if (delta < -40) setActive((index) => (index + 1) % items.length);
+      }}
       className="relative overflow-hidden bg-campus-dark text-campus-dark-foreground"
     >
-      {current.media_url && (
+      {hasMedia && (
         <div
           data-hero-media="true"
           className="relative h-[32svh] min-h-[12rem] max-h-[17rem] w-full overflow-hidden bg-campus-dark sm:h-[52svh] sm:min-h-[20rem] sm:max-h-[30rem] lg:h-[86svh] lg:min-h-[38rem] lg:max-h-[58rem]"
@@ -247,10 +270,10 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
             item.media_url ? (
               <div
                 key={item.id}
-                data-hero-slide={index === active ? "active" : "inactive"}
-                aria-hidden={index !== active}
+                data-hero-slide={index === activeIndex ? "active" : "inactive"}
+                aria-hidden={index !== activeIndex}
                 className={`hero-slide absolute inset-0 ${
-                  index === active
+                  index === activeIndex
                     ? "z-10 scale-100 opacity-100"
                     : "pointer-events-none z-0 scale-[1.03] opacity-0"
                 }`}
@@ -271,78 +294,74 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       <div
         data-hero-caption="true"
         className={`relative z-20 ${
-          current.media_url
+          hasMedia
             ? "-mt-16 bg-gradient-to-t from-campus-dark from-50% via-campus-dark/80 via-80% to-transparent pt-10 sm:-mt-28 sm:pt-16 lg:-mt-48 lg:pt-24"
             : "border-t border-campus-dark-foreground/15 bg-campus-dark"
         }`}
       >
         <div className="mx-auto flex max-w-portal flex-col justify-center px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
-          <div className="max-w-4xl portal-reveal" key={`content-${current.id}`}>
-            <div className="mb-2 h-1 w-12 bg-campus-gold sm:mb-2.5 sm:w-14" />
-            {current.subtitle && (
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-campus-gold sm:text-xs sm:tracking-[0.18em]">
-                {current.subtitle}
-              </p>
-            )}
-            <h1
-              className={`mt-1.5 break-words font-extrabold leading-tight sm:mt-2 ${current.title.length > 75 ? "text-lg leading-snug sm:text-xl sm:leading-tight lg:text-lg lg:leading-snug" : "text-xl leading-snug sm:text-2xl sm:leading-tight lg:text-xl lg:leading-snug"}`}
-            >
-              {current.title}
-            </h1>
-            {current.body && (
-              <p className="mt-1.5 line-clamp-2 max-w-3xl whitespace-pre-wrap text-xs leading-5 text-campus-dark-foreground/90 sm:mt-2 sm:text-sm sm:leading-6">
-                {current.body}
-              </p>
-            )}
-            {current.link_url && (
-              <Button
-                asChild
-                size="sm"
-                className="mt-3 rounded-lg bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:mt-3.5"
-              >
-                <ContentLink item={current}>
-                  {current.link_label || "Selengkapnya"}
-                  <ArrowRight aria-hidden="true" />
-                </ContentLink>
-              </Button>
-            )}
+          <div className="grid max-w-4xl">
+            {items.map((item, index) => {
+              const isActive = index === activeIndex;
+              return (
+                <div
+                  key={item.id}
+                  aria-hidden={!isActive}
+                  data-hero-caption-item={isActive ? "active" : "inactive"}
+                  className={`col-start-1 row-start-1 transition-opacity duration-500 ${
+                    isActive
+                      ? "relative z-10 opacity-100"
+                      : "pointer-events-none select-none opacity-0"
+                  }`}
+                >
+                  <div className="mb-2 h-1 w-12 bg-campus-gold sm:mb-2.5 sm:w-14" />
+                  {item.subtitle && (
+                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-campus-gold sm:text-xs sm:tracking-[0.18em]">
+                      {item.subtitle}
+                    </p>
+                  )}
+                  <h1
+                    className={`mt-1.5 break-words font-extrabold leading-tight sm:mt-2 ${item.title.length > 75 ? "text-lg leading-snug sm:text-xl sm:leading-tight lg:text-lg lg:leading-snug" : "text-xl leading-snug sm:text-2xl sm:leading-tight lg:text-xl lg:leading-snug"}`}
+                  >
+                    {item.title}
+                  </h1>
+                  {item.body && (
+                    <p className="mt-1.5 line-clamp-2 max-w-3xl whitespace-pre-wrap text-xs leading-5 text-campus-dark-foreground/90 sm:mt-2 sm:text-sm sm:leading-6">
+                      {item.body}
+                    </p>
+                  )}
+                  {item.link_url && (
+                    <Button
+                      asChild
+                      size="sm"
+                      className="mt-3 rounded-lg bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:mt-3.5"
+                    >
+                      <ContentLink
+                        item={item}
+                        {...(!isActive ? { ariaHidden: true, tabIndex: -1 } : {})}
+                      >
+                        {item.link_label || "Selengkapnya"}
+                        <ArrowRight aria-hidden="true" />
+                      </ContentLink>
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
           </div>
           {items.length > 1 && (
-            <div className="mt-3.5 flex items-center justify-between border-t border-campus-dark-foreground/15 pt-3 sm:mt-4 sm:pt-3.5">
-              <div
-                className="mr-4 flex min-w-0 gap-2 overflow-x-auto py-1"
-                aria-label="Pilih slide"
-              >
+            <div className="mt-3.5 flex items-center border-t border-campus-dark-foreground/15 pt-3 sm:mt-4 sm:pt-3.5">
+              <div className="flex min-w-0 gap-2 overflow-x-auto py-1" aria-label="Pilih slide">
                 {items.map((item, index) => (
                   <button
                     key={item.id}
                     type="button"
                     aria-label={`Tampilkan slide ${index + 1}`}
-                    aria-current={index === active}
+                    aria-current={index === activeIndex}
                     onClick={() => setActive(index)}
-                    className={`h-1.5 shrink-0 rounded-full transition-all ${index === active ? "w-10 bg-campus-red dark:bg-campus-gold" : "w-5 bg-campus-dark-foreground/35"}`}
+                    className={`h-1.5 shrink-0 rounded-full transition-all ${index === activeIndex ? "w-10 bg-campus-red dark:bg-campus-gold" : "w-5 bg-campus-dark-foreground/35"}`}
                   />
                 ))}
-              </div>
-              <div className="flex shrink-0 gap-2">
-                <Button
-                  type="button"
-                  size="icon"
-                  className="size-9 bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:size-10"
-                  aria-label="Slide sebelumnya"
-                  onClick={() => setActive((active - 1 + items.length) % items.length)}
-                >
-                  <ChevronLeft aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  size="icon"
-                  className="size-9 bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:size-10"
-                  aria-label="Slide berikutnya"
-                  onClick={() => setActive((active + 1) % items.length)}
-                >
-                  <ChevronRight aria-hidden="true" />
-                </Button>
               </div>
             </div>
           )}

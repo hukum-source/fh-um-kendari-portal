@@ -330,7 +330,15 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
       expect(heroSlides.length).toBe(2);
       expect(heroSlides[0]?.getAttribute("data-hero-slide")).toBe("active");
       expect(heroSlides[1]?.getAttribute("data-hero-slide")).toBe("inactive");
-      fireEvent.click(within(hero).getByRole("button", { name: "Slide berikutnya" }));
+      expect(within(hero).queryByRole("button", { name: "Slide sebelumnya" })).toBeNull();
+      expect(within(hero).queryByRole("button", { name: "Slide berikutnya" })).toBeNull();
+      const captionStack = hero.querySelectorAll("[data-hero-caption-item]");
+      expect(captionStack.length).toBe(2);
+      expect(captionStack[0]?.className).toContain("col-start-1");
+      expect(captionStack[0]?.className).toContain("row-start-1");
+      expect(captionStack[1]?.className).toContain("col-start-1");
+      expect(captionStack[1]?.className).toContain("row-start-1");
+      fireEvent.click(within(hero).getByRole("button", { name: "Tampilkan slide 2" }));
       expect(heroSlides[0]?.getAttribute("data-hero-slide")).toBe("inactive");
       expect(heroSlides[1]?.getAttribute("data-hero-slide")).toBe("active");
 
@@ -402,6 +410,12 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
         vi.advanceTimersByTime(3250);
       });
       expect(quickSlider?.getAttribute("data-active-index")).toBe("2");
+
+      act(() => {
+        vi.advanceTimersByTime(7000);
+      });
+      expect(heroSlides[0]?.getAttribute("data-hero-slide")).toBe("active");
+      expect(heroSlides[1]?.getAttribute("data-hero-slide")).toBe("inactive");
     } finally {
       vi.useRealTimers();
     }
