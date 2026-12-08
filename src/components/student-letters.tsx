@@ -4,6 +4,7 @@ import {
   AlertCircle,
   CheckCircle2,
   ClipboardCheck,
+  Eye,
   FileCheck2,
   FileDown,
   FileText,
@@ -51,8 +52,13 @@ import {
 } from "@/lib/service-catalog.functions";
 import { groupCustomServiceTabs } from "@/lib/service-tab-groups";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
-import { buildStudentLetterPdfHtml, printStudentLetterPdf } from "@/lib/student-letter-pdf";
+import {
+  buildStudentLetterPdfHtml,
+  printPdfBlob,
+  printStudentLetterPdf,
+} from "@/lib/student-letter-pdf";
 import { SuketTemplateSettings } from "./suket-template-settings";
+import { DocumentPreviewDialog, type DocumentPreviewData } from "./document-preview-dialog";
 
 type Workspace = Awaited<ReturnType<typeof getStudentLetterWorkspace>>;
 type LetterRow = Workspace["letters"][number];
@@ -115,6 +121,10 @@ export function StudentLetters({
   const [requestId, setRequestId] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [latestIssuedId, setLatestIssuedId] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewLetterId, setPreviewLetterId] = useState<string | null>(null);
+  const [previewData, setPreviewData] = useState<DocumentPreviewData | null>(null);
 
   // Revision modal state (student)
   const [reviseTarget, setReviseTarget] = useState<{
@@ -218,6 +228,53 @@ export function StudentLetters({
     }
   }
 
+  async function openPreview(id: string, title = "Surat Keterangan Aktif Kuliah") {
+    setPreviewLetterId(id);
+    setPreviewOpen(true);
+    setPreviewLoading(true);
+    setErrorMessage("");
+    try {
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      if (typeof getPrintPreview === "function") {
+        const res = await getPrintPreview({ data: { id, origin } });
+        setPreviewData({
+          title,
+          subtitle: res.filename,
+          pdfBase64: "pdfBase64" in res ? res.pdfBase64 : undefined,
+          htmlPreview: "html" in res ? res.html : undefined,
+          hasDocx: "hasDocx" in res ? Boolean(res.hasDocx) : false,
+        });
+        return;
+      }
+      const letter = workspace.letters.find((item) => item.id === id);
+      if (!letter) throw new Error("Data surat tidak ditemukan.");
+      const { letterhead } = await loadPrintableLetterhead();
+      const letterAnswers =
+        letter.answers && typeof letter.answers === "object" && !Array.isArray(letter.answers)
+          ? (letter.answers as Record<string, unknown>)
+          : {};
+      const html = buildStudentLetterPdfHtml({
+        answers: letterAnswers,
+        letterhead,
+        origin,
+        createdAt: letter.created_at,
+      });
+      setPreviewData({
+        title,
+        subtitle: letter.letter_number || "Surat Keterangan Aktif Kuliah",
+        htmlPreview: html,
+        hasDocx: Boolean(letter.file_path?.toLowerCase().endsWith(".docx")),
+      });
+    } catch (error) {
+      setPreviewOpen(false);
+      setErrorMessage(
+        error instanceof Error ? error.message : "Pratinjau surat belum dapat dimuat.",
+      );
+    } finally {
+      setPreviewLoading(false);
+    }
+  }
+
   async function printLetter(id: string) {
     setBusy(true);
     setErrorMessage("");
@@ -233,12 +290,7 @@ export function StudentLetters({
         if ("pdfBase64" in res && res.pdfBase64) {
           const bytes = Uint8Array.from(atob(res.pdfBase64), (c) => c.charCodeAt(0));
           const blob = new Blob([bytes], { type: "application/pdf" });
-          const printWin = window.open("", "_blank");
-          if (printWin) {
-            const url = URL.createObjectURL(blob);
-            printWin.location.href = url;
-            window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
-          } else {
+          if (!printPdfBlob(blob)) {
             await deliverFile(blob, res.filename || `surat-aktif-kuliah-${id}.pdf`);
           }
           return;
@@ -415,6 +467,23 @@ export function StudentLetters({
     const hasWord = Boolean(letter.file_path && letter.file_path.toLowerCase().endsWith(".docx"));
     return (
       <div className="flex flex-wrap justify-end gap-1.5">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={() =>
+            void openPreview(
+              letter.id,
+              letter.letter_number
+                ? `Surat Keterangan Aktif Kuliah — ${letter.letter_number}`
+                : "Surat Keterangan Aktif Kuliah",
+            )
+          }
+        >
+          <Eye className="size-3.5" />
+          Pratinjau
+        </Button>
         {!isPdfOnly && hasWord && (
           <Button
             type="button"
@@ -710,6 +779,15 @@ export function StudentLetters({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void openPreview(latestIssuedId)}
+            >
+              <Eye className="size-4" />
+              Pratinjau
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -1143,6 +1221,21 @@ export function StudentLetters({
           )}
         </DialogContent>
       </Dialog>
+
+      <DocumentPreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        preview={previewData}
+        loading={previewLoading}
+        busy={busy}
+        onSavePdf={previewLetterId ? () => void downloadFormat(previewLetterId, "pdf") : undefined}
+        onPrint={previewLetterId ? () => void printLetter(previewLetterId) : undefined}
+        onDownloadWord={
+          previewLetterId && previewData?.hasDocx
+            ? () => void downloadFormat(previewLetterId, "docx")
+            : undefined
+        }
+      />
     </div>
   );
 }

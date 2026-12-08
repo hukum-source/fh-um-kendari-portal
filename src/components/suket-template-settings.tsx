@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   AlertTriangle,
   CheckCircle2,
   Copy,
   Eye,
+  FileText,
   FileUp,
   Info,
   LoaderCircle,
@@ -97,13 +98,32 @@ export function SuketTemplateSettings({
   const [lastInspection, setLastInspection] = useState<SuketTemplateInspection | null>(null);
 
   // Preview dialog state
+  const [previewMode, setPreviewMode] = useState<"pdf" | "word">("pdf");
   const [previewState, setPreviewState] = useState<{
     versionId?: string | undefined;
     filename: string;
     html: string;
+    pdfBase64?: string | undefined;
     inspection: SuketTemplateInspection;
     canActivate: boolean;
   } | null>(null);
+
+  const previewPdfUrl = useMemo(() => {
+    if (!previewState?.pdfBase64) return null;
+    try {
+      const binary = atob(previewState.pdfBase64);
+      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      return URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    } catch {
+      return null;
+    }
+  }, [previewState?.pdfBase64]);
+
+  useEffect(() => {
+    return () => {
+      if (previewPdfUrl) URL.revokeObjectURL(previewPdfUrl);
+    };
+  }, [previewPdfUrl]);
 
   const activeVersion = versions.find((v) => v.is_active) ?? null;
 
@@ -171,10 +191,12 @@ export function SuketTemplateSettings({
         },
       });
       const ver = versionId ? versions.find((v) => v.id === versionId) : activeVersion;
+      setPreviewMode(res.pdfBase64 ? "pdf" : "word");
       setPreviewState({
         versionId,
         filename: res.filename,
         html: res.html,
+        pdfBase64: res.pdfBase64,
         inspection: res.inspection,
         canActivate: Boolean(versionId && ver && !ver.is_active),
       });
@@ -793,12 +815,43 @@ export function SuketTemplateSettings({
                 </div>
               )}
 
-              <iframe
-                title={`Pratinjau ${previewState.filename}`}
-                srcDoc={previewState.html}
-                sandbox="allow-same-origin"
-                className="h-[60vh] w-full rounded-xl border bg-white"
-              />
+              {previewPdfUrl && (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={previewMode === "pdf" ? "default" : "outline"}
+                    onClick={() => setPreviewMode("pdf")}
+                  >
+                    <FileText className="size-4" />
+                    Pratinjau PDF
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={previewMode === "word" ? "default" : "outline"}
+                    onClick={() => setPreviewMode("word")}
+                  >
+                    <FileText className="size-4" />
+                    Pratinjau Word (DOCX)
+                  </Button>
+                </div>
+              )}
+
+              {previewMode === "pdf" && previewPdfUrl ? (
+                <iframe
+                  title={`Pratinjau PDF ${previewState.filename}`}
+                  src={previewPdfUrl}
+                  className="h-[60vh] w-full rounded-xl border bg-white"
+                />
+              ) : (
+                <iframe
+                  title={`Pratinjau ${previewState.filename}`}
+                  srcDoc={previewState.html}
+                  sandbox="allow-same-origin"
+                  className="h-[60vh] w-full rounded-xl border bg-white"
+                />
+              )}
 
               <DialogFooter className="flex-wrap gap-2">
                 <Button type="button" variant="outline" onClick={() => setPreviewState(null)}>

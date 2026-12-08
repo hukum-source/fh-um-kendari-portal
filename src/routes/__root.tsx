@@ -21,6 +21,7 @@ import { PortalPreferencesProvider } from "@/lib/portal-theme";
 import { PortalRouteLoadingOverlay } from "@/components/portal-loader";
 import { AppInstallControl } from "@/components/app-install-control";
 import { AppNotificationBadge } from "@/components/app-notification-badge";
+import { ServicePopupProvider } from "@/components/service-popup";
 
 function NotFoundComponent() {
   return (
@@ -163,10 +164,12 @@ function RootComponent() {
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <PortalPreferencesProvider>
           <LanguageProvider>
-            <Outlet />
-            <PortalRouteLoadingOverlay />
-            <PrivateMediaPreview />
-            <ConfirmHost />
+            <ServicePopupProvider>
+              <Outlet />
+              <PortalRouteLoadingOverlay />
+              <PrivateMediaPreview />
+              <ConfirmHost />
+            </ServicePopupProvider>
           </LanguageProvider>
         </PortalPreferencesProvider>
       </AuthSessionProvider>

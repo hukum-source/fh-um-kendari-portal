@@ -4,6 +4,14 @@ import { letterheadHtml } from "@/lib/letterhead";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { serviceReportPage } from "@/lib/services.functions";
 import {
   serviceKeys,
@@ -15,6 +23,7 @@ import {
 import { formatWitaDateTime, toWitaInputValue } from "@/lib/portal-dates";
 import { groupReport, printHtml, reportCsv, type ReportRow } from "@/lib/service-report";
 import { workbook } from "@/lib/report-workbook";
+import { printStudentLetterPdf } from "@/lib/student-letter-pdf";
 
 type Props =
   | { scope: "mine" }
@@ -35,20 +44,12 @@ export function ServiceReportControls(props: Props) {
   const fetchKop = useServerFn(getPrintableLetterhead);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [reportPreview, setReportPreview] = useState<{ title: string; html: string } | null>(null);
   const fetchPage = useServerFn(serviceReportPage);
   const service: ServiceKey = own;
   const status = props.scope === "mine" ? "all" : props.status;
   const query = props.scope === "mine" ? "" : props.query.trim();
   async function run(format: "xlsx" | "csv" | "print") {
-    const preview = format === "print" ? window.open("", "_blank") : null;
-    if (format === "print" && !preview) {
-      setMessage("Izinkan jendela cetak pada browser, lalu coba lagi.");
-      return;
-    }
-    if (preview) {
-      preview.opener = null;
-      preview.document.body.textContent = "Menyiapkan laporan…";
-    }
     setBusy(true);
     setMessage("Mengambil data laporan…");
     try {
@@ -77,7 +78,7 @@ export function ServiceReportControls(props: Props) {
         status +
         "-" +
         toWitaInputValue(now).slice(0, 10);
-      if (preview) {
+      if (format === "print") {
         const caption = [
           status === "all" ? "Semua status" : statusLabels[status],
           query && "Pencarian “" + query + "”",
@@ -85,14 +86,13 @@ export function ServiceReportControls(props: Props) {
         ]
           .filter(Boolean)
           .join(" · ");
-        preview.document.open();
         const kop = await fetchKop()
           .then((r) => letterheadHtml(r.letterhead, window.location.origin))
           .catch(() => letterheadHtml(null));
-        preview.document.write(printHtml(groups, caption, kop));
-        preview.document.close();
-        preview.focus();
-        preview.print();
+        setReportPreview({
+          title: `Rekap ${serviceConfig[service].label}`,
+          html: printHtml(groups, caption, kop),
+        });
       } else {
         const blob =
           format === "xlsx"
@@ -111,7 +111,6 @@ export function ServiceReportControls(props: Props) {
       }
       setMessage("Laporan siap. " + count + " pengajuan " + serviceConfig[service].label + ".");
     } catch (e) {
-      preview?.close();
       setMessage(e instanceof Error ? e.message : "Laporan belum dapat dibuat.");
     } finally {
       setBusy(false);
@@ -178,6 +177,43 @@ export function ServiceReportControls(props: Props) {
           {message}
         </p>
       )}
+      <Dialog
+        open={reportPreview !== null}
+        onOpenChange={(open) => {
+          if (!open) setReportPreview(null);
+        }}
+      >
+        <DialogContent className="portal-dialog max-w-4xl">
+          {reportPreview && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Pratinjau — {reportPreview.title}</DialogTitle>
+                <DialogDescription>
+                  Periksa tata letak kop, tabel, dan footer sebelum mencetak atau menyimpan PDF.
+                </DialogDescription>
+              </DialogHeader>
+              <iframe
+                title={`Pratinjau ${reportPreview.title}`}
+                srcDoc={reportPreview.html}
+                sandbox="allow-same-origin"
+                className="h-[60vh] w-full rounded-xl border bg-white"
+              />
+              <DialogFooter className="flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => setReportPreview(null)}>
+                  Tutup
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => void printStudentLetterPdf(reportPreview.html)}
+                >
+                  <Printer className="size-4" />
+                  Cetak / Simpan PDF
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

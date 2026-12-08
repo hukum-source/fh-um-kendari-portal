@@ -36,6 +36,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -239,6 +240,7 @@ export function EbimbinganWorkspace({
   const deepLinkHandledRef = useRef("");
 
   // Create & Edit Project state (Student)
+  const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newDocType, setNewDocType] = useState("Skripsi");
   const [newAcadYear, setNewAcadYear] = useState(() => getDefaultAcademicYear());
@@ -518,6 +520,7 @@ export function EbimbinganWorkspace({
         },
       });
       setNewTitle("");
+      setCreateProjectOpen(false);
       setStatusMsg(
         "Proyek tugas akhir berhasil diajukan. Menunggu penetapan pembimbing oleh Dekan.",
       );
@@ -677,12 +680,16 @@ export function EbimbinganWorkspace({
       const res = await fnSyncDueDecisions();
       await refreshBoth();
       if (res.failed.length > 0) {
-        setErrorMsg(`Keputusan belum dapat diaktifkan: ${res.failed.map((d) => d.decision_number).join(", ")}. Periksa penugasan dan status proyek, lalu coba kembali.`);
+        setErrorMsg(
+          `Keputusan belum dapat diaktifkan: ${res.failed.map((d) => d.decision_number).join(", ")}. Periksa penugasan dan status proyek, lalu coba kembali.`,
+        );
       }
       setStatusMsg(
         res.activated > 0
           ? `${res.activated} keputusan Dekan terjadwal telah diaktifkan.`
-          : res.failed.length > 0 ? "Tidak ada keputusan baru yang berhasil diaktifkan." : "Belum ada keputusan terjadwal yang memasuki tanggal efektif.",
+          : res.failed.length > 0
+            ? "Tidak ada keputusan baru yang berhasil diaktifkan."
+            : "Belum ada keputusan terjadwal yang memasuki tanggal efektif.",
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Sinkronisasi keputusan gagal.");
@@ -1379,8 +1386,12 @@ export function EbimbinganWorkspace({
     const currentStageRow = [...detail.stages]
       .filter((s) => s.stage_number === activeStageTab)
       .sort((a, b) => b.cycle - a.cycle)[0];
-    const currentStage1 = [...detail.stages].filter((s) => s.stage_number === 1).sort((a, b) => b.cycle - a.cycle)[0];
-    const currentStage2 = [...detail.stages].filter((s) => s.stage_number === 2).sort((a, b) => b.cycle - a.cycle)[0];
+    const currentStage1 = [...detail.stages]
+      .filter((s) => s.stage_number === 1)
+      .sort((a, b) => b.cycle - a.cycle)[0];
+    const currentStage2 = [...detail.stages]
+      .filter((s) => s.stage_number === 2)
+      .sort((a, b) => b.cycle - a.cycle)[0];
     const currentCycleDocs = stageDocs.filter((d) => d.cycle === currentStageRow?.cycle);
 
     const stageRoom = detail.rooms.find((r) => r.stage_number === activeStageTab) ?? null;
@@ -1842,10 +1853,18 @@ export function EbimbinganWorkspace({
                       annotations={detail.annotations}
                       replies={detail.replies}
                       canAnnotate={
-                        isActiveStageSupervisor && currentStageRow?.status !== "validated" && currentCycleDocs.some((d) => d.id === selectedVersion.document_id)
+                        isActiveStageSupervisor &&
+                        currentStageRow?.status !== "validated" &&
+                        currentCycleDocs.some((d) => d.id === selectedVersion.document_id)
                       }
-                      canParticipate={(isOwnerStudent || isActiveStageSupervisor) && currentCycleDocs.some((d) => d.id === selectedVersion.document_id)}
-                      stageValidated={currentStageRow?.status === "validated" || !currentCycleDocs.some((d) => d.id === selectedVersion.document_id)}
+                      canParticipate={
+                        (isOwnerStudent || isActiveStageSupervisor) &&
+                        currentCycleDocs.some((d) => d.id === selectedVersion.document_id)
+                      }
+                      stageValidated={
+                        currentStageRow?.status === "validated" ||
+                        !currentCycleDocs.some((d) => d.id === selectedVersion.document_id)
+                      }
                       onChanged={() => loadDetail(detail.project.id)}
                     />
                   ) : (
@@ -2825,53 +2844,98 @@ export function EbimbinganWorkspace({
             </div>
           )}
 
-          <form
-            onSubmit={(e) => void handleCreateProject(e)}
-            className="space-y-3 rounded-2xl border bg-card p-5"
-          >
-            <h3 className="flex items-center gap-2 text-base font-bold">
-              <BookOpenCheck className="size-4 text-primary" />
-              Ajukan Proyek Bimbingan Tugas Akhir Baru
-            </h3>
-            <div className="grid gap-3 sm:grid-cols-4">
-              <div className="space-y-1 sm:col-span-2">
-                <Label className="text-xs">Judul Tugas Akhir</Label>
-                <Input
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Tuliskan judul tugas akhir…"
-                  required
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Jenis Dokumen</Label>
-                <select
-                  value={newDocType}
-                  onChange={(e) => setNewDocType(e.target.value)}
-                  className="h-9 w-full rounded-md border bg-background px-2 text-xs"
-                >
-                  {docTypes.map((dt) => (
-                    <option key={dt} value={dt}>
-                      {dt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Tahun Akademik</Label>
-                <Input
-                  value={newAcadYear}
-                  onChange={(e) => setNewAcadYear(e.target.value)}
-                  placeholder={getDefaultAcademicYear()}
-                />
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-5">
+            <div>
+              <h3 className="flex items-center gap-2 text-base font-bold">
+                <BookOpenCheck className="size-4 text-primary" />
+                Pengajuan Proyek Bimbingan Tugas Akhir
+              </h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Ajukan judul tugas akhir untuk ditetapkan pembimbing oleh Dekan melalui formulir
+                popup.
+              </p>
             </div>
-            <div className="flex justify-end">
-              <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
-                Ajukan Proyek Bimbingan
-              </Button>
-            </div>
-          </form>
+            <Button
+              type="button"
+              size="sm"
+              className="portal-gradient"
+              onClick={() => setCreateProjectOpen(true)}
+            >
+              <BookOpenCheck className="size-4" />
+              Ajukan Proyek Bimbingan Baru
+            </Button>
+          </div>
+
+          <Dialog open={createProjectOpen} onOpenChange={setCreateProjectOpen}>
+            <DialogContent className="portal-dialog sm:max-w-lg">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <BookOpenCheck className="size-4 text-primary" />
+                  Ajukan Proyek Bimbingan Tugas Akhir Baru
+                </DialogTitle>
+                <DialogDescription>
+                  Lengkapi judul tugas akhir, jenis dokumen, dan tahun akademik.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={(e) => void handleCreateProject(e)} className="space-y-4">
+                <div className="space-y-1">
+                  <Label htmlFor="eb-new-title" className="text-xs">
+                    Judul Tugas Akhir
+                  </Label>
+                  <Input
+                    id="eb-new-title"
+                    value={newTitle}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                    placeholder="Tuliskan judul tugas akhir…"
+                    required
+                  />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="eb-new-doctype" className="text-xs">
+                      Jenis Dokumen
+                    </Label>
+                    <select
+                      id="eb-new-doctype"
+                      value={newDocType}
+                      onChange={(e) => setNewDocType(e.target.value)}
+                      className="h-9 w-full rounded-md border bg-background px-2 text-xs"
+                    >
+                      {docTypes.map((dt) => (
+                        <option key={dt} value={dt}>
+                          {dt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="eb-new-year" className="text-xs">
+                      Tahun Akademik
+                    </Label>
+                    <Input
+                      id="eb-new-year"
+                      value={newAcadYear}
+                      onChange={(e) => setNewAcadYear(e.target.value)}
+                      placeholder={getDefaultAcademicYear()}
+                    />
+                  </div>
+                </div>
+                <DialogFooter className="gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setCreateProjectOpen(false)}
+                  >
+                    Batal
+                  </Button>
+                  <Button type="submit" size="sm" disabled={busy} className="portal-gradient">
+                    Ajukan Proyek Bimbingan
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
       )}
 

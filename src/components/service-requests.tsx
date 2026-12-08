@@ -20,6 +20,7 @@ import { ServiceReportControls } from "@/components/service-report-controls";
 import { useEffect, useMemo, useState } from "react";
 import {
   BookOpenCheck,
+  CheckCircle2,
   Download,
   FileCheck2,
   FileText,
@@ -28,6 +29,7 @@ import {
   Paperclip,
   Pencil,
   Plus,
+  Printer,
   Search,
   Send,
   Trash2,
@@ -36,6 +38,7 @@ import {
   FileUp,
   type LucideIcon,
 } from "lucide-react";
+import { printStudentLetterPdf } from "@/lib/student-letter-pdf";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -223,14 +226,12 @@ function useKop() {
   return kop;
 }
 
-function printRequest(
+function buildRequestReceiptHtml(
   row: ServiceRequestRow,
   kop: string,
   configOverride?: (typeof serviceConfig)[ServiceKey],
-): boolean {
+): string {
   const config = configOverride ?? serviceConfig[row.service];
-  const w = window.open("", "_blank", "noopener=no");
-  if (!w) return false;
   const esc = (s: string) =>
     s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   const rows = [
@@ -250,11 +251,337 @@ function printRequest(
     ["Diajukan", formatWitaDateTime(row.created_at)],
     ["Diperbarui", formatWitaDateTime(row.updated_at)],
   ].filter(([, v]) => v);
-  w.document.write(
-    `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>@page{size:A4;${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;color:#222}${letterheadCss}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}</style></head><body>${kop || letterheadHtml(null)}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table><script>window.onload=()=>window.print()</script></body></html>`,
+  const resolvedKop = kop || letterheadHtml(null);
+  const hasFooter = /class\s*=\s*["']document-footer["']/.test(resolvedKop);
+  const fallbackFooter = hasFooter
+    ? ""
+    : '<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">Bukti Pengajuan Layanan Akademik · Fakultas Hukum Universitas Muhammadiyah Kendari</p></footer>';
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>@page{size:A4;${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;padding:12px 18px 2.4cm;color:#222;background:#fff}${letterheadCss}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}@media print{body{padding:0 0 2.4cm}}</style></head><body>${resolvedKop}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table>${fallbackFooter}</body></html>`;
+}
+
+function ReceiptPreviewDialog({
+  preview,
+  onClose,
+}: {
+  preview: { title: string; html: string } | null;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog
+      open={preview !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent className="portal-dialog max-w-4xl">
+        {preview && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Pratinjau — {preview.title}</DialogTitle>
+              <DialogDescription>
+                Periksa bukti pengajuan beserta kop dan footer sebelum mencetak atau menyimpan PDF.
+              </DialogDescription>
+            </DialogHeader>
+            <iframe
+              title={`Pratinjau ${preview.title}`}
+              srcDoc={preview.html}
+              sandbox="allow-same-origin"
+              className="h-[60vh] w-full rounded-xl border bg-white"
+            />
+            <DialogFooter className="flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={onClose}>
+                Tutup
+              </Button>
+              <Button type="button" onClick={() => void printStudentLetterPdf(preview.html)}>
+                <Printer className="size-4" />
+                Cetak / Simpan PDF
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
-  w.document.close();
-  return true;
+}
+
+/* ---------------- Popup Form Layanan Bawaan ---------------- */
+
+export function BuiltinServicePopupForm({
+  userId,
+  serviceKey,
+  profile,
+  onClose,
+  onSubmitted,
+}: {
+  userId: string;
+  serviceKey: ServiceKey;
+  profile?: { display_name: string | null; nim: string | null } | null;
+  onClose: () => void;
+  onSubmitted?: () => void;
+}) {
+  const {
+    config: allConfig,
+    settings,
+    ready: servicesReady,
+    error: servicesError,
+  } = useBuiltinServices();
+  const save = useSavingServerFn(submitServiceRequest);
+  const serviceSettings = settings.find((item) => item.service === serviceKey);
+  const config = allConfig[serviceKey];
+
+  const [title, setTitle] = useState("");
+  const [details, setDetails] = useState<Record<string, string>>(() =>
+    ["cek_plagiasi", "judul_skripsi"].includes(serviceKey)
+      ? {
+          nama_lengkap: profile?.display_name ?? "",
+          nim: profile?.nim ?? "",
+        }
+      : {},
+  );
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState<{
+    id: string;
+    automatic: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!["cek_plagiasi", "judul_skripsi"].includes(serviceKey)) return;
+    setDetails((prev) => ({
+      ...prev,
+      nama_lengkap: profile?.display_name || prev["nama_lengkap"] || "",
+      nim: profile?.nim || prev["nim"] || "",
+    }));
+  }, [profile?.display_name, profile?.nim, serviceKey]);
+
+  if (!servicesReady) {
+    return (
+      <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground" role="status">
+        <LoaderCircle className="size-4 animate-spin text-primary" /> Memuat formulir layanan…
+      </div>
+    );
+  }
+
+  if (servicesError || (serviceSettings && !serviceSettings.enabled)) {
+    return (
+      <div className="space-y-3 py-2">
+        <p role="alert" className="text-sm text-destructive">
+          {servicesError || "Layanan ini sedang dinonaktifkan."}
+        </p>
+        <Button type="button" variant="outline" size="sm" onClick={onClose}>
+          Tutup
+        </Button>
+      </div>
+    );
+  }
+
+  if (submitted) {
+    return (
+      <div className="space-y-4 rounded-xl border border-emerald-600/20 bg-emerald-600/5 p-4">
+        <div className="flex items-start gap-2.5">
+          <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-foreground">
+              {submitted.automatic
+                ? "Pengajuan disetujui otomatis dan dokumen hasil siap."
+                : "Pengajuan berhasil dikirim."}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {submitted.automatic
+                ? "Anda dapat langsung melihat pratinjau, menyimpan PDF/Word, atau mencetak hasilnya sekarang."
+                : "Admin akan meninjau pengajuan Anda. Pantau statusnya melalui Dashboard Mahasiswa."}
+            </p>
+          </div>
+        </div>
+        {submitted.automatic && <ServiceResultDownload id={submitted.id} kind="builtin" />}
+        <DialogFooter className="gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Tutup
+          </Button>
+        </DialogFooter>
+      </div>
+    );
+  }
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    const cleanedDetails = Object.fromEntries(
+      Object.entries(details).map(([k, v]) => [k, v.trim()]),
+    );
+    const autoTitle = deriveBuiltinTitle(serviceKey, config, cleanedDetails, title);
+    if (!autoTitle) {
+      setError(`${config.titleLabel} wajib diisi.`);
+      return;
+    }
+    for (const f of config.fields) {
+      const value = cleanedDetails[f.key] ?? "";
+      if (f.required && (f.type === "checkboxes" ? readChoices(value).length === 0 : !value)) {
+        setError(`${f.label} wajib diisi.`);
+        return;
+      }
+    }
+    if (config.fileRequired && !file) {
+      setError(`${config.fileLabel} wajib diunggah.`);
+      return;
+    }
+    if (file && file.size > 10 * 1024 * 1024) {
+      setError("Ukuran berkas maksimal 10 MB.");
+      return;
+    }
+
+    setBusy(true);
+    let uploaded: string | null = null;
+    try {
+      let filePath: string | null = null;
+      if (file) {
+        const clean = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        filePath = `${userId}/${crypto.randomUUID()}-${clean}`;
+        const up = await supabase.storage.from("service-files").upload(filePath, file);
+        if (up.error) throw new Error("Berkas belum dapat diunggah.");
+        uploaded = filePath;
+      }
+      const res = await save({
+        data: {
+          service: serviceKey,
+          title: autoTitle,
+          details: cleanedDetails,
+          file_path: filePath,
+        },
+      });
+      setSubmitted({ id: res.id, automatic: Boolean(res.automatic) });
+      onSubmitted?.();
+    } catch (e) {
+      if (uploaded) void supabase.storage.from("service-files").remove([uploaded]);
+      setError(e instanceof Error ? e.message : "Pengajuan belum dapat dikirim.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <p className="text-xs text-muted-foreground">
+        Isi data dengan benar. Kolom bertanda * wajib diisi.
+      </p>
+      {!usesAutoTitle(serviceKey, config.fields) && (
+        <div className="grid gap-1.5">
+          <Label htmlFor={`popup-svc-title-${serviceKey}`}>{config.titleLabel} *</Label>
+          <Textarea
+            id={`popup-svc-title-${serviceKey}`}
+            required
+            maxLength={500}
+            rows={2}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </div>
+      )}
+      {config.fields.map((f) => (
+        <div key={f.key} className="grid gap-1.5">
+          <Label htmlFor={`popup-svc-${f.key}`}>
+            {f.label}
+            {f.required ? " *" : ""}
+          </Label>
+          {f.helpText && <p className="text-xs text-muted-foreground">{f.helpText}</p>}
+          {f.type === "textarea" ? (
+            <Textarea
+              id={`popup-svc-${f.key}`}
+              required={f.required}
+              maxLength={f.max}
+              rows={3}
+              value={details[f.key] ?? ""}
+              onChange={(e) => setDetails({ ...details, [f.key]: e.target.value })}
+            />
+          ) : f.type === "select" ? (
+            <select
+              id={`popup-svc-${f.key}`}
+              required={f.required}
+              value={details[f.key] ?? ""}
+              onChange={(e) => setDetails({ ...details, [f.key]: e.target.value })}
+              className="h-9 rounded-md border bg-background px-2 text-sm"
+            >
+              <option value="">Pilih…</option>
+              {f.options?.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </select>
+          ) : f.type === "checkboxes" ? (
+            <div className="space-y-2 rounded-md border bg-background p-3">
+              {f.options?.map((option) => {
+                const selected = readChoices(details[f.key] ?? "");
+                return (
+                  <label key={option} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(option)}
+                      onChange={(e) =>
+                        setDetails({
+                          ...details,
+                          [f.key]: JSON.stringify(
+                            e.target.checked
+                              ? [...selected, option]
+                              : selected.filter((item) => item !== option),
+                          ),
+                        })
+                      }
+                    />
+                    {option}
+                  </label>
+                );
+              })}
+            </div>
+          ) : (
+            <Input
+              id={`popup-svc-${f.key}`}
+              required={f.required}
+              type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
+              min={f.type === "number" ? 1 : undefined}
+              max={f.type === "number" ? 999999999 : undefined}
+              step={f.type === "number" ? 1 : undefined}
+              readOnly={
+                ["cek_plagiasi", "judul_skripsi"].includes(serviceKey) &&
+                ((f.key === "nama_lengkap" && Boolean(profile?.display_name)) ||
+                  (f.key === "nim" && Boolean(profile?.nim)))
+              }
+              maxLength={f.max}
+              value={details[f.key] ?? ""}
+              onChange={(e) => setDetails({ ...details, [f.key]: e.target.value })}
+            />
+          )}
+        </div>
+      ))}
+      <div className="grid gap-1.5">
+        <Label htmlFor={`popup-svc-file-${serviceKey}`}>
+          {config.fileLabel}
+          {config.fileRequired ? " *" : ""}
+        </Label>
+        <Input
+          id={`popup-svc-file-${serviceKey}`}
+          type="file"
+          required={config.fileRequired}
+          accept=".pdf,.doc,.docx"
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <DialogFooter>
+        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+          Batal
+        </Button>
+        <Button type="submit" disabled={busy} className="portal-gradient">
+          {busy ? <LoaderCircle className="animate-spin" /> : <Send />} Kirim
+        </Button>
+      </DialogFooter>
+    </form>
+  );
 }
 
 /* ---------------- Mahasiswa ---------------- */
@@ -284,6 +611,9 @@ export function StudentServices({
   );
   const [activeCustomForm, setActiveCustomForm] = useState<PublishedCustomService | null>(null);
   const [customHistoryVersion, setCustomHistoryVersion] = useState(0);
+  const [receiptPreview, setReceiptPreview] = useState<{ title: string; html: string } | null>(
+    null,
+  );
   useEffect(() => {
     if (initialCustomServices) setCustomServices(initialCustomServices);
   }, [initialCustomServices]);
@@ -702,10 +1032,10 @@ export function StudentServices({
                           label: "Cetak bukti (PDF)",
                           icon: Download,
                           onSelect: () => {
-                            if (!printRequest(r, kop, serviceConfig[r.service]))
-                              setMessage(
-                                "Jendela cetak diblokir peramban. Izinkan pop-up lalu coba lagi.",
-                              );
+                            setReceiptPreview({
+                              title: `Bukti ${r.code}`,
+                              html: buildRequestReceiptHtml(r, kop, serviceConfig[r.service]),
+                            });
                           },
                         },
                       ]}
@@ -937,6 +1267,7 @@ export function StudentServices({
           )}
         </DialogContent>
       </Dialog>
+      <ReceiptPreviewDialog preview={receiptPreview} onClose={() => setReceiptPreview(null)} />
     </section>
   );
 }
@@ -1013,6 +1344,9 @@ export function AdminServices({
   const remove = useSavingServerFn(deleteServiceRequest);
   const setArchived = useSavingServerFn(setServiceRequestArchived);
   const [showArchived, setShowArchived] = useState(false);
+  const [receiptPreview, setReceiptPreview] = useState<{ title: string; html: string } | null>(
+    null,
+  );
   const kop = useKop();
 
   const filtered = useMemo(() => {
@@ -1315,10 +1649,10 @@ export function AdminServices({
                                 label: "Cetak bukti (PDF)",
                                 icon: Download,
                                 onSelect: () => {
-                                  if (!printRequest(r, kop, serviceConfig[r.service]))
-                                    setMessage(
-                                      "Jendela cetak diblokir peramban. Izinkan pop-up lalu coba lagi.",
-                                    );
+                                  setReceiptPreview({
+                                    title: `Bukti ${r.code}`,
+                                    html: buildRequestReceiptHtml(r, kop, serviceConfig[r.service]),
+                                  });
                                 },
                               },
                               {
@@ -1527,6 +1861,7 @@ export function AdminServices({
           )}
         </DialogContent>
       </Dialog>
+      <ReceiptPreviewDialog preview={receiptPreview} onClose={() => setReceiptPreview(null)} />
     </section>
   );
 }

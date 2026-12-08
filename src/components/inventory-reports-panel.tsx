@@ -18,7 +18,7 @@ import {
   INVENTORY_OWNERSHIP_LABELS,
   INVENTORY_STATUS_LABELS,
 } from "@/lib/inventory-rules";
-import { letterheadCss, letterheadHtml, pageMarginCss } from "@/lib/letterhead";
+import { documentFooterCss, letterheadCss, letterheadHtml, pageMarginCss } from "@/lib/letterhead";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
 
 function escHtml(value: string) {
@@ -160,6 +160,7 @@ export function InventoryReportsPanel({ items, units, rooms, photos }: Inventory
   @page { size: A4 landscape; ${pageMarginCss}; }
   body { font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 9.5pt; margin: 0; }
   ${letterheadCss}
+  ${documentFooterCss}
   h1 { font-size: 13pt; margin: 10px 0 4px; text-align: center; text-transform: uppercase; }
   .subtitle { text-align: center; font-size: 8.5pt; color: #475569; margin: 0 0 12px; }
   .summary-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px; }

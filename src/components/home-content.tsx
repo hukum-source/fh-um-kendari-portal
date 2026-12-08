@@ -36,6 +36,7 @@ import {
 } from "@/lib/home-content";
 import type { getPublicHomeContent } from "@/lib/public-content.functions";
 import { ServiceWhatsAppButton } from "@/components/portal-floating-tools";
+import { useServicePopup } from "@/components/service-popup";
 
 type HomeContentData = Awaited<ReturnType<typeof getPublicHomeContent>>;
 type HomeItem = HomeContentData["home"][HomeSection][number];
@@ -169,8 +170,12 @@ function ContentLink({
   ariaHidden?: boolean;
   tabIndex?: number;
 }) {
+  const { hasProvider, openServicePopup } = useServicePopup();
   if (!item.link_url) return <>{children}</>;
   const external = !item.link_url.startsWith("/");
+  const serviceSlug = item.link_url.startsWith("/layanan/")
+    ? item.link_url.slice(9).replace(/\/+$/, "")
+    : null;
   return (
     <a
       className={className}
@@ -179,6 +184,15 @@ function ContentLink({
       rel={external ? "noreferrer" : undefined}
       aria-hidden={ariaHidden}
       tabIndex={tabIndex}
+      onClick={
+        serviceSlug
+          ? (event) => {
+              if (!hasProvider) return;
+              event.preventDefault();
+              openServicePopup(serviceSlug);
+            }
+          : undefined
+      }
     >
       {children}
     </a>
@@ -817,6 +831,7 @@ function PopupBanner({ banner }: { banner: Banner }) {
 }
 
 export function HomeContent({ content }: { content: HomeContentData }) {
+  const { hasProvider, openServicePopup } = useServicePopup();
   const { home } = content;
   const visibleServices = activeServiceList(content.builtinServices, content.customServices);
   const horizontalBanner = content.banners.find((item) => item.placement === "horizontal");
@@ -866,6 +881,11 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                   key={slug}
                   to="/layanan/$slug"
                   params={{ slug }}
+                  onClick={(event) => {
+                    if (!hasProvider) return;
+                    event.preventDefault();
+                    openServicePopup(slug);
+                  }}
                   className="group w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.625rem)] lg:w-auto lg:min-w-[13rem] lg:max-w-md lg:flex-1"
                 >
                   <article className="service-card relative flex h-full min-h-[12rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:border-primary/40 group-hover:shadow-lg sm:min-h-[13.5rem] sm:p-6">

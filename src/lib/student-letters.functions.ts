@@ -39,10 +39,22 @@ import {
   studentLetterStatusLabels,
   type StudentLetterStatus,
 } from "./service-config";
-import { documentFooterCss, letterheadCss, letterheadHtml, pageMarginCss } from "./letterhead";
+import {
+  documentFooterCss,
+  letterheadCss,
+  letterheadHtml,
+  pageBrandingCss,
+  pageMarginCss,
+  trimTrailingEmptyBlocks,
+} from "./letterhead";
 import { readServerLetterheadBundle } from "./letterhead.server";
 import { buildStudentLetterPdfHtml } from "./student-letter-pdf";
 import { buildFallbackSuketPdfBytes, convertDocxToPdf } from "./docx-to-pdf.server";
+import {
+  convertDocxBytesToPdf,
+  convertDocxToHtmlSafe,
+  renderHeaderOrFooterPartsHtml,
+} from "./suket-pdf-generator.server";
 
 const settingsKey = "active_student_letter";
 const bucket = "student-letter-results";
@@ -171,28 +183,38 @@ function formatPrintDocxHtml(options: {
     title = "Surat Keterangan Aktif Kuliah",
   } = options;
   const zip = new PizZip(docxBuffer);
-  // Only count native DOCX header/footer parts (header1.xml), never our fallback header_kop_*.xml
-  const hasNativeWordHeader = Object.keys(zip.files).some((n) => /^word\/header\d+\.xml$/.test(n));
-  const hasNativeWordFooter = Object.keys(zip.files).some((n) => /^word\/footer\d+\.xml$/.test(n));
+  const nativeHeader = renderHeaderOrFooterPartsHtml(zip, "header");
+  const nativeFooter = renderHeaderOrFooterPartsHtml(zip, "footer");
 
-  let headerMarkup = "";
-  let footerMarkup = "";
   const fullChrome = letterheadHtml(kopBundle.letterhead, origin);
-  if (!hasNativeWordHeader && !hasNativeWordFooter) {
-    headerMarkup = fullChrome;
-  } else {
-    if (!hasNativeWordHeader) {
-      headerMarkup = fullChrome.replace(/<footer class="document-footer">[\s\S]*<\/footer>$/, "");
-    }
-    if (!hasNativeWordFooter) {
-      const footerMatch = fullChrome.match(/<footer class="document-footer">[\s\S]*<\/footer>$/);
-      footerMarkup = footerMatch ? footerMatch[0] : "";
-    }
-  }
+  const customFooterMatch = fullChrome.match(/<footer class="document-footer">[\s\S]*<\/footer>$/);
+  const headerWithoutFooter = customFooterMatch
+    ? fullChrome.slice(0, customFooterMatch.index)
+    : fullChrome;
 
+  const headerMarkup = nativeHeader
+    ? `<header class="kop kop-word docx-kop">${nativeHeader}</header>`
+    : headerWithoutFooter;
+
+  const fallbackFooterLine =
+    [
+      kopBundle.letterhead.address?.trim(),
+      kopBundle.letterhead.contact?.trim(),
+      "Fakultas Hukum Universitas Muhammadiyah Kendari",
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Fakultas Hukum Universitas Muhammadiyah Kendari";
+
+  const footerMarkup = nativeFooter
+    ? `<footer class="document-footer docx-footer">${nativeFooter}</footer>`
+    : customFooterMatch
+      ? customFooterMatch[0]
+      : `<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">${fallbackFooterLine.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p></footer>`;
+
+  const cleanBody = trimTrailingEmptyBlocks(bodyHtml);
   const cleanOrigin = origin.trim().replace(/\/+$/, "");
   const baseTag = cleanOrigin ? `<base href="${cleanOrigin.replace(/"/g, "&quot;")}/">` : "";
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>${title}</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:12px 18px 2.4cm}${letterheadCss}${documentFooterCss}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{body{padding:0 0 2.4cm}a{color:inherit;text-decoration:none}}</style></head><body>${headerMarkup}<main>${bodyHtml}</main>${footerMarkup}</body></html>`;
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>${title}</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:16px 24px 2.8cm}${letterheadCss}${documentFooterCss}.docx-kop p{margin:2px 0}.docx-footer p,.docx-footer td{text-align:center!important}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{body{padding:0 0 2.4cm}a{color:inherit;text-decoration:none}}${pageBrandingCss(kopBundle.letterhead, origin, ".kop,.document-footer,.docx-kop,.docx-footer")}</style></head><body>${headerMarkup}<main>${cleanBody}</main>${footerMarkup}</body></html>`;
 }
 
 export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
@@ -694,10 +716,19 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
       letterheadDocxBuffer: kopBundle.letterheadDocxBuffer,
       portalLetterhead: kopBundle.portalLetterhead,
     });
-    const converted = await mammoth.convertToHtml({ buffer: Buffer.from(renderedDocx) });
+    const renderedArrayBuffer = renderedDocx.buffer.slice(
+      renderedDocx.byteOffset,
+      renderedDocx.byteOffset + renderedDocx.byteLength,
+    ) as ArrayBuffer;
+    const [bodyHtml, pdfBytes] = await Promise.all([
+      convertDocxToHtmlSafe(renderedArrayBuffer),
+      convertDocxBytesToPdf(renderedDocx).catch(() =>
+        convertDocxToPdf(renderedDocx, kopBundle.pdfFallback).catch(() => null),
+      ),
+    ]);
     const html = formatPrintDocxHtml({
-      bodyHtml: converted.value,
-      docxBuffer: renderedDocx.buffer as ArrayBuffer,
+      bodyHtml,
+      docxBuffer: renderedArrayBuffer,
       kopBundle,
       origin: data.origin,
       title: `Pratinjau Template — ${filename}`,
@@ -705,6 +736,7 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
 
     return {
       html,
+      pdfBase64: pdfBytes ? uint8ToBase64(pdfBytes) : undefined,
       inspection,
       filename,
       headerIncluded: Boolean(
@@ -1455,15 +1487,25 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
       const dl = await context.supabase.storage.from(bucket).download(filePath);
       if (!dl.error && dl.data) {
         const buffer = await dl.data.arrayBuffer();
-        const converted = await mammoth.convertToHtml({ buffer: Buffer.from(buffer) });
+        const [bodyHtml, pdfBytes] = await Promise.all([
+          convertDocxToHtmlSafe(buffer),
+          convertDocxBytesToPdf(new Uint8Array(buffer)).catch(() =>
+            convertDocxToPdf(buffer, kopBundle.pdfFallback).catch(() => null),
+          ),
+        ]);
         const html = formatPrintDocxHtml({
-          bodyHtml: converted.value,
+          bodyHtml,
           docxBuffer: buffer,
           kopBundle,
           origin: data.origin,
           title: `Surat Keterangan Aktif Kuliah — ${rowData.letter_number}`,
         });
-        return { html };
+        return {
+          html,
+          ...(pdfBytes ? { pdfBase64: uint8ToBase64(pdfBytes) } : {}),
+          hasDocx: true,
+          filename: `surat-aktif-kuliah-${data.id}.pdf`,
+        };
       }
     }
 
@@ -1473,6 +1515,7 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
         const bytes = new Uint8Array(await dl.data.arrayBuffer());
         return {
           pdfBase64: uint8ToBase64(bytes),
+          hasDocx: false,
           filename: `surat-aktif-kuliah-${data.id}.pdf`,
         };
       }
@@ -1488,7 +1531,18 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
       origin: data.origin ?? "",
       createdAt: rowData.created_at,
     });
-    return { html };
+    const fallbackPdf = await buildFallbackSuketPdfBytes({
+      letterNumber: rowData.letter_number,
+      answers,
+      createdAt: rowData.created_at,
+      letterhead: kopBundle.pdfFallback,
+    }).catch(() => null);
+    return {
+      html,
+      ...(fallbackPdf ? { pdfBase64: uint8ToBase64(fallbackPdf) } : {}),
+      hasDocx: false,
+      filename: `surat-aktif-kuliah-${data.id}.pdf`,
+    };
   });
 
 export const reviewStudentLetter = createServerFn({ method: "POST" })

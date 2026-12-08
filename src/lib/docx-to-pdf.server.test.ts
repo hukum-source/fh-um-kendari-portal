@@ -84,4 +84,33 @@ describe("docx-to-pdf.server", () => {
     const doc = await PDFDocument.load(bytes);
     expect(doc.getPageCount()).toBe(1);
   });
+
+  it("tetap menyertakan footer fallback saat word/footer1.xml kosong dan merender footer multi-baris", async () => {
+    const emptyFooterZip = new PizZip(makeSampleDocx({ withHeader: true, withFooter: false }));
+    emptyFooterZip.file(
+      "word/footer1.xml",
+      '<?xml version="1.0" encoding="UTF-8"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p/></w:ftr>',
+    );
+    const emptyFooterBytes = await convertDocxToPdf(
+      emptyFooterZip.generate({ type: "arraybuffer" }) as ArrayBuffer,
+      {
+        line1: "UNIVERSITAS MUHAMMADIYAH KENDARI",
+        line2: "FAKULTAS HUKUM",
+        footerText: "Jl. KH. Ahmad Dahlan No. 10 Kendari | hukum.umkendari.ac.id",
+      },
+    );
+    expect(new TextDecoder().decode(emptyFooterBytes.subarray(0, 5))).toBe("%PDF-");
+
+    const multiLineZip = new PizZip(makeSampleDocx({ withHeader: true, withFooter: false }));
+    multiLineZip.file(
+      "word/footer1.xml",
+      '<?xml version="1.0" encoding="UTF-8"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>Baris Footer Satu - Fakultas Hukum UM Kendari</w:t></w:r></w:p><w:p><w:r><w:t>Baris Footer Dua - Jl. KH. Ahmad Dahlan No. 10 Kendari</w:t></w:r></w:p><w:p><w:r><w:t>Baris Footer Tiga - Terakreditasi Unggul</w:t></w:r></w:p></w:ftr>',
+    );
+    const multiLineBytes = await convertDocxToPdf(
+      multiLineZip.generate({ type: "arraybuffer" }) as ArrayBuffer,
+    );
+    expect(new TextDecoder().decode(multiLineBytes.subarray(0, 5))).toBe("%PDF-");
+    const multiDoc = await PDFDocument.load(multiLineBytes);
+    expect(multiDoc.getPageCount()).toBeGreaterThanOrEqual(1);
+  });
 });

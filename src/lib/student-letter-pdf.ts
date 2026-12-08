@@ -124,6 +124,17 @@ export function buildStudentLetterPdfHtml(options: {
     .join("");
 
   const cleanOrigin = origin.trim().replace(/\/+$/, "");
+  const headerAndCustomFooter = letterheadHtml(letterhead, cleanOrigin);
+  const hasFooterHtml = Boolean(letterhead?.footer_html?.trim());
+  const fallbackFooterLines = [
+    letterhead?.address?.trim() || "",
+    letterhead?.contact?.trim() || "",
+    faculty,
+    verificationCode ? `Kode Verifikasi: ${verificationCode}` : "",
+  ].filter(Boolean);
+  const fallbackFooterHtml = hasFooterHtml
+    ? ""
+    : `<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">${fallbackFooterLines.map((line) => escapeHtml(line)).join(" · ")}</p></footer>`;
 
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${cleanOrigin ? `<base href="${escapeHtml(cleanOrigin)}/">` : ""}<title>Surat Keterangan Aktif Kuliah - ${escapeHtml(nim || letterNumber)}</title><style>
     @page{size:A4;${pageMarginCss}}
@@ -148,7 +159,7 @@ export function buildStudentLetterPdfHtml(options: {
     .verify-note{margin-top:20px;font-size:8.5pt;color:#444;border-top:1px dashed #ccc;padding-top:6px}
     @media print{body{padding:0 0 2.4cm}}
   </style></head><body>
-    ${letterheadHtml(letterhead, cleanOrigin)}
+    ${headerAndCustomFooter}
     <main class="doc-body">
       <div class="title">Surat Keterangan Aktif Kuliah</div>
       <div class="number">Nomor: ${escapeHtml(letterNumber)}</div>
@@ -171,7 +182,45 @@ export function buildStudentLetterPdfHtml(options: {
       </div>
       ${verificationCode ? `<div class="verify-note">Kode Verifikasi Dokumen: <strong>${escapeHtml(verificationCode)}</strong></div>` : ""}
     </main>
+    ${fallbackFooterHtml}
   </body></html>`;
+}
+
+export function printPdfBlob(blob: Blob): boolean {
+  if (typeof document === "undefined" || typeof URL === "undefined") return false;
+  const blobUrl = URL.createObjectURL(blob);
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  Object.assign(frame.style, {
+    position: "fixed",
+    right: "0",
+    bottom: "0",
+    width: "1px",
+    height: "1px",
+    opacity: "0",
+    border: "0",
+  });
+  let printed = false;
+  const triggerPrint = () => {
+    if (printed) return;
+    printed = true;
+    try {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+    } catch {
+      /* Ignore cross-origin print restrictions; fallback timer cleans up. */
+    }
+  };
+  frame.onload = () => {
+    window.setTimeout(triggerPrint, 120);
+  };
+  frame.src = blobUrl;
+  document.body.appendChild(frame);
+  window.setTimeout(() => {
+    frame.remove();
+    URL.revokeObjectURL(blobUrl);
+  }, 120_000);
+  return true;
 }
 
 export async function printStudentLetterPdf(html: string): Promise<boolean> {

@@ -181,12 +181,37 @@ function buildTextHeaderXml(kop: PortalLetterheadTextFallback): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${paragraphs}</w:hdr>`;
 }
 
+function partHasVisibleContent(xml: string | undefined): boolean {
+  if (!xml) return false;
+  if (/<a:blip\b|<v:imagedata\b/.test(xml)) return true;
+  const text = xml
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/g, " ")
+    .trim();
+  return text.length > 0;
+}
+
+function buildTextFooterXml(kop: PortalLetterheadTextFallback): string {
+  const line =
+    [kop.address?.trim(), kop.contact?.trim()].filter(Boolean).join(" · ") ||
+    "Fakultas Hukum Universitas Muhammadiyah Kendari";
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/><w:pBdr><w:top w:val="single" w:sz="6" w:space="4" w:color="444444"/></w:pBdr><w:spacing w:before="40" w:after="0"/></w:pPr><w:r><w:rPr><w:sz w:val="18"/></w:rPr><w:t>${xmlEsc(line)}</w:t></w:r></w:p></w:ftr>`;
+}
+
 /** Injects portal kop/footer into a rendered DOCX zip ONLY for missing header/footer slots. */
 function injectMissingLetterheadIntoZip(zip: PizZip, options?: RenderStudentLetterOptions) {
   if (!options?.letterheadDocxBuffer && !options?.portalLetterhead) return;
 
-  const hasHeader = Object.keys(zip.files).some((name) => /^word\/header\d*\.xml$/.test(name));
-  const hasFooter = Object.keys(zip.files).some((name) => /^word\/footer\d*\.xml$/.test(name));
+  let hasHeader = Object.keys(zip.files).some(
+    (name) =>
+      /^word\/header\d*(?:_kop_[^.]+)?\.xml$/.test(name) &&
+      partHasVisibleContent(zip.file(name)?.asText()),
+  );
+  let hasFooter = Object.keys(zip.files).some(
+    (name) =>
+      /^word\/footer\d*(?:_kop_[^.]+)?\.xml$/.test(name) &&
+      partHasVisibleContent(zip.file(name)?.asText()),
+  );
   if (hasHeader && hasFooter) return;
 
   const imageExtensions = new Set<string>();
@@ -195,10 +220,18 @@ function injectMissingLetterheadIntoZip(zip: PizZip, options?: RenderStudentLett
     try {
       const kopZip = new PizZip(options.letterheadDocxBuffer);
       const kopHeaders = Object.keys(kopZip.files)
-        .filter((name) => /^word\/header\d*\.xml$/.test(name))
+        .filter(
+          (name) =>
+            /^word\/header\d*\.xml$/.test(name) &&
+            partHasVisibleContent(kopZip.file(name)?.asText()),
+        )
         .sort();
       const kopFooters = Object.keys(kopZip.files)
-        .filter((name) => /^word\/footer\d*\.xml$/.test(name))
+        .filter(
+          (name) =>
+            /^word\/footer\d*\.xml$/.test(name) &&
+            partHasVisibleContent(kopZip.file(name)?.asText()),
+        )
         .sort();
 
       if (!hasHeader && kopHeaders[0]) {
@@ -218,6 +251,7 @@ function injectMissingLetterheadIntoZip(zip: PizZip, options?: RenderStudentLett
             "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
             imageExtensions,
           );
+          hasHeader = true;
         }
       }
 
@@ -238,9 +272,9 @@ function injectMissingLetterheadIntoZip(zip: PizZip, options?: RenderStudentLett
             "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
             imageExtensions,
           );
+          hasFooter = true;
         }
       }
-      return;
     } catch {
       /* Fall back to text kop if Kop Word archive cannot be merged. */
     }
@@ -259,6 +293,19 @@ function injectMissingLetterheadIntoZip(zip: PizZip, options?: RenderStudentLett
         imageExtensions,
       );
     }
+  }
+
+  if (!hasFooter && options.portalLetterhead) {
+    const footerXml = buildTextFooterXml(options.portalLetterhead);
+    const targetName = `footer_kop_${crypto.randomUUID().slice(0, 6)}.xml`;
+    zip.file(`word/${targetName}`, footerXml);
+    attachPartToDocument(
+      zip,
+      "footer",
+      targetName,
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
+      imageExtensions,
+    );
   }
 }
 

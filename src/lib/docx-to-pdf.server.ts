@@ -192,19 +192,21 @@ function parseRuns(pXml: string, defaultFontSizePt: number): ParsedRun[] {
       ? Math.max(7, Math.min(36, Number(szMatch[1]) / 2))
       : defaultFontSizePt;
 
-    // Images inside drawing or pict elements
+    // Images inside drawing or pict (VML) elements
     const blipMatch = rXml.match(/<a:blip\b[^>]*r:embed="([^"]+)"/);
     const extentMatch = rXml.match(/<wp:extent\b[^>]*cx="(\d+)"[^>]*cy="(\d+)"/);
-    if (blipMatch) {
-      const wPt = extentMatch ? Number(extentMatch[1]) * EMU_TO_PT : 56;
-      const hPt = extentMatch ? Number(extentMatch[2]) * EMU_TO_PT : 56;
+    const vmlImageMatch = !blipMatch ? rXml.match(/<v:imagedata\b[^>]*r:id="([^"]+)"/) : null;
+    const relImageId = blipMatch?.[1] ?? vmlImageMatch?.[1];
+    if (relImageId) {
+      const wPt = extentMatch ? Number(extentMatch[1]) * EMU_TO_PT : 48;
+      const hPt = extentMatch ? Number(extentMatch[2]) * EMU_TO_PT : 48;
       runs.push({
         text: "",
         bold,
         italic,
         underline,
         fontSizePt,
-        imageRelId: blipMatch[1]!,
+        imageRelId: relImageId,
         imageWidthPt: Math.min(480, Math.max(12, wPt)),
         imageHeightPt: Math.min(240, Math.max(12, hPt)),
       });
@@ -375,6 +377,23 @@ function parseBodyBlocks(bodyXml: string, contentWidthPt: number): ParsedBlock[]
   return blocks;
 }
 
+function normalizeZipRelTarget(target: string): string {
+  const cleanTarget = target.replace(/^\/+/, "");
+  const rawParts = (cleanTarget.startsWith("word/") ? cleanTarget : `word/${cleanTarget}`).split(
+    "/",
+  );
+  const stack: string[] = [];
+  for (const part of rawParts) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (stack.length > 0) stack.pop();
+    } else {
+      stack.push(part);
+    }
+  }
+  return stack.join("/");
+}
+
 function loadImagesFromZip(zip: PizZip, relsPath: string): Map<string, ImageAsset> {
   const assets = new Map<string, ImageAsset>();
   const relsXml = zip.file(relsPath)?.asText();
@@ -386,12 +405,13 @@ function loadImagesFromZip(zip: PizZip, relsPath: string): Map<string, ImageAsse
     const target = getAttr(attrs, "Target");
     if (!rId || !target || /^(https?:|mailto:)/i.test(target)) continue;
 
-    const cleanTarget = target.replace(/^\/+/, "");
-    const fullPath = cleanTarget.startsWith("word/") ? cleanTarget : `word/${cleanTarget}`;
-    const mediaFile = zip.file(fullPath);
+    const normalized = normalizeZipRelTarget(target);
+    const mediaFile =
+      zip.file(normalized) ??
+      (target.includes("media/") ? zip.file(`word/media/${target.split("/").pop()}`) : null);
     if (!mediaFile) continue;
 
-    const lower = fullPath.toLowerCase();
+    const lower = mediaFile.name.toLowerCase();
     const bytes = mediaFile.asUint8Array();
     if (lower.endsWith(".png")) {
       assets.set(rId, {
@@ -694,7 +714,7 @@ async function renderBlocksRegion(
   pageSize: [number, number],
   topMarginPt: number,
   bottomLimitY: number,
-  onNewPage?: (newPage: PDFPage) => Promise<void>,
+  onNewPage?: (newPage: PDFPage) => Promise<number | void>,
 ): Promise<number> {
   let y = yStart;
 
@@ -703,8 +723,8 @@ async function renderBlocksRegion(
     if (y - needed < bottomLimitY) {
       const next = pdfDoc.addPage(pageSize);
       pageRef.page = next;
-      if (onNewPage) await onNewPage(next);
-      y = pageSize[1] - topMarginPt;
+      const customTop = onNewPage ? await onNewPage(next) : undefined;
+      y = typeof customTop === "number" ? customTop : pageSize[1] - topMarginPt;
     }
   };
 
@@ -843,6 +863,93 @@ function drawTextKopHeader(
   return y - 14;
 }
 
+function hasVisibleBlocks(blocks: ParsedBlock[]): boolean {
+  for (const block of blocks) {
+    if (block.kind === "paragraph") {
+      if (block.hasBottomBorder) return true;
+      if (block.runs.some((r) => Boolean(r.imageRelId) || r.text.trim().length > 0)) return true;
+    } else {
+      for (const row of block.rows) {
+        for (const cell of row.cells) {
+          if (hasVisibleBlocks(cell.paragraphs)) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function measureBlocksRegionHeight(
+  blocks: ParsedBlock[],
+  contentWidthPt: number,
+  fonts: FontSet,
+): number {
+  let total = 0;
+  for (const block of blocks) {
+    if (block.kind === "paragraph") {
+      total += measureParagraphHeight(block, contentWidthPt, fonts).height;
+    } else {
+      for (const row of block.rows) {
+        const rowH = Math.max(
+          16,
+          ...row.cells.map((cell) => {
+            const innerW = Math.max(24, cell.widthPt - 8);
+            return (
+              cell.paragraphs.reduce(
+                (sum, p) => sum + measureParagraphHeight(p, innerW, fonts).height,
+                0,
+              ) + 6
+            );
+          }),
+        );
+        total += rowH;
+      }
+      total += 6;
+    }
+  }
+  return total;
+}
+
+function resolveDocRelMap(zip: PizZip): Map<string, string> {
+  const map = new Map<string, string>();
+  const relsXml = zip.file("word/_rels/document.xml.rels")?.asText();
+  if (!relsXml) return map;
+  for (const m of relsXml.matchAll(/<Relationship\b([^>]*)\/>/g)) {
+    const attrs = m[1] ?? "";
+    const id = getAttr(attrs, "Id");
+    const target = getAttr(attrs, "Target");
+    if (id && target && !/^(https?:|mailto:|#)/i.test(target)) {
+      map.set(id, normalizeZipRelTarget(target));
+    }
+  }
+  return map;
+}
+
+function resolveHeaderFooterCandidates(
+  zip: PizZip,
+  docXml: string,
+  kind: "header" | "footer",
+): string[] {
+  const relMap = resolveDocRelMap(zip);
+  const refTag = kind === "header" ? "w:headerReference" : "w:footerReference";
+  const preferred: string[] = [];
+  for (const m of docXml.matchAll(new RegExp(`<${refTag}\\b([^>]*)\\/?>`, "g"))) {
+    const rId = getAttr(m[1] ?? "", "r:id");
+    const resolved = rId ? relMap.get(rId) : undefined;
+    if (resolved && zip.file(resolved) && !preferred.includes(resolved)) {
+      preferred.push(resolved);
+    }
+  }
+  const pattern =
+    kind === "header"
+      ? /^word\/header\d*(?:_kop_[^.]+)?\.xml$/
+      : /^word\/footer\d*(?:_kop_[^.]+)?\.xml$/;
+  const fallback = Object.keys(zip.files)
+    .filter((n) => pattern.test(n) && !preferred.includes(n))
+    .sort();
+  return [...preferred, ...fallback];
+}
+
 function drawTextFooter(
   page: PDFPage,
   footerText: string | undefined,
@@ -852,8 +959,27 @@ function drawTextFooter(
 ) {
   const clean = sanitizeWinAnsiText(footerText ?? "").trim();
   if (!clean) return;
-  const lines = clean.split("\n").slice(0, 3);
-  const lineYTop = 44;
+  const wrappedLines: string[] = [];
+  for (const rawLine of clean.split("\n")) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    const words = trimmed.split(/\s+/);
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (fonts.regular.widthOfTextAtSize(candidate, 8.5) > contentWidth && current) {
+        wrappedLines.push(current);
+        current = word;
+      } else {
+        current = candidate;
+      }
+    }
+    if (current) wrappedLines.push(current);
+  }
+  const lines = wrappedLines.slice(0, 4);
+  if (lines.length === 0) return;
+
+  const lineYTop = Math.max(44, 18 + lines.length * 11);
   page.drawLine({
     start: { x: marginLeft, y: lineYTop + 6 },
     end: { x: marginLeft + contentWidth, y: lineYTop + 6 },
@@ -862,15 +988,14 @@ function drawTextFooter(
   });
   let y = lineYTop;
   for (const line of lines) {
-    const truncated = line.slice(0, 110);
-    const w = fonts.regular.widthOfTextAtSize(truncated, 8.5);
+    const w = fonts.regular.widthOfTextAtSize(line, 8.5);
     const x = marginLeft + Math.max(0, (contentWidth - w) / 2);
-    page.drawText(truncated, {
+    page.drawText(line, {
       x,
       y: y - 8.5,
       size: 8.5,
       font: fonts.regular,
-      color: rgb(0.25, 0.25, 0.25),
+      color: rgb(0.2, 0.2, 0.2),
     });
     y -= 11;
   }
@@ -910,19 +1035,27 @@ export async function convertDocxToPdf(
   const marginRightPt = Math.max(42, twipsToPt(getAttr(pgMarMatch, "w:right"), 72));
   const contentWidthPt = Math.max(240, pageWidthPt - marginLeftPt - marginRightPt);
 
-  const headerPartName = Object.keys(zip.files)
-    .filter((n) => /^word\/header\d*(?:_kop_[^.]+)?\.xml$/.test(n))
-    .sort()[0];
-  const footerPartName = Object.keys(zip.files)
-    .filter((n) => /^word\/footer\d*(?:_kop_[^.]+)?\.xml$/.test(n))
-    .sort()[0];
+  let headerPartName: string | undefined;
+  let headerBlocks: ParsedBlock[] = [];
+  for (const cand of resolveHeaderFooterCandidates(zip, docXml, "header")) {
+    const blocks = parseBodyBlocks(zip.file(cand)!.asText(), contentWidthPt);
+    if (hasVisibleBlocks(blocks)) {
+      headerPartName = cand;
+      headerBlocks = blocks;
+      break;
+    }
+  }
 
-  const headerBlocks = headerPartName
-    ? parseBodyBlocks(zip.file(headerPartName)!.asText(), contentWidthPt)
-    : [];
-  const footerBlocks = footerPartName
-    ? parseBodyBlocks(zip.file(footerPartName)!.asText(), contentWidthPt)
-    : [];
+  let footerPartName: string | undefined;
+  let footerBlocks: ParsedBlock[] = [];
+  for (const cand of resolveHeaderFooterCandidates(zip, docXml, "footer")) {
+    const blocks = parseBodyBlocks(zip.file(cand)!.asText(), contentWidthPt);
+    if (hasVisibleBlocks(blocks)) {
+      footerPartName = cand;
+      footerBlocks = blocks;
+      break;
+    }
+  }
 
   const bodyXml = docXml.match(/<w:body>([\s\S]*)<\/w:body>/)?.[1] ?? docXml;
   const bodyBlocks = parseBodyBlocks(bodyXml, contentWidthPt);
@@ -935,6 +1068,24 @@ export async function convertDocxToPdf(
     ? loadImagesFromZip(zip, `word/_rels/${footerPartName.split("/").pop()}.rels`)
     : new Map<string, ImageAsset>();
   const embeddedCache = new Map<string, PDFImage>();
+
+  const measuredFooterHeight = footerBlocks.length
+    ? measureBlocksRegionHeight(footerBlocks, contentWidthPt, fonts)
+    : 0;
+  const footerStartY = footerBlocks.length
+    ? Math.min(Math.max(58, 22 + measuredFooterHeight + 4), 170)
+    : 64;
+  const fallbackFooterText =
+    letterheadFallback?.footerText?.trim() ||
+    [letterheadFallback?.address?.trim(), letterheadFallback?.contact?.trim()]
+      .filter(Boolean)
+      .join(" · ");
+
+  const bodyBottomLimitPt = footerBlocks.length
+    ? Math.max(marginBottomPt, footerStartY + 10)
+    : fallbackFooterText
+      ? Math.max(marginBottomPt, 72)
+      : marginBottomPt;
 
   const drawChromeForPage = async (targetPage: PDFPage): Promise<number> => {
     let bodyTopY = pageHeightPt - marginTopPt;
@@ -976,7 +1127,7 @@ export async function convertDocxToPdf(
         pdfDoc,
         fRef,
         marginLeftPt,
-        64,
+        footerStartY,
         contentWidthPt,
         fonts,
         footerImages,
@@ -984,16 +1135,10 @@ export async function convertDocxToPdf(
         false,
         [pageWidthPt, pageHeightPt],
         marginTopPt,
-        24,
+        16,
       );
-    } else if (letterheadFallback?.footerText) {
-      drawTextFooter(
-        targetPage,
-        letterheadFallback.footerText,
-        marginLeftPt,
-        contentWidthPt,
-        fonts,
-      );
+    } else if (fallbackFooterText) {
+      drawTextFooter(targetPage, fallbackFooterText, marginLeftPt, contentWidthPt, fonts);
     }
 
     return bodyTopY;
@@ -1016,10 +1161,8 @@ export async function convertDocxToPdf(
     true,
     [pageWidthPt, pageHeightPt],
     marginTopPt,
-    Math.max(marginBottomPt, 72),
-    async (newPage) => {
-      await drawChromeForPage(newPage);
-    },
+    bodyBottomLimitPt,
+    async (newPage) => drawChromeForPage(newPage),
   );
 
   return new Uint8Array(await pdfDoc.save());

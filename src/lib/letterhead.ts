@@ -50,6 +50,41 @@ export function letterFooterHtml(k: Letterhead | null, origin = "") {
   return `<footer class="document-footer">${absolutizeMediaUrlsInHtml(k.footer_html, origin)}</footer>`;
 }
 
+/** Removes trailing empty Word paragraphs/blocks that otherwise cause blank trailing print/PDF pages. */
+export function trimTrailingEmptyBlocks(html: string): string {
+  if (!html) return "";
+  let out = html.trimEnd();
+  const trailingEmptyRe =
+    /(?:<(p|div|h[1-6])\b[^>]*>(?:\s|&nbsp;|&#160;|<br\s*\/?>|<\/?(?:span|strong|em|b|i|u|font)\b[^>]*>)*<\/\1>\s*)+$/i;
+  while (trailingEmptyRe.test(out)) {
+    out = out.replace(trailingEmptyRe, "").trimEnd();
+  }
+  return out;
+}
+
+/** Ensures kop and footer selectors remain visible with exact print colors and unclipped margins. */
+export function pageBrandingCss(
+  k: Letterhead | null,
+  _origin = "",
+  selector = ".kop,.document-footer",
+): string {
+  const selectors = selector
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const target = selectors.length ? selectors.join(",") : ".kop,.document-footer";
+  const hasFooter = Boolean(k?.footer_html?.trim());
+  return [
+    `${target}{-webkit-print-color-adjust:exact;print-color-adjust:exact;display:block;visibility:visible;opacity:1}`,
+    hasFooter
+      ? `.document-footer,.docx-footer{display:block!important;visibility:visible!important;opacity:1!important}`
+      : "",
+    `@media print{${target}{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`,
+  ]
+    .filter(Boolean)
+    .join("");
+}
+
 /** Kop and footer are rendered together for all existing print/export consumers. */
 export function letterheadHtml(k: Letterhead | null, origin = "") {
   const h = k ?? emptyLetterhead;

@@ -206,21 +206,32 @@ type PartContext = {
   defaultSans: boolean;
 };
 
+function normalizeWordRelTarget(baseDir: string, target: string): string {
+  if (target.startsWith("/")) return target.replace(/^\/+/, "");
+  const parts = (baseDir ? `${baseDir}/${target}` : target).split("/");
+  const resolved: string[] = [];
+  for (const part of parts) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (resolved.length > 0) resolved.pop();
+    } else {
+      resolved.push(part);
+    }
+  }
+  return resolved.join("/");
+}
+
 function parseRels(zip: PizZip, relsPath: string): Map<string, string> {
   const map = new Map<string, string>();
   const file = zip.file(relsPath);
   if (!file) return map;
+  const baseDir = relsPath.startsWith("word/_rels/") ? "word" : "";
   const doc = parseXml(file.asText());
   for (const rel of findAll(doc, "Relationship")) {
     const id = rel.attrs["Id"];
     const target = rel.attrs["Target"];
-    if (id && target) {
-      const normalized = target.startsWith("/")
-        ? target.slice(1)
-        : target.startsWith("word/")
-          ? target
-          : `word/${target.replace(/^\.\//, "")}`;
-      map.set(id, normalized);
+    if (id && target && !/^(https?:|mailto:|#)/i.test(target)) {
+      map.set(id, normalizeWordRelTarget(baseDir, target));
     }
   }
   return map;
@@ -732,8 +743,14 @@ type TableData = {
 };
 
 function isEmptyParagraph(p: ParagraphData) {
-  return !p.bottomBorder?.present && p.pieces.every((piece) =>
-    piece.kind === "break" || piece.kind === "tab" || (piece.kind === "text" && !piece.text.trim()),
+  return (
+    !p.bottomBorder?.present &&
+    p.pieces.every(
+      (piece) =>
+        piece.kind === "break" ||
+        piece.kind === "tab" ||
+        (piece.kind === "text" && !piece.text.trim()),
+    )
   );
 }
 
@@ -1112,21 +1129,32 @@ export async function convertDocxBytesToPdf(docxBytes: Uint8Array): Promise<Uint
     bodyBlocks.pop();
   }
 
-  const headerHeight = measureBlocksHeight(headerBlocks, contentWidth, fonts, defaultSizePt);
-  const footerHeight = measureBlocksHeight(footerBlocks, contentWidth, fonts, defaultSizePt);
+  const hasVisibleBodyBlock = (b: BodyBlock): boolean =>
+    b.kind === "table"
+      ? b.data.rows.some((r) => r.cells.some((c) => c.blocks.some(hasVisibleBodyBlock)))
+      : !isEmptyParagraph(b.data) || Boolean(b.data.bottomBorder?.present);
 
-  const bodyTopY =
-    headerBlocks.length > 0
-      ? Math.min(pageHeight - marginTop, pageHeight - headerTopDist - headerHeight - 8)
-      : pageHeight - marginTop;
-  const bodyBottomLimit =
-    footerBlocks.length > 0
-      ? Math.max(marginBottom, footerBottomDist + footerHeight + 8)
-      : marginBottom;
+  const hasVisibleHeader = headerBlocks.some(hasVisibleBodyBlock);
+  const hasVisibleFooter = footerBlocks.some(hasVisibleBodyBlock);
+
+  const headerHeight = hasVisibleHeader
+    ? measureBlocksHeight(headerBlocks, contentWidth, fonts, defaultSizePt)
+    : 0;
+  const footerHeight = hasVisibleFooter
+    ? measureBlocksHeight(footerBlocks, contentWidth, fonts, defaultSizePt)
+    : 0;
+  const safeFooterBottomDist = Math.max(24, footerBottomDist);
+
+  const bodyTopY = hasVisibleHeader
+    ? Math.min(pageHeight - marginTop, pageHeight - headerTopDist - headerHeight - 8)
+    : pageHeight - marginTop;
+  const bodyBottomLimit = hasVisibleFooter
+    ? Math.max(marginBottom, safeFooterBottomDist + footerHeight + 10)
+    : marginBottom;
 
   const initPage = (): { page: PDFPage; cursorY: number } => {
     const page = pdfDoc.addPage([pageWidth, pageHeight]);
-    if (headerBlocks.length > 0) {
+    if (hasVisibleHeader) {
       drawBlocksStatic(
         page,
         headerBlocks,
@@ -1137,12 +1165,12 @@ export async function convertDocxBytesToPdf(docxBytes: Uint8Array): Promise<Uint
         defaultSizePt,
       );
     }
-    if (footerBlocks.length > 0) {
+    if (hasVisibleFooter) {
       drawBlocksStatic(
         page,
         footerBlocks,
         marginLeft,
-        footerBottomDist + footerHeight,
+        safeFooterBottomDist + footerHeight,
         contentWidth,
         fonts,
         defaultSizePt,
@@ -1340,8 +1368,11 @@ export async function convertDocxToHtmlSafe(buffer: ArrayBuffer): Promise<string
   }
 }
 
-function renderHeaderOrFooterPartsHtml(zip: PizZip, kind: "header" | "footer"): string {
-  const pattern = kind === "header" ? /^word\/header\d*\.xml$/ : /^word\/footer\d*\.xml$/;
+export function renderHeaderOrFooterPartsHtml(zip: PizZip, kind: "header" | "footer"): string {
+  const pattern =
+    kind === "header"
+      ? /^word\/header\d*(?:_kop_[^.]+)?\.xml$/
+      : /^word\/footer\d*(?:_kop_[^.]+)?\.xml$/;
   const partNames = Object.keys(zip.files)
     .filter((name) => pattern.test(name))
     .sort();
@@ -1356,10 +1387,12 @@ function renderHeaderOrFooterPartsHtml(zip: PizZip, kind: "header" | "footer"): 
     const refId = sectPr ? findAll(sectPr, refTag)[0]?.attrs["r:id"] : undefined;
     if (refId) preferredPath = docRels.get(refId);
   }
-  const targetParts = preferredPath && zip.file(preferredPath) ? [preferredPath] : [partNames[0]!];
+  const candidateParts =
+    preferredPath && zip.file(preferredPath)
+      ? [preferredPath, ...partNames.filter((n) => n !== preferredPath)]
+      : partNames;
 
-  const htmlParts: string[] = [];
-  for (const partPath of targetParts) {
+  for (const partPath of candidateParts) {
     const xml = zip.file(partPath)?.asText();
     if (!xml) continue;
     const fileName = partPath.split("/").pop()!;
@@ -1375,10 +1408,10 @@ function renderHeaderOrFooterPartsHtml(zip: PizZip, kind: "header" | "footer"): 
         .trim() ||
       rendered.includes("<img")
     ) {
-      htmlParts.push(rendered);
+      return rendered;
     }
   }
-  return htmlParts.join("");
+  return "";
 }
 
 /**
@@ -1396,19 +1429,19 @@ export async function buildDocxPreviewHtml(buffer: ArrayBuffer): Promise<string>
 
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
     @page{size:A4;margin:4cm 3cm 3cm 4cm}
-    body{font-family:"Times New Roman",serif;font-size:11.5pt;line-height:1.5;color:#111;background:#fff;margin:20px auto;width:210mm;box-sizing:border-box;padding:40mm 30mm 30mm 40mm;border:1px solid #e5e7eb;position:relative;min-height:297mm}
-    .docx-kop{position:absolute;top:10mm;left:40mm;right:30mm;height:28mm;box-sizing:border-box;padding-bottom:6px;border-bottom:2px solid #111}
+    body{font-family:"Times New Roman",serif;font-size:11.5pt;line-height:1.5;color:#111;background:#fff;margin:20px auto;width:210mm;box-sizing:border-box;padding:42mm 30mm 34mm 40mm;border:1px solid #e5e7eb;position:relative;min-height:297mm}
+    .docx-kop{position:absolute;top:10mm;left:40mm;right:30mm;min-height:24mm;box-sizing:border-box;padding-bottom:6px;border-bottom:2px solid #111}
     .docx-kop p{margin:2px 0}
     .docx-kop table{margin:0;border:none}
     .docx-kop td{border:none;vertical-align:middle}
-    .docx-footer{position:absolute;bottom:5mm;left:40mm;right:30mm;height:20mm;text-align:center;padding-top:6px;border-top:1px solid #555;font-size:9pt;color:#444}
+    .docx-footer{position:absolute;bottom:8mm;left:40mm;right:30mm;min-height:14mm;text-align:center;padding-top:6px;border-top:1px solid #555;font-size:9pt;color:#222;background:#fff}
     .docx-footer p{margin:2px 0}
     table{border-collapse:collapse;width:100%;margin:8px 0}
     td,th{padding:4px 6px;vertical-align:top}
     img{max-width:100%;height:auto}
     p{margin:6px 0}
     .docx-footer p,.docx-footer td{text-align:center!important}
-    @media print{body{width:auto;min-height:0;margin:0;padding:0;border:0}.docx-kop{position:fixed;top:-30mm;left:0;right:0}.docx-footer{position:fixed;bottom:-25mm;left:0;right:0}}
+    @media print{body{width:auto;min-height:0;margin:0;padding:0 0 2.4cm;border:0}.docx-kop{position:static;margin-bottom:12px}.docx-footer{position:fixed;bottom:0;left:0;right:0;max-height:2.2cm}}
     ${pageBrandingCss({ ...emptyLetterhead, template_html: headerInner, footer_html: footerInner }, "", ".docx-kop,.docx-footer")}
   </style></head><body>${headerBanner}<main class="docx-body">${bodyHtml}</main>${footerBanner}</body></html>`;
 }

@@ -19,9 +19,17 @@ import { notifyRecipients } from "./notifications.server";
 import { readNumberingSchemes, writeNumberingSchemes } from "./letter-numbering.server";
 import * as mammoth from "mammoth";
 import PizZip from "pizzip";
-import { documentFooterCss, letterheadCss, letterheadHtml, pageMarginCss } from "./letterhead";
+import {
+  documentFooterCss,
+  letterheadCss,
+  letterheadHtml,
+  pageBrandingCss,
+  pageMarginCss,
+  trimTrailingEmptyBlocks,
+} from "./letterhead";
 import { readServerLetterheadBundle } from "./letterhead.server";
 import { convertDocxToPdf } from "./docx-to-pdf.server";
+import { convertDocxToHtmlSafe, renderHeaderOrFooterPartsHtml } from "./suket-pdf-generator.server";
 async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
   const [a, s] = await Promise.all([
     db.rpc("has_role", { _user_id: userId, _role: "admin" }),
@@ -29,6 +37,50 @@ async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
   ]);
   if (a.error || s.error || (!a.data && !s.data)) throw new Error("Akses ditolak.");
 }
+
+async function buildServiceResultDocxHtml(
+  bytes: Buffer,
+  kopBundle: Awaited<ReturnType<typeof readServerLetterheadBundle>>,
+  origin = "",
+): Promise<string> {
+  const rawBody = await convertDocxToHtmlSafe(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
+  );
+  const bodyHtml = trimTrailingEmptyBlocks(rawBody);
+  const zip = new PizZip(bytes);
+  const nativeHeader = renderHeaderOrFooterPartsHtml(zip, "header");
+  const nativeFooter = renderHeaderOrFooterPartsHtml(zip, "footer");
+
+  const fullChrome = letterheadHtml(kopBundle.letterhead, origin);
+  const customFooterMatch = fullChrome.match(/<footer class="document-footer">[\s\S]*<\/footer>$/);
+  const headerWithoutFooter = customFooterMatch
+    ? fullChrome.slice(0, customFooterMatch.index)
+    : fullChrome;
+
+  const headerMarkup = nativeHeader
+    ? `<header class="kop kop-word docx-kop">${nativeHeader}</header>`
+    : headerWithoutFooter;
+
+  const fallbackFooterLine =
+    [
+      kopBundle.letterhead.address?.trim(),
+      kopBundle.letterhead.contact?.trim(),
+      "Fakultas Hukum Universitas Muhammadiyah Kendari",
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Fakultas Hukum Universitas Muhammadiyah Kendari";
+
+  const footerMarkup = nativeFooter
+    ? `<footer class="document-footer docx-footer">${nativeFooter}</footer>`
+    : customFooterMatch
+      ? customFooterMatch[0]
+      : `<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">${fallbackFooterLine.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p></footer>`;
+
+  const cleanOrigin = origin.trim().replace(/\/+$/, "");
+  const baseTag = cleanOrigin ? `<base href="${cleanOrigin.replace(/"/g, "&quot;")}/">` : "";
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:16px 24px 2.8cm}${letterheadCss}${documentFooterCss}.docx-kop p{margin:2px 0}.docx-footer p,.docx-footer td{text-align:center!important}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{body{padding:0 0 2.4cm}a{color:inherit;text-decoration:none}}${pageBrandingCss(kopBundle.letterhead, origin, ".kop,.document-footer,.docx-kop,.docx-footer")}</style></head><body>${headerMarkup}<main>${bodyHtml}</main>${footerMarkup}</body></html>`;
+}
+
 export const getResultTemplateSettings = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
@@ -197,6 +249,72 @@ export const getServiceResultDownload = createServerFn({ method: "POST" })
         : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     };
   });
+
+export const getServiceResultPreview = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        kind: z.enum(["builtin", "custom"]),
+        origin: z.string().trim().max(300).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const [adminRole, superAdminRole] = await Promise.all([
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" }),
+      context.supabase.rpc("has_role", { _user_id: context.userId, _role: "super_admin" }),
+    ]);
+    if (adminRole.error || superAdminRole.error)
+      throw new Error("Izin akun belum dapat diverifikasi.");
+    const isPrivileged = Boolean(adminRole.data || superAdminRole.data);
+    let query =
+      data.kind === "builtin"
+        ? context.supabase
+            .from("service_requests")
+            .select("result_file_path,status")
+            .eq("id", data.id)
+        : catalogClient(context.supabase)
+            .from("service_catalog_submissions")
+            .select("result_file_path,status")
+            .eq("id", data.id);
+    if (!isPrivileged) query = query.eq("student_id", context.userId);
+    const row = await query.maybeSingle();
+    if (row.error || !row.data?.result_file_path || row.data.status !== "approved")
+      throw new Error("Hasil belum tersedia atau Anda tidak memiliki akses.");
+    const file = await context.supabase.storage
+      .from(resultBucket)
+      .download(row.data.result_file_path);
+    if (file.error || !file.data) throw new Error("Hasil belum dapat dibaca.");
+    const bytes = Buffer.from(await file.data.arrayBuffer());
+    const lower = row.data.result_file_path.toLowerCase();
+    if (lower.endsWith(".pdf")) {
+      return {
+        format: "pdf" as const,
+        filename: `hasil-layanan-${data.id}.pdf`,
+        pdfBase64: bytes.toString("base64"),
+        hasDocx: false,
+      };
+    }
+    if (!lower.endsWith(".docx")) {
+      throw new Error("Format hasil layanan tidak didukung untuk pratinjau.");
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
+    const [pdfBytes, htmlPreview] = await Promise.all([
+      convertDocxToPdf(bytes, kopBundle.pdfFallback),
+      buildServiceResultDocxHtml(bytes, kopBundle, data.origin ?? ""),
+    ]);
+    return {
+      format: "pdf" as const,
+      filename: `hasil-layanan-${data.id}.docx`,
+      pdfBase64: Buffer.from(pdfBytes).toString("base64"),
+      htmlPreview,
+      hasDocx: true,
+    };
+  });
+
 export const getServiceResultPrint = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) =>
@@ -243,36 +361,19 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
     }
     if (!row.data.result_file_path.toLowerCase().endsWith(".docx"))
       throw new Error("Format hasil layanan tidak didukung untuk dicetak.");
-    const converted = await mammoth.convertToHtml({ buffer: bytes });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
-
-    const zip = new PizZip(bytes);
-    const hasNativeWordHeader = Object.keys(zip.files).some((n) =>
-      /^word\/header\d+\.xml$/.test(n),
-    );
-    const hasNativeWordFooter = Object.keys(zip.files).some((n) =>
-      /^word\/footer\d+\.xml$/.test(n),
-    );
-
-    let headerMarkup = "";
-    let footerMarkup = "";
-    if (!hasNativeWordHeader && !hasNativeWordFooter) {
-      headerMarkup = letterheadHtml(kopBundle.letterhead, data.origin ?? "");
-    } else {
-      const fullChrome = letterheadHtml(kopBundle.letterhead, data.origin ?? "");
-      if (!hasNativeWordHeader) {
-        headerMarkup = fullChrome.replace(/<footer class="document-footer">[\s\S]*<\/footer>$/, "");
-      }
-      if (!hasNativeWordFooter) {
-        const footerMatch = fullChrome.match(/<footer class="document-footer">[\s\S]*<\/footer>$/);
-        footerMarkup = footerMatch ? footerMatch[0] : "";
-      }
+    const [pdfBytes, html] = await Promise.all([
+      convertDocxToPdf(bytes, kopBundle.pdfFallback).catch(() => null),
+      buildServiceResultDocxHtml(bytes, kopBundle, data.origin ?? ""),
+    ]);
+    if (pdfBytes) {
+      return {
+        pdfBase64: Buffer.from(pdfBytes).toString("base64"),
+        html,
+        filename: `hasil-layanan-${data.id}.pdf`,
+      };
     }
-
-    const cleanOrigin = (data.origin ?? "").trim().replace(/\/+$/, "");
-    const baseTag = cleanOrigin ? `<base href="${cleanOrigin.replace(/"/g, "&quot;")}/">` : "";
-    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:12px 18px 2.4cm}${letterheadCss}${documentFooterCss}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{body{padding:0 0 2.4cm}a{color:inherit;text-decoration:none}}</style></head><body>${headerMarkup}<main>${converted.value}</main>${footerMarkup}</body></html>`;
     return { html };
   });
 

@@ -1,6 +1,6 @@
 import { TrafficWidget } from "@/components/traffic-widget";
 import { LanguageSwitch } from "@/lib/language-switch";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -56,6 +56,7 @@ import {
   WhatsAppIcon,
 } from "@/components/portal-floating-tools";
 import type { PublicBroadcast } from "@/lib/announcements";
+import { useServicePopup } from "@/components/service-popup";
 
 const campusAddress = "Jl. K.H. Ahmad Dahlan No. 10, Kendari, Sulawesi Tenggara";
 const campusMapUrl =
@@ -111,6 +112,7 @@ export function NavigationLink({
 }) {
   const normalizedUrl = item.target_url?.replace(/\/+$/, "") || "/";
   const currentProps = isCurrent ? ({ "aria-current": "page" } as const) : {};
+  const { hasProvider, openServicePopup } = useServicePopup();
 
   if (item.target_type === "internal" && item.target_url === "/")
     return (
@@ -203,19 +205,26 @@ export function NavigationLink({
   if (
     ["internal", "module", "service"].includes(item.target_type) &&
     item.target_url?.startsWith("/layanan/")
-  )
+  ) {
+    const slug = item.target_url.slice(9).replace(/\/$/, "");
     return (
       <Link
         to="/layanan/$slug"
-        params={{ slug: item.target_url.slice(9).replace(/\/$/, "") }}
+        params={{ slug }}
         className={className}
         activeProps={{ "aria-current": "page" }}
+        onClick={(event) => {
+          if (!hasProvider) return;
+          event.preventDefault();
+          openServicePopup(slug);
+        }}
         {...currentProps}
       >
         {prefix}
         <span>{item.label}</span>
       </Link>
     );
+  }
   if (item.target_type === "page" && item.page_slug)
     return (
       <Link
@@ -371,6 +380,7 @@ export function PortalShell({
   const shellContainerClass = "max-w-public-page px-3 sm:px-5 lg:px-5";
   const [mobileOpen, setMobileOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
+  const { hasProvider, openServicePopup } = useServicePopup();
 
   const closeNavigation = useCallback(() => {
     setMobileOpen(false);
@@ -380,6 +390,16 @@ export function PortalShell({
         menu.open = false;
       });
   }, []);
+
+  const handleServiceLinkClick = useCallback(
+    (slug: string) => (event: MouseEvent<HTMLAnchorElement>) => {
+      if (!hasProvider) return;
+      event.preventDefault();
+      openServicePopup(slug);
+      closeNavigation();
+    },
+    [hasProvider, openServicePopup, closeNavigation],
+  );
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 64rem)");
@@ -834,6 +854,7 @@ export function PortalShell({
                     <Link
                       to="/layanan/$slug"
                       params={{ slug: "judul-skripsi" }}
+                      onClick={handleServiceLinkClick("judul-skripsi")}
                       className="hover:text-campus-gold hover:underline"
                     >
                       Judul Tugas Akhir
@@ -843,6 +864,7 @@ export function PortalShell({
                     <Link
                       to="/layanan/$slug"
                       params={{ slug: "cek-plagiasi" }}
+                      onClick={handleServiceLinkClick("cek-plagiasi")}
                       className="hover:text-campus-gold hover:underline"
                     >
                       Cek Plagiasi
@@ -852,6 +874,7 @@ export function PortalShell({
                     <Link
                       to="/layanan/$slug"
                       params={{ slug: "validasi-jurnal" }}
+                      onClick={handleServiceLinkClick("validasi-jurnal")}
                       className="hover:text-campus-gold hover:underline"
                     >
                       Validasi Jurnal

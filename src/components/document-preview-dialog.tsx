@@ -12,10 +12,10 @@ import {
 
 export type DocumentPreviewData = {
   title: string;
-  subtitle?: string;
-  pdfBase64?: string;
-  htmlPreview?: string;
-  hasDocx?: boolean;
+  subtitle?: string | undefined;
+  pdfBase64?: string | undefined;
+  htmlPreview?: string | undefined;
+  hasDocx?: boolean | undefined;
 };
 
 export function DocumentPreviewDialog({
@@ -33,9 +33,9 @@ export function DocumentPreviewDialog({
   preview: DocumentPreviewData | null;
   loading?: boolean;
   busy?: boolean;
-  onSavePdf?: () => void;
-  onPrint?: () => void;
-  onDownloadWord?: () => void;
+  onSavePdf?: (() => void) | undefined;
+  onPrint?: (() => void) | undefined;
+  onDownloadWord?: (() => void) | undefined;
 }) {
   const hasPdf = Boolean(preview?.pdfBase64);
   const hasWordHtml = Boolean(preview?.htmlPreview);
