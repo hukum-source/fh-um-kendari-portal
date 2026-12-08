@@ -375,6 +375,9 @@ function parseBodyBlocks(bodyXml: string, contentWidthPt: number): ParsedBlock[]
       blocks.push(parseTable(child.inner, contentWidthPt));
     }
   }
+  while (blocks.length > 0 && !hasVisibleBlocks([blocks[blocks.length - 1]!])) {
+    blocks.pop();
+  }
   return blocks;
 }
 
@@ -718,21 +721,31 @@ async function renderBlocksRegion(
   onNewPage?: (newPage: PDFPage) => Promise<number | void>,
 ): Promise<number> {
   let y = yStart;
+  let pageHasBody = false;
 
   const ensureSpace = async (needed: number) => {
-    if (!allowPageBreak) return;
+    if (!allowPageBreak || !pageHasBody) return;
     if (y - needed < bottomLimitY) {
       const next = pdfDoc.addPage(pageSize);
       pageRef.page = next;
       const customTop = onNewPage ? await onNewPage(next) : undefined;
       y = typeof customTop === "number" ? customTop : pageSize[1] - topMarginPt;
+      pageHasBody = false;
     }
   };
 
   for (const block of blocks) {
     if (block.kind === "paragraph") {
       const measured = measureParagraphHeight(block, contentWidthPt, fonts);
-      await ensureSpace(Math.min(measured.height, 80));
+      const visible = hasVisibleBlocks([block]);
+      if (!visible) {
+        if ((!allowPageBreak || pageHasBody) && y - measured.height >= bottomLimitY) {
+          y -= measured.height;
+        }
+        continue;
+      }
+      const needed = Math.max(12, measured.height - block.spaceAfterPt);
+      await ensureSpace(Math.min(needed, 80));
       y = await drawVisualLines(
         pageRef.page,
         pdfDoc,
@@ -744,8 +757,10 @@ async function renderBlocksRegion(
         imagesMap,
         embeddedCache,
       );
+      pageHasBody = true;
     } else {
       for (const row of block.rows) {
+        const rowVisible = row.cells.some((c) => hasVisibleBlocks(c.paragraphs));
         const cellMeasures = row.cells.map((cell) => {
           const innerW = Math.max(24, cell.widthPt - 8);
           const pMeasures = cell.paragraphs.map((p) => measureParagraphHeight(p, innerW, fonts));
@@ -754,7 +769,8 @@ async function renderBlocksRegion(
         });
 
         const rowHeight = Math.max(16, ...cellMeasures.map((m) => m.totalH));
-        await ensureSpace(rowHeight);
+        if (!rowVisible && allowPageBreak && !pageHasBody) continue;
+        if (rowVisible) await ensureSpace(rowHeight);
 
         const rowTopY = y;
         const rowBottomY = y - rowHeight;
@@ -817,9 +833,14 @@ async function renderBlocksRegion(
         }
 
         y = rowBottomY;
+        if (rowVisible) pageHasBody = true;
       }
       y -= 6;
     }
+  }
+
+  if (allowPageBreak && pdfDoc.getPageCount() > 1 && !pageHasBody) {
+    pdfDoc.removePage(pdfDoc.getPageCount() - 1);
   }
 
   return y;

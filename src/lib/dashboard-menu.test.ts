@@ -3,12 +3,11 @@ import { dashboardMenu } from "./dashboard-menu";
 
 const available = { accounts: true, lecturer: true };
 describe("susunan dashboard sesuai peran", () => {
-  it("menyatukan pengajuan dan surat aktif kuliah mahasiswa dalam satu menu", () => {
+  it("menampilkan pengajuan layanan mahasiswa pada menu Layanan Saya tanpa tab surat aktif kuliah", () => {
     const menu = dashboardMenu("student", available);
     expect(menu.map((item) => item.key)).toEqual(["overview", "services", "files", "profile"]);
     expect(menu.find((item) => item.key === "services")?.sections.map((item) => item.key)).toEqual([
       "services",
-      "student-letters",
     ]);
 
     const menuWithEbimbingan = dashboardMenu("student", { ...available, ebimbingan: true });

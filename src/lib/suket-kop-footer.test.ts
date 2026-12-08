@@ -388,4 +388,57 @@ describe("jaminan kop surat & footer surat Suket Aktif pada DOCX, PDF, pratinjau
     expect(Math.round(page.getWidth())).toBe(Math.round((330 / 25.4) * 72));
     expect(Math.round(page.getHeight())).toBe(Math.round((215 / 25.4) * 72));
   });
+
+  it("tidak menghasilkan halaman kosong tambahan pada PDF saat DOCX memiliki paragraf spasi kosong berlebih di akhir dokumen", async () => {
+    const zip = new PizZip(buildBareDocx());
+    const spacers = Array.from({ length: 42 }, () => "<w:p><w:r><w:t></w:t></w:r></w:p>").join("");
+    zip.file(
+      "word/document.xml",
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>SURAT KETERANGAN AKTIF KULIAH</w:t></w:r></w:p>${spacers}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>`,
+    );
+    const enhanced = ensureSuketKopAndFooterInDocx(zip.generate({ type: "uint8array" }), {
+      letterhead: sampleLetterhead,
+    });
+
+    const { PDFDocument } = await import("pdf-lib");
+    const { convertDocxToPdf } = await import("./docx-to-pdf.server");
+
+    const pdfBytesPrimary = await convertDocxBytesToPdf(enhanced);
+    const docPrimary = await PDFDocument.load(pdfBytesPrimary);
+    expect(docPrimary.getPageCount()).toBe(1);
+
+    const pdfBytesSecondary = await convertDocxToPdf(enhanced);
+    const docSecondary = await PDFDocument.load(pdfBytesSecondary);
+    expect(docSecondary.getPageCount()).toBe(1);
+  });
+
+  it("mempertahankan seluruh baris template_html kop surat dan tidak menghapus header asli bila hanya address/contact yang diisi", () => {
+    const multiLineHtmlKop: Letterhead = {
+      ...emptyLetterhead,
+      template_html:
+        "<p>BARIS KOP 1</p><p>BARIS KOP 2</p><p>BARIS KOP 3</p><p>BARIS KOP 4 EKSTRA</p>",
+    };
+    const outMulti = new PizZip(
+      ensureSuketKopAndFooterInDocx(buildBareDocx(), { letterhead: multiLineHtmlKop }),
+    );
+    expect(outMulti.file("word/header1.xml")?.asText()).toContain("BARIS KOP 4 EKSTRA");
+
+    const footerOnlyKop: Letterhead = {
+      ...emptyLetterhead,
+      address: "Jl. Footer Saja No. 5",
+      contact: "0401-123456",
+    };
+    const templateWithHeader = buildBareDocx({
+      withHeader: true,
+      headerXml:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>KOP BAWAAN TEMPLATE TETAP ADA</w:t></w:r></w:p></w:hdr>',
+    });
+    const outFooterOnly = new PizZip(
+      ensureSuketKopAndFooterInDocx(templateWithHeader, { letterhead: footerOnlyKop }),
+    );
+    expect(outFooterOnly.file("word/header1.xml")?.asText()).toContain(
+      "KOP BAWAAN TEMPLATE TETAP ADA",
+    );
+    expect(outFooterOnly.file("word/footer1.xml")?.asText()).toContain("Jl. Footer Saja No. 5");
+  });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   AlertTriangle,
@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { confirmAction } from "@/components/confirm-dialog";
+import { PdfCanvasPreview } from "@/components/pdf-canvas-preview";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { SUKET_PLACEHOLDER_CATALOG, type SuketTemplateInspection } from "@/lib/letter-template";
 import {
@@ -107,23 +108,6 @@ export function SuketTemplateSettings({
     inspection: SuketTemplateInspection;
     canActivate: boolean;
   } | null>(null);
-
-  const previewPdfUrl = useMemo(() => {
-    if (!previewState?.pdfBase64) return null;
-    try {
-      const binary = atob(previewState.pdfBase64);
-      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-      return URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-    } catch {
-      return null;
-    }
-  }, [previewState?.pdfBase64]);
-
-  useEffect(() => {
-    return () => {
-      if (previewPdfUrl) URL.revokeObjectURL(previewPdfUrl);
-    };
-  }, [previewPdfUrl]);
 
   const activeVersion = versions.find((v) => v.is_active) ?? null;
 
@@ -815,7 +799,7 @@ export function SuketTemplateSettings({
                 </div>
               )}
 
-              {previewPdfUrl && (
+              {previewState.pdfBase64 && (
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
@@ -838,11 +822,11 @@ export function SuketTemplateSettings({
                 </div>
               )}
 
-              {previewMode === "pdf" && previewPdfUrl ? (
-                <iframe
-                  title={`Pratinjau PDF ${previewState.filename}`}
-                  src={previewPdfUrl}
-                  className="h-[60vh] w-full rounded-xl border bg-white"
+              {previewMode === "pdf" && previewState.pdfBase64 ? (
+                <PdfCanvasPreview
+                  pdfBase64={previewState.pdfBase64}
+                  title={previewState.filename}
+                  className="h-[60vh] w-full"
                 />
               ) : (
                 <iframe

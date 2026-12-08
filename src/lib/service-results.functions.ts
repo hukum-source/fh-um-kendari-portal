@@ -35,7 +35,11 @@ import {
   resolveServerLetterheadForOrientation,
 } from "./letterhead.server";
 import { convertDocxToPdf } from "./docx-to-pdf.server";
-import { convertDocxToHtmlSafe, renderHeaderOrFooterPartsHtml } from "./suket-pdf-generator.server";
+import {
+  convertDocxBytesToPdf,
+  convertDocxToHtmlSafe,
+  renderHeaderOrFooterPartsHtml,
+} from "./suket-pdf-generator.server";
 import {
   ensureSuketKopAndFooterInDocx,
   readPortalLetterheadForDocx,
@@ -87,9 +91,26 @@ async function buildServiceResultDocxHtml(
     ? fullChrome.slice(0, customFooterMatch.index)
     : fullChrome;
 
-  const headerMarkup = nativeHeader
-    ? `<header class="kop kop-word docx-kop">${nativeHeader}</header>`
-    : headerWithoutFooter;
+  const hasPortalWordKop = Boolean(resolvedKop.letterhead.template_path?.trim());
+  const hasPortalKop = Boolean(
+    resolvedKop.letterhead.template_html?.trim() ||
+    resolvedKop.letterhead.logo_url?.trim() ||
+    resolvedKop.letterhead.line1?.trim() ||
+    resolvedKop.letterhead.line2?.trim() ||
+    resolvedKop.letterhead.line3?.trim(),
+  );
+  const hasPortalFooter = Boolean(
+    resolvedKop.letterhead.footer_html?.trim() ||
+    resolvedKop.letterhead.address?.trim() ||
+    resolvedKop.letterhead.contact?.trim(),
+  );
+
+  const headerMarkup =
+    !hasPortalWordKop && hasPortalKop
+      ? headerWithoutFooter
+      : nativeHeader
+        ? `<header class="kop kop-word docx-kop">${nativeHeader}</header>`
+        : headerWithoutFooter;
 
   const configuredAddressContact = [
     resolvedKop.letterhead.address?.trim(),
@@ -97,29 +118,29 @@ async function buildServiceResultDocxHtml(
   ]
     .filter(Boolean)
     .join(" · ");
-  const hasAnyKop = Boolean(
-    resolvedKop.letterhead.template_html?.trim() ||
-    resolvedKop.letterhead.logo_url?.trim() ||
-    resolvedKop.letterhead.line1?.trim() ||
-    resolvedKop.letterhead.line2?.trim() ||
-    resolvedKop.letterhead.line3?.trim() ||
-    configuredAddressContact,
-  );
+  const hasAnyKop = Boolean(hasPortalKop || hasPortalWordKop || configuredAddressContact);
   const fallbackFooterLine =
     configuredAddressContact ||
     (!hasAnyKop ? "Fakultas Hukum Universitas Muhammadiyah Kendari" : "");
 
-  const footerMarkup = nativeFooter
-    ? `<footer class="document-footer docx-footer">${nativeFooter}</footer>`
-    : customFooterMatch
-      ? customFooterMatch[0]
-      : fallbackFooterLine
-        ? `<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">${fallbackFooterLine.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p></footer>`
-        : "";
+  const footerMarkup =
+    !hasPortalWordKop && hasPortalFooter
+      ? customFooterMatch
+        ? customFooterMatch[0]
+        : fallbackFooterLine
+          ? `<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">${fallbackFooterLine.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p></footer>`
+          : ""
+      : nativeFooter
+        ? `<footer class="document-footer docx-footer">${nativeFooter}</footer>`
+        : customFooterMatch
+          ? customFooterMatch[0]
+          : fallbackFooterLine
+            ? `<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">${fallbackFooterLine.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p></footer>`
+            : "";
 
   const cleanOrigin = origin.trim().replace(/\/+$/, "");
   const baseTag = cleanOrigin ? `<base href="${cleanOrigin.replace(/"/g, "&quot;")}/">` : "";
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>Hasil Layanan</title><style>@page{size:${pageSizeCss("A4", orientation)};${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:16px 24px 2.8cm}${letterheadCss}${documentFooterCss}${reportLetterheadCss(orientation)}.docx-kop p{margin:2px 0}.docx-footer p,.docx-footer td{text-align:center!important}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{body{padding:0 0 2.4cm}a{color:inherit;text-decoration:none}}${pageBrandingCss(kopBundle.letterhead, origin, ".kop,.document-footer,.docx-kop,.docx-footer", orientation)}</style></head><body>${headerMarkup}<main>${bodyHtml}</main>${footerMarkup}</body></html>`;
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>Hasil Layanan</title><style>@page{size:${pageSizeCss("A4", orientation)};${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:16px 24px 2.2cm}${letterheadCss}${documentFooterCss}${reportLetterheadCss(orientation)}.docx-kop p{margin:2px 0}.docx-footer p,.docx-footer td{text-align:center!important}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{html,body{height:auto;min-height:0}body{padding:0 0 1.2cm}a{color:inherit;text-decoration:none}}${pageBrandingCss(kopBundle.letterhead, origin, ".kop,.document-footer,.docx-kop,.docx-footer", orientation)}</style></head><body>${headerMarkup}<main>${bodyHtml}</main>${footerMarkup}</body></html>`;
 }
 
 export const getResultTemplateSettings = createServerFn({ method: "GET" })
@@ -280,12 +301,12 @@ export const getServiceResultDownload = createServerFn({ method: "POST" })
         const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
         const orientation = detectDocxOrientation(enhancedBytes);
         const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
-        outBytes = await convertDocxToPdf(
-          enhancedBytes.buffer.slice(
-            enhancedBytes.byteOffset,
-            enhancedBytes.byteOffset + enhancedBytes.byteLength,
-          ) as ArrayBuffer,
-          resolvedKop.pdfFallback,
+        const enhancedBuf = enhancedBytes.buffer.slice(
+          enhancedBytes.byteOffset,
+          enhancedBytes.byteOffset + enhancedBytes.byteLength,
+        ) as ArrayBuffer;
+        outBytes = await convertDocxBytesToPdf(enhancedBytes).catch(() =>
+          convertDocxToPdf(enhancedBuf, resolvedKop.pdfFallback),
         );
         outPdf = true;
       } else {
@@ -367,7 +388,9 @@ export const getServiceResultPreview = createServerFn({ method: "POST" })
     const orientation = detectDocxOrientation(enhancedBytes);
     const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
     const [pdfBytes, htmlPreview] = await Promise.all([
-      convertDocxToPdf(enhancedBuf, resolvedKop.pdfFallback),
+      convertDocxBytesToPdf(enhancedBytes).catch(() =>
+        convertDocxToPdf(enhancedBuf, resolvedKop.pdfFallback),
+      ),
       buildServiceResultDocxHtml(enhancedBytes, kopBundle, data.origin ?? ""),
     ]);
     return {
@@ -435,7 +458,9 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
     const orientation = detectDocxOrientation(enhancedBytes);
     const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
     const [pdfBytes, html] = await Promise.all([
-      convertDocxToPdf(enhancedBuf, resolvedKop.pdfFallback).catch(() => null),
+      convertDocxBytesToPdf(enhancedBytes)
+        .catch(() => convertDocxToPdf(enhancedBuf, resolvedKop.pdfFallback))
+        .catch(() => null),
       buildServiceResultDocxHtml(enhancedBytes, kopBundle, data.origin ?? ""),
     ]);
     if (pdfBytes) {

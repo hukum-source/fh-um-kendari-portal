@@ -172,7 +172,7 @@ export function buildStudentLetterPdfHtml(options: {
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${cleanOrigin ? `<base href="${escapeHtml(cleanOrigin)}/">` : ""}<title>Surat Keterangan Aktif Kuliah - ${escapeHtml(nim || letterNumber)}</title><style>
     @page{size:${pageSizeCss(paperSize, orientation)};${pageMarginCss}}
     html,body{background:#fff;color:#111}
-    body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.55;margin:0;padding:12px 18px 2.4cm}
+    body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.55;margin:0;padding:12px 18px 2cm}
     ${letterheadCss}
     ${documentFooterCss}
     ${reportLetterheadCss(orientation)}
@@ -190,8 +190,8 @@ export function buildStudentLetterPdfHtml(options: {
     .signature-space{height:64px}
     .signer-name{font-weight:bold;text-decoration:underline}
     .signer-meta{font-size:11pt}
-    .verify-note{margin-top:20px;font-size:8.5pt;color:#444;border-top:1px dashed #ccc;padding-top:6px}
-    @media print{body{padding:0 0 2.4cm}}
+    .verify-note{margin-top:12px;font-size:8.5pt;color:#444;border-top:1px dashed #ccc;padding-top:6px}
+    @media print{html,body{height:auto;min-height:0}body{padding:0 0 1.2cm}}
   </style></head><body>
     ${chrome.headHtml}
     <main class="doc-body">

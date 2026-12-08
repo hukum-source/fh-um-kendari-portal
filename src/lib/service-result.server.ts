@@ -12,6 +12,10 @@ import {
   readServerLetterheadBundle,
   resolveServerLetterheadForOrientation,
 } from "./letterhead.server";
+import {
+  ensureSuketKopAndFooterInDocx,
+  readPortalLetterheadForDocx,
+} from "./suket-kop-footer.server";
 export const resultBucket = "student-letter-results";
 export async function readResultSettings(db: SupabaseClient<Database>, service: string) {
   const row = await db
@@ -79,12 +83,26 @@ export async function generateServiceResult(
     now,
     resolvedKop.kopData,
   );
-  const output = renderStudentLetter(templateBuffer, values, {
+  const rawOutput = renderStudentLetter(templateBuffer, values, {
     preserveMargins: false,
     orientation,
     letterheadDocxBuffer: resolvedKop.letterheadDocxBuffer,
     portalLetterhead: resolvedKop.portalLetterhead,
   });
+  let output: Buffer | Uint8Array = rawOutput;
+  try {
+    const portalKop = await readPortalLetterheadForDocx(db);
+    output = ensureSuketKopAndFooterInDocx(rawOutput, {
+      letterhead: portalKop.letterhead,
+      templateDocxBytes: portalKop.templateDocxBytes,
+      logoImage: portalKop.logoImage,
+      landscapeTemplateDocxBytes: portalKop.landscapeTemplateDocxBytes,
+      landscapeLogoImage: portalKop.landscapeLogoImage,
+      orientation,
+    });
+  } catch {
+    output = rawOutput;
+  }
   const path = `${input.userId}/${crypto.randomUUID()}.docx`;
   const upload = await db.storage.from(resultBucket).upload(path, output, {
     contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

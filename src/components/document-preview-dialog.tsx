@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Download, FileText, LoaderCircle, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { PdfCanvasPreview } from "./pdf-canvas-preview";
 
 export type DocumentPreviewData = {
   title: string;
@@ -45,24 +46,6 @@ export function DocumentPreviewDialog({
     if (!preview) return;
     setMode(preview.pdfBase64 ? "pdf" : "word");
   }, [preview]);
-
-  const pdfUrl = useMemo(() => {
-    if (!preview?.pdfBase64) return null;
-    try {
-      const binary = atob(preview.pdfBase64);
-      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-      const blob = new Blob([bytes], { type: "application/pdf" });
-      return URL.createObjectURL(blob);
-    } catch {
-      return null;
-    }
-  }, [preview?.pdfBase64]);
-
-  useEffect(() => {
-    return () => {
-      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
-    };
-  }, [pdfUrl]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -106,11 +89,11 @@ export function DocumentPreviewDialog({
               </div>
             )}
 
-            {mode === "pdf" && pdfUrl ? (
-              <iframe
-                title={`Pratinjau PDF ${preview.title}`}
-                src={pdfUrl}
-                className="h-[62vh] w-full rounded-xl border bg-white"
+            {mode === "pdf" && preview.pdfBase64 ? (
+              <PdfCanvasPreview
+                pdfBase64={preview.pdfBase64}
+                title={preview.title}
+                className="h-[62vh] w-full"
               />
             ) : hasWordHtml ? (
               <iframe

@@ -271,6 +271,7 @@ describe("popup form pengajuan, menu Cetak & Simpan PDF terpisah, dan pratinjau 
 
     fireEvent.click(screen.getByRole("button", { name: /^Pratinjau$/i }));
     expect(await screen.findByTitle(/Pratinjau PDF/i)).toBeInTheDocument();
+    expect(document.querySelector('iframe[src^="blob:"]')).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Pratinjau Word \(DOCX\)/i }));
     expect(await screen.findByTitle(/Pratinjau Word/i)).toBeInTheDocument();

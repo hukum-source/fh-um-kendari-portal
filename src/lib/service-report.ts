@@ -184,11 +184,11 @@ export function printHtml(groups: Groups, caption: string, kop = "", options?: P
     sizeCss +
     ";" +
     pageMarginCss +
-    "}body{font:8pt/1.35 Arial,sans-serif;color:#222;margin:0;padding-bottom:2.2cm;background:#fff}" +
+    "}body{font:8pt/1.35 Arial,sans-serif;color:#222;margin:0;padding-bottom:1.8cm;background:#fff}" +
     letterheadCss +
     documentFooterCss +
     reportLetterheadCss(orientation) +
-    'section+section{break-before:page}h2{font-size:11.5pt;margin:6px 0 3px;text-align:center;text-transform:uppercase}p.cap{text-align:center;margin:0 0 8px;font-size:8.5pt}table{border-collapse:collapse;width:100%}thead{display:table-header-group}th,td{border:1px solid #999;padding:4px;vertical-align:top;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#f5eeee}tr{break-inside:avoid}@media print{body{padding-bottom:2.2cm}button{display:none}}button{margin:12px;padding:8px}</style></head><body><button onclick="window.print()">Cetak</button>';
+    'section+section{break-before:page}h2{font-size:11.5pt;margin:6px 0 3px;text-align:center;text-transform:uppercase}p.cap{text-align:center;margin:0 0 8px;font-size:8.5pt}table{border-collapse:collapse;width:100%}thead{display:table-header-group}th,td{border:1px solid #999;padding:4px;vertical-align:top;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#f5eeee}tr{break-inside:avoid}@media print{html,body{height:auto;min-height:0}body{padding-bottom:1.2cm}button{display:none}}button{margin:12px;padding:8px}</style></head><body><button onclick="window.print()">Cetak</button>';
 
   return (
     head +

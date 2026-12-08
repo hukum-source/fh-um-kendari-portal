@@ -397,7 +397,16 @@ function copyHeaderOrFooterFromLetterheadDocx(options: {
 
   const sourceRelsXml = sourceRelsPath ? sourceZip.file(sourceRelsPath)?.asText() : undefined;
   if (sourceRelsXml) {
-    const updatedRelsXml = sourceRelsXml.replace(
+    const isDocRels = sourceRelsPath === "word/_rels/document.xml.rels";
+    let filteredRelsXml = sourceRelsXml;
+    if (isDocRels) {
+      const keptRels = Array.from(
+        sourceRelsXml.matchAll(/<Relationship\b[^>]*\/?>/gi),
+        (m) => m[0],
+      ).filter((tag) => /Type="[^"]*\/(?:image|hyperlink)"/i.test(tag));
+      filteredRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${keptRels.join("")}</Relationships>`;
+    }
+    const updatedRelsXml = filteredRelsXml.replace(
       /Target="([^"]+)"/g,
       (_full, rawTarget: string) => {
         if (/^https?:/i.test(rawTarget)) return `Target="${rawTarget}"`;
@@ -424,34 +433,21 @@ function buildFallbackKopHeaderXml(
 ): string {
   const h = letterhead ?? emptyLetterhead;
   const htmlLines = h.template_html ? htmlToPlainLines(h.template_html) : [];
-  const hasConfiguredKopText = Boolean(
-    h.line1.trim() || h.line2.trim() || h.line3.trim() || htmlLines.length > 0,
+  const manualLines = [h.line1.trim(), h.line2.trim(), h.line3.trim()].filter(Boolean);
+  const hasConfiguredKop = Boolean(
+    manualLines.length > 0 || htmlLines.length > 0 || h.logo_url.trim() || logoRelId,
   );
-  const hasConfiguredKop = Boolean(hasConfiguredKopText || h.logo_url.trim() || logoRelId);
-  const line1 = hasConfiguredKop
-    ? h.line1.trim() || htmlLines[0] || ""
-    : "UNIVERSITAS MUHAMMADIYAH KENDARI";
-  const line2 = hasConfiguredKop ? h.line2.trim() || htmlLines[1] || "" : "FAKULTAS HUKUM";
-  const line3 = hasConfiguredKop
-    ? h.line3.trim() || (htmlLines.length > 2 ? htmlLines[2] : "")
-    : "";
+  const effectiveLines = !hasConfiguredKop
+    ? ["UNIVERSITAS MUHAMMADIYAH KENDARI", "FAKULTAS HUKUM"]
+    : manualLines.length > 0
+      ? manualLines
+      : htmlLines;
 
-  const textParagraphs: string[] = [];
-  if (line1) {
-    textParagraphs.push(
-      `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:sz w:val="24"/></w:rPr><w:t>${escapeXmlText(line1)}</w:t></w:r></w:p>`,
-    );
-  }
-  if (line2) {
-    textParagraphs.push(
-      `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:sz w:val="28"/></w:rPr><w:t>${escapeXmlText(line2)}</w:t></w:r></w:p>`,
-    );
-  }
-  if (line3) {
-    textParagraphs.push(
-      `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:sz w:val="22"/></w:rPr><w:t>${escapeXmlText(line3)}</w:t></w:r></w:p>`,
-    );
-  }
+  const textParagraphs: string[] = effectiveLines.map((line, index) => {
+    const sz = index === 0 ? "24" : index === 1 ? "28" : index === 2 ? "22" : "19";
+    const boldTag = index <= 2 ? "<w:b/>" : "";
+    return `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/>${boldTag}<w:sz w:val="${sz}"/></w:rPr><w:t>${escapeXmlText(line)}</w:t></w:r></w:p>`;
+  });
   if (logoRelId) {
     const logoSizeEmu = 685800; // 54pt
     const tableW = orientation === "landscape" ? 13200 : 9000;
@@ -537,9 +533,7 @@ function hasPortalKopConfigured(
     letterhead.logo_url.trim() ||
     letterhead.line1.trim() ||
     letterhead.line2.trim() ||
-    letterhead.line3.trim() ||
-    letterhead.address.trim() ||
-    letterhead.contact.trim(),
+    letterhead.line3.trim(),
   );
 }
 
@@ -744,11 +738,11 @@ export function ensureSuketKopAndFooterInDocx(
 
   if (injectedHeaderRid || injectedFooterRid) {
     if (injectedHeaderRid) {
-      docXml = docXml.replace(/<w:headerReference\b[^>]*\/>/g, "");
+      docXml = docXml.replace(/<w:headerReference\b[^>]*(?:\/>|><\/w:headerReference>)/g, "");
       docXml = docXml.replace(/<w:titlePg\b[^>]*\/>/g, "");
     }
     if (injectedFooterRid) {
-      docXml = docXml.replace(/<w:footerReference\b[^>]*\/>/g, "");
+      docXml = docXml.replace(/<w:footerReference\b[^>]*(?:\/>|><\/w:footerReference>)/g, "");
       docXml = docXml.replace(/<w:titlePg\b[^>]*\/>/g, "");
     }
     const refs =

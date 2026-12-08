@@ -158,7 +158,6 @@ export function dashboardMenu(
     if (role === "student")
       add("Akademik", "Layanan Saya", ClipboardList, [
         ["services", "Pengajuan Layanan", ClipboardList],
-        ["student-letters", "Surat Aktif Kuliah", FileText],
       ]);
     if (role === "lecturer" && available.lecturer)
       add("Akademik", "Profil & Rekam Akademik", GraduationCap, [

@@ -241,7 +241,7 @@ export function trimTrailingEmptyBlocks(html: string): string {
   if (!html) return "";
   let out = html.trimEnd();
   const trailingEmptyRe =
-    /(?:<(p|div|h[1-6])\b[^>]*>(?:\s|&nbsp;|&#160;|<br\s*\/?>|<\/?(?:span|strong|em|b|i|u|font)\b[^>]*>)*<\/\1>\s*)+$/i;
+    /(?:<(p|div|h[1-6])\b[^>]*>(?:\s|&nbsp;|&#160;|<br\s*\/?>|<\/?(?:span|strong|em|b|i|u|font)\b[^>]*>)*<\/\1>|<hr\s*\/?>|<br\s*\/?>)\s*$/i;
   while (trailingEmptyRe.test(out)) {
     out = out.replace(trailingEmptyRe, "").trimEnd();
   }

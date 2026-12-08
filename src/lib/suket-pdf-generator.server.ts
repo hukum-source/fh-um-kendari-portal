@@ -5,7 +5,13 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import * as mammoth from "mammoth";
 import PizZip from "pizzip";
-import { detectDocxOrientation, emptyLetterhead, pageBrandingCss, pageSizeCss } from "./letterhead";
+import {
+  detectDocxOrientation,
+  emptyLetterhead,
+  pageBrandingCss,
+  pageSizeCss,
+  trimTrailingEmptyBlocks,
+} from "./letterhead";
 import {
   PDFDocument,
   StandardFonts,
@@ -1122,17 +1128,19 @@ export async function convertDocxBytesToPdf(docxBytes: Uint8Array): Promise<Uint
     defaultSans,
   };
   const bodyBlocks = await parseBlocks(wBody, bodyCtx, contentWidth);
-  // Word documents often end with empty paragraphs; when they overflow they create a blank extra page.
-  while (bodyBlocks.length > 1) {
-    const last = bodyBlocks[bodyBlocks.length - 1]!;
-    if (last.kind !== "paragraph" || !isEmptyParagraph(last.data)) break;
-    bodyBlocks.pop();
-  }
-
   const hasVisibleBodyBlock = (b: BodyBlock): boolean =>
     b.kind === "table"
       ? b.data.rows.some((r) => r.cells.some((c) => c.blocks.some(hasVisibleBodyBlock)))
       : !isEmptyParagraph(b.data) || Boolean(b.data.bottomBorder?.present);
+
+  const trimTrailingNonVisible = (blocks: BodyBlock[]) => {
+    while (blocks.length > 0 && !hasVisibleBodyBlock(blocks[blocks.length - 1]!)) {
+      blocks.pop();
+    }
+  };
+  trimTrailingNonVisible(headerBlocks);
+  trimTrailingNonVisible(footerBlocks);
+  trimTrailingNonVisible(bodyBlocks);
 
   const hasVisibleHeader = headerBlocks.some(hasVisibleBodyBlock);
   const hasVisibleFooter = footerBlocks.some(hasVisibleBodyBlock);
@@ -1180,16 +1188,29 @@ export async function convertDocxBytesToPdf(docxBytes: Uint8Array): Promise<Uint
   };
 
   let { page, cursorY } = initPage();
+  let currentPageHasBody = false;
 
   for (const block of bodyBlocks) {
     if (block.kind === "paragraph") {
       const laid = layoutParagraph(block.data, contentWidth, fonts, defaultSizePt);
-      if (cursorY - laid.totalHeightPt < bodyBottomLimit && cursorY < bodyTopY - 10) {
+      const visible = hasVisibleBodyBlock(block);
+      if (!visible) {
+        // Never spawn an empty extra page or waste top margin on trailing/leading empty paragraphs
+        if (currentPageHasBody && cursorY - laid.totalHeightPt >= bodyBottomLimit) {
+          cursorY -= laid.totalHeightPt;
+        }
+        continue;
+      }
+      const neededHeight = Math.max(0, laid.totalHeightPt - block.data.spaceAfterPt);
+      if (cursorY - neededHeight < bodyBottomLimit && currentPageHasBody) {
         ({ page, cursorY } = initPage());
+        currentPageHasBody = false;
       }
       cursorY = drawParagraphLayout(page, block.data, laid, marginLeft, cursorY, contentWidth);
+      currentPageHasBody = true;
     } else {
       for (const row of block.data.rows) {
+        const rowVisible = row.cells.some((c) => c.blocks.some(hasVisibleBodyBlock));
         let rowH = 0;
         let colCursor = 0;
         for (const cell of row.cells) {
@@ -1204,8 +1225,10 @@ export async function convertDocxBytesToPdf(docxBytes: Uint8Array): Promise<Uint
             measureBlocksHeight(cell.blocks, innerW, fonts, defaultSizePt);
           if (ch > rowH) rowH = ch;
         }
-        if (cursorY - rowH < bodyBottomLimit && cursorY < bodyTopY - 10) {
+        if (!rowVisible && !currentPageHasBody) continue;
+        if (rowVisible && cursorY - rowH < bodyBottomLimit && currentPageHasBody) {
           ({ page, cursorY } = initPage());
+          currentPageHasBody = false;
         }
         cursorY = drawBlocksStatic(
           page,
@@ -1216,8 +1239,13 @@ export async function convertDocxBytesToPdf(docxBytes: Uint8Array): Promise<Uint
           fonts,
           defaultSizePt,
         );
+        if (rowVisible) currentPageHasBody = true;
       }
     }
+  }
+
+  if (pdfDoc.getPageCount() > 1 && !currentPageHasBody) {
+    pdfDoc.removePage(pdfDoc.getPageCount() - 1);
   }
 
   return pdfDoc.save();
@@ -1419,7 +1447,7 @@ export function renderHeaderOrFooterPartsHtml(zip: PizZip, kind: "header" | "foo
  * body via mammoth with XML fallback, and footer) for template and document preview.
  */
 export async function buildDocxPreviewHtml(buffer: ArrayBuffer): Promise<string> {
-  const bodyHtml = await convertDocxToHtmlSafe(buffer);
+  const bodyHtml = trimTrailingEmptyBlocks(await convertDocxToHtmlSafe(buffer));
   const zip = new PizZip(buffer);
   const orientation = detectDocxOrientation(zip);
   const pageWidthCss = orientation === "landscape" ? "297mm" : "210mm";
@@ -1444,7 +1472,7 @@ export async function buildDocxPreviewHtml(buffer: ArrayBuffer): Promise<string>
     img{max-width:100%;height:auto}
     p{margin:6px 0}
     .docx-footer p,.docx-footer td{text-align:center!important}
-    @media print{body{width:auto;min-height:0;margin:0;padding:0 0 2.4cm;border:0}.docx-kop{position:static;margin-bottom:12px}.docx-footer{position:fixed;bottom:0;left:0;right:0;max-height:2.2cm}}
+    @media print{html,body{height:auto;min-height:0}body{width:auto;min-height:0;margin:0;padding:0 0 1.2cm;border:0}.docx-kop{position:static;margin-bottom:12px}.docx-footer{position:fixed;bottom:0;left:0;right:0;max-height:2cm}}
     ${pageBrandingCss({ ...emptyLetterhead, template_html: headerInner, footer_html: footerInner }, "", ".docx-kop,.docx-footer", orientation)}
   </style></head><body>${headerBanner}<main class="docx-body">${bodyHtml}</main>${footerBanner}</body></html>`;
 }

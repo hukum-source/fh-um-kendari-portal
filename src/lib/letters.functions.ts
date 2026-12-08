@@ -359,7 +359,7 @@ export const updateRegisteredStudentLetter = createServerFn({ method: "POST" })
         recipientIds: [existing.user_id],
         title: `Pembaruan Surat Mahasiswa (${data.letter_number})`,
         body: `${data.letter_type} berstatus ${statusText}.${data.admin_note ? ` Catatan: ${data.admin_note}` : ""}`,
-        href: "/dashboard?menu=student-letters",
+        href: "/dashboard?menu=services",
         notificationType: "student_letter",
       });
     }
