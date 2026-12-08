@@ -78,6 +78,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatWitaDateTime, toWitaInputValue } from "@/lib/portal-dates";
 import { groupReport, printHtml, type ReportRow } from "@/lib/service-report";
 import { buildServiceReportPdf } from "@/lib/service-report-pdf";
+import { getServiceReportPrintChrome } from "@/lib/service-report-pdf.functions";
 import { workbook } from "@/lib/report-workbook";
 import type { Letterhead, PageOrientation, PaperSize } from "@/lib/letterhead";
 import {
@@ -1472,6 +1473,7 @@ export function AdminServices({
   const [showArchived, setShowArchived] = useState(false);
   const [receiptPreview, setReceiptPreview] = useState<ReceiptPreviewState | null>(null);
   const { kop, letterhead, refresh: refreshLetterhead } = useLetterheadState();
+  const fetchPrintChrome = useServerFn(getServiceReportPrintChrome);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [bulkPaperSize, setBulkPaperSize] = useState<PaperSize>("A4");
   const [bulkOrientation, setBulkOrientation] = useState<PageOrientation>("landscape");
@@ -1555,6 +1557,9 @@ export function AdminServices({
           );
         } else {
           const orientLabel = effectiveBulkOrientation === "landscape" ? "Landscape" : "Portrait";
+          const serverChrome = await fetchPrintChrome({
+            data: { orientation: effectiveBulkOrientation },
+          }).catch(() => null);
           setBulkPrintPreview({
             title: `Rekap Terpilih ${serviceConfig[service].label} (${bulkPaperSize} ${orientLabel})`,
             html: printHtml(groups, caption, "", {
@@ -1562,6 +1567,8 @@ export function AdminServices({
               orientation: effectiveBulkOrientation,
               letterhead: freshLetterhead,
               origin: window.location.origin,
+              ...(serverChrome?.headHtml ? { customHeadHtml: serverChrome.headHtml } : {}),
+              ...(serverChrome?.footerHtml ? { customFooterHtml: serverChrome.footerHtml } : {}),
             }),
           });
         }

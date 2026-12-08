@@ -1020,16 +1020,19 @@ function drawBlocksStatic(
   return y;
 }
 
-/**
- * Converts rendered DOCX bytes into an official A4/template-sized PDF document.
- * Uses LibreOffice (`soffice`) when available in the host OS, otherwise renders
- * the OOXML structure (page size, margins, kop/header, logos/images, tables,
- * text alignments, bold/italic/underline, and signature block) directly via pdf-lib.
- */
-export async function convertDocxBytesToPdf(docxBytes: Uint8Array): Promise<Uint8Array> {
-  const sofficePdf = await tryConvertViaSoffice(docxBytes);
-  if (sofficePdf) return sofficePdf;
+export type DocxChromeTemplatePdfResult = {
+  chromePdfBytes: Uint8Array;
+  pageWidth: number;
+  pageHeight: number;
+  marginLeft: number;
+  marginRight: number;
+  bodyTopY: number;
+  bodyBottomLimit: number;
+  hasVisibleHeader: boolean;
+  hasVisibleFooter: boolean;
+};
 
+async function parseDocxPdfContext(docxBytes: Uint8Array) {
   const zip = new PizZip(docxBytes);
   const docEntry = zip.file("word/document.xml");
   if (!docEntry) throw new Error("Dokumen Word tidak memiliki isi utama yang valid.");
@@ -1118,32 +1121,21 @@ export async function convertDocxBytesToPdf(docxBytes: Uint8Array): Promise<Uint
     if (wFtr) footerBlocks = await parseBlocks(wFtr, ftrCtx, contentWidth);
   }
 
-  const bodyCtx: PartContext = {
-    rels: docRels,
-    mediaCache,
-    zip,
-    pdfDoc,
-    fonts,
-    defaultFontSizePt: defaultSizePt,
-    defaultSans,
-  };
-  const bodyBlocks = await parseBlocks(wBody, bodyCtx, contentWidth);
-  const hasVisibleBodyBlock = (b: BodyBlock): boolean =>
+  const hasVisibleBlock = (b: BodyBlock): boolean =>
     b.kind === "table"
-      ? b.data.rows.some((r) => r.cells.some((c) => c.blocks.some(hasVisibleBodyBlock)))
+      ? b.data.rows.some((r) => r.cells.some((c) => c.blocks.some(hasVisibleBlock)))
       : !isEmptyParagraph(b.data) || Boolean(b.data.bottomBorder?.present);
 
   const trimTrailingNonVisible = (blocks: BodyBlock[]) => {
-    while (blocks.length > 0 && !hasVisibleBodyBlock(blocks[blocks.length - 1]!)) {
+    while (blocks.length > 0 && !hasVisibleBlock(blocks[blocks.length - 1]!)) {
       blocks.pop();
     }
   };
   trimTrailingNonVisible(headerBlocks);
   trimTrailingNonVisible(footerBlocks);
-  trimTrailingNonVisible(bodyBlocks);
 
-  const hasVisibleHeader = headerBlocks.some(hasVisibleBodyBlock);
-  const hasVisibleFooter = footerBlocks.some(hasVisibleBodyBlock);
+  const hasVisibleHeader = headerBlocks.some(hasVisibleBlock);
+  const hasVisibleFooter = footerBlocks.some(hasVisibleBlock);
 
   const headerHeight = hasVisibleHeader
     ? measureBlocksHeight(headerBlocks, contentWidth, fonts, defaultSizePt)
@@ -1186,6 +1178,112 @@ export async function convertDocxBytesToPdf(docxBytes: Uint8Array): Promise<Uint
     }
     return { page, cursorY: bodyTopY };
   };
+
+  return {
+    zip,
+    wBody,
+    pageWidth,
+    pageHeight,
+    marginLeft,
+    marginRight,
+    contentWidth,
+    pdfDoc,
+    fonts,
+    defaultSizePt,
+    defaultSans,
+    docRels,
+    mediaCache,
+    hasVisibleHeader,
+    hasVisibleFooter,
+    bodyTopY,
+    bodyBottomLimit,
+    initPage,
+  };
+}
+
+/**
+ * Renders a 1-page chrome-only PDF (Kop Surat header + footer) from an OOXML DOCX
+ * along with safe content bounds for embedding behind multi-page reports.
+ */
+export async function renderDocxChromeTemplatePdf(
+  docxBytes: Uint8Array,
+): Promise<DocxChromeTemplatePdfResult> {
+  const ctx = await parseDocxPdfContext(docxBytes);
+  const sofficePdf = await tryConvertViaSoffice(docxBytes);
+  if (sofficePdf) {
+    return {
+      chromePdfBytes: sofficePdf,
+      pageWidth: ctx.pageWidth,
+      pageHeight: ctx.pageHeight,
+      marginLeft: ctx.marginLeft,
+      marginRight: ctx.marginRight,
+      bodyTopY: ctx.bodyTopY,
+      bodyBottomLimit: ctx.bodyBottomLimit,
+      hasVisibleHeader: ctx.hasVisibleHeader,
+      hasVisibleFooter: ctx.hasVisibleFooter,
+    };
+  }
+  ctx.initPage();
+  const chromePdfBytes = await ctx.pdfDoc.save();
+  return {
+    chromePdfBytes,
+    pageWidth: ctx.pageWidth,
+    pageHeight: ctx.pageHeight,
+    marginLeft: ctx.marginLeft,
+    marginRight: ctx.marginRight,
+    bodyTopY: ctx.bodyTopY,
+    bodyBottomLimit: ctx.bodyBottomLimit,
+    hasVisibleHeader: ctx.hasVisibleHeader,
+    hasVisibleFooter: ctx.hasVisibleFooter,
+  };
+}
+
+/**
+ * Converts rendered DOCX bytes into an official A4/template-sized PDF document.
+ * Uses LibreOffice (`soffice`) when available in the host OS, otherwise renders
+ * the OOXML structure (page size, margins, kop/header, logos/images, tables,
+ * text alignments, bold/italic/underline, and signature block) directly via pdf-lib.
+ */
+export async function convertDocxBytesToPdf(docxBytes: Uint8Array): Promise<Uint8Array> {
+  const sofficePdf = await tryConvertViaSoffice(docxBytes);
+  if (sofficePdf) return sofficePdf;
+
+  const {
+    wBody,
+    marginLeft,
+    contentWidth,
+    pdfDoc,
+    fonts,
+    defaultSizePt,
+    defaultSans,
+    docRels,
+    mediaCache,
+    zip,
+    bodyBottomLimit,
+    initPage,
+  } = await parseDocxPdfContext(docxBytes);
+
+  const bodyCtx: PartContext = {
+    rels: docRels,
+    mediaCache,
+    zip,
+    pdfDoc,
+    fonts,
+    defaultFontSizePt: defaultSizePt,
+    defaultSans,
+  };
+  const bodyBlocks = await parseBlocks(wBody, bodyCtx, contentWidth);
+  const hasVisibleBodyBlock = (b: BodyBlock): boolean =>
+    b.kind === "table"
+      ? b.data.rows.some((r) => r.cells.some((c) => c.blocks.some(hasVisibleBodyBlock)))
+      : !isEmptyParagraph(b.data) || Boolean(b.data.bottomBorder?.present);
+
+  const trimTrailingNonVisible = (blocks: BodyBlock[]) => {
+    while (blocks.length > 0 && !hasVisibleBodyBlock(blocks[blocks.length - 1]!)) {
+      blocks.pop();
+    }
+  };
+  trimTrailingNonVisible(bodyBlocks);
 
   let { page, cursorY } = initPage();
   let currentPageHasBody = false;

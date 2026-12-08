@@ -153,6 +153,8 @@ export type PrintHtmlOptions = {
   orientation?: PageOrientation;
   letterhead?: Letterhead | null;
   origin?: string;
+  customHeadHtml?: string;
+  customFooterHtml?: string;
 };
 
 export function printHtml(groups: Groups, caption: string, kop = "", options?: PrintHtmlOptions) {
@@ -175,6 +177,12 @@ export function printHtml(groups: Groups, caption: string, kop = "", options?: P
   } else if (!/class\s*=\s*["'][^"']*\b(?:document-footer|report-footer)\b/.test(kop)) {
     resolvedFooterHtml =
       '<footer class="document-footer report-footer"><p>Fakultas Hukum Universitas Muhammadiyah Kendari</p></footer>';
+  }
+  if (options?.customHeadHtml?.trim()) {
+    resolvedHeadHtml = options.customHeadHtml;
+  }
+  if (options?.customFooterHtml?.trim()) {
+    resolvedFooterHtml = options.customFooterHtml;
   }
 
   const head =

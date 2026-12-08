@@ -138,28 +138,36 @@ export const getPrintableLetterhead = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const row = await context.supabase
       .from("portal_settings")
-      .select("value")
+      .select("value,updated_at")
       .eq("key", "letterhead_print")
       .eq("is_public", true)
       .maybeSingle();
     const fromPrint = normalizePrintableLetterheadRecord(row.data?.value);
-    if (hasAnyLetterheadContent(fromPrint)) {
-      return { letterhead: fromPrint };
-    }
-    // Fallback to private `letterhead` (omitting template_path/template_name) if `letterhead_print` is absent or empty.
+    const printUpdatedAt = row.data?.updated_at ? Date.parse(row.data.updated_at) : 0;
+
+    // Also inspect private `letterhead` (omitting template_path/template_name) so stale `letterhead_print` rows never hide newer settings.
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const fallbackRow = await supabaseAdmin
         .from("portal_settings")
-        .select("value")
+        .select("value,updated_at")
         .eq("key", "letterhead")
         .maybeSingle();
       const fromMain = normalizePrintableLetterheadRecord(fallbackRow.data?.value);
-      if (hasAnyLetterheadContent(fromMain)) {
+      const mainUpdatedAt = fallbackRow.data?.updated_at
+        ? Date.parse(fallbackRow.data.updated_at)
+        : 0;
+      if (
+        hasAnyLetterheadContent(fromMain) &&
+        (!hasAnyLetterheadContent(fromPrint) || mainUpdatedAt >= printUpdatedAt)
+      ) {
         return { letterhead: fromMain };
       }
     } catch {
       /* Ignore fallback lookup failure in client-only contexts. */
+    }
+    if (hasAnyLetterheadContent(fromPrint)) {
+      return { letterhead: fromPrint };
     }
     return { letterhead: emptyLetterhead };
   });

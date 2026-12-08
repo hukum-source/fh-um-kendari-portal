@@ -23,6 +23,7 @@ import {
 import { formatWitaDateTime, toWitaInputValue } from "@/lib/portal-dates";
 import { groupReport, printHtml, reportCsv, type ReportRow } from "@/lib/service-report";
 import { buildServiceReportPdf } from "@/lib/service-report-pdf";
+import { getServiceReportPrintChrome } from "@/lib/service-report-pdf.functions";
 import { workbook } from "@/lib/report-workbook";
 import { printStudentLetterPdf } from "@/lib/student-letter-pdf";
 import { useBuiltinServices } from "@/hooks/use-builtin-services";
@@ -66,6 +67,7 @@ export function ServiceReportControls(props: Props) {
 
   const { config: configuredServices } = useBuiltinServices();
   const fetchKop = useServerFn(getPrintableLetterhead);
+  const fetchPrintChrome = useServerFn(getServiceReportPrintChrome);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [reportPreview, setReportPreview] = useState<{ title: string; html: string } | null>(null);
@@ -116,9 +118,12 @@ export function ServiceReportControls(props: Props) {
         .join(" · ");
 
       if (format === "print") {
-        const letterhead = await fetchKop()
-          .then((r) => r.letterhead)
-          .catch(() => null);
+        const [letterhead, serverChrome] = await Promise.all([
+          fetchKop()
+            .then((r) => r.letterhead)
+            .catch(() => null),
+          fetchPrintChrome({ data: { orientation: effectiveOrientation } }).catch(() => null),
+        ]);
         setReportPreview({
           title: `Rekap ${serviceConfig[service].label} (${paperSize} ${effectiveOrientation === "landscape" ? "Landscape" : "Portrait"})`,
           html: printHtml(groups, caption, "", {
@@ -126,6 +131,8 @@ export function ServiceReportControls(props: Props) {
             orientation: effectiveOrientation,
             letterhead,
             origin: window.location.origin,
+            ...(serverChrome?.headHtml ? { customHeadHtml: serverChrome.headHtml } : {}),
+            ...(serverChrome?.footerHtml ? { customFooterHtml: serverChrome.footerHtml } : {}),
           }),
         });
       } else if (format === "pdf") {

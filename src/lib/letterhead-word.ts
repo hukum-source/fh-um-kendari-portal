@@ -3,6 +3,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { uploadContentImage } from "./content-media";
 import { detectDocxOrientation } from "./letterhead";
 
+function hasVisiblePartContent(xml: string | undefined): boolean {
+  if (!xml) return false;
+  if (/<(?:w:drawing|w:pict|a:blip|v:imagedata)\b/i.test(xml)) return true;
+  return (
+    xml
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim().length > 0
+  );
+}
+
 export async function importWordLetterhead(file: File, existingPath?: string) {
   if (!file.name.toLowerCase().endsWith(".docx") || file.size > 10 * 1024 * 1024)
     throw new Error("Gunakan file Word .docx, maksimal 10 MB.");
@@ -12,10 +23,12 @@ export async function importWordLetterhead(file: File, existingPath?: string) {
   const detected_orientation = detectDocxOrientation(zip);
   const header = Object.keys(zip.files)
     .filter((name) => /^word\/header\d+\.xml$/.test(name))
-    .sort()[0];
+    .sort()
+    .find((name) => hasVisiblePartContent(zip.file(name)?.asText()));
   const footer = Object.keys(zip.files)
     .filter((name) => /^word\/footer\d+\.xml$/.test(name))
-    .sort()[0];
+    .sort()
+    .find((name) => hasVisiblePartContent(zip.file(name)?.asText()));
   const mammoth = (await import("mammoth/mammoth.browser")).default;
   async function convertPart(name?: string) {
     const documentZip = new PizZip(buffer);

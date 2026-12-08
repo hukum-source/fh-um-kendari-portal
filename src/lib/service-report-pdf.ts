@@ -44,7 +44,7 @@ export function sanitizeWinAnsi(input: string): string {
     .replace(/[^\x20-\x7e\xa0-\xff\n]/g, "");
 }
 
-function wrapLineToWidth(
+export function wrapLineToWidth(
   text: string,
   font: PDFFont,
   fontSize: number,
@@ -121,7 +121,7 @@ function columnWeight(header: string, colCount: number): number {
   return 0.95;
 }
 
-function computeColumnWidths(headers: string[], totalWidth: number): number[] {
+export function computeColumnWidths(headers: string[], totalWidth: number): number[] {
   const weights = headers.map((h) => columnWeight(h, headers.length));
   const sum = weights.reduce((acc, w) => acc + w, 0) || 1;
   return weights.map((w) => (w / sum) * totalWidth);
@@ -363,57 +363,54 @@ async function rasterizeHtmlChromeBlock(
       `<div xmlns="http://www.w3.org/1999/xhtml"><style><![CDATA[${staticCss.replaceAll("]]>", "]]]]><![CDATA[>")}]]></style>${serializedHtml}</div>` +
       `</foreignObject></svg>`;
 
-    const svgBlob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
-    const svgUrl = URL.createObjectURL(svgBlob);
+    const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
 
-    try {
-      const pngBytes = await new Promise<Uint8Array | null>((resolve) => {
-        const img = new Image();
-        const timer = window.setTimeout(() => resolve(null), 5000);
-        img.onload = async () => {
-          window.clearTimeout(timer);
-          if (typeof img.decode === "function") {
-            await img.decode().catch(() => undefined);
-          }
-          try {
-            const scale = 2;
-            const canvas = document.createElement("canvas");
-            canvas.width = widthPx * scale;
-            canvas.height = measuredHeight * scale;
-            const ctx = canvas.getContext("2d");
-            if (!ctx) {
-              resolve(null);
-              return;
-            }
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.scale(scale, scale);
-            ctx.drawImage(img, 0, 0, widthPx, measuredHeight);
-            canvas.toBlob((blob) => {
-              if (!blob) {
-                resolve(null);
-                return;
-              }
-              void blob.arrayBuffer().then(
-                (buf) => resolve(new Uint8Array(buf)),
-                () => resolve(null),
-              );
-            }, "image/png");
-          } catch {
+    const pngBytes = await new Promise<Uint8Array | null>((resolve) => {
+      const img = new Image();
+      const timer = window.setTimeout(() => resolve(null), 5000);
+      img.onload = async () => {
+        window.clearTimeout(timer);
+        if (typeof img.decode === "function") {
+          await img.decode().catch(() => undefined);
+        }
+        try {
+          const scale = 2;
+          const canvas = document.createElement("canvas");
+          canvas.width = widthPx * scale;
+          canvas.height = measuredHeight * scale;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
             resolve(null);
+            return;
           }
-        };
-        img.onerror = () => {
-          window.clearTimeout(timer);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.scale(scale, scale);
+          ctx.drawImage(img, 0, 0, widthPx, measuredHeight);
+          const dataUrl = canvas.toDataURL("image/png");
+          const base64 = dataUrl.split(",")[1];
+          if (!base64) {
+            resolve(null);
+            return;
+          }
+          const binary = atob(base64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+          }
+          resolve(bytes);
+        } catch {
           resolve(null);
-        };
-        img.src = svgUrl;
-      });
-      if (!pngBytes?.length) return null;
-      return { pngBytes, widthPx, heightPx: measuredHeight };
-    } finally {
-      URL.revokeObjectURL(svgUrl);
-    }
+        }
+      };
+      img.onerror = () => {
+        window.clearTimeout(timer);
+        resolve(null);
+      };
+      img.src = svgUrl;
+    });
+    if (!pngBytes?.length) return null;
+    return { pngBytes, widthPx, heightPx: measuredHeight };
   } catch {
     return null;
   } finally {
@@ -441,6 +438,29 @@ export async function buildServiceReportPdf(options: ServiceReportPdfOptions): P
     orientation = "landscape",
     loadImageAsPng = defaultLoadImageAsPng,
   } = options;
+
+  const isBrowserRuntime =
+    typeof window !== "undefined" &&
+    !options.loadImageAsPng &&
+    !(typeof process !== "undefined" && process.env["VITEST"]);
+  if (isBrowserRuntime) {
+    try {
+      const { exportServiceReportPdf } = await import("./service-report-pdf.functions");
+      const res = await exportServiceReportPdf({
+        data: { groups, caption, paperSize, orientation },
+      });
+      if (res?.pdfBase64) {
+        const binary = atob(res.pdfBase64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes;
+      }
+    } catch {
+      /* Fall back to client-side raster/vector rendering when server template export is unavailable. */
+    }
+  }
 
   const pdfDoc = await PDFDocument.create();
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
@@ -546,6 +566,33 @@ export async function buildServiceReportPdf(options: ServiceReportPdfOptions): P
         height: headImgHeightPt,
       });
       contentStartY = topY - headImgHeightPt - 10;
+    } else if (headLines.length === 0 && logoImage) {
+      const dims = logoImage.scale(1);
+      const maxBannerW = Math.min(contentWidth, 520);
+      const maxBannerH = 78;
+      const scale = Math.min(maxBannerW / dims.width, maxBannerH / dims.height);
+      const drawW = dims.width * scale;
+      const drawH = dims.height * scale;
+      page.drawImage(logoImage, {
+        x: marginX + (contentWidth - drawW) / 2,
+        y: topY - drawH,
+        width: drawW,
+        height: drawH,
+      });
+      const headBottomY = topY - drawH - 6;
+      page.drawLine({
+        start: { x: marginX, y: headBottomY },
+        end: { x: pageDims.width - marginX, y: headBottomY },
+        thickness: 1.5,
+        color: rgb(0, 0, 0),
+      });
+      page.drawLine({
+        start: { x: marginX, y: headBottomY - 2.5 },
+        end: { x: pageDims.width - marginX, y: headBottomY - 2.5 },
+        thickness: 0.5,
+        color: rgb(0, 0, 0),
+      });
+      contentStartY = headBottomY - 14;
     } else {
       const logoMaxSize = orientation === "landscape" ? 44 : 48;
       let drawnLogoWidth = 0;

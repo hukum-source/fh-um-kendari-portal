@@ -155,6 +155,20 @@ async function resolvePortalLogoForDocx(
     }
   }
 
+  if (candidateUrl.startsWith("/") && !candidateUrl.includes("..")) {
+    try {
+      const { readFile } = await import("node:fs/promises");
+      const { join } = await import("node:path");
+      const rel = candidateUrl.replace(/^\/+/, "");
+      const filePath = join(process.cwd(), "public", rel);
+      const bytes = new Uint8Array(await readFile(filePath));
+      const ext = detectImageExtension(bytes, candidateUrl);
+      if (ext) return { bytes, ext };
+    } catch {
+      /* ignore missing public file */
+    }
+  }
+
   if (/^https:\/\//i.test(candidateUrl)) {
     try {
       const controller = new AbortController();

@@ -235,3 +235,30 @@ test("buildStudentLetterPdfHtml adapts to landscape F4 orientation and respects 
   expect(html).not.toContain("KOP PORTRAIT STANDAR");
   expect(html).not.toContain("Fakultas Hukum Universitas Muhammadiyah Kendari · Jl. Kustom");
 });
+
+test("landscape footer-only fields do not clear portrait Word template_html or template_path", () => {
+  const mixed = {
+    ...emptyLetterhead,
+    portrait_enabled: true,
+    landscape_enabled: true,
+    template_html: '<p><img src="/media/kop.png">KOP PORTRAIT WORD</p>',
+    template_path: "11111111-1111-4111-8111-111111111111.docx",
+    template_name: "kop-portrait.docx",
+    footer_html: "<p>FOOTER PORTRAIT</p>",
+    landscape_address: "Jl. Khusus Landscape No. 88",
+  };
+  const resolved = resolveLetterheadForOrientation(mixed, "landscape");
+  expect(resolved.template_html).toBe('<p><img src="/media/kop.png">KOP PORTRAIT WORD</p>');
+  expect(resolved.template_path).toBe("11111111-1111-4111-8111-111111111111.docx");
+  expect(resolved.address).toBe("Jl. Khusus Landscape No. 88");
+});
+
+test("image-only template_html does not invent hardcoded default faculty headLines", () => {
+  const imageOnlyKop = {
+    ...emptyLetterhead,
+    template_html: '<p><img src="/media/kop-banner.png"></p>',
+  };
+  const branding = resolveReportBranding(imageOnlyKop, "https://fh.umkendari.ac.id", "landscape");
+  expect(branding.headLines).toEqual([]);
+  expect(branding.logoUrl).toBe("https://fh.umkendari.ac.id/media/kop-banner.png");
+});

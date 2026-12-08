@@ -158,16 +158,17 @@ export function resolveLetterheadForOrientation(
   const hasLandscapeWord = Boolean(
     k.landscape_template_html?.trim() || k.landscape_template_path?.trim(),
   );
-  const hasLandscapeManual = Boolean(
+  const hasLandscapeManualHeader = Boolean(
     k.landscape_logo_url?.trim() ||
     k.landscape_line1?.trim() ||
     k.landscape_line2?.trim() ||
-    k.landscape_line3?.trim() ||
-    k.landscape_address?.trim() ||
-    k.landscape_contact?.trim(),
+    k.landscape_line3?.trim(),
   );
-  const hasLandscapeFooterOnly = Boolean(k.landscape_footer_html?.trim());
-  const landscapeConfigured = hasLandscapeWord || hasLandscapeManual || hasLandscapeFooterOnly;
+  const hasLandscapeFooterFields = Boolean(
+    k.landscape_footer_html?.trim() || k.landscape_address?.trim() || k.landscape_contact?.trim(),
+  );
+  const landscapeConfigured =
+    hasLandscapeWord || hasLandscapeManualHeader || hasLandscapeFooterFields;
 
   const landscapeVariant: Letterhead = {
     logo_url: k.landscape_logo_url?.trim() || k.logo_url || "",
@@ -178,20 +179,24 @@ export function resolveLetterheadForOrientation(
     contact: k.landscape_contact?.trim() || k.contact || "",
     template_html: hasLandscapeWord
       ? (k.landscape_template_html ?? "")
-      : hasLandscapeManual
+      : hasLandscapeManualHeader
         ? ""
         : (k.template_html ?? ""),
-    footer_html: hasLandscapeFooterOnly
-      ? (k.landscape_footer_html ?? "")
-      : hasLandscapeWord || hasLandscapeManual
+    footer_html: k.landscape_footer_html?.trim()
+      ? k.landscape_footer_html
+      : hasLandscapeManualHeader || k.landscape_address?.trim() || k.landscape_contact?.trim()
         ? ""
         : (k.footer_html ?? ""),
     ...(hasLandscapeWord && k.landscape_template_name !== undefined
       ? { template_name: k.landscape_template_name }
-      : {}),
+      : !hasLandscapeManualHeader && k.template_name !== undefined
+        ? { template_name: k.template_name }
+        : {}),
     ...(hasLandscapeWord && k.landscape_template_path !== undefined
       ? { template_path: k.landscape_template_path }
-      : {}),
+      : !hasLandscapeManualHeader && k.template_path !== undefined
+        ? { template_path: k.template_path }
+        : {}),
     portrait_enabled: portraitEnabled,
     landscape_enabled: landscapeEnabled,
   };
@@ -379,13 +384,16 @@ export function resolveReportBranding(
   const h = resolveLetterheadForOrientation(k, orientation);
   const logoUrl = resolveLetterheadLogoUrl(h, origin, orientation);
 
-  const wordHeadLines = h.template_html?.trim() ? htmlToPlainLines(h.template_html) : [];
+  const hasTemplateHtml = Boolean(h.template_html?.trim());
+  const wordHeadLines = hasTemplateHtml ? htmlToPlainLines(h.template_html!) : [];
   const manualHeadLines = [h.line1, h.line2, h.line3].map((v) => v.trim()).filter(Boolean);
   const headLines = wordHeadLines.length
     ? wordHeadLines
-    : manualHeadLines.length
-      ? manualHeadLines
-      : ["Universitas Muhammadiyah Kendari", "Fakultas Hukum"];
+    : hasTemplateHtml
+      ? []
+      : manualHeadLines.length
+        ? manualHeadLines
+        : ["Universitas Muhammadiyah Kendari", "Fakultas Hukum"];
 
   const wordFooterLines = h.footer_html?.trim() ? htmlToPlainLines(h.footer_html) : [];
   const manualFooterLines = [h.address, h.contact].map((v) => v.trim()).filter(Boolean);
