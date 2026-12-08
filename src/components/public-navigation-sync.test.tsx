@@ -303,12 +303,12 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
       const imageWrapper = hero.querySelector("[data-hero-media]");
       expect(imageWrapper).toBeTruthy();
       expect(imageWrapper?.className).toContain("h-[32svh]");
-      expect(imageWrapper?.className).toContain("lg:h-[calc(100svh-19rem)]");
-      expect(imageWrapper?.className).toContain("lg:min-h-[22rem]");
+      expect(imageWrapper?.className).toContain("lg:h-[calc(100svh-17.5rem)]");
+      expect(imageWrapper?.className).toContain("lg:min-h-[24rem]");
       expect(imageWrapper?.className).toContain("lg:max-h-none");
       const captionLayer = hero.querySelector("[data-hero-caption]");
       expect(captionLayer?.className).toContain("-mt-16");
-      expect(captionLayer?.className).toContain("lg:-mt-20");
+      expect(captionLayer?.className).toContain("lg:mt-0");
       expect(captionLayer?.className).not.toContain("lg:absolute");
       expect(captionLayer?.className).toContain("bg-gradient-to-t");
       expect(captionLayer?.className).toContain("to-transparent");
@@ -318,6 +318,7 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
         expect(img.className).not.toContain("sm:absolute");
         expect(img.className).toContain("size-full");
         expect(img.className).toContain("object-cover");
+        expect(img.className).toContain("lg:object-contain");
       }
       const heroHeading = within(hero).getByRole("heading", {
         name: "Kuliah Umum Hukum Konstitusi",
