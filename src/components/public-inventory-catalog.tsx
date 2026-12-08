@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -21,6 +21,7 @@ import {
   INVENTORY_CONDITION_LABELS,
   INVENTORY_OWNERSHIP_LABELS,
   INVENTORY_STATUS_LABELS,
+  publicInventoryPhotoUrl,
   type InventoryCondition,
   type PublicInventoryItem,
 } from "@/lib/inventory-rules";
@@ -45,9 +46,7 @@ function conditionDotClass(item: PublicInventoryItem): string {
 
 function getCoverPhotoUrl(item: PublicInventoryItem): string | null {
   const coverPhoto = item.photos.find((p) => p.side === "front") ?? item.photos[0] ?? null;
-  return coverPhoto
-    ? `/api/public/inventory-photo/${coverPhoto.id}?token=${encodeURIComponent(item.public_token)}`
-    : null;
+  return coverPhoto ? publicInventoryPhotoUrl(coverPhoto, item.public_token) : null;
 }
 
 function InventoryThumbnail({
@@ -63,11 +62,17 @@ function InventoryThumbnail({
 }) {
   const [imgBroken, setImgBroken] = useState(false);
   const rawUrl = getCoverPhotoUrl(item);
+
+  useEffect(() => {
+    setImgBroken(false);
+  }, [rawUrl]);
+
   const photoUrl = rawUrl && !imgBroken ? rawUrl : null;
 
   if (photoUrl) {
     return (
       <img
+        key={photoUrl}
         src={photoUrl}
         alt={item.name}
         loading="lazy"

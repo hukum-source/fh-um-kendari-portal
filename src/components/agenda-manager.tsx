@@ -1,6 +1,6 @@
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarPlus, LoaderCircle, Pencil, Save, Trash2 } from "lucide-react";
@@ -59,6 +59,11 @@ function toDraft(row: AgendaRow): AgendaDraft {
 
 export function AgendaManager({ initialAgendas }: { initialAgendas: AgendaRow[] }) {
   const [agendas, setAgendas] = useState(initialAgendas);
+  const agendasFingerprint = useMemo(() => JSON.stringify(initialAgendas), [initialAgendas]);
+  useEffect(() => {
+    setAgendas(initialAgendas);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agendasFingerprint]);
   const [draft, setDraft] = useState<AgendaDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);

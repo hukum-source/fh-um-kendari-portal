@@ -124,3 +124,25 @@ it("memfilter mahasiswa berdasarkan status verifikasi NIM dan membatalkan verifi
 
   expect(await screen.findByText("Verifikasi NIM untuk 1 mahasiswa dibatalkan.")).toBeVisible();
 });
+
+it("menyinkronkan daftar mahasiswa saat prop initialStudents diperbarui", () => {
+  const { rerender } = render(<StudentIdentityManager initialStudents={students} />);
+  expect(screen.getByText("Andi Pratama")).toBeVisible();
+
+  rerender(
+    <StudentIdentityManager
+      initialStudents={[
+        {
+          ...students[0]!,
+          display_name: "Andi Pratama S.H.",
+          nim_verified: true,
+          updated_at: "2026-12-08T01:00:00Z",
+        },
+        ...students.slice(1),
+      ]}
+    />,
+  );
+
+  expect(screen.getByText("Andi Pratama S.H.")).toBeVisible();
+  expect(screen.getByText("Terverifikasi")).toBeVisible();
+});

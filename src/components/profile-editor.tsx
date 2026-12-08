@@ -1,5 +1,5 @@
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, LoaderCircle, UserRound, Camera, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,11 +37,50 @@ export function ProfileEditor({
   const [semester, setSemester] = useState(profile?.semester ? String(profile.semester) : "");
   const [photoUrl, setPhotoUrl] = useState(profile?.photo_url ?? "");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const saveProfile = useSavingServerFn(updateMyProfile);
   const removeAccount = useServerFn(deleteMyAccount);
   const [deleting, setDeleting] = useState(false);
+
+  const profileDisplayName = profile?.display_name ?? "";
+  const profileUsername = profile?.username ?? "";
+  const profileBio = profile?.bio ?? "";
+  const profileStudyProgramId = profile?.study_program_id ?? "";
+  const profileSemester = profile?.semester ? String(profile.semester) : "";
+  const profilePhotoUrl = profile?.photo_url ?? "";
+
+  useEffect(() => {
+    setDisplayName(profileDisplayName);
+    setUsername(profileUsername);
+    setBio(profileBio);
+    setStudyProgramId(profileStudyProgramId);
+    setSemester(profileSemester);
+    setPhotoUrl(profilePhotoUrl);
+  }, [
+    profileDisplayName,
+    profileUsername,
+    profileBio,
+    profileStudyProgramId,
+    profileSemester,
+    profilePhotoUrl,
+  ]);
+
+  useEffect(() => {
+    if (!photoFile || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+      setLocalPreviewUrl(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(photoFile);
+    setLocalPreviewUrl(objectUrl);
+    return () => {
+      if (typeof URL.revokeObjectURL === "function") {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [photoFile]);
 
   async function removePhoto() {
     if (!(await confirmAction("Hapus foto profil?", { confirmLabel: "Hapus foto" }))) return;
@@ -60,6 +99,7 @@ export function ProfileEditor({
       });
       setPhotoUrl("");
       setPhotoFile(null);
+      if (photoInputRef.current) photoInputRef.current.value = "";
       setMessage("Foto profil dihapus.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Foto belum dapat dihapus.");
@@ -132,6 +172,7 @@ export function ProfileEditor({
       });
       setPhotoUrl(nextPhotoUrl ?? "");
       setPhotoFile(null);
+      if (photoInputRef.current) photoInputRef.current.value = "";
       setMessage("Perubahan profil tersimpan langsung tanpa perlu peninjauan.");
     } catch (error) {
       setMessage(
@@ -165,13 +206,14 @@ export function ProfileEditor({
       <form className="grid max-w-2xl gap-5" onSubmit={(event) => void handleSubmit(event)}>
         <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-muted/30 p-4">
           <ProfilePhoto
-            src={photoUrl}
+            src={localPreviewUrl || photoUrl}
             alt="Foto profil"
             className="size-20 rounded-full border object-cover"
           />
           <div className="grid min-w-0 flex-1 gap-2">
             <Label htmlFor="profile-photo">Foto profil</Label>
             <Input
+              ref={photoInputRef}
               id="profile-photo"
               type="file"
               accept="image/jpeg,image/png,image/webp"

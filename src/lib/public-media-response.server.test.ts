@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPublicMediaResponse,
   getCachedPublicMediaResponse,
+  invalidatePublicMediaCache,
 } from "./public-media-response.server";
 
 describe("public media HTTP caching headers and ETag validation", () => {
@@ -37,7 +38,24 @@ describe("public media HTTP caching headers and ETag validation", () => {
     expect(conditionalResponse.headers.get("ETag")).toBe(etag);
   });
 
-  it("bypasses in-memory media buffer cache during Vitest runs", () => {
+  it("bypasses in-memory media buffer cache during Vitest runs and accepts custom Cache-Control", async () => {
     expect(getCachedPublicMediaResponse("media:sample.webp")).toBeNull();
+    invalidatePublicMediaCache("media:");
+
+    const bytes = new TextEncoder().encode("custom-cache-control-bytes");
+    const payload = {
+      type: "image/jpeg",
+      arrayBuffer: async () =>
+        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    } as unknown as Blob;
+    const response = await buildPublicMediaResponse(
+      "lecturer-photo:1:path.jpg",
+      payload,
+      "image/jpeg",
+      undefined,
+      { cacheControl: "public, max-age=0, must-revalidate" },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=0, must-revalidate");
   });
 });

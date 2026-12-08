@@ -9,6 +9,15 @@ import type { PortalIdentity } from "./portal.functions";
 import { brandVisibility } from "./portal-brand";
 import { isValidWaPhone } from "./whatsapp";
 
+async function invalidateCmsMediaCache() {
+  const [{ invalidatePublishedMediaSnapshot }, { invalidatePublicMediaCache }] = await Promise.all([
+    import("./media-access.server"),
+    import("./public-media-response.server"),
+  ]);
+  invalidatePublishedMediaSnapshot();
+  invalidatePublicMediaCache("media:");
+}
+
 async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: string) {
   const [adminResult, superAdminResult] = await Promise.all([
     supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
@@ -173,6 +182,7 @@ export const saveCmsPage = createServerFn({ method: "POST" })
         .single();
       if (error)
         throw new Error("Laman belum dapat disimpan. Pastikan URL unik dan isinya lengkap.");
+      await invalidateCmsMediaCache();
       return page;
     }
 
@@ -182,6 +192,7 @@ export const saveCmsPage = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error) throw new Error("Laman belum dapat disimpan. Pastikan URL unik dan isinya lengkap.");
+    await invalidateCmsMediaCache();
     return page;
   });
 
@@ -197,6 +208,7 @@ export const deleteCmsPage = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error || !deleted) throw new Error("Laman belum dapat dihapus.");
+    await invalidateCmsMediaCache();
     return { deleted: true };
   });
 
@@ -474,5 +486,6 @@ export const updatePortalIdentity = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     });
     if (error) throw new Error("Identitas portal belum dapat disimpan.");
+    await invalidateCmsMediaCache();
     return { saved: true };
   });

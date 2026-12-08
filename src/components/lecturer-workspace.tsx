@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { getLecturerWorkspace, ScholarSyncInfo } from "@/lib/lecturer.functions";
 import { LecturerProfileManager } from "@/components/lecturer-profile-manager";
 import { AcademicEntryManager } from "@/components/academic-entry-manager";
@@ -12,6 +12,40 @@ export function LecturerWorkspace({ initialData }: { initialData: Workspace }) {
     initialData.scholarSyncByLecturerId,
   );
   const [selectedId, setSelectedId] = useState<string | null>(initialData.profiles[0]?.id ?? null);
+
+  const profilesFingerprint = useMemo(
+    () => JSON.stringify(initialData.profiles),
+    [initialData.profiles],
+  );
+  const entriesFingerprint = useMemo(
+    () => JSON.stringify(initialData.entries),
+    [initialData.entries],
+  );
+  const syncFingerprint = useMemo(
+    () => JSON.stringify(initialData.scholarSyncByLecturerId),
+    [initialData.scholarSyncByLecturerId],
+  );
+
+  useEffect(() => {
+    setProfiles(initialData.profiles);
+    setSelectedId((current) =>
+      current && initialData.profiles.some((profile) => profile.id === current)
+        ? current
+        : (initialData.profiles[0]?.id ?? null),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profilesFingerprint]);
+
+  useEffect(() => {
+    setEntries(initialData.entries);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entriesFingerprint]);
+
+  useEffect(() => {
+    setScholarSyncMap(initialData.scholarSyncByLecturerId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncFingerprint]);
+
   const selected = profiles.find((profile) => profile.id === selectedId) ?? null;
   const profileEntries = selected
     ? entries.filter((entry) => entry.lecturer_id === selected.id)

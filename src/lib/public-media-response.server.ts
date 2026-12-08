@@ -59,27 +59,46 @@ function setCachedEntry(cacheKey: string, entry: CachedMediaEntry) {
   mediaBufferCache.set(cacheKey, entry);
 }
 
-function buildHeaders(contentType: string, etag: string): HeadersInit {
+export function invalidatePublicMediaCache(prefix?: string) {
+  if (!prefix) {
+    mediaBufferCache.clear();
+    return;
+  }
+  for (const key of mediaBufferCache.keys()) {
+    if (key.startsWith(prefix)) mediaBufferCache.delete(key);
+  }
+}
+
+function buildHeaders(
+  contentType: string,
+  etag: string,
+  cacheControl = PUBLIC_CACHE_CONTROL,
+): HeadersInit {
   return {
     "Content-Type": contentType,
-    "Cache-Control": PUBLIC_CACHE_CONTROL,
+    "Cache-Control": cacheControl,
     ETag: etag,
     "X-Content-Type-Options": "nosniff",
   };
 }
 
-export function getCachedPublicMediaResponse(cacheKey: string, request?: Request): Response | null {
+export function getCachedPublicMediaResponse(
+  cacheKey: string,
+  request?: Request,
+  options?: { cacheControl?: string },
+): Response | null {
   const entry = getCachedEntry(cacheKey);
   if (!entry) return null;
+  const cacheControl = options?.cacheControl ?? PUBLIC_CACHE_CONTROL;
   const ifNoneMatch = request?.headers.get("if-none-match");
   if (ifNoneMatch && ifNoneMatch === entry.etag) {
     return new Response(null, {
       status: 304,
-      headers: buildHeaders(entry.contentType, entry.etag),
+      headers: buildHeaders(entry.contentType, entry.etag, cacheControl),
     });
   }
   return new Response(new Uint8Array(entry.bytes), {
-    headers: buildHeaders(entry.contentType, entry.etag),
+    headers: buildHeaders(entry.contentType, entry.etag, cacheControl),
   });
 }
 
@@ -88,6 +107,7 @@ export async function buildPublicMediaResponse(
   blob: Blob,
   contentType: string,
   request?: Request,
+  options?: { cacheControl?: string },
 ): Promise<Response> {
   const rawBuffer =
     typeof blob.arrayBuffer === "function"
@@ -95,6 +115,7 @@ export async function buildPublicMediaResponse(
       : await new Response(blob).arrayBuffer();
   const buffer = new Uint8Array(rawBuffer);
   const etag = computeWeakEtag(cacheKey, buffer);
+  const cacheControl = options?.cacheControl ?? PUBLIC_CACHE_CONTROL;
   const entry: CachedMediaEntry = {
     bytes: buffer,
     contentType,
@@ -107,11 +128,11 @@ export async function buildPublicMediaResponse(
   if (ifNoneMatch && ifNoneMatch === etag) {
     return new Response(null, {
       status: 304,
-      headers: buildHeaders(contentType, etag),
+      headers: buildHeaders(contentType, etag, cacheControl),
     });
   }
 
   return new Response(new Uint8Array(buffer), {
-    headers: buildHeaders(contentType, etag),
+    headers: buildHeaders(contentType, etag, cacheControl),
   });
 }

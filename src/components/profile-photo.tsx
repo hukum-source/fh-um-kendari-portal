@@ -40,13 +40,22 @@ export function ProfilePhoto({
       active = false;
     };
   }, [src, download]);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const url = isPrivateProfilePhoto(src)
     ? privatePhoto?.path === src
       ? privatePhoto.url
       : cachedPrivateUrl
     : profilePhotoSource(src);
-  return url ? (
-    <img src={url} alt={alt} loading="lazy" decoding="async" className={className} />
+  return url && failedUrl !== url ? (
+    <img
+      key={url}
+      src={url}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailedUrl(url)}
+      className={className}
+    />
   ) : (
     <span aria-label={alt} className={className}>
       <UserRound aria-hidden="true" className="size-full p-4 text-muted-foreground" />

@@ -10,7 +10,7 @@ const slugSchema = z
   .max(120)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const profileFields =
-  "id,user_id,study_program_id,slug,full_name,academic_rank,expertise,nidn,biography,photo_url,scopus_url,google_scholar_url,sinta_url,orcid_url,is_active,status,published_at";
+  "id,user_id,study_program_id,slug,full_name,academic_rank,expertise,nidn,biography,photo_url,scopus_url,google_scholar_url,sinta_url,orcid_url,is_active,status,published_at,updated_at";
 const entryFields =
   "id,lecturer_id,category,title,year,details,public_url,status,published_at,updated_at";
 

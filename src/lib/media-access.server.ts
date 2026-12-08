@@ -16,6 +16,11 @@ const PUBLISHED_SNAPSHOT_TTL_MS = 15_000;
 let snapshotCache: { expiresAt: number; refs: unknown[] } | null = null;
 let snapshotPromise: Promise<unknown[] | null> | null = null;
 
+export function invalidatePublishedMediaSnapshot() {
+  snapshotCache = null;
+  snapshotPromise = null;
+}
+
 function isTestRuntime() {
   return typeof process !== "undefined" && Boolean(process.env["VITEST"]);
 }

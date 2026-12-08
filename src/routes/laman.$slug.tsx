@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { FileText, Landmark, FileQuestion } from "lucide-react";
 import { RichContent } from "@/components/rich-content";
 import { getPublicPortal, getPublishedPage } from "@/lib/portal.functions";
 import { isMatchingPageSlug } from "@/lib/portal-navigation";
 import { getPublicHomeContent } from "@/lib/public-content.functions";
 import { PublicPageShell, facultyPages } from "@/components/public-page-shell";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
 
 export const Route = createFileRoute("/laman/$slug")({
   loader: async ({ params }) => {
@@ -43,6 +44,13 @@ export const Route = createFileRoute("/laman/$slug")({
 function PublicPage() {
   const { portal, page, error, dean } = Route.useLoaderData();
   const { slug } = Route.useParams();
+  const router = useRouter();
+  useRealtimePortalSync(
+    () => {
+      void router.invalidate();
+    },
+    { tables: ["cms_pages", "home_content_items"], pollIntervalMs: 15_000 },
+  );
   const profile = facultyPages.find((item) => isMatchingPageSlug(item.slug, slug));
   const navMatch = portal.navigation.find((item) => isMatchingPageSlug(item.page_slug, slug));
   const isDeanPage = profile?.slug === "sambutan-dekan";
@@ -75,6 +83,7 @@ function PublicPage() {
           {imageUrl && (
             <div className="relative overflow-hidden bg-muted">
               <img
+                key={imageUrl}
                 src={imageUrl}
                 alt={isDeanPage && !page ? dean?.title || title : title}
                 decoding="async"

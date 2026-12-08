@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { createPublicPortalClient } from "./portal-data.server";
 import { publicTendikPhoto } from "./profile-photo";
-const fields = "id,user_id,slug,full_name,position,unit,education,bio,photo_url,career_records";
+const fields =
+  "id,user_id,slug,full_name,position,unit,education,bio,photo_url,career_records,updated_at";
 function publicProfile(profile: {
   id: string;
   user_id: string | null;
@@ -14,6 +15,7 @@ function publicProfile(profile: {
   education: string;
   bio: string;
   career_records: import("@/integrations/supabase/types").Json;
+  updated_at?: string | null | undefined;
 }) {
   const { user_id, ...fields } = profile;
   return { ...fields, photo_url: publicTendikPhoto(profile) };

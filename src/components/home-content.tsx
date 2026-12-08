@@ -279,6 +279,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
                 }`}
               >
                 <img
+                  key={`${item.id}-${item.media_url}`}
                   src={item.media_url}
                   alt=""
                   loading={index === 0 ? "eager" : "lazy"}
@@ -605,6 +606,7 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
                       {item.media_url ? (
                         <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-background p-1.5 sm:size-12 dark:border-[#303441] dark:bg-[#1D202C]">
                           <img
+                            key={item.media_url}
                             src={item.media_url}
                             alt={isClone ? "" : item.title}
                             loading="lazy"
@@ -719,6 +721,7 @@ function ProgramLeaderSlider({ items }: { items: HomeItem[] }) {
                     aria-label={`Lihat profil ${item.title}`}
                   >
                     <img
+                      key={item.media_url}
                       src={item.media_url}
                       alt={`Foto ${item.title}`}
                       loading="lazy"
@@ -728,6 +731,7 @@ function ProgramLeaderSlider({ items }: { items: HomeItem[] }) {
                   </Link>
                 ) : (
                   <img
+                    key={item.media_url}
                     src={item.media_url}
                     alt={`Foto ${item.title}`}
                     loading="lazy"
@@ -837,6 +841,7 @@ function PopupBanner({ banner }: { banner: Banner }) {
         </Button>
         <ContentLink item={banner}>
           <img
+            key={`${banner.id}-${banner.image_url}`}
             src={banner.image_url}
             alt={banner.title}
             loading="lazy"
@@ -966,6 +971,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                         aria-label={`Lihat profil ${dean.title}`}
                       >
                         <img
+                          key={dean.media_url}
                           src={dean.media_url}
                           alt={dean.title}
                           loading="lazy"
@@ -975,6 +981,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                       </Link>
                     ) : (
                       <img
+                        key={dean.media_url}
                         src={dean.media_url}
                         alt={dean.title}
                         loading="lazy"
@@ -1065,6 +1072,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
             <div className="relative">
               {about.media_url ? (
                 <img
+                  key={about.media_url}
                   src={about.media_url}
                   alt="Fakultas Hukum"
                   loading="lazy"
@@ -1125,6 +1133,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
               className="block overflow-hidden rounded-2xl border shadow-lg"
             >
               <img
+                key={`${horizontalBanner.id}-${horizontalBanner.image_url}`}
                 src={horizontalBanner.image_url}
                 alt={horizontalBanner.title}
                 loading="lazy"
@@ -1155,6 +1164,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
             <article className="featured-news group relative min-h-[24rem] overflow-hidden rounded-2xl bg-campus-dark dark:border dark:border-[#781719]/70">
               {featuredNews.cover_image_url && (
                 <img
+                  key={featuredNews.cover_image_url}
                   src={featuredNews.cover_image_url}
                   alt=""
                   loading="lazy"
@@ -1198,6 +1208,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                   >
                     {item.cover_image_url ? (
                       <img
+                        key={item.cover_image_url}
                         src={item.cover_image_url}
                         alt=""
                         loading="lazy"
@@ -1368,6 +1379,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                     <div className="flex w-full flex-1 items-center justify-center overflow-hidden p-1">
                       {item.media_url ? (
                         <img
+                          key={item.media_url}
                           src={item.media_url}
                           alt={item.title}
                           loading="lazy"

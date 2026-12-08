@@ -27,6 +27,7 @@ export function ImageUploadField({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [qualityNote, setQualityNote] = useState<string | null>(null);
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
   const [localPreview, setLocalPreview] = useState<{ forUrl: string; objectUrl: string } | null>(
     null,
   );
@@ -36,6 +37,14 @@ export function ImageUploadField({
       if (localPreview) URL.revokeObjectURL(localPreview.objectUrl);
     };
   }, [localPreview]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewUrl && typeof URL?.revokeObjectURL === "function") {
+        URL.revokeObjectURL(pendingPreviewUrl);
+      }
+    };
+  }, [pendingPreviewUrl]);
 
   const normalizedValuePath = (() => {
     if (!value) return "";
@@ -56,19 +65,23 @@ export function ImageUploadField({
     }
   })();
 
-  const previewSrc = activeLocalPreview || value;
+  const previewSrc = pendingPreviewUrl || activeLocalPreview || value;
 
   async function pick(file: File | undefined) {
     if (!file) return;
+    const objectUrl = typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : "";
+    if (objectUrl) {
+      setPendingPreviewUrl(objectUrl);
+    }
     setBusy(true);
     setError(null);
     setQualityNote(null);
     try {
       const dims = await readImageDimensions(file);
       const url = await uploadContentImage(file, folder);
-      const objectUrl = typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : "";
       if (objectUrl) {
         setLocalPreview({ forUrl: url, objectUrl });
+        setPendingPreviewUrl(null);
       }
       onChange(url);
       if (dims) {
@@ -80,6 +93,7 @@ export function ImageUploadField({
         );
       }
     } catch (e) {
+      setPendingPreviewUrl(null);
       setError(e instanceof Error ? e.message : "Gambar belum dapat diunggah.");
     } finally {
       setBusy(false);
@@ -101,7 +115,7 @@ export function ImageUploadField({
         className="sr-only"
         onChange={(e) => void pick(e.target.files?.[0])}
       />
-      {value ? (
+      {value || pendingPreviewUrl ? (
         <div className="space-y-2">
           <img
             key={previewSrc}

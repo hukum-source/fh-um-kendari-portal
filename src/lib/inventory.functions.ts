@@ -1094,6 +1094,9 @@ export const uploadInventoryPhoto = createServerFn({ method: "POST" })
       inventory_code: item.inventory_code,
     });
 
+    const { invalidatePublicMediaCache } = await import("./public-media-response.server");
+    invalidatePublicMediaCache(`inventory-photo:${photoRow.id}`);
+
     return { photo: photoRow };
   });
 
@@ -1143,6 +1146,9 @@ export const deleteInventoryPhoto = createServerFn({ method: "POST" })
       side: photo.side,
       inventory_code: item.inventory_code,
     });
+
+    const { invalidatePublicMediaCache } = await import("./public-media-response.server");
+    invalidatePublicMediaCache(`inventory-photo:${photo.id}`);
 
     return { deleted: true };
   });
@@ -1255,7 +1261,7 @@ export const listPublicInventory = createServerFn({ method: "GET" }).handler(
         .range(0, 1999),
       idb
         .from("inventory_item_photos")
-        .select("id,item_id,side,caption,documented_at")
+        .select("id,item_id,side,caption,documented_at,updated_at")
         .range(0, 9999),
     ]);
 

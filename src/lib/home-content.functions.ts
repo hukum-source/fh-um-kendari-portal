@@ -7,6 +7,15 @@ import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { homeSections, isBannerActive } from "./home-content";
 import { resolvePublicationTime } from "./portal-dates";
 
+async function invalidateHomeMediaCache() {
+  const [{ invalidatePublishedMediaSnapshot }, { invalidatePublicMediaCache }] = await Promise.all([
+    import("./media-access.server"),
+    import("./public-media-response.server"),
+  ]);
+  invalidatePublishedMediaSnapshot();
+  invalidatePublicMediaCache("media:");
+}
+
 async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: string) {
   const [adminResult, superAdminResult] = await Promise.all([
     supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
@@ -98,6 +107,7 @@ export const saveHomeContentItem = createServerFn({ method: "POST" })
           .insert({ ...values, created_by: context.userId });
     const { data: saved, error } = await query.select("*").single();
     if (error) throw new Error("Konten beranda belum dapat disimpan.");
+    await invalidateHomeMediaCache();
     return saved;
   });
 
@@ -113,6 +123,7 @@ export const deleteHomeContentItem = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error || !deleted) throw new Error("Konten beranda belum dapat dihapus.");
+    await invalidateHomeMediaCache();
     return { deleted: true };
   });
 
@@ -171,6 +182,7 @@ export const saveBanner = createServerFn({ method: "POST" })
       : context.supabase.from("banners").insert({ ...values, created_by: context.userId });
     const { data: saved, error } = await query.select("*").single();
     if (error) throw new Error("Banner belum dapat disimpan. Periksa kembali jadwal dan isiannya.");
+    await invalidateHomeMediaCache();
     return saved;
   });
 
@@ -186,6 +198,7 @@ export const deleteBanner = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error || !deleted) throw new Error("Banner belum dapat dihapus.");
+    await invalidateHomeMediaCache();
     return { deleted: true };
   });
 

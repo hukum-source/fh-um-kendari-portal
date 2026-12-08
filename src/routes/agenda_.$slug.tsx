@@ -1,10 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, CalendarDays, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { getPublishedAgenda } from "@/lib/public-content.functions";
 import { formatWitaDateTime } from "@/lib/portal-dates";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
 
 export const Route = createFileRoute("/agenda_/$slug")({
   loader: async ({ params }) => {
@@ -37,6 +38,13 @@ export const Route = createFileRoute("/agenda_/$slug")({
 
 function AgendaDetailPage() {
   const { portal, agenda, error } = Route.useLoaderData();
+  const router = useRouter();
+  useRealtimePortalSync(
+    () => {
+      void router.invalidate();
+    },
+    { tables: ["agendas"], pollIntervalMs: 15_000 },
+  );
   return (
     <PortalShell portal={portal} wideContainer>
       <main className="mx-auto min-h-[65vh] max-w-public-page px-3 py-10 sm:px-5 sm:py-14">

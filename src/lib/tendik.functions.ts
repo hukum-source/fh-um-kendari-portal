@@ -20,6 +20,16 @@ export const listManagedTendik = createServerFn({ method: "GET" })
     if (error) throw Error("Daftar tendik belum dapat dimuat.");
     return data ?? [];
   });
+async function invalidateTendikMediaCache(id: string) {
+  const [{ invalidatePublishedMediaSnapshot }, { invalidatePublicMediaCache }] = await Promise.all([
+    import("./media-access.server"),
+    import("./public-media-response.server"),
+  ]);
+  invalidatePublishedMediaSnapshot();
+  invalidatePublicMediaCache(`tendik-photo:${id}`);
+  invalidatePublicMediaCache("media:");
+}
+
 export const saveTendik = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => tendikSchema.parse(input))
@@ -41,6 +51,7 @@ export const saveTendik = createServerFn({ method: "POST" })
           ? "Alamat laman sudah digunakan."
           : "Profil tendik belum dapat disimpan.",
       );
+    await invalidateTendikMediaCache(result.data.id);
     return result.data;
   });
 export const deleteTendik = createServerFn({ method: "POST" })
@@ -50,5 +61,6 @@ export const deleteTendik = createServerFn({ method: "POST" })
     await assertStaff(context.supabase, context.userId);
     const { error } = await context.supabase.from("tendik_profiles").delete().eq("id", data.id);
     if (error) throw Error("Profil tendik belum dapat dihapus.");
+    await invalidateTendikMediaCache(data.id);
     return { ok: true };
   });

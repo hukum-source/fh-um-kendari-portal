@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Search, UsersRound } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { getPublicPortal } from "@/lib/portal.functions";
@@ -8,6 +8,7 @@ import { sortLecturersDirectory } from "@/lib/lecturer";
 import { PersonProfileCard } from "@/components/person-profile-card";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { PublicPageShell } from "@/components/public-page-shell";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
 
 export const Route = createFileRoute("/dosen")({
   loader: async () => {
@@ -36,6 +37,13 @@ export const Route = createFileRoute("/dosen")({
 
 function LecturerDirectoryPage() {
   const { portal, lecturers, error } = Route.useLoaderData();
+  const router = useRouter();
+  useRealtimePortalSync(
+    () => {
+      void router.invalidate();
+    },
+    { tables: ["lecturer_profiles", "profiles"], pollIntervalMs: 15_000 },
+  );
   const [search, setSearch] = useState("");
   const [program, setProgram] = useState("");
   const programs = Array.from(

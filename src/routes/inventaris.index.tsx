@@ -1,9 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Package } from "lucide-react";
 import { PublicInventoryCatalog } from "@/components/public-inventory-catalog";
 import { PublicPageShell } from "@/components/public-page-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublicInventory } from "@/lib/inventory.functions";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
 
 export const Route = createFileRoute("/inventaris/")({
   loader: async () => {
@@ -36,6 +37,13 @@ export const Route = createFileRoute("/inventaris/")({
 
 function PublicInventoryPage() {
   const { portal, items, units, error } = Route.useLoaderData();
+  const router = useRouter();
+  useRealtimePortalSync(
+    () => {
+      void router.invalidate();
+    },
+    { tables: ["inventory_items", "inventory_item_photos"], pollIntervalMs: 15_000 },
+  );
 
   return (
     <PublicPageShell

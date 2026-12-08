@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   Archive,
@@ -20,11 +20,13 @@ import {
 } from "@/components/ui/dialog";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { getPublicInventoryItem } from "@/lib/inventory.functions";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
 import {
   INVENTORY_CONDITION_LABELS,
   INVENTORY_OWNERSHIP_LABELS,
   INVENTORY_PHOTO_SIDES,
   INVENTORY_STATUS_LABELS,
+  publicInventoryPhotoUrl,
   type InventoryPhotoSide,
 } from "@/lib/inventory-rules";
 
@@ -88,8 +90,16 @@ function formatDateOnly(value: string | null | undefined) {
 
 function PublicInventoryDetailPage() {
   const { portal, item, error } = Route.useLoaderData();
+  const router = useRouter();
+  useRealtimePortalSync(
+    () => {
+      void router.invalidate();
+    },
+    { tables: ["inventory_items", "inventory_item_photos"], pollIntervalMs: 15_000 },
+  );
   const [previewSide, setPreviewSide] = useState<{
     id: string;
+    src: string;
     label: string;
     caption: string;
     documentedAt: string;
@@ -266,9 +276,7 @@ function PublicInventoryDetailPage() {
               <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {INVENTORY_PHOTO_SIDES.map((slot) => {
                   const photo = photoBySide.get(slot.side);
-                  const photoSrc = photo
-                    ? `/api/public/inventory-photo/${photo.id}?token=${encodeURIComponent(item.public_token)}`
-                    : null;
+                  const photoSrc = photo ? publicInventoryPhotoUrl(photo, item.public_token) : null;
 
                   return (
                     <article
@@ -287,6 +295,7 @@ function PublicInventoryDetailPage() {
                           onClick={() =>
                             setPreviewSide({
                               id: photo.id,
+                              src: photoSrc,
                               label: slot.label,
                               caption: photo.caption,
                               documentedAt: photo.documented_at,
@@ -295,6 +304,7 @@ function PublicInventoryDetailPage() {
                           className="group relative aspect-4/3 w-full overflow-hidden bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                         >
                           <img
+                            key={photoSrc}
                             src={photoSrc}
                             alt={`${slot.label} ${item.name}`}
                             loading="lazy"
@@ -334,7 +344,8 @@ function PublicInventoryDetailPage() {
             {previewSide && item && (
               <div className="overflow-hidden rounded-lg border bg-muted">
                 <img
-                  src={`/api/public/inventory-photo/${previewSide.id}?token=${encodeURIComponent(item.public_token)}`}
+                  key={previewSide.src}
+                  src={previewSide.src}
                   alt={`${previewSide.label} ${item.name}`}
                   decoding="async"
                   className="max-h-[70dvh] w-full object-contain"

@@ -73,6 +73,7 @@ import { PortalLogo } from "@/components/portal-logo";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { EbimbinganWorkspace } from "@/components/ebimbingan-workspace";
 import { InventoryWorkspace } from "@/components/inventory-workspace";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: parseDashboardSearch,
@@ -241,6 +242,31 @@ function DashboardPage() {
     };
   }, [state.userId]);
 
+  useRealtimePortalSync(
+    () => {
+      void dashboardRouter.invalidate();
+    },
+    {
+      tables: [
+        "profiles",
+        "user_roles",
+        "lecturer_profiles",
+        "tendik_profiles",
+        "cms_pages",
+        "navigation_items",
+        "portal_settings",
+        "home_content_items",
+        "banners",
+        "news_posts",
+        "agendas",
+        "partners",
+        "inventory_items",
+        "inventory_item_photos",
+      ],
+      pollIntervalMs: 0,
+    },
+  );
+
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
@@ -265,6 +291,7 @@ function DashboardPage() {
     <div className={`mt-4 flex items-center gap-3 border-t pt-4 ${icons ? "justify-center" : ""}`}>
       <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-campus-gold/60 bg-muted">
         <ProfilePhoto
+          key={state.profile?.photo_url ?? "none"}
           src={state.profile?.photo_url}
           alt={`Foto ${state.profile?.display_name || "akun"}`}
           className="size-full object-cover"

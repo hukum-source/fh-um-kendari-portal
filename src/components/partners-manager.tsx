@@ -254,6 +254,7 @@ export function PartnersManager() {
                     <div className="flex justify-center">
                       {p.logo_url ? (
                         <img
+                          key={p.logo_url}
                           src={p.logo_url}
                           alt=""
                           loading="lazy"

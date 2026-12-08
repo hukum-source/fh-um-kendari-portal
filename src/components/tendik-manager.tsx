@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Plus,
@@ -63,7 +63,17 @@ export function TendikManager({ profiles }: { profiles: TendikProfile[] }) {
     [search, setSearch] = useState(""),
     [busy, setBusy] = useState(false),
     [uploading, setUploading] = useState(false),
+    [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null),
     [error, setError] = useState("");
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewUrl && typeof URL?.revokeObjectURL === "function") {
+        URL.revokeObjectURL(pendingPreviewUrl);
+      }
+    };
+  }, [pendingPreviewUrl]);
   const pager = usePagination(
     profiles.filter((p) =>
       `${p.full_name} ${p.position} ${p.unit}`.toLowerCase().includes(search.toLowerCase()),
@@ -185,7 +195,7 @@ export function TendikManager({ profiles }: { profiles: TendikProfile[] }) {
             <div className="space-y-3">
               <Label>Foto tendik</Label>
               <ProfilePhoto
-                src={draft.photo_url}
+                src={pendingPreviewUrl || draft.photo_url}
                 alt="Foto tendik"
                 className="block aspect-[4/5] max-h-64 w-full rounded-lg bg-muted object-contain"
               />
@@ -197,6 +207,7 @@ export function TendikManager({ profiles }: { profiles: TendikProfile[] }) {
                 {uploading ? "Mengunggah…" : "Unggah foto"}
               </Label>
               <Input
+                ref={photoInputRef}
                 id="tendik-photo"
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -204,6 +215,9 @@ export function TendikManager({ profiles }: { profiles: TendikProfile[] }) {
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
+                  if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+                    setPendingPreviewUrl(URL.createObjectURL(file));
+                  }
                   setUploading(true);
                   setError("");
                   try {
@@ -211,7 +225,9 @@ export function TendikManager({ profiles }: { profiles: TendikProfile[] }) {
                   } catch (err) {
                     setError(err instanceof Error ? err.message : "Foto belum dapat diunggah.");
                   } finally {
+                    setPendingPreviewUrl(null);
                     setUploading(false);
+                    if (photoInputRef.current) photoInputRef.current.value = "";
                   }
                 }}
               />

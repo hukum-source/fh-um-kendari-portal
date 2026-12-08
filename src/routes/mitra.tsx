@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Search, Building2, ExternalLink, FileText, Handshake } from "lucide-react";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublicPartners } from "@/lib/partners.functions";
 import { PublicPageShell } from "@/components/public-page-shell";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
 
 export const Route = createFileRoute("/mitra")({
   loader: async () => {
@@ -36,6 +37,13 @@ export const Route = createFileRoute("/mitra")({
 
 function PartnersPage() {
   const { portal, partners, error } = Route.useLoaderData();
+  const router = useRouter();
+  useRealtimePortalSync(
+    () => {
+      void router.invalidate();
+    },
+    { tables: ["partners"], pollIntervalMs: 15_000 },
+  );
   const [search, setSearch] = useState("");
   const [levelFilter, setLevelFilter] = useState("");
   const query = search.trim().toLocaleLowerCase("id-ID");
@@ -150,6 +158,7 @@ function PartnersPage() {
                         <div className="flex justify-center">
                           {p.logo_url ? (
                             <img
+                              key={p.logo_url}
                               src={p.logo_url}
                               alt={`Logo ${p.name}`}
                               loading="lazy"

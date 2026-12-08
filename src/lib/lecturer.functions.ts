@@ -306,6 +306,8 @@ export const saveLecturerProfile = createServerFn({ method: "POST" })
           () => undefined,
         );
     }
+    const { invalidatePublicMediaCache } = await import("./public-media-response.server");
+    invalidatePublicMediaCache(`lecturer-photo:${result.data.id}`);
     return result.data;
   });
 
@@ -353,6 +355,8 @@ export const reviewLecturerProfile = createServerFn({ method: "POST" })
         notificationType: "lecturer_review",
       });
     }
+    const { invalidatePublicMediaCache } = await import("./public-media-response.server");
+    invalidatePublicMediaCache(`lecturer-photo:${result.data.id}`);
     return result.data;
   });
 
@@ -368,6 +372,8 @@ export const deleteLecturerProfile = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (result.error || !result.data) throw new Error("Profil dosen belum dapat dihapus.");
+    const { invalidatePublicMediaCache } = await import("./public-media-response.server");
+    invalidatePublicMediaCache(`lecturer-photo:${data.id}`);
     return { deleted: true };
   });
 

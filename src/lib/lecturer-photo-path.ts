@@ -9,9 +9,12 @@ export function publicLecturerPhoto(profile: {
   id: string;
   user_id: string;
   photo_url: string | null;
+  updated_at?: string | null | undefined;
 }) {
   if (!profile.photo_url) return null;
-  if (ownsLecturerPhoto(profile.photo_url, profile.user_id))
-    return `/api/public/lecturer-photo/${profile.id}`;
+  if (ownsLecturerPhoto(profile.photo_url, profile.user_id)) {
+    const base = `/api/public/lecturer-photo/${profile.id}`;
+    return profile.updated_at ? `${base}?v=${encodeURIComponent(profile.updated_at)}` : base;
+  }
   return profilePhotoSource(profile.photo_url);
 }

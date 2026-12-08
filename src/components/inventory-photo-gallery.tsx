@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, CheckCircle2, Eye, RefreshCw, Trash2, Upload } from "lucide-react";
 import { confirmAction } from "@/components/confirm-dialog";
@@ -15,10 +15,12 @@ import { Label } from "@/components/ui/label";
 import { filePayload } from "@/lib/file-payload";
 import type { InventoryItemPhotoRow, InventoryItemRow } from "@/lib/inventory-database";
 import { deleteInventoryPhoto, uploadInventoryPhoto } from "@/lib/inventory.functions";
+import { notifyPortalUpdated } from "@/hooks/use-realtime-news";
 import {
   ALLOWED_INVENTORY_PHOTO_MIMES,
   INVENTORY_PHOTO_SIDES,
   MAX_INVENTORY_PHOTO_BYTES,
+  publicInventoryPhotoUrl,
   type InventoryPhotoSide,
 } from "@/lib/inventory-rules";
 
@@ -51,8 +53,22 @@ export function InventoryPhotoGallery({
   const [previewSide, setPreviewSide] = useState<InventoryPhotoSide | null>(null);
   const [captions, setCaptions] = useState<Partial<Record<InventoryPhotoSide, string>>>({});
   const [dates, setDates] = useState<Partial<Record<InventoryPhotoSide, string>>>({});
+  const [pendingPreviews, setPendingPreviews] = useState<
+    Partial<Record<InventoryPhotoSide, string>>
+  >({});
 
   const inputRefs = useRef<Partial<Record<InventoryPhotoSide, HTMLInputElement | null>>>({});
+  const pendingPreviewsRef = useRef(pendingPreviews);
+  pendingPreviewsRef.current = pendingPreviews;
+
+  useEffect(() => {
+    return () => {
+      if (typeof URL?.revokeObjectURL !== "function") return;
+      for (const url of Object.values(pendingPreviewsRef.current)) {
+        if (url) URL.revokeObjectURL(url);
+      }
+    };
+  }, []);
 
   const photoMap = new Map<InventoryPhotoSide, InventoryItemPhotoRow>(
     photos.filter((p) => p.item_id === item.id).map((p) => [p.side, p]),
@@ -79,6 +95,20 @@ export function InventoryPhotoGallery({
       return;
     }
 
+    const previewUrl =
+      typeof URL !== "undefined" && typeof URL.createObjectURL === "function"
+        ? URL.createObjectURL(file)
+        : null;
+    if (previewUrl) {
+      setPendingPreviews((prev) => {
+        const previousUrl = prev[side];
+        if (previousUrl && typeof URL?.revokeObjectURL === "function") {
+          URL.revokeObjectURL(previousUrl);
+        }
+        return { ...prev, [side]: previewUrl };
+      });
+    }
+
     setBusySide(side);
     try {
       const existing = photoMap.get(side);
@@ -103,10 +133,21 @@ export function InventoryPhotoGallery({
       });
       setStatusMsg(`Foto ${INVENTORY_PHOTO_SIDES.find((s) => s.side === side)?.label} tersimpan.`);
       await onUpdated();
+      notifyPortalUpdated({ table: "inventory_item_photos", id: item.id });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Foto belum dapat diunggah.");
     } finally {
       setBusySide(null);
+      if (previewUrl) {
+        setPendingPreviews((prev) => {
+          const next = { ...prev };
+          delete next[side];
+          return next;
+        });
+        if (typeof URL?.revokeObjectURL === "function") {
+          URL.revokeObjectURL(previewUrl);
+        }
+      }
       const inputEl = inputRefs.current[side];
       if (inputEl) inputEl.value = "";
     }
@@ -127,6 +168,7 @@ export function InventoryPhotoGallery({
       await runDelete({ data: { photo_id: photo.id } });
       setStatusMsg(`Foto ${sideLabel} dihapus.`);
       await onUpdated();
+      notifyPortalUpdated({ table: "inventory_item_photos", id: item.id });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Foto belum dapat dihapus.");
     } finally {
@@ -191,9 +233,8 @@ export function InventoryPhotoGallery({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {INVENTORY_PHOTO_SIDES.map((slot) => {
           const photo = photoMap.get(slot.side);
-          const photoUrl = photo
-            ? `/api/public/inventory-photo/${photo.id}?token=${encodeURIComponent(item.public_token)}`
-            : null;
+          const photoUrl = photo ? publicInventoryPhotoUrl(photo, item.public_token) : null;
+          const displayUrl = pendingPreviews[slot.side] || photoUrl;
           const isBusy = busySide === slot.side;
           const captionValue = captions[slot.side] ?? photo?.caption ?? "";
           const dateValue = dates[slot.side] ?? photo?.documented_at ?? today;
@@ -211,24 +252,27 @@ export function InventoryPhotoGallery({
                   </span>
                 </div>
 
-                {photo && photoUrl ? (
+                {displayUrl ? (
                   <div className="group relative aspect-4/3 bg-muted">
                     <img
-                      src={photoUrl}
+                      key={displayUrl}
+                      src={displayUrl}
                       alt={`${slot.label} ${item.name}`}
                       loading="lazy"
                       decoding="async"
                       className="size-full object-cover"
                     />
-                    <button
-                      type="button"
-                      onClick={() => setPreviewSide(slot.side)}
-                      aria-label={`Pratinjau ${slot.label}`}
-                      className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md border bg-background/90 px-2 py-1 text-xs font-medium text-foreground shadow-sm hover:bg-background"
-                    >
-                      <Eye aria-hidden="true" className="size-3.5" />
-                      Pratinjau
-                    </button>
+                    {photo && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewSide(slot.side)}
+                        aria-label={`Pratinjau ${slot.label}`}
+                        className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md border bg-background/90 px-2 py-1 text-xs font-medium text-foreground shadow-sm hover:bg-background"
+                      >
+                        <Eye aria-hidden="true" className="size-3.5" />
+                        Pratinjau
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="flex aspect-4/3 flex-col items-center justify-center bg-muted/35 px-4 text-center">
@@ -346,7 +390,8 @@ export function InventoryPhotoGallery({
           {previewPhoto && (
             <div className="overflow-hidden rounded-lg border bg-muted">
               <img
-                src={`/api/public/inventory-photo/${previewPhoto.id}?token=${encodeURIComponent(item.public_token)}`}
+                key={publicInventoryPhotoUrl(previewPhoto, item.public_token)}
+                src={publicInventoryPhotoUrl(previewPhoto, item.public_token)}
                 alt={`${previewLabel} ${item.name}`}
                 decoding="async"
                 className="max-h-[70dvh] w-full object-contain"

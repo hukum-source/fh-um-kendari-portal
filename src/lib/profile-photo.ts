@@ -17,11 +17,12 @@ export function publicTendikPhoto(profile: {
   id: string;
   user_id: string | null;
   photo_url: string | null;
+  updated_at?: string | null | undefined;
 }): string | null {
   if (isPrivateProfilePhoto(profile.photo_url)) {
-    return profile.user_id && profile.photo_url.startsWith(`${profile.user_id}/`)
-      ? `/api/public/tendik-photo/${profile.id}`
-      : null;
+    if (!profile.user_id || !profile.photo_url.startsWith(`${profile.user_id}/`)) return null;
+    const base = `/api/public/tendik-photo/${profile.id}`;
+    return profile.updated_at ? `${base}?v=${encodeURIComponent(profile.updated_at)}` : base;
   }
   return profilePhotoSource(profile.photo_url);
 }

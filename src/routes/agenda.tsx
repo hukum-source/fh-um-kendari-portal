@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { ArrowRight, CalendarDays, MapPin, Search } from "lucide-react";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublishedAgendas } from "@/lib/public-content.functions";
 import { formatWitaDateTime } from "@/lib/portal-dates";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { PublicPageShell } from "@/components/public-page-shell";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
 
 export const Route = createFileRoute("/agenda")({
   loader: async () => {
@@ -32,6 +33,13 @@ export const Route = createFileRoute("/agenda")({
 
 function AgendaArchivePage() {
   const { portal, agendas, error, now } = Route.useLoaderData();
+  const router = useRouter();
+  useRealtimePortalSync(
+    () => {
+      void router.invalidate();
+    },
+    { tables: ["agendas"], pollIntervalMs: 15_000 },
+  );
   const [search, setSearch] = useState("");
   const query = search.trim().toLocaleLowerCase("id-ID");
   const filtered = agendas.filter((item) =>

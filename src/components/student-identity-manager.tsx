@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { GraduationCap, LoaderCircle, Pencil, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +30,11 @@ export function StudentIdentityManager({
   initialStudents: ManagedStudentRow[];
 }) {
   const [students, setStudents] = useState(initialStudents);
+  const studentsFingerprint = useMemo(() => JSON.stringify(initialStudents), [initialStudents]);
+  useEffect(() => {
+    setStudents(initialStudents);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentsFingerprint]);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<ManagedStudentRow | null>(null);
   const [displayName, setDisplayName] = useState("");

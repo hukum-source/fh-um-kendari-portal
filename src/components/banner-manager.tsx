@@ -1,7 +1,7 @@
 import { ImageUploadField } from "@/components/image-upload-field";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { useServerFn } from "@tanstack/react-start";
 import { FilePlus2, LoaderCircle, Pencil, Save, Trash2 } from "lucide-react";
@@ -59,6 +59,11 @@ export function BannerManager({
   onBannersChange: (banners: BannerRow[]) => void;
 }) {
   const [banners, setBanners] = useState(initialBanners);
+  const bannersFingerprint = useMemo(() => JSON.stringify(initialBanners), [initialBanners]);
+  useEffect(() => {
+    setBanners(initialBanners);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bannersFingerprint]);
   const [draft, setDraft] = useState<BannerDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);

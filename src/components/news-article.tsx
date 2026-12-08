@@ -157,6 +157,7 @@ export function NewsArticle({
       {news.cover_image_url && (
         <figure className="mt-8">
           <img
+            key={news.cover_image_url}
             src={news.cover_image_url}
             alt={news.cover_caption || ""}
             decoding="async"

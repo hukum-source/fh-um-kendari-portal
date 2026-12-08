@@ -7,6 +7,15 @@ import type { Database } from "@/integrations/supabase/types";
 import { requireAuth } from "@/lib/auth-mfa-middleware";
 import { resolvePublicationTime } from "./portal-dates";
 
+async function invalidateNewsMediaCache() {
+  const [{ invalidatePublishedMediaSnapshot }, { invalidatePublicMediaCache }] = await Promise.all([
+    import("./media-access.server"),
+    import("./public-media-response.server"),
+  ]);
+  invalidatePublishedMediaSnapshot();
+  invalidatePublicMediaCache("media:");
+}
+
 async function assertContentAdmin(supabase: SupabaseClient<Database>, userId: string) {
   const [adminResult, superAdminResult] = await Promise.all([
     supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
@@ -129,6 +138,7 @@ export const saveNewsPost = createServerFn({ method: "POST" })
           .single();
     if (result.error)
       throw new Error("Berita belum dapat disimpan. Pastikan alamat berita belum digunakan.");
+    await invalidateNewsMediaCache();
     return result.data;
   });
 
@@ -176,6 +186,7 @@ export const setNewsStatus = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error || !updated) throw new Error("Status berita belum dapat diperbarui.");
+    await invalidateNewsMediaCache();
     return updated;
   });
 
@@ -191,6 +202,7 @@ export const deleteNewsPost = createServerFn({ method: "POST" })
       .select("id")
       .maybeSingle();
     if (error || !deleted) throw new Error("Berita belum dapat dihapus.");
+    await invalidateNewsMediaCache();
     return { deleted: true };
   });
 

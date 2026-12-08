@@ -1,6 +1,6 @@
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
-import { notifyNewsUpdated } from "@/hooks/use-realtime-news";
-import { useRef, useState } from "react";
+import { notifyNewsUpdated, notifyPortalUpdated } from "@/hooks/use-realtime-news";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -82,8 +82,17 @@ export function ContentEditorPage({
   );
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [pendingCoverUrl, setPendingCoverUrl] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pendingCoverUrl && typeof URL?.revokeObjectURL === "function") {
+        URL.revokeObjectURL(pendingCoverUrl);
+      }
+    };
+  }, [pendingCoverUrl]);
   const [mode, setMode] = useState<"write" | "preview">("write");
   const [tagInput, setTagInput] = useState("");
   const [customTime, setCustomTime] = useState(Boolean(initial.published_at));
@@ -121,6 +130,9 @@ export function ContentEditorPage({
   }
 
   async function uploadCover(file: File) {
+    if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+      setPendingCoverUrl(URL.createObjectURL(file));
+    }
     setUploading(true);
     setMessage(null);
     try {
@@ -131,6 +143,7 @@ export function ContentEditorPage({
         text: error instanceof Error ? error.message : "Foto belum dapat diunggah.",
       });
     } finally {
+      setPendingCoverUrl(null);
       setUploading(false);
     }
   }
@@ -186,6 +199,12 @@ export function ContentEditorPage({
         setCustomTime(false);
         setPublishInput("");
       }
+      notifyPortalUpdated({
+        table: isNews ? "news_posts" : "cms_pages",
+        action: status,
+        id: saved.id,
+        slug: saved.slug,
+      });
       if (isNews) {
         notifyNewsUpdated({ action: status, id: saved.id, slug: saved.slug });
         await navigate({
@@ -407,10 +426,11 @@ export function ContentEditorPage({
                 Tampil di belakang judul laman. Kosongkan untuk memakai gambar bawaan.
               </p>
             )}
-            {draft.cover_image_url ? (
+            {pendingCoverUrl || draft.cover_image_url ? (
               <div className="mt-3">
                 <img
-                  src={draft.cover_image_url}
+                  key={pendingCoverUrl || draft.cover_image_url || ""}
+                  src={pendingCoverUrl || draft.cover_image_url || ""}
                   alt=""
                   decoding="async"
                   className="aspect-video w-full rounded-lg object-cover"

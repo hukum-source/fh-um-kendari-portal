@@ -23,6 +23,7 @@ export function ProfilePortrait({
           className={`flex items-center justify-start bg-transparent ${detail ? "mb-1.5" : "mb-1"}`}
         >
           <img
+            key={logoSrc}
             src={logoSrc}
             alt=""
             aria-hidden="true"
@@ -42,6 +43,7 @@ export function ProfilePortrait({
       <div className="profile-portrait-image">
         {photo ? (
           <img
+            key={photo}
             src={photo}
             alt={`Foto ${name}`}
             loading={detail ? "eager" : "lazy"}

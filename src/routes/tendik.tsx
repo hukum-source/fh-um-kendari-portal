@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { BriefcaseBusiness, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { PersonProfileCard } from "@/components/person-profile-card";
@@ -7,6 +7,7 @@ import { PaginationBar, usePagination } from "@/components/paged-list";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { listPublicTendik } from "@/lib/tendik-public.functions";
 import { PublicPageShell } from "@/components/public-page-shell";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
 
 export const Route = createFileRoute("/tendik")({
   loader: async () => {
@@ -34,6 +35,13 @@ export const Route = createFileRoute("/tendik")({
 
 function TendikDirectoryPage() {
   const { portal, tendik, error } = Route.useLoaderData();
+  const router = useRouter();
+  useRealtimePortalSync(
+    () => {
+      void router.invalidate();
+    },
+    { tables: ["tendik_profiles", "profiles"], pollIntervalMs: 15_000 },
+  );
   const [search, setSearch] = useState("");
   const [unitFilter, setUnitFilter] = useState("");
   const units = Array.from(

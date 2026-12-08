@@ -1,6 +1,6 @@
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Check, LoaderCircle, Pencil, Plus, Send, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { reviewStatusLabels, sortLecturersAlphabetically, type ReviewStatus } fr
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { ownsLecturerPhoto } from "@/lib/lecturer-photo-path";
+import { seedPrivateImageUrl } from "@/lib/private-image-cache";
 
 type Workspace = Awaited<ReturnType<typeof getLecturerWorkspace>>;
 type Profile = Workspace["profiles"][number];
@@ -117,6 +118,8 @@ export function LecturerProfileManager({
   );
   const [reviewNote, setReviewNote] = useState(selected?.review_note ?? "");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -124,19 +127,55 @@ export function LecturerProfileManager({
   const review = useSavingServerFn(reviewLecturerProfile);
   const remove = useSavingServerFn(deleteLecturerProfile);
 
+  const selectedSnapshot = selected
+    ? JSON.stringify([
+        selected.id,
+        selected.updated_at,
+        selected.photo_url,
+        selected.status,
+        selected.review_note,
+        selected.google_scholar_url,
+      ])
+    : "";
+  const syncedSnapshotRef = useRef(selectedSnapshot);
+
   useEffect(() => {
-    if (selected?.google_scholar_url && draft?.id === selected.id && !draft.google_scholar_url) {
-      setDraft((current) =>
-        current ? { ...current, google_scholar_url: selected.google_scholar_url ?? "" } : current,
-      );
+    if (!selected) return;
+    if (syncedSnapshotRef.current !== selectedSnapshot) {
+      syncedSnapshotRef.current = selectedSnapshot;
+      setDraft(toDraft(selected));
+      setReviewNote(selected.review_note);
     }
-  }, [selected?.id, selected?.google_scholar_url, draft?.id, draft?.google_scholar_url]);
+  }, [selected, selectedSnapshot]);
+
+  useEffect(() => {
+    if (!photoFile || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+      setLocalPreviewUrl(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(photoFile);
+    setLocalPreviewUrl(objectUrl);
+    return () => {
+      if (typeof URL.revokeObjectURL === "function") {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+  }, [photoFile]);
 
   function selectProfile(profile: Profile) {
     onSelect(profile.id);
+    syncedSnapshotRef.current = JSON.stringify([
+      profile.id,
+      profile.updated_at,
+      profile.photo_url,
+      profile.status,
+      profile.review_note,
+      profile.google_scholar_url,
+    ]);
     setDraft(toDraft(profile));
     setReviewNote(profile.review_note);
     setPhotoFile(null);
+    if (photoInputRef.current) photoInputRef.current.value = "";
     setRemovePhoto(false);
     setMessage(null);
   }
@@ -144,9 +183,11 @@ export function LecturerProfileManager({
   function startNew() {
     const account = availableAccounts[0] ?? workspace.accounts[0];
     onSelect(null);
+    syncedSnapshotRef.current = "";
     setDraft(blankDraft(account));
     setReviewNote("");
     setPhotoFile(null);
+    if (photoInputRef.current) photoInputRef.current.value = "";
     setRemovePhoto(false);
     setMessage(null);
   }
@@ -180,6 +221,7 @@ export function LecturerProfileManager({
           .from("lecturer-photos")
           .upload(uploadedPath, readyPhoto, { contentType: readyPhoto.type });
         if (upload.error) throw new Error("Foto profil belum dapat diunggah.");
+        seedPrivateImageUrl("lecturer-photos", uploadedPath, readyPhoto);
         photoPath = uploadedPath;
       }
       const saved = await save({
@@ -218,6 +260,7 @@ export function LecturerProfileManager({
       onSelect(saved.id);
       setDraft(toDraft(saved));
       setPhotoFile(null);
+      if (photoInputRef.current) photoInputRef.current.value = "";
       setRemovePhoto(false);
       setReviewNote("");
       setMessage(
@@ -455,6 +498,7 @@ export function LecturerProfileManager({
               <div className="grid gap-2">
                 <Label htmlFor="lecturer-photo">Unggah foto profil</Label>
                 <Input
+                  ref={photoInputRef}
                   id="lecturer-photo"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -471,10 +515,10 @@ export function LecturerProfileManager({
                 )}
               </div>
             </div>
-            {draft.photo_url && !removePhoto && (
+            {(localPreviewUrl || (draft.photo_url && !removePhoto)) && (
               <div className="flex flex-wrap items-center gap-3">
                 <ProfilePhoto
-                  src={draft.photo_url}
+                  src={localPreviewUrl || draft.photo_url}
                   alt="Pratinjau foto profil"
                   className="size-28 rounded-md border object-cover"
                 />
@@ -483,11 +527,13 @@ export function LecturerProfileManager({
                   size="sm"
                   variant="outline"
                   onClick={() => {
-                    setRemovePhoto(true);
                     setPhotoFile(null);
+                    if (photoInputRef.current) photoInputRef.current.value = "";
+                    if (draft.photo_url) setRemovePhoto(true);
                   }}
                 >
-                  <Trash2 aria-hidden="true" /> Hapus foto
+                  <Trash2 aria-hidden="true" />{" "}
+                  {photoFile && !draft.photo_url ? "Batalkan foto" : "Hapus foto"}
                 </Button>
               </div>
             )}

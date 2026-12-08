@@ -43,7 +43,16 @@ function toRenderableUrl(file: PrivateImagePayload): string {
 
 function setCachedUrl(key: string, url: string) {
   if (resolvedUrls.has(key)) {
+    const previousUrl = resolvedUrls.get(key);
     resolvedUrls.delete(key);
+    if (
+      previousUrl &&
+      previousUrl !== url &&
+      previousUrl.startsWith("blob:") &&
+      typeof URL?.revokeObjectURL === "function"
+    ) {
+      URL.revokeObjectURL(previousUrl);
+    }
   } else if (resolvedUrls.size >= MAX_CACHE_ENTRIES) {
     const oldestKey = resolvedUrls.keys().next().value;
     if (oldestKey) {
@@ -64,6 +73,37 @@ export function getCachedPrivateImageUrl(bucket: string, path: string): string |
   resolvedUrls.delete(key);
   resolvedUrls.set(key, existing);
   return existing;
+}
+
+export function seedPrivateImageUrl(
+  bucket: string,
+  path: string,
+  source: Blob | string,
+): string | null {
+  if (!path) return null;
+  const key = cacheKey(bucket, path);
+  if (typeof source === "string") {
+    setCachedUrl(key, source);
+    return source;
+  }
+  if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+    const url = URL.createObjectURL(source);
+    setCachedUrl(key, url);
+    return url;
+  }
+  return null;
+}
+
+export function invalidatePrivateImageUrl(bucket: string, path: string): void {
+  const key = cacheKey(bucket, path);
+  inflightRequests.delete(key);
+  const existing = resolvedUrls.get(key);
+  if (existing) {
+    resolvedUrls.delete(key);
+    if (existing.startsWith("blob:") && typeof URL?.revokeObjectURL === "function") {
+      URL.revokeObjectURL(existing);
+    }
+  }
 }
 
 export async function loadPrivateImageUrl(

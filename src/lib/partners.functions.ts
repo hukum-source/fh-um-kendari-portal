@@ -6,6 +6,15 @@ import { createPublicPortalClient } from "./portal-data.server";
 import { normalizePublicMediaText } from "./public-media-url";
 import { getSupabaseAdmin } from "./supabase-admin.server";
 
+async function invalidatePartnerMediaCache() {
+  const [{ invalidatePublishedMediaSnapshot }, { invalidatePublicMediaCache }] = await Promise.all([
+    import("./media-access.server"),
+    import("./public-media-response.server"),
+  ]);
+  invalidatePublishedMediaSnapshot();
+  invalidatePublicMediaCache("media:");
+}
+
 const cols =
   "id,name,cooperation_type,description,notes,logo_url,website_url,sk_document_url,status,start_date,end_date";
 
@@ -87,6 +96,7 @@ export const savePartner = createServerFn({ method: "POST" })
           .insert({ ...row, created_by: context.userId, updated_by: context.userId });
     if (result.error)
       throw new Error("Mitra belum dapat disimpan. Pastikan Anda memiliki akses pengelola.");
+    await invalidatePartnerMediaCache();
     return { saved: true };
   });
 
@@ -96,5 +106,6 @@ export const deletePartner = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("partners").delete().eq("id", data.id);
     if (error) throw new Error("Mitra belum dapat dihapus.");
+    await invalidatePartnerMediaCache();
     return { deleted: true };
   });

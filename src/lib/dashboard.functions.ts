@@ -219,6 +219,15 @@ export const updateMyProfile = createServerFn({ method: "POST" })
       }
     }
 
+    const [{ invalidatePublishedMediaSnapshot }, { invalidatePublicMediaCache }] =
+      await Promise.all([
+        import("./media-access.server"),
+        import("./public-media-response.server"),
+      ]);
+    invalidatePublishedMediaSnapshot();
+    invalidatePublicMediaCache("lecturer-photo:");
+    invalidatePublicMediaCache("tendik-photo:");
+
     return { saved: true };
   });
 

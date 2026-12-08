@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import {
   ArrowLeft,
   Award,
@@ -46,6 +46,7 @@ import { ProfilePortrait } from "@/components/person-profile-card";
 import { PortalShell } from "@/components/portal-shell";
 import { getPublicPortal } from "@/lib/portal.functions";
 import { getPublicLecturer } from "@/lib/lecturer-public.functions";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
 import {
   entryDetails,
   getLecturerCategory,
@@ -231,6 +232,16 @@ function AcademicTable({ category, entries }: { category: LecturerCategory; entr
 
 function LecturerDetailPage() {
   const { portal, lecturer, entries, error } = Route.useLoaderData();
+  const router = useRouter();
+  useRealtimePortalSync(
+    () => {
+      void router.invalidate();
+    },
+    {
+      tables: ["lecturer_profiles", "lecturer_academic_entries", "profiles"],
+      pollIntervalMs: 15_000,
+    },
+  );
   return (
     <PortalShell portal={portal} wideContainer>
       <main className="mx-auto min-h-[65vh] max-w-public-page px-3 py-10 sm:px-5 sm:py-14 lg:px-5">

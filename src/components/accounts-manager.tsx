@@ -1,5 +1,5 @@
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BookOpenCheck,
   KeyRound,
@@ -76,6 +76,14 @@ function inTab(account: Account, tab: TabKey) {
 
 export function AccountsManager({ initialData }: { initialData: AccountList }) {
   const [accounts, setAccounts] = useState(initialData.accounts);
+  const accountsFingerprint = useMemo(
+    () => JSON.stringify(initialData.accounts),
+    [initialData.accounts],
+  );
+  useEffect(() => {
+    setAccounts(initialData.accounts);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountsFingerprint]);
   const [tab, setTab] = useState<TabKey>("super_admin");
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState<string | null>(null);

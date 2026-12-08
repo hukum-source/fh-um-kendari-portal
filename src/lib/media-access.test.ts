@@ -49,6 +49,7 @@ vi.mock("./portal-data.server", () => ({
   }),
 }));
 import {
+  invalidatePublishedMediaSnapshot,
   publishedMedia,
   publishedLecturerPhoto,
   publishedTendikPhoto,
@@ -137,5 +138,18 @@ describe("Media publik mengikuti izin publikasi terbaru", () => {
     row.is_active = true;
     row.photo_url = `${id}/${id}.jpg`;
     expect(await publishedLecturerPhoto(id)).toBeNull();
+  });
+  it("membersihkan cache snapshot media publik saat invalidatePublishedMediaSnapshot dipanggil", async () => {
+    const row = {
+      id,
+      status: "published",
+      cover_image_url: `/media/${path}`,
+      published_at: "2020-01-01T00:00:00Z",
+    };
+    state.tables["news_posts"] = [row];
+    expect(await publishedMedia(path)).toBe(true);
+    row.status = "draft";
+    invalidatePublishedMediaSnapshot();
+    expect(await publishedMedia(path)).toBe(false);
   });
 });

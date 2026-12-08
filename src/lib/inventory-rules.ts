@@ -249,6 +249,7 @@ export type InventoryPhotoLike = {
   side: InventoryPhotoSide;
   caption: string;
   documented_at: string;
+  updated_at?: string | undefined;
 };
 
 export type PublicInventoryItem = {
@@ -278,8 +279,17 @@ export type PublicInventoryItem = {
     side: InventoryPhotoSide;
     caption: string;
     documented_at: string;
+    updated_at?: string | undefined;
   }>;
 };
+
+export function publicInventoryPhotoUrl(
+  photo: { id: string; updated_at?: string | null | undefined },
+  publicToken: string,
+): string {
+  const base = `/api/public/inventory-photo/${photo.id}?token=${encodeURIComponent(publicToken)}`;
+  return photo.updated_at ? `${base}&v=${encodeURIComponent(photo.updated_at)}` : base;
+}
 
 export function projectPublicInventoryItem(params: {
   item: InventoryItemLike;
@@ -297,6 +307,7 @@ export function projectPublicInventoryItem(params: {
       side: p.side,
       caption: p.caption,
       documented_at: p.documented_at,
+      ...(p.updated_at ? { updated_at: p.updated_at } : {}),
     }));
 
   return {

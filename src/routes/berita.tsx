@@ -120,6 +120,7 @@ function NewsArchivePage() {
                   className="block overflow-hidden"
                 >
                   <img
+                    key={item.cover_image_url}
                     src={item.cover_image_url}
                     alt=""
                     loading="lazy"

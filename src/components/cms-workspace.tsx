@@ -251,6 +251,11 @@ export function CmsWorkspace({
   const pagePager = usePagination(workspace.pages, 10);
   const [menuDraft, setMenuDraft] = useState<MenuDraft | null>(null);
   const [identityDraft, setIdentityDraft] = useState(() => toIdentityDraft(initialData.identity));
+  const identityFingerprint = JSON.stringify(initialData.identity);
+  useEffect(() => {
+    setIdentityDraft(toIdentityDraft(initialData.identity));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identityFingerprint]);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const loadWorkspace = useServerFn(getCmsWorkspace);

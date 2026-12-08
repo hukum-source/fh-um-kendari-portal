@@ -1,4 +1,4 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { ArrowLeft, BriefcaseBusiness, Building2, GraduationCap, FileText } from "lucide-react";
 import { ProfilePortrait } from "@/components/person-profile-card";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { getPublicPortal } from "@/lib/portal.functions";
 import { getPublicTendik } from "@/lib/tendik-public.functions";
 import { readTendikRecords } from "@/lib/tendik-schema";
 import { TendikRecordTabs } from "@/components/tendik-record-tabs";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
 function personImage(url: string | null | undefined) {
   if (!url) return null;
   try {
@@ -68,6 +69,13 @@ export const Route = createFileRoute("/tendik_/$slug")({
 });
 function TendikDetail() {
   const { portal, person } = Route.useLoaderData();
+  const router = useRouter();
+  useRealtimePortalSync(
+    () => {
+      void router.invalidate();
+    },
+    { tables: ["tendik_profiles", "profiles"], pollIntervalMs: 15_000 },
+  );
   return (
     <PortalShell portal={portal} wideContainer>
       <main className="mx-auto min-h-[65vh] max-w-public-page px-3 py-10 sm:px-5 lg:px-5">

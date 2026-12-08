@@ -22,6 +22,7 @@ import { PortalRouteLoadingOverlay } from "@/components/portal-loader";
 import { AppInstallControl } from "@/components/app-install-control";
 import { AppNotificationBadge } from "@/components/app-notification-badge";
 import { ServicePopupProvider } from "@/components/service-popup";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
 
 function NotFoundComponent() {
   return (
@@ -155,6 +156,14 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+
+  useRealtimePortalSync(
+    () => {
+      void router.invalidate();
+    },
+    { tables: ["portal_settings", "navigation_items"], pollIntervalMs: 0 },
+  );
 
   return (
     <QueryClientProvider client={queryClient}>

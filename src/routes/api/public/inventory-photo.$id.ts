@@ -15,12 +15,6 @@ export const Route = createFileRoute("/api/public/inventory-photo/$id")({
           return new Response("Not found", { status: 404 });
         }
 
-        const cacheKey = `inventory-photo:${params.id}:${token}`;
-        const { buildPublicMediaResponse, getCachedPublicMediaResponse, inferMediaContentType } =
-          await import("@/lib/public-media-response.server");
-        const cached = getCachedPublicMediaResponse(cacheKey, request);
-        if (cached) return cached;
-
         const { getSupabaseAdmin } = await import("@/lib/supabase-admin.server");
         const { createPublicPortalClient } = await import("@/lib/portal-data.server");
 
@@ -67,13 +61,20 @@ export const Route = createFileRoute("/api/public/inventory-photo/$id")({
           return new Response("Not found", { status: 404 });
         }
 
+        const cacheKey = `inventory-photo:${params.id}:${token}:${storageKey}`;
+        const cacheOptions = { cacheControl: "public, max-age=0, must-revalidate" };
+        const { buildPublicMediaResponse, getCachedPublicMediaResponse, inferMediaContentType } =
+          await import("@/lib/public-media-response.server");
+        const cached = getCachedPublicMediaResponse(cacheKey, request, cacheOptions);
+        if (cached) return cached;
+
         const file = await client.storage.from(INVENTORY_BUCKET).download(storageKey);
         if (file.error || !file.data) {
           return new Response("Not found", { status: 404 });
         }
 
         const contentType = inferMediaContentType(storageKey, file.data.type || mimeType);
-        return buildPublicMediaResponse(cacheKey, file.data, contentType, request);
+        return buildPublicMediaResponse(cacheKey, file.data, contentType, request, cacheOptions);
       },
     },
   },

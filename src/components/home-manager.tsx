@@ -2,7 +2,7 @@ import { newsSlideId, newsSlideKey } from "@/lib/news-slider";
 import { ImageUploadField } from "@/components/image-upload-field";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { confirmAction } from "@/components/confirm-dialog";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { FilePlus2, LoaderCircle, Pencil, Save, Trash2 } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
@@ -81,6 +81,11 @@ export function HomeManager({
   onItemsChange: (items: HomeRow[]) => void;
 }) {
   const [items, setItems] = useState(initialItems);
+  const itemsFingerprint = useMemo(() => JSON.stringify(initialItems), [initialItems]);
+  useEffect(() => {
+    setItems(initialItems);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemsFingerprint]);
   const [draft, setDraft] = useState<HomeDraft | null>(null);
   const [filter, setFilter] = useState<HomeSection | "all">("all");
   const [saving, setSaving] = useState(false);

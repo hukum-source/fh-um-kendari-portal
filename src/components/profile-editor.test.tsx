@@ -43,7 +43,9 @@ vi.mock("@/components/account-security", () => ({
 }));
 
 vi.mock("@/components/profile-photo", () => ({
-  ProfilePhoto: ({ alt }: { alt: string }) => <img alt={alt} />,
+  ProfilePhoto: ({ src, alt }: { src?: string | null; alt: string }) => (
+    <img src={src ?? undefined} alt={alt} />
+  ),
 }));
 
 import { deleteMyAccount } from "@/lib/accounts.functions";
@@ -122,5 +124,64 @@ describe("ProfileEditor untuk mahasiswa", () => {
       target: { value: "00000000-0000-4000-8000-000000000103" },
     });
     expect(programSelect.value).toBe("00000000-0000-4000-8000-000000000103");
+  });
+
+  it("menyinkronkan ulang form saat prop profil berubah dan menampilkan pratinjau instan saat memilih foto", () => {
+    const createObjectUrlSpy = vi
+      .spyOn(URL, "createObjectURL")
+      .mockReturnValue("blob:http://localhost/preview-avatar");
+    const revokeObjectUrlSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+
+    const initialProfile = {
+      display_name: "Siti Rahmawati",
+      username: "siti",
+      nim: "22101010",
+      nidn: null,
+      study_program_id: "11111111-1111-4111-8111-111111111111",
+      semester: 4,
+      bio: "Bio awal",
+      nim_verified: true,
+      photo_url: "https://cdn.example.test/old.jpg",
+    };
+
+    const { rerender } = render(
+      <ProfileEditor
+        userId="22222222-2222-4222-8222-222222222222"
+        role="student"
+        profile={initialProfile}
+        studyPrograms={[]}
+      />,
+    );
+
+    const fileInput = screen.getByLabelText("Foto profil") as HTMLInputElement;
+    const file = new File(["avatar"], "baru.png", { type: "image/png" });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const img = screen.getByAltText("Foto profil") as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe("blob:http://localhost/preview-avatar");
+
+    rerender(
+      <ProfileEditor
+        userId="22222222-2222-4222-8222-222222222222"
+        role="student"
+        profile={{
+          ...initialProfile,
+          username: "siti.baru",
+          bio: "Bio terbaru dari loader",
+          semester: 6,
+          photo_url: "https://cdn.example.test/new.jpg",
+        }}
+        studyPrograms={[]}
+      />,
+    );
+
+    expect((screen.getByLabelText("Username") as HTMLInputElement).value).toBe("siti.baru");
+    expect((screen.getByLabelText("Bio singkat") as HTMLTextAreaElement).value).toBe(
+      "Bio terbaru dari loader",
+    );
+    expect((screen.getByLabelText("Semester") as HTMLSelectElement).value).toBe("6");
+
+    createObjectUrlSpy.mockRestore();
+    revokeObjectUrlSpy.mockRestore();
   });
 });
