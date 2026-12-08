@@ -19,6 +19,7 @@ import {
 import { ServiceReportControls } from "@/components/service-report-controls";
 import { Checkbox } from "@/components/ui/checkbox";
 import { titleSubmissionSchedule } from "@/lib/title-submission-schedule";
+import { ConfiguredServiceProcessingInfo } from "./service-processing-info";
 import { useEffect, useMemo, useState } from "react";
 import {
   BookOpenCheck,
@@ -745,6 +746,7 @@ export function StudentServices({
                 </DialogDescription>
               </DialogHeader>
             )}
+            <ConfiguredServiceProcessingInfo service={form.service} />
             {!usesAutoTitle(form.service, config.fields) && (
               <div className="grid gap-1.5">
                 <Label htmlFor="svc-title-input">{config.titleLabel} *</Label>

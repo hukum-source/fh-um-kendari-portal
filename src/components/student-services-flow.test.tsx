@@ -59,6 +59,10 @@ vi.mock("@/lib/builtin-services.functions", () => ({
   saveBuiltinService: mocks.saveBuiltinService,
 }));
 
+vi.mock("@/lib/service-processing.functions", () => ({
+  getServiceProcessingMode: vi.fn().mockResolvedValue({ automatic: false }),
+}));
+
 vi.mock("@/lib/services.functions", () => ({
   listMyServiceRequests: mocks.listMyServiceRequests,
   submitServiceRequest: mocks.submitServiceRequest,
@@ -70,6 +74,7 @@ vi.mock("@/lib/services.functions", () => ({
 
 vi.mock("@/lib/service-results.functions", () => ({
   getServiceResultDownload: mocks.getServiceResultDownload,
+  getServiceResultPrint: vi.fn(),
   uploadServiceResult: mocks.uploadServiceResult,
   listMyCustomSubmissions: mocks.listMyCustomSubmissions,
   listResultTemplateSettings: vi.fn().mockResolvedValue({ settings: {} }),
@@ -252,14 +257,6 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Kirim$/i }));
 
     await waitFor(() => expect(mocks.submitServiceRequest).toHaveBeenCalledTimes(1));
-    expect(
-      await screen.findByText(/Hasil layanan sudah tersedia\. Buka detail pengajuan/i),
-    ).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Lihat detail" }));
-    const prepareBtn = await screen.findByRole("button", { name: /Siapkan hasil layanan/i });
-    fireEvent.click(prepareBtn);
-
     const downloadBtn = await screen.findByRole("button", { name: /Unduh hasil/i });
     fireEvent.click(downloadBtn);
     await waitFor(() => expect(mocks.deliverFile).toHaveBeenCalledTimes(1));
@@ -348,6 +345,7 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
     const { unmount } = render(
       <CustomServiceForm
         service={{
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
           slug: "izin-penelitian",
           title: "Izin Penelitian",
           description: "Ajukan surat izin penelitian",
@@ -372,7 +370,9 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
 
     expect(await screen.findByText(/Hasil layanan tersedia/i)).toBeTruthy();
     expect(screen.getByText("KST-1")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Siapkan hasil layanan/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Unduh hasil/i }));
+    await waitFor(() => expect(mocks.deliverFile).toHaveBeenCalledTimes(1));
+    mocks.deliverFile.mockClear();
     unmount();
 
     const letterId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";

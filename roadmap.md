@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Informasi otomatis/manual tampil pada formulir layanan bawaan, tambahan dan Surat Aktif Kuliah tanpa mengubah penerbitan hasil; 12 tes lulus, formulir Validasi Jurnal manual dan Suket Aktif Kuliah otomatis diperiksa sebagai mahasiswa pada ponsel, peran uji dibersihkan.
 - [x] Stabilkan tinggi slider foto dan ruang teks; kelima slide memiliki tinggi identik pada ponsel 411 piksel dan komputer 1280 piksel.
 - [x] Hapus panah kiri dan kanan slider foto utama; indikator dan pergantian otomatis tetap, ketiadaan panah diperiksa pada ponsel/komputer.
 - [x] Kop/footer dicetak pada area margin kertas, bukan tabel isi; PDF A4/F4 potret/landscape diperiksa, ekspor enam pengajuan nyata lewat akun Admin uji berhasil. Jalur layanan, inventaris, surat mahasiswa/persuratan, bimbingan, Word/PDF dan pratinjau dibaca; footer yang belum memakai gaya bersama disambungkan. 24 tes relevan lulus, tujuh tes lama modul Suket terpisah gagal karena fungsi yang sudah tidak tersedia, tanpa mengubah alur tersebut atau dokumen terbit.

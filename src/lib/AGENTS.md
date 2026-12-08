@@ -1,5 +1,7 @@
 # Profile photos
 
+- Service-form processing notices read only authorized boolean metadata from current result settings; native active-letter forms reuse workspace availability. Why: reflect actual issuance without exposing templates or changing submission rules.
+
 - HTML print branding uses native page-margin boxes, outside data tables; manual address/contact render in the footer. Why: fixed image descendants fragmented into the body in Chromium, while margin boxes repeat independently in either orientation.
 - Hero captions occupy overlapping grid cells sized by the tallest slide. Why: image dimensions and text length must not shift subsequent sections.
 

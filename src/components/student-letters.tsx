@@ -30,6 +30,7 @@ import {
 import { groupCustomServiceTabs } from "@/lib/service-tab-groups";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
 import { buildStudentLetterPdfHtml, printStudentLetterPdf } from "@/lib/student-letter-pdf";
+import { ServiceProcessingInfo } from "./service-processing-info";
 
 type Workspace = Awaited<ReturnType<typeof getStudentLetterWorkspace>>;
 export function StudentLetters({
@@ -469,6 +470,7 @@ export function StudentLetters({
           </>
         ) : (
           <form onSubmit={submit} className="space-y-4">
+            <ServiceProcessingInfo automatic={workspace.available} />
             <dl className="grid gap-4 border-y py-4 sm:grid-cols-3">
               {[
                 ["Nama mahasiswa", workspace.identity.name],
