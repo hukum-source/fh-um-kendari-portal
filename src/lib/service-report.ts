@@ -126,6 +126,8 @@ export function printHtml(groups: Groups, caption: string, kop = "", paper: Repo
           const minimum = widths.map((_, i) => i === 0 ? 7 : i === 1 ? 24 : 15);
           const available = width - 70;
           const remaining = Math.max(0, available - minimum.reduce((sum, value) => sum + value, 0));
+          const allocated = widths.map((w, i) => (minimum[i] ?? 15) + remaining * w / total);
+          const allocatedTotal = allocated.reduce((sum, value) => sum + value, 0);
           return (
           "<section>" +
           "<h2>Rekap " +
@@ -134,7 +136,7 @@ export function printHtml(groups: Groups, caption: string, kop = "", paper: Repo
           g.rows.length +
           " pengajuan · " +
           esc(caption) +
-          '</p><table class="report-data"><colgroup>' + widths.map((w, i) => '<col style="width:' + (100 * ((minimum[i] ?? 15) + remaining * w / total) / available).toFixed(3) + '%">').join('') + '</colgroup><thead><tr>' +
+          '</p><table class="report-data"><colgroup>' + allocated.map((w) => '<col style="width:' + (100 * w / allocatedTotal).toFixed(3) + '%">').join('') + '</colgroup><thead><tr>' +
           g.headers.map((h) => "<th>" + esc(h) + "</th>").join("") +
           '</tr></thead><tbody>' +
           g.rows

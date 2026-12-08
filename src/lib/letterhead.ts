@@ -24,7 +24,7 @@ export const emptyLetterhead: Letterhead = {
 export const pageMarginCss = "margin:4cm 3cm 3cm 4cm";
 
 const cssString = (value: string) => JSON.stringify(value).replace(/</g, "\\3c ");
-function pageBrandingCss(k: Letterhead, origin: string) {
+export function pageBrandingCss(k: Letterhead, origin = "", selector = ".kop,.document-footer") {
   const image = (html: string) => /<img\b[^>]*\bsrc=["']([^"']+)["']/i.exec(html)?.[1] ?? "";
   const absolute = (url: string) => url.startsWith("/") ? origin + url : url;
   const plain = (html: string) => html.replace(/<\/(?:p|div|tr)>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim();
@@ -34,7 +34,7 @@ function pageBrandingCss(k: Letterhead, origin: string) {
   const footerText = k.footer_html ? plain(k.footer_html) : [k.address, k.contact].filter(Boolean).join("\n");
   const background = (url: string) => url ? `background-image:url(${cssString(absolute(url))});background-size:contain;background-repeat:no-repeat;background-position:center;` : "";
   // Native page-margin boxes repeat independently of document flow in Chromium print.
-  return `@page{@top-center{content:${cssString(headerText)};white-space:pre-wrap;font:700 12pt/1.3 Arial;color:#000;width:100%;padding:5mm 0;${background(headerImage)}}@bottom-center{content:${cssString(footerText)};white-space:pre-wrap;font:9pt/1.3 Arial;color:#000;width:100%;padding:5mm 0;${background(footerImage)}}}${!headerImage && k.logo_url ? `@page{@top-left{content:"";width:24mm;${background(k.logo_url)}}}` : ""}@media print{.kop,.document-footer{display:none!important}}`;
+  return `@page{@top-center{content:${cssString(headerText)};white-space:pre-wrap;font:700 12pt/1.3 Arial;color:#000;width:100%;padding:5mm 0;${background(headerImage)}}@bottom-center{content:${cssString(footerText)};white-space:pre-wrap;font:9pt/1.3 Arial;color:#000;width:100%;padding:5mm 0;${background(footerImage)}}}${!headerImage && k.logo_url ? `@page{@top-left{content:"";width:24mm;${background(k.logo_url)}}}` : ""}@media print{${selector}{display:none!important}}`;
 }
 
 const esc = (v: string) =>

@@ -372,11 +372,6 @@ function buildFallbackKopHeaderXml(letterhead: Letterhead | null, logoRelId?: st
   const line1 = h.line1.trim() || htmlLines[0] || "UNIVERSITAS MUHAMMADIYAH KENDARI";
   const line2 = h.line2.trim() || htmlLines[1] || "FAKULTAS HUKUM";
   const line3 = h.line3.trim() || (htmlLines.length > 2 ? htmlLines[2] : "");
-  const address =
-    h.address.trim() ||
-    (htmlLines.length > 3 ? htmlLines.slice(3).join(" · ") : "") ||
-    "Jl. K.H. Ahmad Dahlan No. 10, Kendari, Sulawesi Tenggara";
-  const contact = h.contact.trim();
 
   const textParagraphs: string[] = [];
   textParagraphs.push(
@@ -390,13 +385,7 @@ function buildFallbackKopHeaderXml(letterhead: Letterhead | null, logoRelId?: st
       `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:b/><w:sz w:val="22"/></w:rPr><w:t>${escapeXmlText(line3)}</w:t></w:r></w:p>`,
     );
   }
-  const subParts = [address, contact].filter(Boolean);
-  const lastText = subParts.join(" · ");
-
   if (logoRelId) {
-    textParagraphs.push(
-      `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="20"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="18"/></w:rPr><w:t>${escapeXmlText(lastText)}</w:t></w:r></w:p>`,
-    );
     const logoSizeEmu = 685800; // 54pt
     const logoParagraph = `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${logoSizeEmu}" cy="${logoSizeEmu}"/><wp:docPr id="1" name="Logo Kop"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="Logo Kop"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${escapeXmlText(logoRelId)}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${logoSizeEmu}" cy="${logoSizeEmu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
     const tableXml = `<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="1350"/><w:gridCol w:w="7650"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="1350" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${logoParagraph}</w:tc><w:tc><w:tcPr><w:tcW w:w="7650" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${textParagraphs.join("")}</w:tc></w:tr></w:tbl>`;
@@ -405,7 +394,7 @@ function buildFallbackKopHeaderXml(letterhead: Letterhead | null, logoRelId?: st
   }
 
   textParagraphs.push(
-    `<w:p><w:pPr><w:jc w:val="center"/><w:pBdr><w:bottom w:val="double" w:sz="12" w:space="4" w:color="000000"/></w:pBdr><w:spacing w:before="0" w:after="60"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="18"/></w:rPr><w:t>${escapeXmlText(lastText)}</w:t></w:r></w:p>`,
+    `<w:p><w:pPr><w:jc w:val="center"/><w:pBdr><w:bottom w:val="double" w:sz="12" w:space="4" w:color="000000"/></w:pBdr><w:spacing w:before="0" w:after="60"/></w:pPr></w:p>`,
   );
 
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${textParagraphs.join("")}</w:hdr>`;
@@ -425,10 +414,11 @@ function buildFallbackFooterXml(letterhead: Letterhead | null, verificationCode?
           ]
             .filter(Boolean)
             .join(" · "),
+          h.contact.trim(),
           verificationCode
             ? `Dokumen sah Portal Resmi FH UM Kendari · Kode Verifikasi: ${verificationCode}`
-            : h.contact.trim() || "Portal Resmi Fakultas Hukum Universitas Muhammadiyah Kendari",
-        ];
+            : "Portal Resmi Fakultas Hukum Universitas Muhammadiyah Kendari",
+        ].filter(Boolean);
 
   const paragraphs = lines.map((line, index) => {
     const border =

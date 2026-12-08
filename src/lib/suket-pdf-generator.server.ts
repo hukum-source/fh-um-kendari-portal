@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import * as mammoth from "mammoth";
 import PizZip from "pizzip";
+import { emptyLetterhead, pageBrandingCss } from "./letterhead";
 import {
   PDFDocument,
   StandardFonts,
@@ -1408,5 +1409,6 @@ export async function buildDocxPreviewHtml(buffer: ArrayBuffer): Promise<string>
     p{margin:6px 0}
     .docx-footer p,.docx-footer td{text-align:center!important}
     @media print{body{width:auto;min-height:0;margin:0;padding:0;border:0}.docx-kop{position:fixed;top:-30mm;left:0;right:0}.docx-footer{position:fixed;bottom:-25mm;left:0;right:0}}
+    ${pageBrandingCss({ ...emptyLetterhead, template_html: headerInner, footer_html: footerInner }, "", ".docx-kop,.docx-footer")}
   </style></head><body>${headerBanner}<main class="docx-body">${bodyHtml}</main>${footerBanner}</body></html>`;
 }

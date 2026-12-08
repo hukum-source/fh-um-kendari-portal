@@ -82,6 +82,14 @@ describe("jaminan kop surat & footer surat Suket Aktif pada DOCX, PDF, pratinjau
     footer_html: "<p>Dokumen resmi Fakultas Hukum Universitas Muhammadiyah Kendari</p>",
   };
 
+  it("keeps the configured address in the footer, not the header", () => {
+    const zip = new PizZip(ensureSuketKopAndFooterInDocx(buildBareDocx(), {
+      letterhead: { ...sampleLetterhead, footer_html: "" },
+    }));
+    expect(zip.file("word/header1.xml")?.asText()).not.toContain(sampleLetterhead.address);
+    expect(zip.file("word/footer1.xml")?.asText()).toContain(sampleLetterhead.address);
+  });
+
   it("menyisipkan kop surat dan footer fallback ke DOCX yang belum memiliki header/footer serta merendernya ke PDF dan pratinjau HTML", async () => {
     const bareDocx = buildBareDocx();
     const enhanced = ensureSuketKopAndFooterInDocx(bareDocx, {
