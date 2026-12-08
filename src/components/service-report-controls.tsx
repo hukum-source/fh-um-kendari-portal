@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
-import { letterheadHtml } from "@/lib/letterhead";
+import type { PageOrientation, PaperSize } from "@/lib/letterhead";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, Printer } from "lucide-react";
+import { Download, FileText, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,8 +22,20 @@ import {
 } from "@/lib/service-config";
 import { formatWitaDateTime, toWitaInputValue } from "@/lib/portal-dates";
 import { groupReport, printHtml, reportCsv, type ReportRow } from "@/lib/service-report";
+import { buildServiceReportPdf } from "@/lib/service-report-pdf";
 import { workbook } from "@/lib/report-workbook";
 import { printStudentLetterPdf } from "@/lib/student-letter-pdf";
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 
 type Props =
   | { scope: "mine" }
@@ -33,23 +45,36 @@ type Props =
       status: ServiceStatus | "all";
       query: string;
     };
+
 export function ServiceReportControls(props: Props) {
   const initial: ServiceKey =
     props.scope === "admin" && props.service !== "all" ? props.service : "judul_skripsi";
   const [own, setOwn] = useState<ServiceKey>(initial);
+  const [paperSize, setPaperSize] = useState<PaperSize>("A4");
+  const [orientation, setOrientation] = useState<PageOrientation>("landscape");
+
   const adminService = props.scope === "admin" ? props.service : "all";
   useEffect(() => {
-    if (adminService !== "all") setOwn(adminService);
+    if (adminService !== "all") {
+      setOwn(adminService);
+      if (adminService === "judul_skripsi") {
+        setOrientation("landscape");
+      }
+    }
   }, [adminService]);
+
   const fetchKop = useServerFn(getPrintableLetterhead);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [reportPreview, setReportPreview] = useState<{ title: string; html: string } | null>(null);
   const fetchPage = useServerFn(serviceReportPage);
   const service: ServiceKey = own;
+  const effectiveOrientation: PageOrientation =
+    service === "judul_skripsi" ? "landscape" : orientation;
   const status = props.scope === "mine" ? "all" : props.status;
   const query = props.scope === "mine" ? "" : props.query.trim();
-  async function run(format: "xlsx" | "csv" | "print") {
+
+  async function run(format: "xlsx" | "csv" | "pdf" | "print") {
     setBusy(true);
     setMessage("Mengambil data laporan…");
     try {
@@ -71,28 +96,52 @@ export function ServiceReportControls(props: Props) {
       if (!groups.length) throw Error("Tidak ada pengajuan yang sesuai dengan filter laporan.");
       const count = groups.reduce((sum, g) => sum + g.rows.length, 0);
       const now = new Date().toISOString();
-      const name =
+      const baseName =
         "rekap-" +
         service.replaceAll("_", "-") +
         "-" +
         status +
         "-" +
         toWitaInputValue(now).slice(0, 10);
+      const caption = [
+        status === "all" ? "Semua status" : statusLabels[status],
+        query && "Pencarian “" + query + "”",
+        "Dicetak " + formatWitaDateTime(now),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
       if (format === "print") {
-        const caption = [
-          status === "all" ? "Semua status" : statusLabels[status],
-          query && "Pencarian “" + query + "”",
-          "Dicetak " + formatWitaDateTime(now),
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        const kop = await fetchKop()
-          .then((r) => letterheadHtml(r.letterhead, window.location.origin))
-          .catch(() => letterheadHtml(null));
+        const letterhead = await fetchKop()
+          .then((r) => r.letterhead)
+          .catch(() => null);
         setReportPreview({
-          title: `Rekap ${serviceConfig[service].label}`,
-          html: printHtml(groups, caption, kop),
+          title: `Rekap ${serviceConfig[service].label} (${paperSize} ${effectiveOrientation === "landscape" ? "Landscape" : "Portrait"})`,
+          html: printHtml(groups, caption, "", {
+            paperSize,
+            orientation: effectiveOrientation,
+            letterhead,
+            origin: window.location.origin,
+          }),
         });
+      } else if (format === "pdf") {
+        const letterhead = await fetchKop()
+          .then((r) => r.letterhead)
+          .catch(() => null);
+        const pdfBytes = await buildServiceReportPdf({
+          groups,
+          caption,
+          letterhead,
+          origin: window.location.origin,
+          paperSize,
+          orientation: effectiveOrientation,
+        });
+        const pdfArrayBuffer = new ArrayBuffer(pdfBytes.byteLength);
+        new Uint8Array(pdfArrayBuffer).set(pdfBytes);
+        downloadBlob(
+          new Blob([pdfArrayBuffer], { type: "application/pdf" }),
+          `${baseName}-${paperSize.toLowerCase()}-${effectiveOrientation}.pdf`,
+        );
       } else {
         const blob =
           format === "xlsx"
@@ -100,14 +149,7 @@ export function ServiceReportControls(props: Props) {
                 type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
               })
             : new Blob([reportCsv(groups)], { type: "text/csv;charset=utf-8" });
-        const url = URL.createObjectURL(blob),
-          a = document.createElement("a");
-        a.href = url;
-        a.download = name + "." + format;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+        downloadBlob(blob, baseName + "." + format);
       }
       setMessage("Laporan siap. " + count + " pengajuan " + serviceConfig[service].label + ".");
     } catch (e) {
@@ -116,6 +158,7 @@ export function ServiceReportControls(props: Props) {
       setBusy(false);
     }
   }
+
   return (
     <div className="rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -126,16 +169,20 @@ export function ServiceReportControls(props: Props) {
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">
             {props.scope === "admin" ? "Mengikuti status dan pencarian di halaman. " : ""}
-            Ekspor dilakukan per layanan; kolom mengikuti isian formulir layanan.
+            Ekspor PDF & cetak selalu menyertakan kop (logo pada header) dan footer halaman.
           </p>
         </div>
-        {
+        <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Layanan untuk laporan"
             className="max-w-full rounded-md border bg-background px-3 py-2 text-sm"
             value={own}
             onChange={(e) => {
-              setOwn(e.target.value as ServiceKey);
+              const nextService = e.target.value as ServiceKey;
+              setOwn(nextService);
+              if (nextService === "judul_skripsi") {
+                setOrientation("landscape");
+              }
               setMessage("");
             }}
           >
@@ -145,7 +192,31 @@ export function ServiceReportControls(props: Props) {
               </option>
             ))}
           </select>
-        }
+          <select
+            aria-label="Ukuran kertas"
+            className="rounded-md border bg-background px-3 py-2 text-sm"
+            value={paperSize}
+            onChange={(e) => setPaperSize(e.target.value as PaperSize)}
+          >
+            <option value="A4">Kertas A4</option>
+            <option value="F4">Kertas F4</option>
+          </select>
+          <select
+            aria-label="Orientasi kertas"
+            className="rounded-md border bg-background px-3 py-2 text-sm"
+            value={effectiveOrientation}
+            disabled={service === "judul_skripsi"}
+            title={
+              service === "judul_skripsi"
+                ? "Pendaftaran Judul Tugas Akhir otomatis menggunakan mode Landscape"
+                : undefined
+            }
+            onChange={(e) => setOrientation(e.target.value as PageOrientation)}
+          >
+            <option value="landscape">Landscape</option>
+            <option value="portrait">Portrait</option>
+          </select>
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" disabled={busy} onClick={() => void run("xlsx")}>
             <Download aria-hidden="true" />
@@ -165,10 +236,20 @@ export function ServiceReportControls(props: Props) {
             size="sm"
             variant="outline"
             disabled={busy}
+            onClick={() => void run("pdf")}
+          >
+            <FileText aria-hidden="true" />
+            Ekspor PDF
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
             onClick={() => void run("print")}
           >
             <Printer aria-hidden="true" />
-            Cetak / PDF
+            Cetak
           </Button>
         </div>
       </div>
@@ -187,9 +268,9 @@ export function ServiceReportControls(props: Props) {
           {reportPreview && (
             <>
               <DialogHeader>
-                <DialogTitle>Pratinjau — {reportPreview.title}</DialogTitle>
+                <DialogTitle>Pratinjau Cetak — {reportPreview.title}</DialogTitle>
                 <DialogDescription>
-                  Periksa tata letak kop, tabel, dan footer sebelum mencetak atau menyimpan PDF.
+                  Periksa tata letak kop, tabel, dan footer sebelum mencetak.
                 </DialogDescription>
               </DialogHeader>
               <iframe
@@ -207,7 +288,7 @@ export function ServiceReportControls(props: Props) {
                   onClick={() => void printStudentLetterPdf(reportPreview.html)}
                 >
                   <Printer className="size-4" />
-                  Cetak / Simpan PDF
+                  Cetak
                 </Button>
               </DialogFooter>
             </>

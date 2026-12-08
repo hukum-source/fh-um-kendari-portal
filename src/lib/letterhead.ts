@@ -108,3 +108,152 @@ export function letterheadHtml(k: Letterhead | null, origin = "") {
   const contact = h.contact ? `<div class="contact">${esc(h.contact)}</div>` : "";
   return `<div class="kop"><div class="row">${logo}${names}${addr}</div>${contact}</div>${footer}`;
 }
+
+export type PaperSize = "A4" | "F4";
+export type PageOrientation = "portrait" | "landscape";
+
+export const DEFAULT_PORTAL_LOGO_URL = "/logo-fh-umkendari.webp";
+
+export const PAPER_DIMENSIONS_MM: Record<PaperSize, { width: number; height: number }> = {
+  A4: { width: 210, height: 297 },
+  F4: { width: 215, height: 330 },
+};
+
+export function pageSizeCss(
+  paperSize: PaperSize = "A4",
+  orientation: PageOrientation = "portrait",
+): string {
+  if (paperSize === "A4") {
+    return orientation === "landscape" ? "A4 landscape" : "A4 portrait";
+  }
+  const { width, height } = PAPER_DIMENSIONS_MM.F4;
+  return orientation === "landscape" ? `${height}mm ${width}mm` : `${width}mm ${height}mm`;
+}
+
+export function extractFirstImageSrcFromHtml(html: string): string {
+  const m = /<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i.exec(html);
+  return m?.[1]?.trim() ?? "";
+}
+
+export function htmlToPlainLines(html: string): string[] {
+  if (!html.trim()) return [];
+  const withBreaks = html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|tr|li|h[1-6])>/gi, "\n")
+    .replace(/<\/t[dh]>/gi, " · ")
+    .replace(/<[^>]+>/g, " ");
+  const decoded = withBreaks
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'");
+  return decoded
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/\s+/g, " ")
+        .replace(/^[·\s]+|[·\s]+$/g, "")
+        .trim(),
+    )
+    .filter(Boolean);
+}
+
+function absolutizeAssetUrl(url: string, origin = ""): string {
+  const cleanOrigin = origin.trim().replace(/\/+$/, "");
+  if (!url) return "";
+  if (url.startsWith("/") && cleanOrigin) {
+    return `${cleanOrigin}${url}`;
+  }
+  return url;
+}
+
+export function resolveLetterheadLogoUrl(k: Letterhead | null, origin = ""): string {
+  const candidate =
+    k?.logo_url?.trim() ||
+    extractFirstImageSrcFromHtml(k?.template_html ?? "") ||
+    DEFAULT_PORTAL_LOGO_URL;
+  return absolutizeAssetUrl(candidate, origin);
+}
+
+export function resolveReportBranding(k: Letterhead | null, origin = "") {
+  const h = k ?? emptyLetterhead;
+  const logoUrl = resolveLetterheadLogoUrl(h, origin);
+
+  const wordHeadLines = h.template_html?.trim() ? htmlToPlainLines(h.template_html) : [];
+  const manualHeadLines = [h.line1, h.line2, h.line3].map((v) => v.trim()).filter(Boolean);
+  const headLines = wordHeadLines.length
+    ? wordHeadLines
+    : manualHeadLines.length
+      ? manualHeadLines
+      : ["Universitas Muhammadiyah Kendari", "Fakultas Hukum"];
+
+  const wordFooterLines = h.footer_html?.trim() ? htmlToPlainLines(h.footer_html) : [];
+  const manualFooterLines = [h.address, h.contact].map((v) => v.trim()).filter(Boolean);
+  const footerLines = wordFooterLines.length
+    ? wordFooterLines
+    : manualFooterLines.length
+      ? manualFooterLines
+      : ["Fakultas Hukum Universitas Muhammadiyah Kendari"];
+
+  return { logoUrl, headLines, footerLines };
+}
+
+export function reportLetterheadCss(orientation: PageOrientation = "landscape"): string {
+  const logoSize = orientation === "landscape" ? 68 : 74;
+  return (
+    `.kop-report{width:100%;box-sizing:border-box;color:#000;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:12px}` +
+    `.kop-report *{color:#000}` +
+    `.kop-report .row{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%}` +
+    `.kop-report .logo{flex:0 0 ${logoSize}px}` +
+    `.kop-report .logo img{width:${logoSize}px;height:${logoSize}px;object-fit:contain;display:block}` +
+    `.kop-report .logo-balance{flex:0 0 ${logoSize}px}` +
+    `.kop-report .names{flex:1;text-align:center;line-height:1.3}` +
+    `.kop-report.kop-word table{width:100%!important;table-layout:auto;border-collapse:collapse}` +
+    `.kop-report.kop-word td{vertical-align:middle;padding:3px 6px;overflow-wrap:anywhere;border:none}` +
+    `.kop-report.kop-word img{max-height:${logoSize + 10}px;width:auto;object-fit:contain}` +
+    `.report-footer{position:fixed;bottom:0;left:0;right:0;width:100%;box-sizing:border-box;color:#000;background:#fff;border-top:1px solid #444;padding:6px 12px 4px;font-size:8.5pt;line-height:1.35;text-align:center}` +
+    `.report-footer *{color:#000}` +
+    `.report-footer p{margin:2px 0;text-align:center}` +
+    `.report-footer table{width:100%!important;border-collapse:collapse;table-layout:auto}` +
+    `.report-footer td{padding:2px 4px;border:none;text-align:center}` +
+    `.report-footer img{max-width:100%;max-height:48px;object-fit:contain}` +
+    `@media print{body{padding-bottom:2cm}.report-footer{bottom:0;max-height:2cm;overflow:hidden}}`
+  );
+}
+
+export function reportLetterheadParts(
+  k: Letterhead | null,
+  origin = "",
+  orientation: PageOrientation = "landscape",
+): { headHtml: string; footerHtml: string } {
+  const h = k ?? emptyLetterhead;
+  const { logoUrl, footerLines } = resolveReportBranding(h, origin);
+
+  let headHtml: string;
+  if (h.template_html?.trim()) {
+    const wordHtml = absolutizeMediaUrlsInHtml(h.template_html, origin);
+    const hasImg = /<img\b/i.test(wordHtml);
+    headHtml = hasImg
+      ? `<header class="kop kop-word kop-report kop-${orientation}">${wordHtml}</header>`
+      : `<header class="kop kop-word kop-report kop-${orientation}"><div class="row"><div class="logo"><img src="${esc(logoUrl)}" alt="Logo"></div><div class="names">${wordHtml}</div><div class="logo-balance" aria-hidden="true"></div></div></header>`;
+  } else {
+    const l1 =
+      h.line1.trim() ||
+      (!h.line2.trim() && !h.line3.trim() ? "Universitas Muhammadiyah Kendari" : "");
+    const l2 = h.line2.trim() || (!h.line1.trim() && !h.line3.trim() ? "Fakultas Hukum" : "");
+    const l3 = h.line3.trim();
+    const namesHtml = `<div class="names">${l1 ? `<span class="l1">${esc(l1)}</span><br>` : ""}${l2 ? `<span class="l2">${esc(l2)}</span>${l3 ? "<br>" : ""}` : ""}${l3 ? `<span class="l3">${esc(l3)}</span>` : ""}</div>`;
+    headHtml = `<header class="kop kop-report kop-${orientation}"><div class="row"><div class="logo"><img src="${esc(logoUrl)}" alt="Logo"></div>${namesHtml}<div class="logo-balance" aria-hidden="true"></div></div></header>`;
+  }
+
+  let footerHtml: string;
+  if (h.footer_html?.trim()) {
+    footerHtml = `<footer class="document-footer report-footer report-footer-${orientation}">${absolutizeMediaUrlsInHtml(h.footer_html, origin)}</footer>`;
+  } else {
+    footerHtml = `<footer class="document-footer report-footer report-footer-${orientation}">${footerLines.map((line) => `<p>${esc(line)}</p>`).join("")}</footer>`;
+  }
+
+  return { headHtml, footerHtml };
+}

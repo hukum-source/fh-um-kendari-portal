@@ -57,3 +57,46 @@ it("uses 4-4-3-3 cm margins, the letterhead and one column per form field", () =
   expect(html).toContain("KOP FH");
   expect(html).toContain("<th>Nama jurnal</th>");
 });
+it("does not duplicate Judul 1 column on judul_skripsi export and prefers details.judul_1", () => {
+  const groups = groupReport(
+    [
+      {
+        ...row,
+        title: "Pendaftaran Skripsi - Andi: Judul Utama",
+        details: {
+          nama_lengkap: "Andi",
+          nim: "22101001",
+          judul_1: "Judul Utama",
+          judul_2: "Judul Alternatif",
+        },
+      },
+    ],
+    "",
+  );
+  const judulHeaders = groups[0]!.headers.filter((h) => h === "Judul 1");
+  expect(judulHeaders).toHaveLength(1);
+  expect(groups[0]!.rows[0]).toContain("Judul Utama");
+  expect(groups[0]!.rows[0]).not.toContain("Pendaftaran Skripsi - Andi: Judul Utama");
+});
+it("supports F4 landscape and places logo in head and address/contact in footer", () => {
+  const html = printHtml(groupReport([row], ""), "Semua status", "", {
+    paperSize: "F4",
+    orientation: "landscape",
+    origin: "https://fh.umkendari.ac.id",
+    letterhead: {
+      logo_url: "/media/portal/logo.png",
+      line1: "Universitas Muhammadiyah Kendari",
+      line2: "Fakultas Hukum",
+      line3: "",
+      address: "Jl. KH. Ahmad Dahlan No. 10 Kendari",
+      contact: "Telp. (0401) 123456",
+    },
+  });
+  expect(html).toContain("@page{size:330mm 215mm;");
+  const headerPart = html.slice(html.indexOf("<header"), html.indexOf("</header>") + 9);
+  const footerPart = html.slice(html.indexOf("<footer"), html.indexOf("</footer>") + 9);
+  expect(headerPart).toContain("https://fh.umkendari.ac.id/media/portal/logo.png");
+  expect(headerPart).not.toContain("Jl. KH. Ahmad Dahlan No. 10 Kendari");
+  expect(footerPart).toContain("Jl. KH. Ahmad Dahlan No. 10 Kendari");
+  expect(footerPart).toContain("Telp. (0401) 123456");
+});

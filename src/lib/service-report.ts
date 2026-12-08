@@ -8,7 +8,18 @@ import {
 } from "./service-config";
 import { formatWitaDateTime } from "./portal-dates";
 import { escapeText as esc } from "./report-workbook";
-import { letterheadCss, documentFooterCss, pageMarginCss } from "./letterhead";
+import {
+  letterheadCss,
+  documentFooterCss,
+  pageMarginCss,
+  pageSizeCss,
+  reportLetterheadCss,
+  reportLetterheadParts,
+  type Letterhead,
+  type PageOrientation,
+  type PaperSize,
+} from "./letterhead";
+
 export type ReportRow = {
   service: ServiceKey;
   code: string;
@@ -22,7 +33,15 @@ export type ReportRow = {
   created_at: string;
   updated_at: string;
 };
-export function groupReport(data: ReportRow[], query: string) {
+
+export type ReportGroup = {
+  service: ServiceKey;
+  name: string;
+  headers: string[];
+  rows: string[][];
+};
+
+export function groupReport(data: ReportRow[], query: string): ReportGroup[] {
   const q = query.trim().toLowerCase();
   return serviceKeys.flatMap((key) => {
     const config = serviceConfig[key];
@@ -35,13 +54,20 @@ export function groupReport(data: ReportRow[], query: string) {
           )),
     );
     if (!matches.length) return [];
+
+    // Judul 1 is already represented by config.titleLabel on judul_skripsi; skip duplicate field.
+    const titleLabelLower = config.titleLabel.trim().toLowerCase();
+    const fields = config.fields.filter(
+      (f) => f.key !== "judul_1" && f.label.trim().toLowerCase() !== titleLabelLower,
+    );
+
     const headers = [
       "No",
       "Kode",
       "Nama mahasiswa",
       "NIM",
       config.titleLabel,
-      ...config.fields.map((f) => f.label),
+      ...fields.map((f) => f.label),
       "Status",
       config.resultLabel,
       "Catatan petugas",
@@ -53,18 +79,20 @@ export function groupReport(data: ReportRow[], query: string) {
       r.code,
       r.student_name,
       r.student_nim ?? "",
-      r.title,
-      ...config.fields.map((f) => r.details[f.key] ?? ""),
+      key === "judul_skripsi" ? r.details["judul_1"]?.trim() || r.title : r.title,
+      ...fields.map((f) => r.details[f.key] ?? ""),
       statusLabels[r.status],
       r.result_value ?? "",
       r.admin_note ?? "",
       formatWitaDateTime(r.created_at),
       formatWitaDateTime(r.updated_at),
     ]);
-    return [{ name: config.label.replace(/^Pengajuan /, ""), headers, rows }];
+    return [{ service: key, name: config.label.replace(/^Pengajuan /, ""), headers, rows }];
   });
 }
-type Groups = ReturnType<typeof groupReport>;
+
+type Groups = ReportGroup[];
+
 export function reportCsv(groups: Groups) {
   const keys = [...new Set(groups.flatMap((g) => g.headers))];
   return toCsv(
@@ -81,20 +109,56 @@ export function reportCsv(groups: Groups) {
     ),
   );
 }
-export function printHtml(groups: Groups, caption: string, kop = "") {
+
+export type PrintHtmlOptions = {
+  paperSize?: PaperSize;
+  orientation?: PageOrientation;
+  letterhead?: Letterhead | null;
+  origin?: string;
+};
+
+export function printHtml(groups: Groups, caption: string, kop = "", options?: PrintHtmlOptions) {
+  const paperSize: PaperSize = options?.paperSize ?? "A4";
+  const orientation: PageOrientation = options?.orientation ?? "landscape";
+  const sizeCss = pageSizeCss(paperSize, orientation);
+
+  let resolvedHeadHtml = kop;
+  let resolvedFooterHtml = "";
+  if (options && "letterhead" in options) {
+    const parts = reportLetterheadParts(
+      options.letterhead ?? null,
+      options.origin ?? "",
+      orientation,
+    );
+    resolvedHeadHtml = parts.headHtml;
+    resolvedFooterHtml = parts.footerHtml;
+  } else if (!kop.trim()) {
+    const parts = reportLetterheadParts(null, options?.origin ?? "", orientation);
+    resolvedHeadHtml = parts.headHtml;
+    resolvedFooterHtml = parts.footerHtml;
+  } else if (!/class\s*=\s*["'][^"']*\b(?:document-footer|report-footer)\b/.test(kop)) {
+    resolvedFooterHtml =
+      '<footer class="document-footer report-footer"><p>Fakultas Hukum Universitas Muhammadiyah Kendari</p></footer>';
+  }
+
   const head =
-    '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Rekap layanan mahasiswa</title><style>@page{size:A4 landscape;' +
+    '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Rekap layanan mahasiswa</title><style>@page{size:' +
+    sizeCss +
+    ";" +
     pageMarginCss +
-    "}body{font:8.5pt/1.4 Arial,sans-serif;color:#222;margin:0}" +
+    "}body{font:8pt/1.35 Arial,sans-serif;color:#222;margin:0;padding-bottom:2.2cm;background:#fff}" +
     letterheadCss +
-    'section+section{break-before:page}h2{font-size:12pt;margin:4px 0;text-align:center;text-transform:uppercase}p.cap{text-align:center;margin:0 0 8px;font-size:8.5pt}table{border-collapse:collapse;width:100%}thead{display:table-header-group}th,td{border:1px solid #999;padding:4px;vertical-align:top;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#f5eeee}tr{break-inside:avoid}@media print{button{display:none}}button{margin:12px;padding:8px}</style></head><body><button onclick="window.print()">Cetak / Simpan PDF</button>';
+    documentFooterCss +
+    reportLetterheadCss(orientation) +
+    'section+section{break-before:page}h2{font-size:11.5pt;margin:6px 0 3px;text-align:center;text-transform:uppercase}p.cap{text-align:center;margin:0 0 8px;font-size:8.5pt}table{border-collapse:collapse;width:100%}thead{display:table-header-group}th,td{border:1px solid #999;padding:4px;vertical-align:top;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#f5eeee}tr{break-inside:avoid}@media print{body{padding-bottom:2.2cm}button{display:none}}button{margin:12px;padding:8px}</style></head><body><button onclick="window.print()">Cetak</button>';
+
   return (
-    head.replace("</style>", documentFooterCss + "</style>") +
+    head +
     groups
       .map(
         (g) =>
           "<section>" +
-          kop +
+          resolvedHeadHtml +
           "<h2>Rekap " +
           esc(g.name) +
           '</h2><p class="cap">' +
@@ -110,6 +174,7 @@ export function printHtml(groups: Groups, caption: string, kop = "") {
           "</tbody></table></section>",
       )
       .join("") +
+    resolvedFooterHtml +
     "</body></html>"
   );
 }

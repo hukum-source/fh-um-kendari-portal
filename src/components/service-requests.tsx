@@ -72,7 +72,11 @@ import { confirmAction } from "@/components/confirm-dialog";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { supabase } from "@/integrations/supabase/client";
-import { formatWitaDateTime } from "@/lib/portal-dates";
+import { formatWitaDateTime, toWitaInputValue } from "@/lib/portal-dates";
+import { groupReport, printHtml, type ReportRow } from "@/lib/service-report";
+import { buildServiceReportPdf } from "@/lib/service-report-pdf";
+import { workbook } from "@/lib/report-workbook";
+import type { Letterhead, PaperSize } from "@/lib/letterhead";
 import {
   reviewTransitions,
   serviceConfig,
@@ -215,15 +219,54 @@ function Details({
   );
 }
 
-function useKop() {
+function useLetterheadState() {
   const load = useServerFn(getPrintableLetterhead);
-  const [kop, setKop] = useState("");
+  const [state, setState] = useState<{ kop: string; letterhead: Letterhead | null }>({
+    kop: "",
+    letterhead: null,
+  });
   useEffect(() => {
     load()
-      .then((r) => setKop(letterheadHtml(r.letterhead, window.location.origin)))
-      .catch(() => setKop(letterheadHtml(null)));
+      .then((r) =>
+        setState({
+          kop: letterheadHtml(r.letterhead, window.location.origin),
+          letterhead: r.letterhead,
+        }),
+      )
+      .catch(() => setState({ kop: letterheadHtml(null), letterhead: null }));
   }, [load]);
-  return kop;
+  return state;
+}
+
+function useKop() {
+  return useLetterheadState().kop;
+}
+
+function downloadReportBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+function toReportRows(list: ServiceRequestRow[]): ReportRow[] {
+  return list.map((r) => ({
+    service: r.service,
+    code: r.code,
+    student_name: r.student_name ?? r.details["nama_lengkap"] ?? "",
+    student_nim: r.student_nim ?? r.details["nim"] ?? null,
+    title: r.title,
+    details: r.details,
+    status: r.status,
+    result_value: r.result_value,
+    admin_note: r.admin_note,
+    created_at: r.created_at,
+    updated_at: r.updated_at,
+  }));
 }
 
 function buildRequestReceiptHtml(
@@ -1347,7 +1390,16 @@ export function AdminServices({
   const [receiptPreview, setReceiptPreview] = useState<{ title: string; html: string } | null>(
     null,
   );
-  const kop = useKop();
+  const { kop, letterhead } = useLetterheadState();
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkPaperSize, setBulkPaperSize] = useState<PaperSize>("A4");
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkPrintPreview, setBulkPrintPreview] = useState<{ title: string; html: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [service, showArchived]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1362,11 +1414,70 @@ export function AdminServices({
           )),
     );
   }, [requests, service, status, query, showArchived]);
+  const selectedRows = useMemo(
+    () => filtered.filter((r) => selectedIds.has(r.id)),
+    [filtered, selectedIds],
+  );
   const pager = usePagination(filtered, 10);
   const activeRequests = requests.filter((r) => r.service === service && !r.archived_at);
   const archivedRequests = requests.filter((r) => r.service === service && Boolean(r.archived_at));
   const visibleScopeRequests = showArchived ? archivedRequests : activeRequests;
   const counts = (s: ServiceStatus) => visibleScopeRequests.filter((r) => r.status === s).length;
+
+  async function runBulkExport(format: "xlsx" | "pdf" | "print") {
+    if (!selectedRows.length) return;
+    setBulkBusy(true);
+    setMessage(null);
+    try {
+      const groups = groupReport(toReportRows(selectedRows), "");
+      if (!groups.length) return;
+      const now = new Date().toISOString();
+      const baseName = `rekap-terpilih-${service.replaceAll("_", "-")}-${toWitaInputValue(now).slice(0, 10)}`;
+      const caption = `${selectedRows.length} pengajuan terpilih · Dicetak ${formatWitaDateTime(now)}`;
+
+      if (format === "xlsx") {
+        downloadReportBlob(
+          new Blob([workbook(groups)], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          }),
+          `${baseName}.xlsx`,
+        );
+        setMessage(`${selectedRows.length} pengajuan terpilih berhasil diekspor ke Excel.`);
+      } else if (format === "pdf") {
+        const pdfBytes = await buildServiceReportPdf({
+          groups,
+          caption,
+          letterhead,
+          origin: window.location.origin,
+          paperSize: bulkPaperSize,
+          orientation: "landscape",
+        });
+        const pdfBuffer = new ArrayBuffer(pdfBytes.byteLength);
+        new Uint8Array(pdfBuffer).set(pdfBytes);
+        downloadReportBlob(
+          new Blob([pdfBuffer], { type: "application/pdf" }),
+          `${baseName}-${bulkPaperSize.toLowerCase()}-landscape.pdf`,
+        );
+        setMessage(
+          `${selectedRows.length} pengajuan terpilih berhasil diekspor ke PDF (${bulkPaperSize} Landscape).`,
+        );
+      } else {
+        setBulkPrintPreview({
+          title: `Rekap Terpilih ${serviceConfig[service].label} (${bulkPaperSize} Landscape)`,
+          html: printHtml(groups, caption, "", {
+            paperSize: bulkPaperSize,
+            orientation: "landscape",
+            letterhead,
+            origin: window.location.origin,
+          }),
+        });
+      }
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "Ekspor data terpilih belum dapat dibuat.");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
 
   async function submitReview() {
     if (!review) return;
@@ -1509,17 +1620,120 @@ export function AdminServices({
       </div>
       <ServiceReportControls scope="admin" service={service} status={status} query={query} />
       {[service].map((tableService) => {
+        const supportsBulk = tableService === "judul_skripsi";
         const columns = resolveBuiltinTableColumns(
           tableService,
           serviceConfig[tableService].fields,
         );
         const rows = pager.pageItems.filter((r) => r.service === tableService);
+        const allPageSelected =
+          supportsBulk && rows.length > 0 && rows.every((r) => selectedIds.has(r.id));
+        const togglePageRows = (checked: boolean) => {
+          setSelectedIds((prev) => {
+            const next = new Set(prev);
+            for (const row of rows) {
+              if (checked) next.add(row.id);
+              else next.delete(row.id);
+            }
+            return next;
+          });
+        };
+        const toggleSingleRow = (id: string, checked: boolean) => {
+          setSelectedIds((prev) => {
+            const next = new Set(prev);
+            if (checked) next.add(id);
+            else next.delete(id);
+            return next;
+          });
+        };
         return (
           <section key={tableService} className="space-y-3">
+            {supportsBulk && selectedRows.length > 0 && (
+              <div
+                aria-label="Aksi ekspor massal pengajuan terpilih"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3"
+              >
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="font-semibold text-foreground">
+                    {selectedRows.length} pengajuan dipilih
+                  </span>
+                  {filtered.length > selectedRows.length && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setSelectedIds(new Set(filtered.map((r) => r.id)))}
+                    >
+                      Pilih semua ({filtered.length})
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setSelectedIds(new Set())}
+                  >
+                    Batal pilih
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Ukuran kertas ekspor terpilih"
+                    className="rounded-md border bg-background px-3 py-1.5 text-sm"
+                    value={bulkPaperSize}
+                    onChange={(e) => setBulkPaperSize(e.target.value as PaperSize)}
+                  >
+                    <option value="A4">Kertas A4 (Landscape)</option>
+                    <option value="F4">Kertas F4 (Landscape)</option>
+                  </select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={bulkBusy}
+                    onClick={() => void runBulkExport("xlsx")}
+                  >
+                    <Download aria-hidden="true" />
+                    Ekspor Excel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={bulkBusy}
+                    onClick={() => void runBulkExport("pdf")}
+                  >
+                    <FileText aria-hidden="true" />
+                    Ekspor PDF
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={bulkBusy}
+                    onClick={() => void runBulkExport("print")}
+                  >
+                    <Printer aria-hidden="true" />
+                    Cetak
+                  </Button>
+                </div>
+              </div>
+            )}
             <div className="overflow-x-auto rounded-lg border bg-card">
               <Table aria-label={serviceConfig[tableService].label}>
                 <TableHeader className="portal-gradient">
                   <TableRow className="hover:bg-transparent">
+                    {supportsBulk && (
+                      <TableHead className="w-10 text-primary-foreground">
+                        <input
+                          type="checkbox"
+                          aria-label="Pilih semua pengajuan di halaman ini"
+                          checked={allPageSelected}
+                          disabled={!rows.length}
+                          onChange={(e) => togglePageRows(e.target.checked)}
+                          className="size-4 cursor-pointer rounded border-white/70 accent-white"
+                        />
+                      </TableHead>
+                    )}
                     {columns.map((column) => (
                       <TableHead
                         key={column.key}
@@ -1537,7 +1751,7 @@ export function AdminServices({
                   {!rows.length ? (
                     <TableRow>
                       <TableCell
-                        colSpan={columns.length + 1}
+                        colSpan={columns.length + (supportsBulk ? 2 : 1)}
                         className="py-10 text-center text-sm text-muted-foreground"
                       >
                         Belum ada pengajuan yang sesuai.
@@ -1546,6 +1760,17 @@ export function AdminServices({
                   ) : (
                     rows.map((r) => (
                       <TableRow key={r.id} className="odd:bg-background even:bg-muted/40">
+                        {supportsBulk && (
+                          <TableCell className="w-10 align-top">
+                            <input
+                              type="checkbox"
+                              aria-label={`Pilih ${r.code}`}
+                              checked={selectedIds.has(r.id)}
+                              onChange={(e) => toggleSingleRow(r.id, e.target.checked)}
+                              className="mt-0.5 size-4 cursor-pointer rounded accent-primary"
+                            />
+                          </TableCell>
+                        )}
                         {columns.map((column) => (
                           <TableCell
                             key={column.key}
@@ -1862,6 +2087,43 @@ export function AdminServices({
         </DialogContent>
       </Dialog>
       <ReceiptPreviewDialog preview={receiptPreview} onClose={() => setReceiptPreview(null)} />
+      <Dialog
+        open={bulkPrintPreview !== null}
+        onOpenChange={(open) => {
+          if (!open) setBulkPrintPreview(null);
+        }}
+      >
+        <DialogContent className="portal-dialog max-w-4xl">
+          {bulkPrintPreview && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Pratinjau Cetak — {bulkPrintPreview.title}</DialogTitle>
+                <DialogDescription>
+                  Periksa tata letak kop, tabel, dan footer sebelum mencetak.
+                </DialogDescription>
+              </DialogHeader>
+              <iframe
+                title={`Pratinjau ${bulkPrintPreview.title}`}
+                srcDoc={bulkPrintPreview.html}
+                sandbox="allow-same-origin"
+                className="h-[60vh] w-full rounded-xl border bg-white"
+              />
+              <DialogFooter className="flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => setBulkPrintPreview(null)}>
+                  Tutup
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => void printStudentLetterPdf(bulkPrintPreview.html)}
+                >
+                  <Printer className="size-4" />
+                  Cetak
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
