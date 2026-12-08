@@ -102,7 +102,7 @@ import {
 } from "@/lib/ebimbingan.functions";
 import { filePayload } from "@/lib/file-payload";
 import { deliverFile } from "@/lib/file-download";
-import type { Letterhead } from "@/lib/letterhead";
+import type { Letterhead, PageOrientation, PaperSize } from "@/lib/letterhead";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
 import { markNotificationRead } from "@/lib/announcements.functions";
 
@@ -236,7 +236,15 @@ export function EbimbinganWorkspace({
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [detail, setDetail] = useState<ProjectDetailData | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [previewDoc, setPreviewDoc] = useState<{ title: string; html: string } | null>(null);
+  const [reportOrientation, setReportOrientation] = useState<PageOrientation>("portrait");
+  const [reportPaperSize, setReportPaperSize] = useState<PaperSize>("A4");
+  const [previewDoc, setPreviewDoc] = useState<{
+    title: string;
+    html: string;
+    orientation: PageOrientation;
+    paperSize: PaperSize;
+    render: (orientation: PageOrientation, paperSize: PaperSize) => Promise<string> | string;
+  } | null>(null);
   const deepLinkHandledRef = useRef("");
 
   // Create & Edit Project state (Student)
@@ -1013,77 +1021,116 @@ export function EbimbinganWorkspace({
     }
   }
 
+  async function ensureEbimbinganLetterhead(): Promise<Letterhead | null> {
+    if (letterhead) return letterhead;
+    try {
+      const lh = await fetchLetterhead();
+      setLetterhead(lh.letterhead);
+      return lh.letterhead;
+    } catch {
+      return null;
+    }
+  }
+
   async function handlePrintStageReport(report: GuidanceReportRow) {
+    const activeKop = await ensureEbimbinganLetterhead();
     const html = await buildStageReportHtml({
       report,
-      letterhead,
+      letterhead: activeKop,
       origin: window.location.origin,
       templates: overview?.templates,
+      orientation: reportOrientation,
+      paperSize: reportPaperSize,
     });
     printHtmlDocument(html);
   }
 
   async function handlePreviewStageReport(report: GuidanceReportRow) {
-    const html = await buildStageReportHtml({
-      report,
-      letterhead,
-      origin: window.location.origin,
-      templates: overview?.templates,
-    });
+    const activeKop = await ensureEbimbinganLetterhead();
+    const render = (orientation: PageOrientation, paperSize: PaperSize) =>
+      buildStageReportHtml({
+        report,
+        letterhead: activeKop,
+        origin: window.location.origin,
+        templates: overview?.templates,
+        orientation,
+        paperSize,
+      });
+    const html = await render(reportOrientation, reportPaperSize);
     setPreviewDoc({
       title: `Laporan Tahap ${report.stage_number ?? 1} — ${report.document_number}`,
       html,
+      orientation: reportOrientation,
+      paperSize: reportPaperSize,
+      render,
     });
   }
 
   async function handleDownloadStageReport(report: GuidanceReportRow) {
+    const activeKop = await ensureEbimbinganLetterhead();
     const html = await buildStageReportHtml({
       report,
-      letterhead,
+      letterhead: activeKop,
       origin: window.location.origin,
       templates: overview?.templates,
+      orientation: reportOrientation,
+      paperSize: reportPaperSize,
     });
     await downloadHtmlDocument(html, `Laporan-Tahap-${report.stage_number ?? 1}.html`);
   }
 
   async function handlePrintCertificate(report: GuidanceReportRow) {
     if (!detail) return;
+    const activeKop = await ensureEbimbinganLetterhead();
     const sigs = detail.signatures.filter((s) => s.report_id === report.id);
     const html = await buildCompletionCertificateHtml({
       report,
       signatures: sigs,
-      letterhead,
+      letterhead: activeKop,
       origin: window.location.origin,
       templates: overview?.templates,
+      orientation: reportOrientation,
+      paperSize: reportPaperSize,
     });
     printHtmlDocument(html);
   }
 
   async function handlePreviewCertificate(report: GuidanceReportRow) {
     if (!detail) return;
+    const activeKop = await ensureEbimbinganLetterhead();
     const sigs = detail.signatures.filter((s) => s.report_id === report.id);
-    const html = await buildCompletionCertificateHtml({
-      report,
-      signatures: sigs,
-      letterhead,
-      origin: window.location.origin,
-      templates: overview?.templates,
-    });
+    const render = (orientation: PageOrientation, paperSize: PaperSize) =>
+      buildCompletionCertificateHtml({
+        report,
+        signatures: sigs,
+        letterhead: activeKop,
+        origin: window.location.origin,
+        templates: overview?.templates,
+        orientation,
+        paperSize,
+      });
+    const html = await render(reportOrientation, reportPaperSize);
     setPreviewDoc({
       title: `Surat Keterangan Bimbingan — ${report.document_number}`,
       html,
+      orientation: reportOrientation,
+      paperSize: reportPaperSize,
+      render,
     });
   }
 
   async function handleDownloadCertificateDraft(report: GuidanceReportRow) {
     if (!detail) return;
+    const activeKop = await ensureEbimbinganLetterhead();
     const sigs = detail.signatures.filter((s) => s.report_id === report.id);
     const html = await buildCompletionCertificateHtml({
       report,
       signatures: sigs,
-      letterhead,
+      letterhead: activeKop,
       origin: window.location.origin,
       templates: overview?.templates,
+      orientation: reportOrientation,
+      paperSize: reportPaperSize,
     });
     await downloadHtmlDocument(
       html,
@@ -1091,8 +1138,13 @@ export function EbimbinganWorkspace({
     );
   }
 
-  function buildCurrentControlCardHtml(): string | null {
+  async function buildCurrentControlCardHtml(
+    orientation: PageOrientation = reportOrientation,
+    paperSize: PaperSize = reportPaperSize,
+    kopOverride?: Letterhead | null,
+  ): Promise<string | null> {
     if (!detail) return null;
+    const activeKop = kopOverride !== undefined ? kopOverride : await ensureEbimbinganLetterhead();
     const currentP1 = detail.assignments.find(
       (a) => a.stage_number === 1 && isAssignmentActiveAt(a),
     );
@@ -1112,22 +1164,31 @@ export function EbimbinganWorkspace({
       versions: detail.versions,
       annotations: detail.annotations,
       decisions: detail.decisions,
-      letterhead,
+      letterhead: activeKop,
       origin: window.location.origin,
+      orientation,
+      paperSize,
     });
   }
 
-  function handlePrintControlCard() {
-    const html = buildCurrentControlCardHtml();
+  async function handlePrintControlCard() {
+    const html = await buildCurrentControlCardHtml();
     if (html) printHtmlDocument(html);
   }
 
-  function handlePreviewControlCard() {
-    const html = buildCurrentControlCardHtml();
-    if (html && detail) {
+  async function handlePreviewControlCard() {
+    if (!detail) return;
+    const activeKop = await ensureEbimbinganLetterhead();
+    const render = (orientation: PageOrientation, paperSize: PaperSize) =>
+      buildCurrentControlCardHtml(orientation, paperSize, activeKop).then((h) => h ?? "");
+    const html = await render(reportOrientation, reportPaperSize);
+    if (html) {
       setPreviewDoc({
         title: `Kartu Kontrol Bimbingan — ${detail.project.student_name}`,
         html,
+        orientation: reportOrientation,
+        paperSize: reportPaperSize,
+        render,
       });
     }
   }
@@ -2059,7 +2120,32 @@ export function EbimbinganWorkspace({
         </Tabs>
 
         {/* Reports & Completion Certificate Section */}
-        <div className="grid gap-4 border-t pt-4 lg:grid-cols-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+          <span className="text-xs font-semibold text-muted-foreground">
+            Format Cetak &amp; Ekspor Dokumen Resmi (Mengikuti Kop Surat Manajemen Persuratan):
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Orientasi dokumen E-Bimbingan"
+              value={reportOrientation}
+              onChange={(e) => setReportOrientation(e.target.value as PageOrientation)}
+              className="h-8 rounded-md border bg-background px-2.5 text-xs"
+            >
+              <option value="portrait">Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
+            <select
+              aria-label="Ukuran kertas dokumen E-Bimbingan"
+              value={reportPaperSize}
+              onChange={(e) => setReportPaperSize(e.target.value as PaperSize)}
+              className="h-8 rounded-md border bg-background px-2.5 text-xs"
+            >
+              <option value="A4">Kertas A4</option>
+              <option value="F4">Kertas F4</option>
+            </select>
+          </div>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-3 rounded-xl border p-4">
             <h4 className="flex items-center gap-2 text-sm font-bold">
               <FileText className="size-4 text-primary" />
@@ -4781,11 +4867,58 @@ export function EbimbinganWorkspace({
           <DialogHeader>
             <DialogTitle>{previewDoc?.title ?? "Pratinjau Dokumen"}</DialogTitle>
             <DialogDescription>
-              Pratinjau dokumen cetak resmi E-Bimbingan sebelum dicetak atau diunduh.
+              Pratinjau dokumen cetak resmi E-Bimbingan menggunakan Kop Surat aktif sebelum dicetak
+              atau diunduh.
             </DialogDescription>
           </DialogHeader>
           {previewDoc && (
             <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">Orientasi:</span>
+                  {(["portrait", "landscape"] as const).map((orient) => (
+                    <Button
+                      key={orient}
+                      type="button"
+                      size="sm"
+                      variant={previewDoc.orientation === orient ? "default" : "outline"}
+                      onClick={() => {
+                        const targetPaper = previewDoc.paperSize;
+                        const fn = previewDoc.render;
+                        void Promise.resolve(fn(orient, targetPaper)).then((nextHtml) => {
+                          setPreviewDoc((curr) =>
+                            curr ? { ...curr, orientation: orient, html: nextHtml } : null,
+                          );
+                        });
+                      }}
+                    >
+                      {orient === "portrait" ? "Portrait" : "Landscape"}
+                    </Button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">Kertas:</span>
+                  {(["A4", "F4"] as const).map((paper) => (
+                    <Button
+                      key={paper}
+                      type="button"
+                      size="sm"
+                      variant={previewDoc.paperSize === paper ? "default" : "outline"}
+                      onClick={() => {
+                        const targetOrient = previewDoc.orientation;
+                        const fn = previewDoc.render;
+                        void Promise.resolve(fn(targetOrient, paper)).then((nextHtml) => {
+                          setPreviewDoc((curr) =>
+                            curr ? { ...curr, paperSize: paper, html: nextHtml } : null,
+                          );
+                        });
+                      }}
+                    >
+                      {paper}
+                    </Button>
+                  ))}
+                </div>
+              </div>
               <iframe
                 title={previewDoc.title}
                 srcDoc={previewDoc.html}

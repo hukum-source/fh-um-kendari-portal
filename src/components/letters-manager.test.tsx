@@ -18,6 +18,7 @@ const {
   linkTemplatesMock,
   confirmActionMock,
   promptInputMock,
+  printOutgoingMock,
 } = vi.hoisted(() => ({
   saveLetterMock: vi.fn(),
   deleteLetterMock: vi.fn(),
@@ -34,6 +35,7 @@ const {
   linkTemplatesMock: vi.fn(),
   confirmActionMock: vi.fn(),
   promptInputMock: vi.fn(),
+  printOutgoingMock: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -107,6 +109,7 @@ vi.mock("@/lib/outgoing-letter-document", async (importOriginal) => {
     ...actual,
     generateQrSvg: vi.fn().mockResolvedValue('<svg data-testid="qr-svg"></svg>'),
     generateQrDataUrl: vi.fn().mockResolvedValue("data:image/png;base64,iVBORw0KGgo="),
+    printHtmlDocument: (...args: unknown[]) => printOutgoingMock(...args),
   };
 });
 
@@ -135,6 +138,7 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
     getStudentDownloadMock.mockReset();
     confirmActionMock.mockReset().mockResolvedValue(true);
     promptInputMock.mockReset().mockResolvedValue(null);
+    printOutgoingMock.mockReset();
     saveSchemesMock.mockReset().mockImplementation(async ({ data }) => ({ schemes: data }));
     setStartNumberMock.mockReset();
     linkTemplatesMock.mockReset().mockResolvedValue({ updated: true, metaMap: {} });
@@ -274,10 +278,29 @@ describe("LettersManager untuk surat keluar, penomoran, template dinamis, dan ba
       }),
     });
 
+    getKopMock.mockResolvedValue({
+      letterhead: {
+        portrait_enabled: true,
+        landscape_enabled: true,
+        template_html: "<p>KOP QR PORTRAIT</p>",
+        footer_html: "<p>FOOTER QR PORTRAIT</p>",
+        landscape_template_html: "<p>KOP QR LANDSCAPE</p>",
+        landscape_footer_html: "<p>FOOTER QR LANDSCAPE</p>",
+      },
+    });
     const qrButton = screen.getByRole("button", { name: "Barcode QR verifikasi" });
     fireEvent.click(qrButton);
     await waitFor(() => expect(screen.getByText("Barcode Verifikasi Publik")).toBeTruthy());
     expect(screen.getByText(/Kode: abcdef0123456789abcdef0123456789/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Landscape" }));
+    fireEvent.click(screen.getByRole("button", { name: /Cetak Barcode/i }));
+    await waitFor(() => expect(printOutgoingMock).toHaveBeenCalledTimes(1));
+    const printedQrHtml = String(printOutgoingMock.mock.calls[0]?.[0] ?? "");
+    expect(printedQrHtml).toContain("size:A4 landscape");
+    expect(printedQrHtml).toContain("KOP QR LANDSCAPE");
+    expect(printedQrHtml).toContain("FOOTER QR LANDSCAPE");
+    expect(printedQrHtml).not.toContain("<h1>Fakultas Hukum Universitas Muhammadiyah Kendari</h1>");
   }, 15000);
 
   it("menampilkan register nomor surat terpisah per jenis untuk surat Admin & Mahasiswa lengkap dengan preview, edit, dan hapus", async () => {

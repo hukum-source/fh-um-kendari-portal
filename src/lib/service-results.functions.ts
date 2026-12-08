@@ -36,6 +36,10 @@ import {
 } from "./letterhead.server";
 import { convertDocxToPdf } from "./docx-to-pdf.server";
 import { convertDocxToHtmlSafe, renderHeaderOrFooterPartsHtml } from "./suket-pdf-generator.server";
+import {
+  ensureSuketKopAndFooterInDocx,
+  readPortalLetterheadForDocx,
+} from "./suket-kop-footer.server";
 async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
   const [a, s] = await Promise.all([
     db.rpc("has_role", { _user_id: userId, _role: "admin" }),
@@ -44,8 +48,26 @@ async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
   if (a.error || s.error || (!a.data && !s.data)) throw new Error("Akses ditolak.");
 }
 
+async function applyPortalKopToServiceDocx(
+  db: SupabaseClient<Database>,
+  bytes: Uint8Array,
+): Promise<Uint8Array> {
+  try {
+    const portalKop = await readPortalLetterheadForDocx(db);
+    return ensureSuketKopAndFooterInDocx(bytes, {
+      letterhead: portalKop.letterhead,
+      templateDocxBytes: portalKop.templateDocxBytes,
+      logoImage: portalKop.logoImage,
+      landscapeTemplateDocxBytes: portalKop.landscapeTemplateDocxBytes,
+      landscapeLogoImage: portalKop.landscapeLogoImage,
+    });
+  } catch {
+    return bytes;
+  }
+}
+
 async function buildServiceResultDocxHtml(
-  bytes: Buffer,
+  bytes: Buffer | Uint8Array,
   kopBundle: Awaited<ReturnType<typeof readServerLetterheadBundle>>,
   origin = "",
 ): Promise<string> {
@@ -69,20 +91,31 @@ async function buildServiceResultDocxHtml(
     ? `<header class="kop kop-word docx-kop">${nativeHeader}</header>`
     : headerWithoutFooter;
 
+  const configuredAddressContact = [
+    resolvedKop.letterhead.address?.trim(),
+    resolvedKop.letterhead.contact?.trim(),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const hasAnyKop = Boolean(
+    resolvedKop.letterhead.template_html?.trim() ||
+    resolvedKop.letterhead.logo_url?.trim() ||
+    resolvedKop.letterhead.line1?.trim() ||
+    resolvedKop.letterhead.line2?.trim() ||
+    resolvedKop.letterhead.line3?.trim() ||
+    configuredAddressContact,
+  );
   const fallbackFooterLine =
-    [
-      resolvedKop.letterhead.address?.trim(),
-      resolvedKop.letterhead.contact?.trim(),
-      "Fakultas Hukum Universitas Muhammadiyah Kendari",
-    ]
-      .filter(Boolean)
-      .join(" · ") || "Fakultas Hukum Universitas Muhammadiyah Kendari";
+    configuredAddressContact ||
+    (!hasAnyKop ? "Fakultas Hukum Universitas Muhammadiyah Kendari" : "");
 
   const footerMarkup = nativeFooter
     ? `<footer class="document-footer docx-footer">${nativeFooter}</footer>`
     : customFooterMatch
       ? customFooterMatch[0]
-      : `<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">${fallbackFooterLine.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p></footer>`;
+      : fallbackFooterLine
+        ? `<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">${fallbackFooterLine.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p></footer>`
+        : "";
 
   const cleanOrigin = origin.trim().replace(/\/+$/, "");
   const baseTag = cleanOrigin ? `<base href="${cleanOrigin.replace(/"/g, "&quot;")}/">` : "";
@@ -237,13 +270,27 @@ export const getServiceResultDownload = createServerFn({ method: "POST" })
 
     let outBytes: Uint8Array;
     let outPdf = isStoredPdf;
-    if (data.format === "pdf" && !isStoredPdf) {
+    if (!isStoredPdf) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
-      const orientation = detectDocxOrientation(rawBuffer);
-      const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
-      outBytes = await convertDocxToPdf(rawBuffer, resolvedKop.pdfFallback);
-      outPdf = true;
+      const enhancedBytes = await applyPortalKopToServiceDocx(
+        supabaseAdmin,
+        new Uint8Array(rawBuffer),
+      );
+      if (data.format === "pdf") {
+        const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
+        const orientation = detectDocxOrientation(enhancedBytes);
+        const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
+        outBytes = await convertDocxToPdf(
+          enhancedBytes.buffer.slice(
+            enhancedBytes.byteOffset,
+            enhancedBytes.byteOffset + enhancedBytes.byteLength,
+          ) as ArrayBuffer,
+          resolvedKop.pdfFallback,
+        );
+        outPdf = true;
+      } else {
+        outBytes = enhancedBytes;
+      }
     } else {
       outBytes = new Uint8Array(rawBuffer);
     }
@@ -311,12 +358,17 @@ export const getServiceResultPreview = createServerFn({ method: "POST" })
       throw new Error("Format hasil layanan tidak didukung untuk pratinjau.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const enhancedBytes = await applyPortalKopToServiceDocx(supabaseAdmin, new Uint8Array(bytes));
+    const enhancedBuf = enhancedBytes.buffer.slice(
+      enhancedBytes.byteOffset,
+      enhancedBytes.byteOffset + enhancedBytes.byteLength,
+    ) as ArrayBuffer;
     const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
-    const orientation = detectDocxOrientation(bytes);
+    const orientation = detectDocxOrientation(enhancedBytes);
     const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
     const [pdfBytes, htmlPreview] = await Promise.all([
-      convertDocxToPdf(bytes, resolvedKop.pdfFallback),
-      buildServiceResultDocxHtml(bytes, kopBundle, data.origin ?? ""),
+      convertDocxToPdf(enhancedBuf, resolvedKop.pdfFallback),
+      buildServiceResultDocxHtml(enhancedBytes, kopBundle, data.origin ?? ""),
     ]);
     return {
       format: "pdf" as const,
@@ -374,12 +426,17 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
     if (!row.data.result_file_path.toLowerCase().endsWith(".docx"))
       throw new Error("Format hasil layanan tidak didukung untuk dicetak.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const enhancedBytes = await applyPortalKopToServiceDocx(supabaseAdmin, new Uint8Array(bytes));
+    const enhancedBuf = enhancedBytes.buffer.slice(
+      enhancedBytes.byteOffset,
+      enhancedBytes.byteOffset + enhancedBytes.byteLength,
+    ) as ArrayBuffer;
     const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
-    const orientation = detectDocxOrientation(bytes);
+    const orientation = detectDocxOrientation(enhancedBytes);
     const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
     const [pdfBytes, html] = await Promise.all([
-      convertDocxToPdf(bytes, resolvedKop.pdfFallback).catch(() => null),
-      buildServiceResultDocxHtml(bytes, kopBundle, data.origin ?? ""),
+      convertDocxToPdf(enhancedBuf, resolvedKop.pdfFallback).catch(() => null),
+      buildServiceResultDocxHtml(enhancedBytes, kopBundle, data.origin ?? ""),
     ]);
     if (pdfBytes) {
       return {
@@ -436,10 +493,12 @@ export const uploadServiceResult = createServerFn({ method: "POST" })
       }
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const finalBytes =
+      format.extension === "docx" ? await applyPortalKopToServiceDocx(supabaseAdmin, bytes) : bytes;
     const path = `${row.data.student_id}/${crypto.randomUUID()}.${format.extension}`;
     const uploaded = await supabaseAdmin.storage
       .from(resultBucket)
-      .upload(path, bytes, { contentType: format.mime });
+      .upload(path, finalBytes, { contentType: format.mime });
     if (uploaded.error) throw new Error("Dokumen hasil belum dapat diunggah.");
     const payload = {
       status: "approved",

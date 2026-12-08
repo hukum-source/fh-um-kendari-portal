@@ -9,9 +9,12 @@ import {
   buildDocumentChrome,
   documentFooterCss,
   letterheadCss,
+  pageSizeCss,
   reportLetterheadCss,
   pageMarginCss,
   type Letterhead,
+  type PageOrientation,
+  type PaperSize,
 } from "./letterhead";
 import { deliverFile } from "./file-download";
 import { workbook } from "./report-workbook";
@@ -65,15 +68,17 @@ export async function buildStageReportHtml(params: {
   letterhead: Letterhead | null;
   origin: string;
   templates?: Partial<GuidanceTemplatesConfig> | null | undefined;
+  orientation?: PageOrientation;
+  paperSize?: PaperSize;
 }): Promise<string> {
-  const { report, letterhead, origin } = params;
+  const { report, letterhead, origin, orientation = "portrait", paperSize = "A4" } = params;
   const tpl = normalizeTemplatesConfig(params.templates ?? DEFAULT_GUIDANCE_TEMPLATES);
   const snap = (report.snapshot ?? {}) as ReportSnapshot;
   const verifyUrl = `${origin}/verifikasi-bimbingan/${report.verification_code}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, { width: 120, margin: 1 });
   const stageNum = report.stage_number ?? (report.report_type === "stage_1" ? 1 : 2);
   const cycleSuffix = report.cycle && report.cycle > 1 ? ` — Siklus ${report.cycle}` : "";
-  const chrome = buildDocumentChrome(letterhead, origin, "portrait");
+  const chrome = buildDocumentChrome(letterhead, origin, orientation);
   const kop = chrome.headHtml;
   const sessions = Array.isArray(snap["sessions"])
     ? (snap["sessions"] as Array<{ session_date?: string; topic?: string; notes?: string }>)
@@ -158,11 +163,11 @@ export async function buildStageReportHtml(params: {
 <meta charset="utf-8">
 <title>Laporan Bimbingan Tahap ${stageNum}${cycleSuffix} - ${esc(report.document_number)}</title>
 <style>
-  @page { size: A4; ${pageMarginCss}; }
+  @page { size: ${pageSizeCss(paperSize, orientation)}; ${pageMarginCss}; }
   body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; color: #111; line-height: 1.45; margin: 0; }
   ${letterheadCss}
   ${documentFooterCss}
-  ${reportLetterheadCss("portrait")}
+  ${reportLetterheadCss(orientation)}
   .revoked-banner { border: 2px solid #b91c1c; color: #b91c1c; text-align: center; padding: 6px; font-weight: 700; margin-bottom: 10px; font-size: 10.5pt; }
   .doc-title { text-align: center; margin: 10px 0 14px; }
   .doc-title h2 { font-size: 13pt; margin: 0; text-transform: uppercase; text-decoration: underline; }
@@ -264,13 +269,22 @@ export async function buildCompletionCertificateHtml(params: {
   letterhead: Letterhead | null;
   origin: string;
   templates?: Partial<GuidanceTemplatesConfig> | null | undefined;
+  orientation?: PageOrientation;
+  paperSize?: PaperSize;
 }): Promise<string> {
-  const { report, signatures, letterhead, origin } = params;
+  const {
+    report,
+    signatures,
+    letterhead,
+    origin,
+    orientation = "portrait",
+    paperSize = "A4",
+  } = params;
   const tpl = normalizeTemplatesConfig(params.templates ?? DEFAULT_GUIDANCE_TEMPLATES);
   const snap = (report.snapshot ?? {}) as ReportSnapshot;
   const verifyUrl = `${origin}/verifikasi-bimbingan/${report.verification_code}`;
   const qrDataUrl = await QRCode.toDataURL(verifyUrl, { width: 120, margin: 1 });
-  const chrome = buildDocumentChrome(letterhead, origin, "portrait");
+  const chrome = buildDocumentChrome(letterhead, origin, orientation);
   const kop = chrome.headHtml;
   const isValid = report.status === "valid";
 
@@ -289,11 +303,11 @@ export async function buildCompletionCertificateHtml(params: {
 <meta charset="utf-8">
 <title>Surat Keterangan Bimbingan - ${esc(report.document_number)}</title>
 <style>
-  @page { size: A4; ${pageMarginCss}; }
+  @page { size: ${pageSizeCss(paperSize, orientation)}; ${pageMarginCss}; }
   body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; color: #111; line-height: 1.5; margin: 0; position: relative; }
   ${letterheadCss}
   ${documentFooterCss}
-  ${reportLetterheadCss("portrait")}
+  ${reportLetterheadCss(orientation)}
   .draft-banner { border: 2px dashed #b91c1c; color: #b91c1c; text-align: center; padding: 6px; font-weight: 700; margin-bottom: 12px; font-size: 10.5pt; }
   .doc-title { text-align: center; margin: 10px 0 14px; }
   .doc-title h2 { font-size: 13.5pt; margin: 0; text-transform: uppercase; text-decoration: underline; }
@@ -445,9 +459,11 @@ export function buildGuidanceControlCardHtml(params: {
   }[];
   letterhead: Letterhead | null;
   origin: string;
+  orientation?: PageOrientation;
+  paperSize?: PaperSize;
 }): string {
-  const { project, letterhead, origin } = params;
-  const chrome = buildDocumentChrome(letterhead, origin, "portrait");
+  const { project, letterhead, origin, orientation = "portrait", paperSize = "A4" } = params;
+  const chrome = buildDocumentChrome(letterhead, origin, orientation);
   const kop = chrome.headHtml;
   const s1Sessions = params.sessions.filter((s) => s.stage_number === 1);
   const s2Sessions = params.sessions.filter((s) => s.stage_number === 2);
@@ -481,11 +497,11 @@ export function buildGuidanceControlCardHtml(params: {
 <meta charset="utf-8">
 <title>Kartu Kontrol E-Bimbingan - ${esc(project.student_name)}</title>
 <style>
-  @page { size: A4; ${pageMarginCss}; }
+  @page { size: ${pageSizeCss(paperSize, orientation)}; ${pageMarginCss}; }
   body { font-family: "Times New Roman", Times, serif; font-size: 11pt; color: #111; line-height: 1.45; margin: 0; }
   ${letterheadCss}
   ${documentFooterCss}
-  ${reportLetterheadCss("portrait")}
+  ${reportLetterheadCss(orientation)}
   .doc-title { text-align: center; margin: 10px 0 14px; }
   .doc-title h2 { font-size: 13pt; margin: 0; text-transform: uppercase; text-decoration: underline; }
   .doc-title p { font-size: 10.5pt; margin: 4px 0 0; }

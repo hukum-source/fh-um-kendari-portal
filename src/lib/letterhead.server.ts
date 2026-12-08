@@ -62,8 +62,18 @@ function buildTextFallbacks(resolved: Letterhead): {
   portalLetterhead: PortalLetterheadTextFallback;
   pdfFallback: PdfLetterheadFallback;
 } {
+  const hasCustomKop = Boolean(
+    resolved.line1.trim() ||
+    resolved.line2.trim() ||
+    resolved.line3.trim() ||
+    resolved.template_html?.trim() ||
+    resolved.logo_url.trim() ||
+    resolved.template_path?.trim(),
+  );
   const line1 = resolved.line1.trim();
-  const line2 = resolved.line2.trim() || "Fakultas Hukum Universitas Muhammadiyah Kendari";
+  const line2 =
+    resolved.line2.trim() ||
+    (hasCustomKop ? "" : "Fakultas Hukum Universitas Muhammadiyah Kendari");
   const line3 = resolved.line3.trim();
   const address = resolved.address.trim();
   const contact = resolved.contact.trim();
@@ -77,7 +87,7 @@ function buildTextFallbacks(resolved: Letterhead): {
       kop_address: address,
       kop_contact: contact,
     },
-    portalLetterhead: { line1, line2, line3, address, contact },
+    portalLetterhead: { line1, line2, line3, address, contact, footerText },
     pdfFallback: { line1, line2, line3, address, contact, footerText },
   };
 }

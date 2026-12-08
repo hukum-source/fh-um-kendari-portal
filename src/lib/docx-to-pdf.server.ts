@@ -7,6 +7,7 @@ import {
   type PDFImage,
   type PDFPage,
 } from "pdf-lib";
+import type { PageOrientation, PaperSize } from "./letterhead";
 
 export type PdfLetterheadFallback = {
   line1?: string;
@@ -842,8 +843,14 @@ function drawTextKopHeader(
     y -= size + gap;
   };
 
+  const hasCustomKopText = Boolean(kop.line1?.trim() || kop.line2?.trim() || kop.line3?.trim());
   centerDraw(kop.line1, 11.5, fonts.regular, 3);
-  centerDraw(kop.line2 || "FAKULTAS HUKUM UNIVERSITAS MUHAMMADIYAH KENDARI", 13.5, fonts.bold, 3);
+  centerDraw(
+    kop.line2 || (hasCustomKopText ? "" : "FAKULTAS HUKUM UNIVERSITAS MUHAMMADIYAH KENDARI"),
+    13.5,
+    fonts.bold,
+    3,
+  );
   centerDraw(kop.line3, 10.5, fonts.bold, 3);
   centerDraw(kop.address, 9, fonts.regular, 2);
   centerDraw(kop.contact, 9, fonts.regular, 4);
@@ -1171,14 +1178,23 @@ export async function convertDocxToPdf(
   return new Uint8Array(await pdfDoc.save());
 }
 
-/** Builds a clean A4 Suket Aktif PDF directly when an approved letter has no DOCX source. */
+/** Builds an orientation-aware Suket Aktif PDF directly when an approved letter has no DOCX source. */
 export async function buildFallbackSuketPdfBytes(options: {
   letterNumber: string;
   answers: Record<string, unknown>;
   createdAt: string;
   letterhead?: PdfLetterheadFallback;
+  orientation?: PageOrientation;
+  paperSize?: PaperSize;
 }): Promise<Uint8Array> {
-  const { letterNumber, answers, createdAt, letterhead } = options;
+  const {
+    letterNumber,
+    answers,
+    createdAt,
+    letterhead,
+    orientation = "portrait",
+    paperSize = "A4",
+  } = options;
   const pdfDoc = await PDFDocument.create();
   const regular = await pdfDoc.embedFont(StandardFonts.TimesRoman);
   const bold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
@@ -1189,8 +1205,10 @@ export async function buildFallbackSuketPdfBytes(options: {
     boldItalic: await pdfDoc.embedFont(StandardFonts.TimesRomanBoldItalic),
   };
 
-  const pageWidth = 595.28;
-  const pageHeight = 841.89;
+  const baseWidth = paperSize === "F4" ? 609.45 : 595.28;
+  const baseHeight = paperSize === "F4" ? 935.43 : 841.89;
+  const pageWidth = orientation === "landscape" ? baseHeight : baseWidth;
+  const pageHeight = orientation === "landscape" ? baseWidth : baseHeight;
   const marginLeft = 72;
   const contentWidth = pageWidth - marginLeft * 2;
   const page = pdfDoc.addPage([pageWidth, pageHeight]);

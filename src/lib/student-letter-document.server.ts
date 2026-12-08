@@ -9,6 +9,7 @@ export type PortalLetterheadTextFallback = {
   line3?: string;
   address?: string;
   contact?: string;
+  footerText?: string;
 };
 
 export type RenderStudentLetterOptions = {
@@ -199,9 +200,19 @@ function partHasVisibleContent(xml: string | undefined): boolean {
 }
 
 function buildTextFooterXml(kop: PortalLetterheadTextFallback): string {
+  const hasAnyKop = Boolean(
+    kop.line1?.trim() ||
+    kop.line2?.trim() ||
+    kop.line3?.trim() ||
+    kop.address?.trim() ||
+    kop.contact?.trim() ||
+    kop.footerText?.trim(),
+  );
   const line =
+    kop.footerText?.trim() ||
     [kop.address?.trim(), kop.contact?.trim()].filter(Boolean).join(" · ") ||
-    "Fakultas Hukum Universitas Muhammadiyah Kendari";
+    (!hasAnyKop ? "Fakultas Hukum Universitas Muhammadiyah Kendari" : "");
+  if (!line) return "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:jc w:val="center"/><w:pBdr><w:top w:val="single" w:sz="6" w:space="4" w:color="444444"/></w:pBdr><w:spacing w:before="40" w:after="0"/></w:pPr><w:r><w:rPr><w:sz w:val="18"/></w:rPr><w:t>${xmlEsc(line)}</w:t></w:r></w:p></w:ftr>`;
 }
 
@@ -314,15 +325,17 @@ function injectMissingLetterheadIntoZip(zip: PizZip, options?: RenderStudentLett
 
   if (!hasFooter && effectivePortalLetterhead) {
     const footerXml = buildTextFooterXml(effectivePortalLetterhead);
-    const targetName = `footer_kop_${crypto.randomUUID().slice(0, 6)}.xml`;
-    zip.file(`word/${targetName}`, footerXml);
-    attachPartToDocument(
-      zip,
-      "footer",
-      targetName,
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
-      imageExtensions,
-    );
+    if (footerXml) {
+      const targetName = `footer_kop_${crypto.randomUUID().slice(0, 6)}.xml`;
+      zip.file(`word/${targetName}`, footerXml);
+      attachPartToDocument(
+        zip,
+        "footer",
+        targetName,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
+        imageExtensions,
+      );
+    }
   }
 }
 

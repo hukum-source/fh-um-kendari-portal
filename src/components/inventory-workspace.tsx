@@ -78,6 +78,8 @@ import {
   type InventoryOwnershipType,
   type InventoryPermissionRole,
 } from "@/lib/inventory-rules";
+import type { Letterhead } from "@/lib/letterhead";
+import { getPrintableLetterhead } from "@/lib/letterhead.functions";
 
 type WorkspaceTab = "overview" | "items" | "labels" | "reports" | "settings";
 type InventoryItemViewMode = "card" | "tiles" | "table" | "detail";
@@ -197,6 +199,7 @@ export function InventoryWorkspace({
   initialWorkspace?: InventoryWorkspaceData;
 }) {
   const fetchWorkspace = useServerFn(getInventoryWorkspace);
+  const fetchPrintableKop = useServerFn(getPrintableLetterhead);
   const runCreateItem = useServerFn(createInventoryItem);
   const runArchiveItem = useServerFn(archiveInventoryItem);
   const runDeleteUnit = useServerFn(deleteInventoryUnit);
@@ -211,6 +214,7 @@ export function InventoryWorkspace({
   const [workspace, setWorkspace] = useState<InventoryWorkspaceData | null>(
     initialWorkspace ?? null,
   );
+  const [letterhead, setLetterhead] = useState<Letterhead | null>(null);
   const [loading, setLoading] = useState(!initialWorkspace);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("overview");
@@ -266,7 +270,10 @@ export function InventoryWorkspace({
     if (!initialWorkspace) {
       void refreshWorkspace();
     }
-  }, [initialWorkspace, refreshWorkspace]);
+    void fetchPrintableKop()
+      .then((res) => setLetterhead(res.letterhead))
+      .catch(() => undefined);
+  }, [fetchPrintableKop, initialWorkspace, refreshWorkspace]);
 
   const units = useMemo(() => workspace?.units ?? [], [workspace]);
   const rooms = useMemo(() => workspace?.rooms ?? [], [workspace]);
@@ -1863,7 +1870,12 @@ export function InventoryWorkspace({
         </TabsContent>
 
         <TabsContent value="labels" className="mt-4">
-          <InventoryLabelPrinter items={items} units={units} initialSelectedIds={printItemIds} />
+          <InventoryLabelPrinter
+            items={items}
+            units={units}
+            initialSelectedIds={printItemIds}
+            letterhead={letterhead}
+          />
         </TabsContent>
 
         <TabsContent value="reports" className="mt-4">

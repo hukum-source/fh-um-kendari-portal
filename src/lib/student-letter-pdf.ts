@@ -2,9 +2,13 @@ import {
   buildDocumentChrome,
   documentFooterCss,
   letterheadCss,
+  pageSizeCss,
   reportLetterheadCss,
+  resolveLetterheadForOrientation,
   pageMarginCss,
   type Letterhead,
+  type PageOrientation,
+  type PaperSize,
 } from "./letterhead";
 
 const escapeHtml = (value: string) =>
@@ -68,8 +72,17 @@ export function buildStudentLetterPdfHtml(options: {
   letterhead: Letterhead | null;
   origin: string;
   createdAt: string;
+  orientation?: PageOrientation;
+  paperSize?: PaperSize;
 }) {
-  const { answers, letterhead, origin, createdAt } = options;
+  const {
+    answers,
+    letterhead,
+    origin,
+    createdAt,
+    orientation = "portrait",
+    paperSize = "A4",
+  } = options;
   const date = new Intl.DateTimeFormat("id-ID", {
     dateStyle: "long",
     timeZone: "Asia/Makassar",
@@ -125,27 +138,44 @@ export function buildStudentLetterPdfHtml(options: {
     .join("");
 
   const cleanOrigin = origin.trim().replace(/\/+$/, "");
-  const chrome = buildDocumentChrome(letterhead, cleanOrigin, "portrait");
-  const hasCustomFooter = Boolean(letterhead?.footer_html?.trim());
+  const resolvedKop = resolveLetterheadForOrientation(letterhead ?? null, orientation);
+  const chrome = buildDocumentChrome(letterhead, cleanOrigin, orientation);
+  const configuredAddressContact = [
+    resolvedKop.address?.trim() || "",
+    resolvedKop.contact?.trim() || "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const hasAnyKop = Boolean(
+    resolvedKop.template_html?.trim() ||
+    resolvedKop.logo_url.trim() ||
+    resolvedKop.line1.trim() ||
+    resolvedKop.line2.trim() ||
+    resolvedKop.line3.trim() ||
+    configuredAddressContact,
+  );
+  const hasCustomFooter = Boolean(resolvedKop.footer_html?.trim());
+  const footerParts = [
+    resolvedKop.address?.trim() || "",
+    resolvedKop.contact?.trim() || "",
+    !configuredAddressContact && !hasAnyKop ? faculty : "",
+    verificationCode ? `Kode Verifikasi: ${verificationCode}` : "",
+  ].filter(Boolean);
   const footerHtml = hasCustomFooter
     ? chrome.footerHtml
-    : `<footer class="document-footer" data-report-footer="portrait"><p>${[
-        letterhead?.address?.trim() || "",
-        letterhead?.contact?.trim() || "",
-        faculty,
-        verificationCode ? `Kode Verifikasi: ${verificationCode}` : "",
-      ]
-        .filter(Boolean)
-        .map((line) => escapeHtml(line))
-        .join(" · ")}</p></footer>`;
+    : footerParts.length > 0
+      ? `<footer class="document-footer" data-report-footer="${orientation}"><p>${footerParts
+          .map((line) => escapeHtml(line))
+          .join(" · ")}</p></footer>`
+      : "";
 
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${cleanOrigin ? `<base href="${escapeHtml(cleanOrigin)}/">` : ""}<title>Surat Keterangan Aktif Kuliah - ${escapeHtml(nim || letterNumber)}</title><style>
-    @page{size:A4;${pageMarginCss}}
+    @page{size:${pageSizeCss(paperSize, orientation)};${pageMarginCss}}
     html,body{background:#fff;color:#111}
     body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.55;margin:0;padding:12px 18px 2.4cm}
     ${letterheadCss}
     ${documentFooterCss}
-    ${reportLetterheadCss("portrait")}
+    ${reportLetterheadCss(orientation)}
     .doc-body{max-width:100%}
     .title{text-align:center;font-weight:bold;text-decoration:underline;margin:18px 0 3px;font-size:13pt;text-transform:uppercase;letter-spacing:0.03em}
     .number{text-align:center;margin:0 0 20px;font-size:11.5pt}

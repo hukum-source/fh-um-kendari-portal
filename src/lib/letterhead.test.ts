@@ -204,3 +204,34 @@ test("orientation fallback respects disabled modes and isolates manual landscape
   );
   expect(portraitOnly.template_html).toBe("<p>WORD PORTRAIT</p>");
 });
+
+test("buildStudentLetterPdfHtml adapts to landscape F4 orientation and respects custom kop without hardcoded faculty fallback", () => {
+  const html = buildStudentLetterPdfHtml({
+    answers: {
+      nama_mahasiswa: "Andi Pratama",
+      nim: "22101001",
+      program_studi: "Ilmu Hukum",
+      nomor_surat: "001/TEST/2026",
+      keperluan: "Beasiswa",
+      kode_verifikasi: "verif123",
+    },
+    letterhead: {
+      ...emptyLetterhead,
+      portrait_enabled: true,
+      landscape_enabled: true,
+      template_html: "<p>KOP PORTRAIT STANDAR</p>",
+      landscape_template_html: "<p>KOP LANDSCAPE KHUSUS</p>",
+      landscape_footer_html: "<p>FOOTER LANDSCAPE KHUSUS</p>",
+      address: "Jl. Kustom No. 5",
+    },
+    origin: "https://fh.umkendari.ac.id",
+    createdAt: "2026-12-07T08:00:00Z",
+    orientation: "landscape",
+    paperSize: "F4",
+  });
+  expect(html).toContain("@page{size:330mm 215mm;");
+  expect(html).toContain("KOP LANDSCAPE KHUSUS");
+  expect(html).toContain("FOOTER LANDSCAPE KHUSUS");
+  expect(html).not.toContain("KOP PORTRAIT STANDAR");
+  expect(html).not.toContain("Fakultas Hukum Universitas Muhammadiyah Kendari · Jl. Kustom");
+});

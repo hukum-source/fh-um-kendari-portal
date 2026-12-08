@@ -34,7 +34,13 @@ import { OutgoingNumberingManager } from "@/components/outgoing-numbering-manage
 import { supabase } from "@/integrations/supabase/client";
 import { fillTemplate } from "@/lib/letter-template";
 import {
+  buildDocumentChrome,
   detectDocxOrientation,
+  documentFooterCss,
+  letterheadCss,
+  pageMarginCss,
+  pageSizeCss,
+  reportLetterheadCss,
   resolveLetterheadForOrientation,
   type Letterhead,
   type PageOrientation,
@@ -453,6 +459,8 @@ export function LettersManager({
     }
   }
 
+  const [qrOrientation, setQrOrientation] = useState<PageOrientation>("portrait");
+
   async function openQrDialog(letter: Letter) {
     try {
       const origin = typeof window !== "undefined" ? window.location.origin : "";
@@ -462,16 +470,20 @@ export function LettersManager({
         generateQrDataUrl(url, 220),
       ]);
       setCopiedUrl(false);
+      setQrOrientation("portrait");
       setQrDialogState({ letter, url, svg, dataUrl });
     } catch {
       setMessage("Barcode QR verifikasi belum dapat dibuat.");
     }
   }
 
-  function printQrCard() {
+  async function printQrCard() {
     if (!qrDialogState) return;
     const { letter, url, svg } = qrDialogState;
-    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Barcode Verifikasi ${esc(letter.letter_number)}</title><style>body{font:11pt Arial,sans-serif;text-align:center;padding:24px;color:#111}h1{color:#8b0000;font-size:14pt}svg{width:220px;height:220px}small{word-break:break-all;color:#555;display:block;margin-top:8px}</style></head><body><h1>Fakultas Hukum Universitas Muhammadiyah Kendari</h1><p><b>${esc(letter.letter_number)}</b><br>${esc(letter.subject)}</p>${svg}<p>Pindai barcode ini untuk memverifikasi keaslian surat</p><small>Kode: ${esc(letter.code)}</small><small>${esc(url)}</small></body></html>`;
+    const kop = await ensureLetterhead();
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const chrome = buildDocumentChrome(kop, origin, qrOrientation);
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Barcode Verifikasi ${esc(letter.letter_number)}</title><style>@page{size:${pageSizeCss("A4", qrOrientation)};${pageMarginCss}}body{font:11pt Arial,sans-serif;text-align:center;margin:0;padding:12px 18px 2.4cm;color:#111;background:#fff}${letterheadCss}${documentFooterCss}${reportLetterheadCss(qrOrientation)}svg{width:220px;height:220px;margin:8px auto}small{word-break:break-all;color:#555;display:block;margin-top:8px}@media print{body{padding:0 0 2.4cm}}</style></head><body>${chrome.headHtml}<main><p><b>${esc(letter.letter_number)}</b><br>${esc(letter.subject)}</p>${svg}<p>Pindai barcode ini untuk memverifikasi keaslian surat</p><small>Kode: ${esc(letter.code)}</small><small>${esc(url)}</small></main>${chrome.footerHtml}</body></html>`;
     printHtmlDocument(html);
   }
 
@@ -1756,24 +1768,49 @@ export function LettersManager({
                   </p>
                 )}
               </div>
-              <DialogFooter className="flex-wrap gap-2">
-                <Button type="button" variant="outline" onClick={() => void copyVerificationUrl()}>
-                  {copiedUrl ? <Check className="size-4" /> : <Copy className="size-4" />}
-                  {copiedUrl ? "Tautan disalin" : "Salin tautan"}
-                </Button>
-                <a
-                  href={qrDialogState.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium hover:bg-muted"
-                >
-                  <ExternalLink className="size-4" />
-                  Buka verifikasi
-                </a>
-                <Button type="button" onClick={printQrCard}>
-                  <Printer className="size-4" />
-                  Cetak Barcode
-                </Button>
+              <DialogFooter className="flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">Orientasi:</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={qrOrientation === "portrait" ? "default" : "outline"}
+                    onClick={() => setQrOrientation("portrait")}
+                  >
+                    Portrait
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={qrOrientation === "landscape" ? "default" : "outline"}
+                    onClick={() => setQrOrientation("landscape")}
+                  >
+                    Landscape
+                  </Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void copyVerificationUrl()}
+                  >
+                    {copiedUrl ? <Check className="size-4" /> : <Copy className="size-4" />}
+                    {copiedUrl ? "Tautan disalin" : "Salin tautan"}
+                  </Button>
+                  <a
+                    href={qrDialogState.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium hover:bg-muted"
+                  >
+                    <ExternalLink className="size-4" />
+                    Buka verifikasi
+                  </a>
+                  <Button type="button" onClick={() => void printQrCard()}>
+                    <Printer className="size-4" />
+                    Cetak Barcode
+                  </Button>
+                </div>
               </DialogFooter>
             </>
           )}

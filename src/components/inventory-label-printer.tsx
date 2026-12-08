@@ -9,6 +9,18 @@ import { Label } from "@/components/ui/label";
 import { printHtmlDocument } from "@/lib/ebimbingan-reports";
 import type { InventoryItemRow, InventoryUnitRow } from "@/lib/inventory-database";
 import { buildInventoryPublicUrl } from "@/lib/inventory-rules";
+import {
+  buildDocumentChrome,
+  documentFooterCss,
+  letterheadCss,
+  pageMarginCss,
+  pageSizeCss,
+  reportLetterheadCss,
+  resolveLetterheadLogoUrl,
+  type Letterhead,
+  type PageOrientation,
+  type PaperSize,
+} from "@/lib/letterhead";
 import { normalizePublicMediaText } from "@/lib/public-media-url";
 
 type LabelSize = "small" | "medium" | "large";
@@ -73,15 +85,24 @@ type InventoryLabelPrinterProps = {
   items: InventoryItemRow[];
   units: InventoryUnitRow[];
   initialSelectedIds?: string[] | undefined;
+  letterhead?: Letterhead | null | undefined;
 };
 
 export function InventoryLabelPrinter({
   items,
   units,
   initialSelectedIds,
+  letterhead = null,
 }: InventoryLabelPrinterProps) {
   const { portal } = useLoaderData({ from: "__root__" });
-  const logoSrc = normalizePublicMediaText(portal.identity?.logo_url || fallbackLogoAsset.url);
+  const [orientation, setOrientation] = useState<PageOrientation>("portrait");
+  const [paperSize, setPaperSize] = useState<PaperSize>("A4");
+  const [includeKop, setIncludeKop] = useState(true);
+  const logoSrc = normalizePublicMediaText(
+    (letterhead ? resolveLetterheadLogoUrl(letterhead, "", orientation) : "") ||
+      portal.identity?.logo_url ||
+      fallbackLogoAsset.url,
+  );
 
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
     initialSelectedIds && initialSelectedIds.length > 0
@@ -99,8 +120,6 @@ export function InventoryLabelPrinter({
       setSelectedIds(initialSelectedIds);
     }
   }, [initialSelectedIds]);
-
-
 
   const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
 
@@ -185,6 +204,7 @@ export function InventoryLabelPrinter({
     }
 
     const cfg = LABEL_SIZE_CONFIG[labelSize];
+    const chrome = includeKop ? buildDocumentChrome(letterhead, origin, orientation) : null;
     const cardsHtml = selectedItems
       .map((item) => {
         const unit = unitMap.get(item.owner_unit_id);
@@ -213,9 +233,10 @@ export function InventoryLabelPrinter({
 <meta charset="utf-8" />
 <title>Cetak Label QR Inventaris Kampus</title>
 <style>
-  @page { size: A4; margin: 10mm; }
+  @page { size: ${pageSizeCss(paperSize, orientation)}; ${chrome ? pageMarginCss : "margin: 10mm"}; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #111827; background: #fff; }
+  ${chrome ? `${letterheadCss}${documentFooterCss}${reportLetterheadCss(orientation)}` : ""}
   .sheet {
     display: grid;
     grid-template-columns: repeat(${columns}, ${cfg.widthMm}mm);
@@ -284,7 +305,9 @@ export function InventoryLabelPrinter({
 </style>
 </head>
 <body>
+  ${chrome ? chrome.headHtml : ""}
   <main class="sheet">${cardsHtml}</main>
+  ${chrome ? chrome.footerHtml : ""}
 </body>
 </html>`;
 
@@ -371,6 +394,43 @@ export function InventoryLabelPrinter({
         </div>
 
         <div className="flex flex-wrap items-end gap-2">
+          <div>
+            <Label htmlFor="inv-label-orientation" className="text-xs font-semibold">
+              Orientasi
+            </Label>
+            <select
+              id="inv-label-orientation"
+              value={orientation}
+              onChange={(e) => setOrientation(e.target.value as PageOrientation)}
+              className="mt-1.5 h-10 rounded-md border bg-background px-2.5 text-sm"
+            >
+              <option value="portrait">Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="inv-label-paper" className="text-xs font-semibold">
+              Kertas
+            </Label>
+            <select
+              id="inv-label-paper"
+              value={paperSize}
+              onChange={(e) => setPaperSize(e.target.value as PaperSize)}
+              className="mt-1.5 h-10 rounded-md border bg-background px-2.5 text-sm"
+            >
+              <option value="A4">A4</option>
+              <option value="F4">F4</option>
+            </select>
+          </div>
+          <label className="flex h-10 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-xs">
+            <input
+              type="checkbox"
+              checked={includeKop}
+              onChange={(e) => setIncludeKop(e.target.checked)}
+              className="size-4 accent-primary"
+            />
+            <span>Kop Surat</span>
+          </label>
           <Button
             type="button"
             variant="default"

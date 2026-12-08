@@ -333,4 +333,59 @@ describe("jaminan kop surat & footer surat Suket Aktif pada DOCX, PDF, pratinjau
     expect(outLandscape.file("word/header1.xml")?.asText()).toContain("KOP LANDSCAPE KHUSUS");
     expect(outLandscape.file("word/footer1.xml")?.asText()).toContain("FOOTER LANDSCAPE KHUSUS");
   });
+
+  it("tidak menyisipkan teks Fakultas Hukum bawaan saat Kop Surat kustom aktif dan mendukung PDF fallback Landscape F4", async () => {
+    const customKop: Letterhead = {
+      ...emptyLetterhead,
+      line1: "UNIVERSITAS KHUSUS",
+      line2: "FAKULTAS TEKNOLOGI INFORMASI",
+      line3: "",
+      address: "Jl. Teknologi No. 99",
+      contact: "fti@contoh.ac.id",
+      footer_html: "",
+    };
+
+    const customZip = new PizZip(
+      ensureSuketKopAndFooterInDocx(buildBareDocx(), {
+        letterhead: customKop,
+      }),
+    );
+    const headerText = customZip.file("word/header1.xml")?.asText() ?? "";
+    const footerText = customZip.file("word/footer1.xml")?.asText() ?? "";
+    expect(headerText).toContain("UNIVERSITAS KHUSUS");
+    expect(headerText).toContain("FAKULTAS TEKNOLOGI INFORMASI");
+    expect(headerText).not.toContain("MUHAMMADIYAH KENDARI");
+    expect(footerText).toContain("Jl. Teknologi No. 99");
+    expect(footerText).not.toContain("Fakultas Hukum Universitas Muhammadiyah Kendari");
+
+    const { PDFDocument } = await import("pdf-lib");
+    const { buildFallbackSuketPdfBytes } = await import("./docx-to-pdf.server");
+    const pdfBytes = await buildFallbackSuketPdfBytes({
+      letterNumber: "001/TEST/2026",
+      createdAt: "2026-12-07T00:00:00Z",
+      answers: {
+        nama_mahasiswa: "Andi Pratama",
+        nim: "22101001",
+        program_studi: "Ilmu Hukum",
+        semester: "VII",
+        tahun_akademik: "2026/2027",
+        keperluan: "Beasiswa",
+        nama_pejabat: "Dekan",
+        jabatan_pejabat: "Dekan",
+      },
+      letterhead: {
+        line1: customKop.line1,
+        line2: customKop.line2,
+        line3: customKop.line3,
+        footerText: `${customKop.address} | ${customKop.contact}`,
+      },
+      orientation: "landscape",
+      paperSize: "F4",
+    });
+    const doc = await PDFDocument.load(pdfBytes);
+    const page = doc.getPage(0);
+    expect(page.getWidth()).toBeGreaterThan(page.getHeight());
+    expect(Math.round(page.getWidth())).toBe(Math.round((330 / 25.4) * 72));
+    expect(Math.round(page.getHeight())).toBe(Math.round((215 / 25.4) * 72));
+  });
 });

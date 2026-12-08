@@ -256,13 +256,15 @@ function useLetterheadState() {
     void refresh();
   }, [refresh]);
 
-  useRealtimePortalSync({
-    tables: ["portal_settings"],
-    pollIntervalMs: 0,
-    onSync: () => {
+  useRealtimePortalSync(
+    () => {
       void refresh();
     },
-  });
+    {
+      tables: ["portal_settings"],
+      pollIntervalMs: 0,
+    },
+  );
 
   return { ...state, refresh };
 }
@@ -737,7 +739,11 @@ export function StudentServices({
       active = false;
     };
   }, [publicService, readCustomServices]);
-  const { kop, letterhead: studentLetterhead } = useLetterheadState();
+  const {
+    kop,
+    letterhead: studentLetterhead,
+    refresh: refreshStudentLetterhead,
+  } = useLetterheadState();
   const identity = (service: ServiceKey, details: Record<string, string> = {}) =>
     ["cek_plagiasi", "judul_skripsi"].includes(service)
       ? {
@@ -1138,20 +1144,24 @@ export function StudentServices({
                           label: "Cetak bukti (PDF)",
                           icon: Download,
                           onSelect: () => {
-                            const cfg = serviceConfig[r.service];
-                            setReceiptPreview({
-                              title: `Bukti ${r.code}`,
-                              orientation: "portrait",
-                              html: buildRequestReceiptHtml(
-                                r,
-                                kop,
-                                cfg,
-                                studentLetterhead,
-                                "portrait",
-                              ),
-                              render: (orient) =>
-                                buildRequestReceiptHtml(r, kop, cfg, studentLetterhead, orient),
-                            });
+                            void (async () => {
+                              const activeLetterhead =
+                                studentLetterhead ?? (await refreshStudentLetterhead());
+                              const cfg = serviceConfig[r.service];
+                              setReceiptPreview({
+                                title: `Bukti ${r.code}`,
+                                orientation: "portrait",
+                                html: buildRequestReceiptHtml(
+                                  r,
+                                  kop,
+                                  cfg,
+                                  activeLetterhead,
+                                  "portrait",
+                                ),
+                                render: (orient) =>
+                                  buildRequestReceiptHtml(r, kop, cfg, activeLetterhead, orient),
+                              });
+                            })();
                           },
                         },
                       ]}
@@ -1973,20 +1983,30 @@ export function AdminServices({
                                 label: "Cetak bukti (PDF)",
                                 icon: Download,
                                 onSelect: () => {
-                                  const cfg = serviceConfig[r.service];
-                                  setReceiptPreview({
-                                    title: `Bukti ${r.code}`,
-                                    orientation: "portrait",
-                                    html: buildRequestReceiptHtml(
-                                      r,
-                                      kop,
-                                      cfg,
-                                      letterhead,
-                                      "portrait",
-                                    ),
-                                    render: (orient) =>
-                                      buildRequestReceiptHtml(r, kop, cfg, letterhead, orient),
-                                  });
+                                  void (async () => {
+                                    const activeLetterhead =
+                                      letterhead ?? (await refreshLetterhead());
+                                    const cfg = serviceConfig[r.service];
+                                    setReceiptPreview({
+                                      title: `Bukti ${r.code}`,
+                                      orientation: "portrait",
+                                      html: buildRequestReceiptHtml(
+                                        r,
+                                        kop,
+                                        cfg,
+                                        activeLetterhead,
+                                        "portrait",
+                                      ),
+                                      render: (orient) =>
+                                        buildRequestReceiptHtml(
+                                          r,
+                                          kop,
+                                          cfg,
+                                          activeLetterhead,
+                                          orient,
+                                        ),
+                                    });
+                                  })();
                                 },
                               },
                               {

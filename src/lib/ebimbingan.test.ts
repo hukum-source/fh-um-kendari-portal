@@ -855,4 +855,106 @@ describe("kartu kontrol, ekspor excel, warna sorotan, keputusan jatuh tempo & ke
     expect(getDefaultAcademicYear(new Date("2026-12-06T00:00:00Z"))).toBe("2026/2027");
     expect(getDefaultAcademicYear(new Date("2026-03-15T00:00:00Z"))).toBe("2025/2026");
   });
+
+  it("menerapkan Kop Surat Portal otomatis sesuai orientasi Portrait/Landscape serta ukuran kertas A4/F4 pada seluruh dokumen E-Bimbingan", async () => {
+    const { emptyLetterhead } = await import("./letterhead");
+    const dualKop = {
+      ...emptyLetterhead,
+      portrait_enabled: true,
+      landscape_enabled: true,
+      template_html: "<p>KOP PORTRAIT BIMBINGAN</p>",
+      footer_html: "<p>FOOTER PORTRAIT BIMBINGAN</p>",
+      landscape_template_html: "<p>KOP LANDSCAPE BIMBINGAN</p>",
+      landscape_footer_html: "<p>FOOTER LANDSCAPE BIMBINGAN</p>",
+    };
+
+    const stageReport: GuidanceReportRow = {
+      id: "rep-ori-1",
+      project_id: "proj-1",
+      report_type: "stage_1",
+      stage_number: 1,
+      cycle: 1,
+      document_number: "LAP-B1/FH-UMK/202612/ORI",
+      verification_code: "abcdef1234567890abcdef1234567890",
+      snapshot: {
+        title: "Uji Orientasi Laporan",
+        document_type: "Skripsi",
+        student_name: "Andi Pratama",
+        student_nim: "22101001",
+        study_program: "S1 Ilmu Hukum",
+        supervisor_name: "Dr. Budi Santoso",
+        supervisor_nidn: "0901018001",
+        validation_summary: "Disetujui",
+        validated_at: "2026-12-07T00:00:00Z",
+        sessions: [],
+        documents: [],
+      },
+      status: "valid",
+      draft_file_path: null,
+      signed_file_path: null,
+      admin_note: "",
+      issued_by: "lec-1",
+      verified_by: "lec-1",
+      issued_at: "2026-12-07T00:00:00Z",
+      verified_at: "2026-12-07T00:00:00Z",
+      created_at: "2026-12-07T00:00:00Z",
+      updated_at: "2026-12-07T00:00:00Z",
+    };
+
+    const stageLandscape = await buildStageReportHtml({
+      report: stageReport,
+      letterhead: dualKop,
+      origin: "https://fh.umkendari.ac.id",
+      orientation: "landscape",
+      paperSize: "F4",
+    });
+    expect(stageLandscape).toContain("@page { size: 330mm 215mm;");
+    expect(stageLandscape).toContain('data-report-kop="landscape"');
+    expect(stageLandscape).toContain("KOP LANDSCAPE BIMBINGAN");
+    expect(stageLandscape).toContain("FOOTER LANDSCAPE BIMBINGAN");
+    expect(stageLandscape).not.toContain("KOP PORTRAIT BIMBINGAN");
+
+    const certLandscape = await buildCompletionCertificateHtml({
+      report: { ...stageReport, report_type: "completion_certificate", stage_number: null },
+      signatures: [],
+      letterhead: dualKop,
+      origin: "https://fh.umkendari.ac.id",
+      orientation: "landscape",
+      paperSize: "F4",
+    });
+    expect(certLandscape).toContain("@page { size: 330mm 215mm;");
+    expect(certLandscape).toContain('data-report-kop="landscape"');
+    expect(certLandscape).toContain("KOP LANDSCAPE BIMBINGAN");
+    expect(certLandscape).toContain("FOOTER LANDSCAPE BIMBINGAN");
+    expect(certLandscape).not.toContain("KOP PORTRAIT BIMBINGAN");
+
+    const controlLandscape = buildGuidanceControlCardHtml({
+      project: {
+        id: "proj-1",
+        title: "Uji Orientasi Kartu Kontrol",
+        document_type: "Skripsi",
+        academic_year: "2026/2027",
+        status: "stage_1",
+        student_name: "Andi Pratama",
+        student_nim: "22101001",
+        study_program_name: "S1 Ilmu Hukum",
+        created_at: "2026-10-01T00:00:00Z",
+      },
+      pembimbing1Name: "Dr. Budi Santoso",
+      pembimbing2Name: "Dr. Rina Wijaya",
+      sessions: [],
+      documents: [],
+      versions: [],
+      annotations: [],
+      decisions: [],
+      letterhead: dualKop,
+      origin: "https://fh.umkendari.ac.id",
+      orientation: "landscape",
+      paperSize: "F4",
+    });
+    expect(controlLandscape).toContain("@page { size: 330mm 215mm;");
+    expect(controlLandscape).toContain('data-report-kop="landscape"');
+    expect(controlLandscape).toContain("KOP LANDSCAPE BIMBINGAN");
+    expect(controlLandscape).not.toContain("KOP PORTRAIT BIMBINGAN");
+  });
 });

@@ -22,8 +22,11 @@ import {
   buildDocumentChrome,
   documentFooterCss,
   letterheadCss,
+  pageSizeCss,
   reportLetterheadCss,
   pageMarginCss,
+  type PageOrientation,
+  type PaperSize,
 } from "@/lib/letterhead";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
 
@@ -56,6 +59,8 @@ export function InventoryReportsPanel({ items, units, rooms, photos }: Inventory
   const [ownershipFilter, setOwnershipFilter] = useState("all");
   const [photoFilter, setPhotoFilter] = useState<"all" | "complete" | "incomplete">("all");
   const [includeArchived, setIncludeArchived] = useState(true);
+  const [paperSize, setPaperSize] = useState<PaperSize>("A4");
+  const [orientation, setOrientation] = useState<PageOrientation>("landscape");
 
   const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
   const roomMap = useMemo(() => new Map(rooms.map((r) => [r.id, r])), [rooms]);
@@ -116,12 +121,12 @@ export function InventoryReportsPanel({ items, units, rooms, photos }: Inventory
   async function handlePrintPdfReport() {
     const origin =
       typeof window !== "undefined" ? window.location.origin : "https://fh.umkendari.ac.id";
-    let chrome = buildDocumentChrome(null, origin, "landscape");
+    let chrome = buildDocumentChrome(null, origin, orientation);
     try {
       const res = await loadLetterhead();
-      chrome = buildDocumentChrome(res.letterhead, origin, "landscape");
+      chrome = buildDocumentChrome(res.letterhead, origin, orientation);
     } catch {
-      chrome = buildDocumentChrome(null, origin, "landscape");
+      chrome = buildDocumentChrome(null, origin, orientation);
     }
 
     const printedAt = new Intl.DateTimeFormat("id-ID", {
@@ -163,11 +168,11 @@ export function InventoryReportsPanel({ items, units, rooms, photos }: Inventory
 <meta charset="utf-8" />
 <title>Laporan Inventaris Barang Kampus</title>
 <style>
-  @page { size: A4 landscape; ${pageMarginCss}; }
+  @page { size: ${pageSizeCss(paperSize, orientation)}; ${pageMarginCss}; }
   body { font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 9.5pt; margin: 0; }
   ${letterheadCss}
   ${documentFooterCss}
-  ${reportLetterheadCss("landscape")}
+  ${reportLetterheadCss(orientation)}
   h1 { font-size: 13pt; margin: 10px 0 4px; text-align: center; text-transform: uppercase; }
   .subtitle { text-align: center; font-size: 8.5pt; color: #475569; margin: 0 0 12px; }
   .summary-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px; }
@@ -314,7 +319,25 @@ export function InventoryReportsPanel({ items, units, rooms, photos }: Inventory
             (6/6) · <strong className="text-foreground">{stats.incompletePhotosCount}</strong> belum
             lengkap
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Ukuran kertas laporan inventaris"
+              value={paperSize}
+              onChange={(e) => setPaperSize(e.target.value as PaperSize)}
+              className="h-9 rounded-md border bg-background px-2.5 text-sm"
+            >
+              <option value="A4">Kertas A4</option>
+              <option value="F4">Kertas F4</option>
+            </select>
+            <select
+              aria-label="Orientasi laporan inventaris"
+              value={orientation}
+              onChange={(e) => setOrientation(e.target.value as PageOrientation)}
+              className="h-9 rounded-md border bg-background px-2.5 text-sm"
+            >
+              <option value="landscape">Landscape</option>
+              <option value="portrait">Portrait</option>
+            </select>
             <Button
               type="button"
               variant="outline"

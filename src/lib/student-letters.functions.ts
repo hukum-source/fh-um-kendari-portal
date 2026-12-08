@@ -47,6 +47,7 @@ import {
   pageBrandingCss,
   pageMarginCss,
   pageSizeCss,
+  reportLetterheadCss,
   trimTrailingEmptyBlocks,
 } from "./letterhead";
 import {
@@ -55,6 +56,10 @@ import {
 } from "./letterhead.server";
 import { buildStudentLetterPdfHtml } from "./student-letter-pdf";
 import { buildFallbackSuketPdfBytes, convertDocxToPdf } from "./docx-to-pdf.server";
+import {
+  ensureSuketKopAndFooterInDocx,
+  readPortalLetterheadForDocx,
+} from "./suket-kop-footer.server";
 import {
   convertDocxBytesToPdf,
   convertDocxToHtmlSafe,
@@ -203,25 +208,36 @@ function formatPrintDocxHtml(options: {
     ? `<header class="kop kop-word docx-kop">${nativeHeader}</header>`
     : headerWithoutFooter;
 
+  const configuredAddressContact = [
+    resolvedKop.letterhead.address?.trim(),
+    resolvedKop.letterhead.contact?.trim(),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const hasAnyKop = Boolean(
+    resolvedKop.letterhead.template_html?.trim() ||
+    resolvedKop.letterhead.logo_url?.trim() ||
+    resolvedKop.letterhead.line1?.trim() ||
+    resolvedKop.letterhead.line2?.trim() ||
+    resolvedKop.letterhead.line3?.trim() ||
+    configuredAddressContact,
+  );
   const fallbackFooterLine =
-    [
-      resolvedKop.letterhead.address?.trim(),
-      resolvedKop.letterhead.contact?.trim(),
-      "Fakultas Hukum Universitas Muhammadiyah Kendari",
-    ]
-      .filter(Boolean)
-      .join(" · ") || "Fakultas Hukum Universitas Muhammadiyah Kendari";
+    configuredAddressContact ||
+    (!hasAnyKop ? "Fakultas Hukum Universitas Muhammadiyah Kendari" : "");
 
   const footerMarkup = nativeFooter
     ? `<footer class="document-footer docx-footer">${nativeFooter}</footer>`
     : customFooterMatch
       ? customFooterMatch[0]
-      : `<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">${fallbackFooterLine.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p></footer>`;
+      : fallbackFooterLine
+        ? `<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">${fallbackFooterLine.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p></footer>`
+        : "";
 
   const cleanBody = trimTrailingEmptyBlocks(bodyHtml);
   const cleanOrigin = origin.trim().replace(/\/+$/, "");
   const baseTag = cleanOrigin ? `<base href="${cleanOrigin.replace(/"/g, "&quot;")}/">` : "";
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>${title}</title><style>@page{size:${pageSizeCss("A4", orientation)};${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:16px 24px 2.8cm}${letterheadCss}${documentFooterCss}.docx-kop p{margin:2px 0}.docx-footer p,.docx-footer td{text-align:center!important}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{body{padding:0 0 2.4cm}a{color:inherit;text-decoration:none}}${pageBrandingCss(kopBundle.letterhead, origin, ".kop,.document-footer,.docx-kop,.docx-footer", orientation)}</style></head><body>${headerMarkup}<main>${cleanBody}</main>${footerMarkup}</body></html>`;
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>${title}</title><style>@page{size:${pageSizeCss("A4", orientation)};${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:16px 24px 2.8cm}${letterheadCss}${documentFooterCss}${reportLetterheadCss(orientation)}.docx-kop p{margin:2px 0}.docx-footer p,.docx-footer td{text-align:center!important}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{body{padding:0 0 2.4cm}a{color:inherit;text-decoration:none}}${pageBrandingCss(kopBundle.letterhead, origin, ".kop,.document-footer,.docx-kop,.docx-footer", orientation)}</style></head><body>${headerMarkup}<main>${cleanBody}</main>${footerMarkup}</body></html>`;
 }
 
 export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
@@ -1327,6 +1343,8 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
       .object({
         id: z.string().uuid(),
         format: z.enum(["auto", "docx", "pdf"]).optional().default("auto"),
+        orientation: z.enum(["auto", "portrait", "landscape"]).optional().default("auto"),
+        paperSize: z.enum(["A4", "F4"]).optional().default("A4"),
       })
       .parse(input),
   )
@@ -1369,6 +1387,7 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
     const pdfPath = rowData.pdf_path ?? "";
     const isFilePathPdf = filePath.toLowerCase().endsWith(".pdf");
     const isFilePathDocx = filePath.toLowerCase().endsWith(".docx");
+    const explicitOrientation = data.orientation === "auto" ? undefined : data.orientation;
 
     if (data.format === "docx") {
       if (!isFilePathDocx) {
@@ -1388,7 +1407,7 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
 
     if (data.format === "pdf") {
       const storedPdf = pdfPath || (isFilePathPdf ? filePath : "");
-      if (storedPdf) {
+      if (storedPdf && !explicitOrientation && data.paperSize === "A4") {
         const dl = await context.supabase.storage.from(bucket).download(storedPdf);
         if (!dl.error && dl.data) {
           const bytes = new Uint8Array(await dl.data.arrayBuffer());
@@ -1405,9 +1424,10 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
         const dl = await context.supabase.storage.from(bucket).download(filePath);
         if (!dl.error && dl.data) {
           const docxBuf = await dl.data.arrayBuffer();
+          const detectedOrientation = detectDocxOrientation(docxBuf);
           const resolvedKop = resolveServerLetterheadForOrientation(
             kopBundle,
-            detectDocxOrientation(docxBuf),
+            explicitOrientation ?? detectedOrientation,
           );
           const pdfBytes = await convertDocxToPdf(docxBuf, resolvedKop.pdfFallback);
           return {
@@ -1418,6 +1438,8 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
         }
       }
 
+      const targetOrientation = explicitOrientation ?? "portrait";
+      const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, targetOrientation);
       const answers =
         rowData.answers && typeof rowData.answers === "object" && !Array.isArray(rowData.answers)
           ? (rowData.answers as Record<string, unknown>)
@@ -1426,7 +1448,9 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
         letterNumber: rowData.letter_number,
         answers,
         createdAt: rowData.created_at,
-        letterhead: kopBundle.pdfFallback,
+        letterhead: resolvedKop.pdfFallback,
+        orientation: targetOrientation,
+        paperSize: data.paperSize,
       });
       return {
         base64: uint8ToBase64(fallbackPdf),
@@ -1460,6 +1484,8 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
       .object({
         id: z.string().uuid(),
         origin: z.string().trim().max(300).optional(),
+        orientation: z.enum(["auto", "portrait", "landscape"]).optional().default("auto"),
+        paperSize: z.enum(["A4", "F4"]).optional().default("A4"),
       })
       .parse(input),
   )
@@ -1500,14 +1526,16 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
 
     const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
     const filePath = rowData.file_path ?? "";
+    const explicitOrientation = data.orientation === "auto" ? undefined : data.orientation;
 
     if (filePath.toLowerCase().endsWith(".docx")) {
       const dl = await context.supabase.storage.from(bucket).download(filePath);
       if (!dl.error && dl.data) {
         const buffer = await dl.data.arrayBuffer();
+        const detectedOrientation = detectDocxOrientation(buffer);
         const resolvedKop = resolveServerLetterheadForOrientation(
           kopBundle,
-          detectDocxOrientation(buffer),
+          explicitOrientation ?? detectedOrientation,
         );
         const [bodyHtml, pdfBytes] = await Promise.all([
           convertDocxToHtmlSafe(buffer),
@@ -1543,6 +1571,8 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
       }
     }
 
+    const targetOrientation = explicitOrientation ?? "portrait";
+    const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, targetOrientation);
     const answers =
       rowData.answers && typeof rowData.answers === "object" && !Array.isArray(rowData.answers)
         ? (rowData.answers as Record<string, unknown>)
@@ -1552,12 +1582,16 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
       letterhead: kopBundle.letterhead,
       origin: data.origin ?? "",
       createdAt: rowData.created_at,
+      orientation: targetOrientation,
+      paperSize: data.paperSize,
     });
     const fallbackPdf = await buildFallbackSuketPdfBytes({
       letterNumber: rowData.letter_number,
       answers,
       createdAt: rowData.created_at,
-      letterhead: kopBundle.pdfFallback,
+      letterhead: resolvedKop.pdfFallback,
+      orientation: targetOrientation,
+      paperSize: data.paperSize,
     }).catch(() => null);
     return {
       html,
@@ -1723,16 +1757,30 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
           } catch {
             throw new Error("Gunakan dokumen Word (.docx) atau PDF yang valid.");
           }
+          let processedBytes = bytes;
+          try {
+            const portalKop = await readPortalLetterheadForDocx(supabaseAdmin);
+            processedBytes = ensureSuketKopAndFooterInDocx(bytes, {
+              letterhead: portalKop.letterhead,
+              templateDocxBytes: portalKop.templateDocxBytes,
+              logoImage: portalKop.logoImage,
+              landscapeTemplateDocxBytes: portalKop.landscapeTemplateDocxBytes,
+              landscapeLogoImage: portalKop.landscapeLogoImage,
+              verificationCode,
+            });
+          } catch {
+            processedBytes = bytes;
+          }
           docxPath = `${row.data.user_id}/${crypto.randomUUID()}.docx`;
-          const up = await supabaseAdmin.storage.from(bucket).upload(docxPath, bytes, {
+          const up = await supabaseAdmin.storage.from(bucket).upload(docxPath, processedBytes, {
             contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
           });
           if (up.error) throw new Error("Hasil surat belum dapat disimpan.");
 
           try {
-            const uploadedBuf = bytes.buffer.slice(
-              bytes.byteOffset,
-              bytes.byteOffset + bytes.byteLength,
+            const uploadedBuf = processedBytes.buffer.slice(
+              processedBytes.byteOffset,
+              processedBytes.byteOffset + processedBytes.byteLength,
             ) as ArrayBuffer;
             const resolvedKop = resolveServerLetterheadForOrientation(
               kopBundle,

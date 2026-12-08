@@ -26,6 +26,11 @@ const {
   deliverFileMock: vi.fn(),
 }));
 
+vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ invalidate: vi.fn() }),
+  useLoaderData: () => ({ portal: { identity: null } }),
+}));
+
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: unknown) => {
     if (fn === getInventoryWorkspace) return getWorkspaceMock;
@@ -206,6 +211,22 @@ describe("InventoryWorkspace UI flows", () => {
   });
 
   it("menampilkan ringkasan inventaris, membuka form tambah, meng-generate kode, dan mencetak label QR", async () => {
+    getKopMock.mockResolvedValue({
+      letterhead: {
+        portrait_enabled: true,
+        landscape_enabled: true,
+        logo_url: "/media/kop-logo.png",
+        line1: "UNIVERSITAS PORTRAIT",
+        line2: "FAKULTAS HUKUM",
+        line3: "",
+        address: "Jl. Portrait",
+        contact: "",
+        template_html: "<p>KOP INVENTARIS PORTRAIT</p>",
+        footer_html: "<p>FOOTER INVENTARIS PORTRAIT</p>",
+        landscape_template_html: "<p>KOP INVENTARIS LANDSCAPE</p>",
+        landscape_footer_html: "<p>FOOTER INVENTARIS LANDSCAPE</p>",
+      },
+    });
     render(<InventoryWorkspace initialWorkspace={sampleWorkspace()} />);
 
     expect(screen.getByText("Total Barang Terdaftar")).toBeInTheDocument();
@@ -241,6 +262,8 @@ describe("InventoryWorkspace UI flows", () => {
     await waitFor(() => {
       expect(screen.getByText("Pratinjau Stiker QR Siap Cetak")).toBeInTheDocument();
     });
+    fireEvent.change(screen.getByLabelText("Orientasi"), { target: { value: "landscape" } });
+    fireEvent.change(screen.getByLabelText("Kertas"), { target: { value: "F4" } });
     fireEvent.click(screen.getByRole("button", { name: /Cetak 1 Label QR/i }));
     await waitFor(() => {
       expect(printHtmlMock).toHaveBeenCalledTimes(1);
@@ -248,6 +271,9 @@ describe("InventoryWorkspace UI flows", () => {
     const htmlPrinted = String(printHtmlMock.mock.calls[0]?.[0] ?? "");
     expect(htmlPrinted).toContain("INV-FH-2026-0001");
     expect(htmlPrinted).toContain("Proyektor Ruang Sidang");
+    expect(htmlPrinted).toContain("size: 330mm 215mm");
+    expect(htmlPrinted).toContain("KOP INVENTARIS LANDSCAPE");
+    expect(htmlPrinted).toContain("FOOTER INVENTARIS LANDSCAPE");
 
     const reportsTab = screen.getByRole("tab", { name: /Laporan/i });
     fireEvent.mouseDown(reportsTab);
@@ -255,6 +281,21 @@ describe("InventoryWorkspace UI flows", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: /Ekspor CSV/i })).toBeInTheDocument();
     });
+    fireEvent.change(screen.getByLabelText("Ukuran kertas laporan inventaris"), {
+      target: { value: "F4" },
+    });
+    fireEvent.change(screen.getByLabelText("Orientasi laporan inventaris"), {
+      target: { value: "portrait" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Cetak \/ PDF Kop Kampus/i }));
+    await waitFor(() => {
+      expect(printHtmlMock).toHaveBeenCalledTimes(2);
+    });
+    const reportHtmlPrinted = String(printHtmlMock.mock.calls[1]?.[0] ?? "");
+    expect(reportHtmlPrinted).toContain("size: 215mm 330mm");
+    expect(reportHtmlPrinted).toContain("KOP INVENTARIS PORTRAIT");
+    expect(reportHtmlPrinted).toContain("FOOTER INVENTARIS PORTRAIT");
+
     fireEvent.click(screen.getByRole("button", { name: /Ekspor CSV/i }));
     await waitFor(() => {
       expect(deliverFileMock).toHaveBeenCalledTimes(1);
