@@ -13,7 +13,8 @@ import {
   type ServiceStatus,
 } from "@/lib/service-config";
 import { formatWitaDateTime, toWitaInputValue } from "@/lib/portal-dates";
-import { groupReport, printHtml, reportCsv, type ReportRow } from "@/lib/service-report";
+import { groupReport, printHtml, reportCsv, titleReportKeys, type TitleReportKey, type ReportPaper, type ReportRow } from "@/lib/service-report";
+import { Checkbox } from "@/components/ui/checkbox";
 import { workbook } from "@/lib/report-workbook";
 
 type Props =
@@ -23,6 +24,8 @@ type Props =
       service: ServiceKey | "all";
       status: ServiceStatus | "all";
       query: string;
+      selectedCodes?: readonly string[];
+      visibleCodes?: readonly string[];
     };
 export function ServiceReportControls(props: Props) {
   const initial: ServiceKey =
@@ -35,11 +38,13 @@ export function ServiceReportControls(props: Props) {
   const fetchKop = useServerFn(getPrintableLetterhead);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [paper, setPaper] = useState<ReportPaper>("A4");
+  const [titles, setTitles] = useState<TitleReportKey[]>([...titleReportKeys]);
   const fetchPage = useServerFn(serviceReportPage);
   const service: ServiceKey = own;
   const status = props.scope === "mine" ? "all" : props.status;
   const query = props.scope === "mine" ? "" : props.query.trim();
-  async function run(format: "xlsx" | "csv" | "print") {
+  async function run(format: "xlsx" | "csv" | "print", selectedOnly = false) {
     const preview = format === "print" ? window.open("", "_blank") : null;
     if (format === "print" && !preview) {
       setMessage("Izinkan jendela cetak pada browser, lalu coba lagi.");
@@ -66,7 +71,9 @@ export function ServiceReportControls(props: Props) {
         total = page.count;
         rows.push(...page.rows);
       } while (rows.length < total);
-      const groups = groupReport(rows, query);
+      const allowed = props.scope === "admin" ? (selectedOnly ? props.selectedCodes : props.visibleCodes) : undefined;
+      const scoped = allowed ? rows.filter((r) => allowed.includes(r.code)) : rows;
+      const groups = groupReport(scoped, query, titles);
       if (!groups.length) throw Error("Tidak ada pengajuan yang sesuai dengan filter laporan.");
       const count = groups.reduce((sum, g) => sum + g.rows.length, 0);
       const now = new Date().toISOString();
@@ -86,11 +93,15 @@ export function ServiceReportControls(props: Props) {
           .filter(Boolean)
           .join(" · ");
         preview.document.open();
-        const kop = await fetchKop()
-          .then((r) => letterheadHtml(r.letterhead, window.location.origin))
-          .catch(() => letterheadHtml(null));
-        preview.document.write(printHtml(groups, caption, kop));
+        const result = await fetchKop();
+        const kop = letterheadHtml(result.letterhead, window.location.origin);
+        preview.document.write(printHtml(groups, caption, kop, paper));
         preview.document.close();
+        await Promise.all(Array.from(preview.document.images).map((image) => image.complete ? Promise.resolve() : new Promise<void>((resolve, reject) => {
+          image.onload = () => resolve();
+          image.onerror = () => reject(Error("Gambar kop belum dapat dimuat. Coba ekspor kembali."));
+        })));
+        await preview.document.fonts.ready;
         preview.focus();
         preview.print();
       } else {
@@ -118,7 +129,7 @@ export function ServiceReportControls(props: Props) {
     }
   }
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="space-y-3 border-y py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold">
@@ -130,7 +141,7 @@ export function ServiceReportControls(props: Props) {
             Ekspor dilakukan per layanan; kolom mengikuti isian formulir layanan.
           </p>
         </div>
-        {
+        {(props.scope === "mine" || props.service === "all") &&
           <select
             aria-label="Layanan untuk laporan"
             className="max-w-full rounded-md border bg-background px-3 py-2 text-sm"
@@ -147,6 +158,10 @@ export function ServiceReportControls(props: Props) {
             ))}
           </select>
         }
+        <select aria-label="Ukuran kertas PDF" className="rounded-md border bg-background px-3 py-2 text-sm" value={paper} onChange={(e) => setPaper(e.target.value as ReportPaper)}>
+          <option value="A4">A4 · Landscape</option>
+          <option value="F4">F4 · Landscape</option>
+        </select>
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" disabled={busy} onClick={() => void run("xlsx")}>
             <Download aria-hidden="true" />
@@ -165,14 +180,16 @@ export function ServiceReportControls(props: Props) {
             type="button"
             size="sm"
             variant="outline"
-            disabled={busy}
+            disabled={busy || (service === "judul_skripsi" && !titles.length)}
             onClick={() => void run("print")}
           >
             <Printer aria-hidden="true" />
-            Cetak / PDF
+            {service === "judul_skripsi" ? "PDF semua pengajuan" : "Cetak / PDF"}
           </Button>
+          {props.scope === "admin" && service === "judul_skripsi" && <Button type="button" size="sm" variant="outline" disabled={busy || !titles.length || !props.selectedCodes?.length} onClick={() => void run("print", true)}><Printer aria-hidden="true" />PDF pilihan ({props.selectedCodes?.length ?? 0})</Button>}
         </div>
       </div>
+      {service === "judul_skripsi" && <div className="flex flex-wrap items-center gap-4"><span className="text-sm font-medium">Judul yang diekspor:</span>{titleReportKeys.map((key, index) => <label key={key} className="flex items-center gap-2 text-sm"><Checkbox checked={titles.includes(key)} onCheckedChange={(checked) => setTitles((current) => checked === true ? [...current, key] : current.filter((k) => k !== key))} />Judul {index + 1}</label>)}</div>}
       {message && (
         <p role="status" className="mt-2 text-sm text-muted-foreground">
           {message}

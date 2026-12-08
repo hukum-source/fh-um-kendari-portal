@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Perbaiki duplikasi Judul 1 pada ekspor; tambahkan pilihan pengajuan/judul dan PDF bulk A4/F4 landscape dengan kop/footer aktif; uji hasil cetak.
 - [x] Dua temuan keamanan pilihan: akses pengaturan bimbingan dan berkas inventaris dibatasi sesuai kewenangan; 13 tes lulus, aturan database diverifikasi, pemindaian ulang tidak lagi mendeteksi kedua temuan dan status diperbarui tanpa menyentuh temuan lain.
 - [x] Lanjutan bimbingan: keputusan sebelum jatuh tempo, pergantian pembimbing dan siklus ulang diuji secara transaksional; kegagalan satu keputusan tidak menghalangi keputusan lain. Kemajuan dan pilihan revisi memakai siklus terbaru; pengajuan mahasiswa tersimpan/muat ulang melalui formulir nyata.
 - [x] Lanjutan inventaris: unggah foto diperbaiki dengan alamat berkas yang tepat, pembacaan foto lama wajib berhasil, tab detail tidak berganti saat pembaruan. Pendataan, enam foto, perubahan umum, mutasi, arsip dan QR publik diuji dengan akun sementara; foto contoh dibersihkan melalui kontrol resmi.

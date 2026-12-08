@@ -33,6 +33,8 @@ use the editor.
 
 ## Portal architecture
 
+- Title reports reuse table columns and filter selected request codes/title keys before export; PDF paper selection is landscape A4/F4. Why: avoid duplicate titles and export only chosen data.
+
 - Guidance settings reads follow module roles/Dean assignments; inventory file reads explicitly require the caller's unit permission. Why: avoid blanket settings access and implicit storage authorization through nested RLS alone.
 
 - All admin submissions use per-service tabs in Layanan Mahasiswa; Form Layanan holds settings/templates. Why: one review location.

@@ -9,6 +9,11 @@ import {
 import { formatWitaDateTime } from "./portal-dates";
 import { escapeText as esc } from "./report-workbook";
 import { letterheadCss, documentFooterCss, pageMarginCss } from "./letterhead";
+import { serviceTableColumns, serviceTableValue } from "./service-table-columns";
+export const reportPaperSizes = { A4: [297, 210], F4: [330, 210] } as const;
+export type ReportPaper = keyof typeof reportPaperSizes;
+export const titleReportKeys = ["judul_1", "judul_2", "judul_3"] as const;
+export type TitleReportKey = (typeof titleReportKeys)[number];
 export type ReportRow = {
   service: ServiceKey;
   code: string;
@@ -22,7 +27,7 @@ export type ReportRow = {
   created_at: string;
   updated_at: string;
 };
-export function groupReport(data: ReportRow[], query: string) {
+export function groupReport(data: ReportRow[], query: string, titles: readonly TitleReportKey[] = titleReportKeys) {
   const q = query.trim().toLowerCase();
   return serviceKeys.flatMap((key) => {
     const config = serviceConfig[key];
@@ -35,6 +40,16 @@ export function groupReport(data: ReportRow[], query: string) {
           )),
     );
     if (!matches.length) return [];
+    if (key === "judul_skripsi") {
+      const columns = serviceTableColumns.judul_skripsi.filter(
+        (c) => !titleReportKeys.some((k) => k === c.key) || titles.some((k) => k === c.key),
+      );
+      return [{ name: config.label, headers: ["No", ...columns.map((c) => c.label)],
+        rows: matches.map((r, i) => [String(i + 1), ...columns.map((c) =>
+          c.key === "identity" ? `${r.student_name || r.details["nama_lengkap"] || ""}\n${r.student_nim || r.details["nim"] || ""}`
+          : c.key === "judul_1" ? r.details["judul_1"] || r.title
+          : serviceTableValue(c.key, r))]) }];
+    }
     const headers = [
       "No",
       "Kode",
@@ -81,9 +96,10 @@ export function reportCsv(groups: Groups) {
     ),
   );
 }
-export function printHtml(groups: Groups, caption: string, kop = "") {
+export function printHtml(groups: Groups, caption: string, kop = "", paper: ReportPaper = "A4") {
+  const [width, height] = reportPaperSizes[paper];
   const head =
-    '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Rekap layanan mahasiswa</title><style>@page{size:A4 landscape;' +
+    '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Rekap layanan mahasiswa</title><style>@page{size:' + width + 'mm ' + height + 'mm;' +
     pageMarginCss +
     "}body{font:8.5pt/1.4 Arial,sans-serif;color:#222;margin:0}" +
     letterheadCss +

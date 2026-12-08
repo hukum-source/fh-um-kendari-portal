@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { groupReport, printHtml, reportCsv, type ReportRow } from "./service-report";
+import { groupReport, printHtml, reportCsv, reportPaperSizes, type ReportRow } from "./service-report";
 import { workbook } from "./report-workbook";
 const row: ReportRow = {
   service: "judul_skripsi",
@@ -32,16 +32,34 @@ const sample: ReportRow[] = [
 it("separates all three services and keeps their own columns", () => {
   const groups = groupReport(sample, "");
   expect(groups).toHaveLength(3);
-  expect(groups[0]!.headers).not.toContain("Nama jurnal");
-  expect(groups[2]!.headers).toContain("Nama jurnal");
-  expect(groups[2]!.rows[0]).toContain("00123");
+  expect(groups[0]?.headers).not.toContain("Nama jurnal");
+  expect(groups[2]?.headers).toContain("Nama jurnal");
+  expect(groups[2]?.rows[0]).toContain("00123");
   expect(reportCsv(groups)).toContain("'=1+2");
   expect(workbook(groups).slice(0, 2)).toEqual(new Uint8Array([80, 75]));
 });
 it("filters before grouping and handles more than one screen", () => {
   expect(groupReport(sample, "p01").map((g) => g.name)).toEqual(["Cek Plagiasi"]);
-  expect(groupReport(Array(125).fill(row), "00123")[0]!.rows).toHaveLength(125);
+  expect(groupReport(Array(125).fill(row), "00123")[0]?.rows).toHaveLength(125);
   expect(groupReport(sample, "tidak ditemukan")).toEqual([]);
+});
+it("exports title 1 exactly once, preferring the saved form answer", () => {
+  const group = groupReport([{ ...row, details: { judul_1: "Judul sebenarnya" } }], "")[0];
+  expect(group?.headers.filter((h) => h === "Judul 1")).toHaveLength(1);
+  expect(group?.rows[0]?.filter((v) => v === "Judul sebenarnya")).toHaveLength(1);
+  expect(group?.rows[0]).not.toContain("<contoh>");
+});
+it("exports only the chosen title columns and retains legacy title 1", () => {
+  const group = groupReport([row], "", ["judul_1", "judul_3"])[0];
+  expect(group?.headers).toEqual(["No", "Nama Mahasiswa / NIM", "Prodi", "Konsentrasi", "Judul 1", "Judul 3"]);
+  expect(group?.rows[0]).toContain("<contoh>");
+  expect(group?.rows[0]).not.toContain("Hukum Pidana");
+});
+it("uses landscape A4 dimensions", () => {
+  expect(reportPaperSizes.A4).toEqual([297, 210]);
+});
+it("uses landscape F4 dimensions", () => {
+  expect(reportPaperSizes.F4).toEqual([330, 210]);
 });
 it("escapes print content and includes each service separately", () => {
   const html = printHtml(groupReport(sample, ""), "<filter>");
