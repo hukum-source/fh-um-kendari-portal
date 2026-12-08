@@ -58,3 +58,19 @@ export function letterheadHtml(k: Letterhead | null, origin = "") {
   const contact = h.contact ? `<div class="contact">${esc(h.contact)}</div>` : "";
   return `<div class="kop"><div class="row">${logo}${names}${addr}</div>${contact}</div>${footer}`;
 }
+
+/** Removes trailing empty paragraphs/breaks (common in Word output) that push an extra blank print page. */
+export function trimTrailingEmptyBlocks(html: string) {
+  const empty = /(?:\s|&nbsp;|<br\s*\/?>|<(p|div|span|strong|em|b|i|u)(?:\s[^>]*)?>(?:\s|&nbsp;|<br\s*\/?>)*<\/\1>)+$/i;
+  let out = html.trim();
+  for (let i = 0; i < 50; i++) {
+    const next = out.replace(empty, "");
+    if (next === out) break;
+    out = next.trim();
+  }
+  return out;
+}
+
+/** Print CSS that stops the last block from spilling onto an empty extra page. */
+export const noTrailingPageCss =
+  "html,body{height:auto!important;min-height:0!important}body>*:last-child,main>*:last-child,main>*:last-child>*:last-child{margin-bottom:0!important;padding-bottom:0!important;page-break-after:auto!important;break-after:auto!important}";

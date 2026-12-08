@@ -1,4 +1,4 @@
-import { documentFooterCss, letterheadCss, letterheadHtml, pageMarginCss, type Letterhead } from "./letterhead";
+import { noTrailingPageCss, documentFooterCss, letterheadCss, letterheadHtml, pageMarginCss, type Letterhead } from "./letterhead";
 
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) =>
@@ -55,6 +55,7 @@ export function buildStudentLetterPdfHtml(options: {
     .purpose{margin-top:14px}.closing{margin-top:22px}.signature{width:48%;margin:26px 0 0 auto;text-align:left}
     .signature-space{height:72px}.signer-name{font-weight:bold;text-decoration:underline}
     @media print{body{padding:0}}
+    ${noTrailingPageCss}.signature{page-break-inside:avoid;break-inside:avoid}
   </style></head><body>
     ${letterheadHtml(letterhead, origin)}
     <div class="title">Surat Keterangan Aktif Kuliah</div>
