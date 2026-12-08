@@ -264,7 +264,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       {hasMedia && (
         <div
           data-hero-media="true"
-          className="relative h-[32svh] min-h-[12rem] max-h-[17rem] w-full overflow-hidden bg-campus-dark sm:h-[52svh] sm:min-h-[20rem] sm:max-h-[30rem] lg:h-[calc(100svh-17.5rem)] lg:min-h-[24rem] lg:max-h-none"
+          className="relative h-[32svh] min-h-[12rem] max-h-[17rem] w-full overflow-hidden bg-campus-dark sm:h-[52svh] sm:min-h-[20rem] sm:max-h-[30rem] lg:h-[calc(100svh-6.5rem)] lg:min-h-[28rem] lg:max-h-none"
         >
           {items.map((item, index) =>
             item.media_url ? (
@@ -281,18 +281,10 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
                 <img
                   src={item.media_url}
                   alt=""
-                  aria-hidden="true"
-                  loading={index === 0 ? "eager" : "lazy"}
-                  decoding="async"
-                  className="pointer-events-none absolute inset-0 hidden size-full scale-110 object-cover object-center opacity-35 blur-2xl lg:block"
-                />
-                <img
-                  src={item.media_url}
-                  alt=""
                   loading={index === 0 ? "eager" : "lazy"}
                   decoding="async"
                   fetchPriority={index === 0 ? "high" : "low"}
-                  className="hero-image relative z-10 size-full object-cover object-center lg:object-contain"
+                  className="hero-image size-full object-cover object-center"
                 />
               </div>
             ) : null,
@@ -303,11 +295,11 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
         data-hero-caption="true"
         className={`relative z-20 ${
           hasMedia
-            ? "-mt-16 bg-gradient-to-t from-campus-dark from-50% via-campus-dark/80 via-80% to-transparent pt-10 sm:-mt-20 sm:pt-12 lg:mt-0 lg:bg-campus-dark lg:bg-none lg:pt-6"
+            ? "-mt-16 bg-gradient-to-t from-campus-dark from-50% via-campus-dark/80 via-80% to-transparent pt-10 sm:-mt-20 sm:pt-12 lg:absolute lg:inset-x-0 lg:bottom-0 lg:mt-0 lg:from-campus-dark/90 lg:from-0% lg:via-campus-dark/50 lg:via-55% lg:pt-12"
             : "border-t border-campus-dark-foreground/15 bg-campus-dark"
         }`}
       >
-        <div className="mx-auto flex max-w-portal flex-col justify-center px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
+        <div className="mx-auto flex max-w-portal flex-col justify-center px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-4">
           <div className="grid max-w-4xl">
             {items.map((item, index) => {
               const isActive = index === activeIndex;
@@ -358,7 +350,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
             })}
           </div>
           {items.length > 1 && (
-            <div className="mt-3.5 flex items-center border-t border-campus-dark-foreground/15 pt-3 sm:mt-4 sm:pt-3.5">
+            <div className="mt-3.5 flex items-center border-t border-campus-dark-foreground/15 pt-3 sm:mt-4 sm:pt-3.5 lg:mt-2.5 lg:pt-2.5">
               <div className="flex min-w-0 gap-2 overflow-x-auto py-1" aria-label="Pilih slide">
                 {items.map((item, index) => (
                   <button
