@@ -18,6 +18,7 @@ import {
 } from "@/lib/service-catalog.functions";
 import { ServiceReportControls } from "@/components/service-report-controls";
 import { Checkbox } from "@/components/ui/checkbox";
+import { titleSubmissionSchedule } from "@/lib/title-submission-schedule";
 import { useEffect, useMemo, useState } from "react";
 import {
   BookOpenCheck,
@@ -589,6 +590,7 @@ export function StudentServices({
             ))}
         </div>
       </div>
+      {(!publicService || publicService === "judul_skripsi") && <aside className="border-l-4 border-primary bg-primary/5 px-4 py-3" aria-label="Informasi proses pengajuan judul"><h3 className="text-sm font-semibold">Waktu proses pengajuan judul</h3><p className="mt-1 text-sm">Pengajuan judul diproses selama {titleSubmissionSchedule.processingWeeks} minggu untuk diajukan kepada pimpinan/Dekan. Pengajuan disampaikan setiap hari Senin pada waktu kerja aktif (WITA).</p></aside>}
       {message && (
         <p
           role="status"

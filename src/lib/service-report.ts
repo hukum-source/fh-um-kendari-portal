@@ -7,7 +7,7 @@ import {
   type ServiceStatus,
 } from "./service-config";
 import { formatWitaDateTime } from "./portal-dates";
-import { escapeText as esc } from "./report-workbook";
+import { escapeText as esc, reportColumnWidths } from "./report-workbook";
 import { letterheadCss, documentFooterCss, pageMarginCss, letterheadHtml, type Letterhead } from "./letterhead";
 export function reportLetterhead(k: Letterhead | null, origin: string) {
   if (!k || k.template_html) return letterheadHtml(k, origin);
@@ -117,12 +117,18 @@ export function printHtml(groups: Groups, caption: string, kop = "", paper: Repo
     letterheadCss +
     'section+section{break-before:page}h2{font-size:12pt;margin:4px 0;text-align:center;text-transform:uppercase}p.cap{text-align:center;margin:0 0 8px;font-size:8.5pt}table{border-collapse:collapse;width:100%}thead{display:table-header-group}th,td{border:1px solid #999;padding:4px;vertical-align:top;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap}th{background:#f5eeee}tr{break-inside:avoid}@media print{button{display:none}}button{margin:12px;padding:8px}</style></head><body><button onclick="window.print()">Cetak / Simpan PDF</button>';
   return (
-    head.replace("</style>", documentFooterCss + ".report-branding{border:0;padding:0;background:transparent;white-space:normal}.report-branding .kop{width:100%;box-sizing:border-box}.document-footer{text-align:center}.document-footer p,.document-footer td{text-align:center!important}.document-footer img{display:block;margin:0 auto;width:100%;height:auto;max-height:1.8cm;object-fit:contain}.kop-word img{height:auto;max-width:100%}.report-data{table-layout:fixed}.report-data th,.report-data td{word-break:normal}.report-data th:first-child,.report-data td:first-child{width:5%}@media print{body{padding-bottom:0}.document-footer{bottom:0;max-height:2cm}.report-branding .kop{break-inside:avoid}}" + "</style>") +
+    head.replace("</style>", documentFooterCss + ".report-branding{border:0;padding:0;background:transparent;white-space:normal}.report-branding .kop{width:100%;box-sizing:border-box}.document-footer{text-align:center}.document-footer p,.document-footer td{text-align:center!important}.document-footer img{display:block;margin:0 auto;width:100%;height:auto;max-height:1.8cm;object-fit:contain}.kop-word img{height:auto;max-width:100%}.report-data{table-layout:fixed}.report-data th,.report-data td{word-break:normal}.report-data th:first-child:not(.report-branding),.report-data td:first-child{white-space:nowrap;padding:2px}@media print{body{padding-bottom:0}.document-footer{bottom:0;max-height:2cm}.report-branding .kop{break-inside:avoid}}" + "</style>") +
     groups
       .map(
-        (g) =>
+        (g) => {
+          const widths = reportColumnWidths(g.headers, g.rows);
+          const total = widths.reduce((sum, value) => sum + value, 0);
+          const minimum = widths.map((_, i) => i === 0 ? 7 : i === 1 ? 24 : 15);
+          const available = width - 70;
+          const remaining = Math.max(0, available - minimum.reduce((sum, value) => sum + value, 0));
+          return (
           "<section>" +
-          '<table class="report-data"><colgroup>' + g.headers.map((_, i) => '<col style="width:' + (i === 0 ? 5 : i === 1 ? 18 : i === 2 || i === 3 ? 12 : 53 / Math.max(1, g.headers.length - 4)) + '%">').join('') + '</colgroup><thead><tr><th class="report-branding" colspan="' + g.headers.length + '">' + header +
+          '<table class="report-data"><colgroup>' + widths.map((w, i) => '<col style="width:' + (100 * ((minimum[i] ?? 15) + remaining * w / total) / available).toFixed(3) + '%">').join('') + '</colgroup><thead><tr><th class="report-branding" colspan="' + g.headers.length + '">' + header +
           "<h2>Rekap " +
           esc(g.name) +
           '</h2><p class="cap">' +
@@ -131,11 +137,12 @@ export function printHtml(groups: Groups, caption: string, kop = "", paper: Repo
           esc(caption) +
           "</p></th></tr><tr>" +
           g.headers.map((h) => "<th>" + esc(h) + "</th>").join("") +
-          "</tr></thead><tbody>" +
+          '</tr></thead><tfoot style="display:table-footer-group"><tr><td colspan="' + g.headers.length + '" style="height:2cm;border:0;background:transparent"></td></tr></tfoot><tbody>' +
           g.rows
             .map((r) => "<tr>" + r.map((v) => "<td>" + esc(v) + "</td>").join("") + "</tr>")
             .join("") +
-          "</tbody></table></section>",
+          "</tbody></table></section>");
+        },
       )
       .join("") +
     footer + "</body></html>"

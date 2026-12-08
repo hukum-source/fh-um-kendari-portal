@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Informasi proses judul satu minggu dan penyampaian kepada pimpinan/Dekan setiap Senin pada waktu kerja aktif tampil dan diperiksa pada dashboard Mahasiswa; tidak ada pengiriman otomatis atau perubahan alur pengajuan.
+- [x] Lebar kolom cetak/PDF/Excel mengikuti isi; No tetap ringkas tanpa terpotong, kolom pendek memiliki lebar minimum dan judul panjang lebih luas. Unduh Excel serta PDF A4 landscape/F4 potret dengan enam pengajuan diuji; 18 tes lulus, ruang footer aman diperiksa pada semua halaman.
 - [x] Pilihan potret/landscape A4/F4 tersedia; kop aktif di atas dan footer/alamat di tengah bawah. Pemeriksaan gambar PDF menemukan footer berpindah halaman dan kolom terlalu sempit; posisi/footer serta lebar diperbaiki dan seluruh halaman diperiksa ulang.
 - [x] Duplikasi Judul 1 dihapus; pilihan pengajuan/judul dan PDF bulk diuji melalui akun Admin sementara memakai pengajuan tersimpan tanpa mengubah data. 14 tes lulus; PDF dua pilihan F4 dan potret satu halaman, bulk A4 enam pengajuan dua halaman.
 - [x] Dua temuan keamanan pilihan: akses pengaturan bimbingan dan berkas inventaris dibatasi sesuai kewenangan; 13 tes lulus, aturan database diverifikasi, pemindaian ulang tidak lagi mendeteksi kedua temuan dan status diperbarui tanpa menyentuh temuan lain.

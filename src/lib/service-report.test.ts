@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { groupReport, printHtml, reportCsv, reportPaperSizes, reportPageDimensions, type ReportRow } from "./service-report";
-import { workbook } from "./report-workbook";
+import { workbook, reportColumnWidths } from "./report-workbook";
 const row: ReportRow = {
   service: "judul_skripsi",
   code: "A01",
@@ -29,6 +29,14 @@ const sample: ReportRow[] = [
     details: { nama_jurnal: "=1+2" },
   },
 ];
+it("keeps No compact while sizing other columns from their actual content", () => {
+  const widths = reportColumnWidths(["No.", "Prodi", "Judul 1"], [["1", "Ilmu Hukum", "A".repeat(150)]]);
+  expect(widths).toEqual([5, 13, 58]);
+});
+it("increases a column when its exported answer is longer", () => {
+  expect(reportColumnWidths(["Prodi"], [["Ilmu Hukum"]])).toEqual([13]);
+  expect(reportColumnWidths(["Prodi"], [["Magister Kenotariatan"]])).toEqual([24]);
+});
 it("separates all three services and keeps their own columns", () => {
   const groups = groupReport(sample, "");
   expect(groups).toHaveLength(3);
