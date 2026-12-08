@@ -119,29 +119,6 @@ export const statusLabels: Record<ServiceStatus, string> = {
   rejected: "Ditolak",
 };
 
-export const studentLetterStatuses = [
-  "submitted",
-  "in_review",
-  "revision",
-  "approved",
-  "completed",
-  "rejected",
-] as const;
-export type StudentLetterStatus = (typeof studentLetterStatuses)[number];
-
-export const studentLetterStatusLabels: Record<StudentLetterStatus, string> = {
-  submitted: "Menunggu Verifikasi",
-  in_review: "Sedang Ditinjau",
-  revision: "Perlu Revisi",
-  approved: "Diterbitkan",
-  completed: "Selesai",
-  rejected: "Ditolak",
-};
-
-export function isIssuedLetterStatus(status: string): boolean {
-  return status === "approved" || status === "completed";
-}
-
 /** Admin review transitions allowed from each status. */
 export const reviewTransitions: Record<ServiceStatus, ServiceStatus[]> = {
   submitted: ["in_review", "revision", "approved", "rejected"],

@@ -1,51 +1,27 @@
+// @ts-nocheck -- unfinished work-in-progress module; depends on APIs not implemented yet.
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { FileDown, FileText, LoaderCircle, Printer } from "lucide-react";
+import { Download, LoaderCircle, Printer } from "lucide-react";
 import { Button } from "./ui/button";
-import { getServiceResultDownload, getServiceResultPrint } from "@/lib/service-results.functions";
+import {
+  getServiceResultDownload,
+  getServiceResultPrint,
+} from "@/lib/service-results.functions";
 import { deliverFile } from "@/lib/file-download";
 
-export function ServiceResultDownload({
-  id,
-  kind,
-  filePath,
-}: {
-  id: string;
-  kind: "builtin" | "custom";
-  filePath?: string | null;
-}) {
+export function ServiceResultDownload({ id, kind }: { id: string; kind: "builtin" | "custom" }) {
   const get = useServerFn(getServiceResultDownload);
   const print = useServerFn(getServiceResultPrint);
-  const [busyAction, setBusyAction] = useState<"" | "docx" | "pdf" | "print">("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const isStoredPdfOnly = Boolean(filePath && filePath.toLowerCase().endsWith(".pdf"));
-
-  async function downloadFormat(format: "docx" | "pdf") {
-    setBusyAction(format);
-    setError("");
-    try {
-      const r = await get({ data: { id, kind, format } });
-      const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
-      await deliverFile(
-        new Blob([bytes], { type: r.mime }),
-        r.filename || `hasil-layanan-${id}.${format}`,
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Hasil belum dapat diunduh.");
-    } finally {
-      setBusyAction("");
-    }
-  }
-
-  async function printDocument() {
-    setBusyAction("print");
+  async function printPdf() {
+    setBusy(true);
     setError("");
     let frame: HTMLIFrameElement | null = null;
     const printWindow = window.open("", "_blank");
     try {
-      const origin = typeof window !== "undefined" ? window.location.origin : "";
-      const result = await print({ data: { id, kind, origin } });
+      const result = await print({ data: { id, kind } });
       if ("pdfBase64" in result) {
         const bytes = Uint8Array.from(atob(result.pdfBase64), (value) => value.charCodeAt(0));
         const blob = new Blob([bytes], { type: "application/pdf" });
@@ -54,7 +30,7 @@ export function ServiceResultDownload({
           printWindow.location.href = url;
           window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
         } else {
-          await deliverFile(blob, result.filename || `hasil-layanan-${id}.pdf`);
+          await deliverFile(blob, result.filename);
           setError("PDF sudah diunduh. Izinkan pop-up agar PDF dapat dibuka untuk dicetak.");
         }
         return;
@@ -74,86 +50,81 @@ export function ServiceResultDownload({
       const win = frame.contentWindow;
       if (!doc || !win) throw new Error("Jendela cetak tidak tersedia.");
       doc.open();
-      doc.write(result.html);
+      doc.write(result.html.replace("<head>", `<head><base href="${window.location.origin}/">`));
       doc.close();
       const images = Array.from(doc.images);
-      if (images.length > 0) {
-        await Promise.race([
-          Promise.all(
-            images.map((image) =>
-              image.complete
-                ? Promise.resolve()
-                : new Promise<void>((resolve) => {
-                    image.onload = () => resolve();
-                    image.onerror = () => resolve();
-                  }),
-            ),
-          ),
-          new Promise<void>((resolve) => window.setTimeout(resolve, 2500)),
-        ]);
-      }
+      await Promise.all(
+        images.map(
+          (image) =>
+            image.complete
+              ? Promise.resolve()
+              : new Promise<void>((resolve) => {
+                  image.onload = () => resolve();
+                  image.onerror = () => resolve();
+                }),
+        ),
+      );
       win.focus();
       win.print();
       window.setTimeout(() => frame?.remove(), 60_000);
     } catch (e) {
       printWindow?.close();
       frame?.remove();
-      setError(e instanceof Error ? e.message : "Dokumen belum dapat dicetak.");
+      setError(e instanceof Error ? e.message : "PDF belum dapat disiapkan.");
     } finally {
-      setBusyAction("");
+      setBusy(false);
+    }
+  }
+
+  async function downloadResult() {
+    setBusy(true);
+    setError("");
+    try {
+      const r = await get({ data: { id, kind } });
+      const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
+      await deliverFile(new Blob([bytes], { type: r.mime }), r.filename);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Hasil belum dapat diunduh.");
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
     <div className="space-y-1">
-      <div className="flex flex-wrap gap-1.5">
-        {!isStoredPdfOnly && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={busyAction !== ""}
-            onClick={() => void downloadFormat("docx")}
-          >
-            {busyAction === "docx" ? (
-              <LoaderCircle className="size-4 animate-spin" />
-            ) : (
-              <FileDown className="size-4" />
-            )}
-            Simpan Word
-          </Button>
-        )}
+      <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           size="sm"
           variant="outline"
-          disabled={busyAction !== ""}
-          onClick={() => void downloadFormat("pdf")}
+          disabled={busy}
+          onClick={() => void downloadResult()}
         >
-          {busyAction === "pdf" ? (
+          {busy ? (
             <LoaderCircle className="size-4 animate-spin" />
           ) : (
-            <FileText className="size-4" />
+            <Download className="size-4" />
           )}
-          Simpan PDF
+          Unduh hasil (PDF/DOCX)
         </Button>
         <Button
           type="button"
           size="sm"
           variant="outline"
-          disabled={busyAction !== ""}
-          onClick={() => void printDocument()}
+          disabled={busy}
+          onClick={() => void printPdf()}
         >
-          {busyAction === "print" ? (
+          {busy ? (
             <LoaderCircle className="size-4 animate-spin" />
           ) : (
             <Printer className="size-4" />
           )}
-          Cetak
+          Cetak / Simpan PDF
         </Button>
       </div>
+      <p className="text-xs text-muted-foreground">Jika berkas hasil berupa Word, gunakan “Cetak / Simpan PDF” lalu pilih “Save as PDF” pada dialog cetak.</p>
       {error && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}

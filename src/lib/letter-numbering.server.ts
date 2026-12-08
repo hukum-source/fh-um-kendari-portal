@@ -165,7 +165,6 @@ export async function allocateUniqueOutgoingNumber(
   letterNumber: string;
   scheme: OutgoingNumberingScheme;
   updatedSchemes: OutgoingNumberingScheme[];
-  persistedByRpc?: boolean;
 }> {
   const schemes = await readNumberingSchemes(db);
   const schemeIdx = schemes.findIndex((s) => s.id === schemeId);
@@ -175,28 +174,6 @@ export async function allocateUniqueOutgoingNumber(
   const scheme = schemes[schemeIdx]!;
   if (!scheme.is_active) {
     throw new Error("Jenis penomoran yang dipilih sedang nonaktif.");
-  }
-
-  // Prefer atomic PostgreSQL allocation when no per-letter format overrides are requested
-  if (!overrides && typeof db.rpc === "function") {
-    try {
-      const rpcRes = await db.rpc("allocate_next_letter_number", {
-        _scheme_id: schemeId,
-        _issued_at: now.toISOString(),
-      });
-      if (!rpcRes.error && typeof rpcRes.data === "string" && rpcRes.data.trim().length > 0) {
-        const refreshedSchemes = await readNumberingSchemes(db);
-        const refreshedScheme = refreshedSchemes.find((s) => s.id === schemeId) ?? scheme;
-        return {
-          letterNumber: rpcRes.data.trim(),
-          scheme: refreshedScheme,
-          updatedSchemes: refreshedSchemes,
-          persistedByRpc: true,
-        };
-      }
-    } catch {
-      /* Fall back to in-process collision-checked allocation in tests or pre-0058 environments. */
-    }
   }
 
   const used = await collectUsedLetterNumbers(db, { direction: "outgoing" });
@@ -221,7 +198,7 @@ export async function allocateUniqueOutgoingNumber(
     idx === schemeIdx ? { ...s, next_number: seq + 1, last_period_key: periodKey } : s,
   );
 
-  return { letterNumber: candidate, scheme, updatedSchemes, persistedByRpc: false };
+  return { letterNumber: candidate, scheme, updatedSchemes };
 }
 
 export async function allocateUniqueFallbackNumber(

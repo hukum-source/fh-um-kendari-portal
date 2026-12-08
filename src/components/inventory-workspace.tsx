@@ -7,6 +7,7 @@ import {
   Database,
   Eye,
   FileSpreadsheet,
+  LayoutGrid,
   Lock,
   MoreHorizontal,
   Package,
@@ -15,9 +16,11 @@ import {
   Printer,
   QrCode,
   RefreshCw,
+  Rows3,
   Search,
   ShieldCheck,
   Sparkles,
+  Table2,
   Trash2,
   UserPlus,
 } from "lucide-react";
@@ -47,6 +50,7 @@ import {
 import type { InventoryItemRow } from "@/lib/inventory-database";
 import {
   archiveInventoryItem,
+  deleteInventoryItemPermanently,
   deleteInventoryPermission,
   deleteInventoryRoom,
   deleteInventoryUnit,
@@ -140,6 +144,7 @@ export function InventoryWorkspace({
   const fetchWorkspace = useServerFn(getInventoryWorkspace);
   const runCreateItem = useServerFn(createInventoryItem);
   const runArchiveItem = useServerFn(archiveInventoryItem);
+  const runDeleteItem = useServerFn(deleteInventoryItemPermanently);
   const runDeleteUnit = useServerFn(deleteInventoryUnit);
   const runDeleteRoom = useServerFn(deleteInventoryRoom);
   const runDeletePermission = useServerFn(deleteInventoryPermission);
@@ -165,6 +170,7 @@ export function InventoryWorkspace({
   const [buildingFilter, setBuildingFilter] = useState<string>("all");
   const [roomFilter, setRoomFilter] = useState<string>("all");
   const [showArchived, setShowArchived] = useState(true);
+  const [itemsViewMode, setItemsViewMode] = useState<"table" | "tiles" | "grid">("table");
 
   const [detailItemId, setDetailItemId] = useState<string | null>(null);
   const [printItemIds, setPrintItemIds] = useState<string[] | undefined>(undefined);
@@ -229,6 +235,15 @@ export function InventoryWorkspace({
     const map = new Map<string, number>();
     for (const p of photos) {
       map.set(p.item_id, (map.get(p.item_id) ?? 0) + 1);
+    }
+    return map;
+  }, [photos]);
+  const coverPhotoIdByItem = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of photos) {
+      if (!map.has(p.item_id) || p.side === "front") {
+        map.set(p.item_id, p.id);
+      }
     }
     return map;
   }, [photos]);
@@ -444,9 +459,9 @@ export function InventoryWorkspace({
   }
 
   async function handleArchiveItem(item: InventoryItemRow) {
-    const ok = await confirmAction(`Hapus barang ${item.name}?`, {
+    const ok = await confirmAction(`Arsipkan barang ${item.name}?`, {
       description: "Barang akan dipindahkan ke arsip inventaris. Riwayat, foto, dan jejak audit tetap dipertahankan dan barang tidak lagi tampil pada daftar publik.",
-      confirmLabel: "Hapus / Arsipkan",
+      confirmLabel: "Arsipkan",
       destructive: true,
     });
     if (!ok) return;
@@ -455,6 +470,25 @@ export function InventoryWorkspace({
     try {
       await runArchiveItem({ data: { item_id: item.id, action: "archive", reason: "Dihapus dari daftar aktif melalui pengelolaan inventaris." } });
       setActionMsg(`Barang "${item.name}" berhasil diarsipkan.`);
+      if (detailItemId === item.id) setDetailItemId(null);
+      await refreshWorkspace();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Barang belum dapat dihapus.");
+    }
+  }
+
+  async function handleDeleteItem(item: InventoryItemRow) {
+    const ok = await confirmAction(`Hapus permanen barang ${item.name}?`, {
+      description: "Barang, seluruh foto, dan riwayatnya akan dihapus selamanya dan tidak dapat dipulihkan. Jejak penghapusan tetap tercatat di log audit.",
+      confirmLabel: "Hapus permanen",
+      destructive: true,
+    });
+    if (!ok) return;
+    setActionError(null);
+    setActionMsg(null);
+    try {
+      await runDeleteItem({ data: { item_id: item.id, reason: "Dihapus permanen melalui pengelolaan inventaris." } });
+      setActionMsg(`Barang "${item.name}" berhasil dihapus permanen.`);
       if (detailItemId === item.id) setDetailItemId(null);
       await refreshWorkspace();
     } catch (err) {
@@ -1037,7 +1071,38 @@ export function InventoryWorkspace({
                 </label>
               </div>
 
-              <div className="flex items-end justify-end">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div
+                  role="group"
+                  aria-label="Pilih tampilan data barang"
+                  className="inline-flex items-center gap-1 rounded-lg border bg-muted/40 p-1"
+                >
+                  {(
+                    [
+                      { key: "table", label: "Tabel Grid", icon: Table2 },
+                      { key: "tiles", label: "Tiles / Detail", icon: Rows3 },
+                      { key: "grid", label: "Grid", icon: LayoutGrid },
+                    ] as const
+                  ).map(({ key, label, icon: Icon }) => {
+                    const active = itemsViewMode === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setItemsViewMode(key)}
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                          active
+                            ? "bg-background text-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <Icon aria-hidden="true" className="size-3.5" />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   Menampilkan {filteredItems.length} dari {items.length} barang
                 </span>
@@ -1045,20 +1110,289 @@ export function InventoryWorkspace({
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-xl border bg-card">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[54rem] border-collapse text-sm">
-                <thead>
-                  <tr className="border-b bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
-                    <th className="px-4 py-3">Kode &amp; Barang</th>
-                    <th className="px-3 py-3">Kondisi &amp; Status</th>
-                    <th className="px-3 py-3">Unit &amp; Lokasi</th>
-                    <th className="px-3 py-3">Penanggung Jawab</th>
-                    <th className="px-3 py-3 text-center">Foto 6 Sisi</th>
-                    <th className="px-4 py-3 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
+          {itemsViewMode === "table" && (
+            <section className="overflow-hidden rounded-xl border bg-card">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[54rem] border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                      <th className="px-4 py-3">Kode &amp; Barang</th>
+                      <th className="px-3 py-3">Kondisi &amp; Status</th>
+                      <th className="px-3 py-3">Unit &amp; Lokasi</th>
+                      <th className="px-3 py-3">Penanggung Jawab</th>
+                      <th className="px-3 py-3 text-center">Foto 6 Sisi</th>
+                      <th className="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {filteredItems.map((item) => {
+                      const unit = unitMap.get(item.owner_unit_id);
+                      const room = item.room_id ? roomMap.get(item.room_id) : undefined;
+                      const locText = [
+                        room?.building ?? item.building_name,
+                        room?.room_name ?? item.room_name,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ");
+                      const pCount = photoCountByItem.get(item.id) ?? 0;
+
+                      return (
+                        <tr key={item.id} className="hover:bg-muted/25">
+                          <td className="px-4 py-3">
+                            <p className="font-mono text-xs font-bold text-primary">
+                              {item.inventory_code}
+                            </p>
+                            <p className="font-semibold text-foreground">{item.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {item.category}
+                              {item.brand
+                                ? ` · ${[item.brand, item.model].filter(Boolean).join(" ")}`
+                                : ""}
+                            </p>
+                          </td>
+                          <td className="px-3 py-3 text-xs">
+                            <p className="font-semibold text-foreground">
+                              {INVENTORY_CONDITION_LABELS[item.condition]}
+                            </p>
+                            <p className="text-muted-foreground">
+                              {INVENTORY_STATUS_LABELS[item.operational_status]}
+                              {item.is_archived ? " · Arsip" : ""}
+                            </p>
+                          </td>
+                          <td className="px-3 py-3 text-xs">
+                            <p className="font-medium text-foreground">{unit?.name ?? "-"}</p>
+                            <p className="text-muted-foreground">
+                              {locText || "-"} · {INVENTORY_OWNERSHIP_LABELS[item.ownership_type]}
+                            </p>
+                          </td>
+                          <td className="px-3 py-3 text-xs text-foreground">
+                            {item.responsible_name}
+                          </td>
+                          <td className="px-3 py-3 text-center">
+                            <span
+                              className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
+                                pCount >= 6
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-amber-600 dark:text-amber-400"
+                              }`}
+                            >
+                              {pCount >= 6 ? (
+                                <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                              ) : (
+                                <Camera aria-hidden="true" className="size-3.5" />
+                              )}
+                              {pCount}/6
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="flex justify-end">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs" aria-label={`Aksi untuk ${item.name}`}>
+                                    <MoreHorizontal aria-hidden="true" className="size-4" />
+                                    Aksi
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-44">
+                                  <DropdownMenuItem onSelect={() => setDetailItemId(item.id)}>
+                                    <Eye aria-hidden="true" /> Lihat Detail
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => { setPrintItemIds([item.id]); setActiveTab("labels"); }}>
+                                    <Printer aria-hidden="true" /> Cetak QR
+                                  </DropdownMenuItem>
+                                  {item.is_archived && access?.isInventoryAdmin && (
+                                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleDeleteItem(item)}>
+                                      <Trash2 aria-hidden="true" /> Hapus permanen
+                                    </DropdownMenuItem>
+                                  )}
+                                  {item.is_archived && access?.isInventoryAdmin && (
+                                  <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleDeleteItem(item)}>
+                                    <Trash2 aria-hidden="true" /> Hapus permanen
+                                  </DropdownMenuItem>
+                                )}
+                                {!item.is_archived && (access?.isInventoryAdmin || access?.officerUnitIds.includes(item.owner_unit_id)) && (
+                                    <>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem onSelect={() => openEditDialog(item)}>
+                                        <Pencil aria-hidden="true" /> Edit
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleArchiveItem(item)}>
+                                        <Trash2 aria-hidden="true" /> Arsipkan
+                                      </DropdownMenuItem>
+                                      {access?.isInventoryAdmin && (
+                                        <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleDeleteItem(item)}>
+                                          <Trash2 aria-hidden="true" /> Hapus permanen
+                                        </DropdownMenuItem>
+                                      )}
+                                    </>
+                                  )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredItems.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-4 py-10 text-center text-sm text-muted-foreground"
+                        >
+                          Tidak ada barang inventaris yang sesuai filter saat ini.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {itemsViewMode === "tiles" && (
+            <section className="space-y-3">
+              {filteredItems.map((item) => {
+                const unit = unitMap.get(item.owner_unit_id);
+                const room = item.room_id ? roomMap.get(item.room_id) : undefined;
+                const locText = [
+                  room?.building ?? item.building_name,
+                  room?.floor ?? item.floor_name,
+                  room?.room_name ?? item.room_name,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                const pCount = photoCountByItem.get(item.id) ?? 0;
+                const coverId = !item.is_archived ? coverPhotoIdByItem.get(item.id) : undefined;
+                const coverUrl = coverId
+                  ? `/api/public/inventory-photo/${coverId}?token=${encodeURIComponent(item.public_token)}`
+                  : null;
+
+                return (
+                  <article
+                    key={item.id}
+                    className="flex flex-col overflow-hidden rounded-xl border bg-card sm:flex-row"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setDetailItemId(item.id)}
+                      className="flex aspect-[4/3] shrink-0 items-center justify-center overflow-hidden border-b bg-muted/40 sm:aspect-auto sm:w-44 sm:border-b-0 sm:border-r"
+                    >
+                      {coverUrl ? (
+                        <img src={coverUrl} alt={item.name} className="size-full object-cover" />
+                      ) : (
+                        <Package aria-hidden="true" className="size-9 text-primary/35" />
+                      )}
+                    </button>
+                    <div className="flex min-w-0 flex-1 flex-col justify-between p-4">
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                            <span className="font-mono font-bold text-primary">
+                              {item.inventory_code}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>Tahun {item.purchase_year}</span>
+                            {item.serial_number && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>SN {item.serial_number}</span>
+                              </>
+                            )}
+                          </div>
+                          <span className="font-semibold text-foreground">
+                            {INVENTORY_CONDITION_LABELS[item.condition]} ·{" "}
+                            {INVENTORY_STATUS_LABELS[item.operational_status]}
+                            {item.is_archived ? " · Arsip" : ""}
+                          </span>
+                        </div>
+
+                        <h3 className="mt-1.5 text-base font-bold text-foreground">{item.name}</h3>
+                        <p className="text-xs text-muted-foreground">
+                          {item.category}
+                          {item.brand
+                            ? ` · ${[item.brand, item.model].filter(Boolean).join(" ")}`
+                            : ""}
+                        </p>
+
+                        <dl className="mt-3 grid gap-2 border-t pt-2.5 text-xs sm:grid-cols-3">
+                          <div>
+                            <dt className="text-muted-foreground">Unit Pemilik</dt>
+                            <dd className="truncate font-medium text-foreground">
+                              {unit?.name ?? "-"}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-muted-foreground">Lokasi</dt>
+                            <dd className="line-clamp-1 font-medium text-foreground">
+                              {locText || "-"}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-muted-foreground">Penanggung Jawab</dt>
+                            <dd className="truncate font-medium text-foreground">
+                              {item.responsible_name}
+                            </dd>
+                          </div>
+                        </dl>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5">
+                        <span
+                          className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
+                            pCount >= 6
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-amber-600 dark:text-amber-400"
+                          }`}
+                        >
+                          {pCount >= 6 ? (
+                            <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                          ) : (
+                            <Camera aria-hidden="true" className="size-3.5" />
+                          )}
+                          {pCount}/6 foto
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setDetailItemId(item.id)}
+                            className="h-8 gap-1.5 text-xs"
+                          >
+                            <Eye aria-hidden="true" className="size-3.5" />
+                            Detail
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setPrintItemIds([item.id]);
+                              setActiveTab("labels");
+                            }}
+                            className="h-8 gap-1.5 text-xs"
+                          >
+                            <Printer aria-hidden="true" className="size-3.5" />
+                            Cetak QR
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+              {filteredItems.length === 0 && (
+                <div className="rounded-xl border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+                  Tidak ada barang inventaris yang sesuai filter saat ini.
+                </div>
+              )}
+            </section>
+          )}
+
+          {itemsViewMode === "grid" && (
+            <section>
+              {filteredItems.length > 0 ? (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {filteredItems.map((item) => {
                     const unit = unitMap.get(item.owner_unit_id);
                     const room = item.room_id ? roomMap.get(item.room_id) : undefined;
@@ -1069,60 +1403,59 @@ export function InventoryWorkspace({
                       .filter(Boolean)
                       .join(" · ");
                     const pCount = photoCountByItem.get(item.id) ?? 0;
+                    const coverId = !item.is_archived ? coverPhotoIdByItem.get(item.id) : undefined;
+                    const coverUrl = coverId
+                      ? `/api/public/inventory-photo/${coverId}?token=${encodeURIComponent(item.public_token)}`
+                      : null;
 
                     return (
-                      <tr key={item.id} className="hover:bg-muted/25">
-                        <td className="px-4 py-3">
-                          <p className="font-mono text-xs font-bold text-primary">
-                            {item.inventory_code}
+                      <article
+                        key={item.id}
+                        className="flex flex-col overflow-hidden rounded-xl border bg-card"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setDetailItemId(item.id)}
+                          className="flex aspect-[4/3] items-center justify-center overflow-hidden border-b bg-muted/40"
+                        >
+                          {coverUrl ? (
+                            <img src={coverUrl} alt={item.name} className="size-full object-cover" />
+                          ) : (
+                            <Package aria-hidden="true" className="size-10 text-primary/35" />
+                          )}
+                        </button>
+                        <div className="flex flex-1 flex-col p-4">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="truncate font-mono font-bold text-primary">
+                              {item.inventory_code}
+                            </span>
+                            <span className="shrink-0 text-muted-foreground tabular-nums">
+                              {pCount}/6 foto
+                            </span>
+                          </div>
+                          <h3 className="mt-1.5 line-clamp-2 text-sm font-bold text-foreground">
+                            {item.name}
+                          </h3>
+                          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                            {unit?.name ?? "-"} · {locText || "-"}
                           </p>
-                          <p className="font-semibold text-foreground">{item.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {item.category}
-                            {item.brand
-                              ? ` · ${[item.brand, item.model].filter(Boolean).join(" ")}`
-                              : ""}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3 text-xs">
-                          <p className="font-semibold text-foreground">
-                            {INVENTORY_CONDITION_LABELS[item.condition]}
-                          </p>
-                          <p className="text-muted-foreground">
+                          <p className="mt-2 text-xs font-medium text-foreground">
+                            {INVENTORY_CONDITION_LABELS[item.condition]} ·{" "}
                             {INVENTORY_STATUS_LABELS[item.operational_status]}
-                            {item.is_archived ? " · Arsip" : ""}
                           </p>
-                        </td>
-                        <td className="px-3 py-3 text-xs">
-                          <p className="font-medium text-foreground">{unit?.name ?? "-"}</p>
-                          <p className="text-muted-foreground">
-                            {locText || "-"} · {INVENTORY_OWNERSHIP_LABELS[item.ownership_type]}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3 text-xs text-foreground">
-                          {item.responsible_name}
-                        </td>
-                        <td className="px-3 py-3 text-center">
-                          <span
-                            className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
-                              pCount >= 6
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-amber-600 dark:text-amber-400"
-                            }`}
-                          >
-                            {pCount >= 6 ? (
-                              <CheckCircle2 aria-hidden="true" className="size-3.5" />
-                            ) : (
-                              <Camera aria-hidden="true" className="size-3.5" />
-                            )}
-                            {pCount}/6
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex justify-end">
+                          <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3">
+                            <span className="truncate text-xs text-muted-foreground">
+                              {item.responsible_name}
+                            </span>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs" aria-label={`Aksi untuk ${item.name}`}>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 gap-1.5 px-2.5 text-xs"
+                                  aria-label={`Aksi untuk ${item.name}`}
+                                >
                                   <MoreHorizontal aria-hidden="true" className="size-4" />
                                   Aksi
                                 </Button>
@@ -1131,41 +1464,50 @@ export function InventoryWorkspace({
                                 <DropdownMenuItem onSelect={() => setDetailItemId(item.id)}>
                                   <Eye aria-hidden="true" /> Lihat Detail
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => { setPrintItemIds([item.id]); setActiveTab("labels"); }}>
+                                <DropdownMenuItem
+                                  onSelect={() => {
+                                    setPrintItemIds([item.id]);
+                                    setActiveTab("labels");
+                                  }}
+                                >
                                   <Printer aria-hidden="true" /> Cetak QR
                                 </DropdownMenuItem>
-                                {!item.is_archived && (access?.isInventoryAdmin || access?.officerUnitIds.includes(item.owner_unit_id)) && (
-                                  <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem onSelect={() => openEditDialog(item)}>
-                                      <Pencil aria-hidden="true" /> Edit
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleArchiveItem(item)}>
-                                      <Trash2 aria-hidden="true" /> Hapus / Arsipkan
-                                    </DropdownMenuItem>
-                                  </>
-                                )}
+                                {!item.is_archived &&
+                                  (access?.isInventoryAdmin ||
+                                    access?.officerUnitIds.includes(item.owner_unit_id)) && (
+                                    <>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem onSelect={() => openEditDialog(item)}>
+                                        <Pencil aria-hidden="true" /> Edit
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem
+                                        className="text-destructive focus:text-destructive"
+                                        onSelect={() => void handleArchiveItem(item)}
+                                      >
+                                        <Trash2 aria-hidden="true" /> Arsipkan
+                                      </DropdownMenuItem>
+                                      {access?.isInventoryAdmin && (
+                                        <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleDeleteItem(item)}>
+                                          <Trash2 aria-hidden="true" /> Hapus permanen
+                                        </DropdownMenuItem>
+                                      )}
+                                    </>
+                                  )}
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </div>
-                        </td>
-                      </tr>
+                        </div>
+                      </article>
                     );
                   })}
-                  {filteredItems.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="px-4 py-10 text-center text-sm text-muted-foreground"
-                      >
-                        Tidak ada barang inventaris yang sesuai filter saat ini.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                </div>
+              ) : (
+                <div className="rounded-xl border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+                  Tidak ada barang inventaris yang sesuai filter saat ini.
+                </div>
+              )}
+            </section>
+          )}
         </TabsContent>
 
         <TabsContent value="labels" className="mt-4">

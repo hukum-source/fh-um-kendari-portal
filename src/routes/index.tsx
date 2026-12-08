@@ -4,18 +4,20 @@ import { useServerFn } from "@tanstack/react-start";
 import { HomeContent } from "@/components/home-content";
 import { PortalShell } from "@/components/portal-shell";
 import { useRealtimeNews } from "@/hooks/use-realtime-news";
-import { getPublicPortal } from "@/lib/portal.functions";
+import { getPublicPortal, type PortalSettings } from "@/lib/portal.functions";
 import { getPublicHomeContent } from "@/lib/public-content.functions";
 
 export const Route = createFileRoute("/")({
-  loader: async () => {
-    const [portal, content] = await Promise.all([getPublicPortal(), getPublicHomeContent()]);
-    return { portal, content };
+  loader: async ({ parentMatchPromise }) => {
+    const [parent, content] = await Promise.all([parentMatchPromise, getPublicHomeContent()]);
+    const parentData = parent.loaderData as { portal?: PortalSettings } | undefined;
+    return { portal: parentData?.portal ?? await getPublicPortal(), content };
   },
   head: ({ loaderData }) => {
     const heroUrl = loaderData?.content.home.hero.find((item) => item.media_url)?.media_url ?? null;
     const heroImage = heroUrl?.startsWith("https://") ? heroUrl : null;
     return {
+      links: heroUrl ? [{ rel: "preload", as: "image", href: heroUrl, fetchPriority: "high" }] : [],
       meta: [
         { title: "Portal Fakultas Hukum UM Kendari" },
         {

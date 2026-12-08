@@ -407,6 +407,13 @@
       "when": 1796608291028,
       "tag": "0057_scope_guidance_settings_inventory_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796690732885,
+      "tag": "0058_inventory_permanent_delete",
+      "breakpoints": true
     }
   ]
 }

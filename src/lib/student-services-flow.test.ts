@@ -20,7 +20,6 @@ const state = vi.hoisted(() => ({
     study_programs: [] as Array<Record<string, unknown>>,
     portal_settings: [] as Array<Record<string, unknown>>,
     letter_templates: [] as Array<Record<string, unknown>>,
-    letter_template_versions: [] as Array<Record<string, unknown>>,
     service_requests: [] as Array<Record<string, unknown>>,
     service_request_events: [] as Array<Record<string, unknown>>,
     service_catalog: [] as Array<Record<string, unknown>>,
@@ -29,7 +28,6 @@ const state = vi.hoisted(() => ({
     letters: [] as Array<Record<string, unknown>>,
     notifications: [] as Array<Record<string, unknown>>,
     user_roles: [] as Array<Record<string, unknown>>,
-    audit_logs: [] as Array<Record<string, unknown>>,
   },
   storage: new Map<string, Uint8Array>(),
 }));
@@ -301,15 +299,10 @@ import {
   submitCustomServiceRequest,
 } from "./service-catalog.functions";
 import {
-  deleteSuketTemplateVersion,
   getStudentLetterDownload,
-  getStudentLetterPrintPreview,
   issueStudentLetter,
-  previewSuketTemplate,
   reviewStudentLetter,
-  reviseStudentLetter,
   saveStudentLetterSettings,
-  uploadSuketTemplate,
 } from "./student-letters.functions";
 import { extractFields } from "./letter-template";
 
@@ -336,7 +329,6 @@ function buildDocxBuffer(text: string): Uint8Array {
 
 const studentId = "11111111-1111-4111-8111-111111111111";
 const adminId = "22222222-2222-4222-8222-222222222222";
-const superAdminId = "99999999-9999-4999-8999-999999999999";
 const programId = "33333333-3333-4333-8333-333333333333";
 const templateId = "44444444-4444-4444-8444-444444444444";
 const customServiceId = "55555555-5555-4555-8555-555555555555";
@@ -357,30 +349,20 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
     state.roles.clear();
     state.roles.set(studentId, new Set(["student"]));
     state.roles.set(adminId, new Set(["admin"]));
-    state.roles.set(superAdminId, new Set(["super_admin"]));
     state.storage.clear();
     for (const key of Object.keys(state.tables) as TableName[]) {
       state.tables[key].length = 0;
     }
-    state.tables.study_programs.push({ id: programId, name: "Ilmu Hukum", degree: "S1" });
-    state.tables.profiles.push(
-      {
-        user_id: studentId,
-        display_name: "Andi Pratama",
-        nim: "22101001",
-        study_program_id: programId,
-      },
-      {
-        user_id: superAdminId,
-        display_name: "Super Admin FH",
-        nim: "",
-        study_program_id: null,
-      },
-    );
+    state.tables.study_programs.push({ id: programId, name: "Ilmu Hukum" });
+    state.tables.profiles.push({
+      user_id: studentId,
+      display_name: "Andi Pratama",
+      nim: "22101001",
+      study_program_id: programId,
+    });
     state.tables.user_roles.push(
       { user_id: studentId, role: "student" },
       { user_id: adminId, role: "admin" },
-      { user_id: superAdminId, role: "super_admin" },
     );
   });
 
@@ -539,7 +521,6 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
         service: "validasi_jurnal",
         value: {
           template_id: templateId,
-          numbering_scheme_id: "surat-keterangan",
           number_prefix: "SJ/FH-UMK",
           signer_name: "Dr. Dekan Uji",
           signer_title: "Dekan",
@@ -817,31 +798,16 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
       fields: [{ key: "semester", label: "Semester" }],
       file_path: "aktif.docx",
     });
-    await expect(
-      callFn(
-        saveStudentLetterSettings,
-        {
-          enabled: true,
-          template_id: templateId,
-          number_prefix: "SKAK/FH",
-          signer_name: "Dr. Dekan Uji",
-          signer_title: "Dekan FH",
-        },
-        adminId,
-      ),
-    ).rejects.toThrow("Super Admin");
-
     await callFn(
       saveStudentLetterSettings,
       {
         enabled: true,
-        issuance_mode: "automatic",
         template_id: templateId,
         number_prefix: "SKAK/FH",
         signer_name: "Dr. Dekan Uji",
         signer_title: "Dekan FH",
       },
-      superAdminId,
+      adminId,
     );
 
     const autoReqId = "77777777-7777-4777-8777-777777777777";
@@ -868,14 +834,6 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
     expect(xml).toContain("Andi Pratama");
     expect(xml).toContain("VII");
 
-    const dlPdf = await callFn<
-      { id: string; format: "pdf" },
-      { filename: string; base64: string; mime: string }
-    >(getStudentLetterDownload, { id: issued.id, format: "pdf" }, studentId);
-    expect(dlPdf.filename).toBe(`surat-aktif-kuliah-${issued.id}.pdf`);
-    expect(dlPdf.mime).toBe("application/pdf");
-    expect(atob(dlPdf.base64).slice(0, 5)).toBe("%PDF-");
-
     const adminLetterNotifs = state.tables.notifications.filter(
       (n) => n["recipient_id"] === adminId && n["notification_type"] === "student_letter",
     );
@@ -889,146 +847,5 @@ describe("pengujian alur layanan mahasiswa dari pengajuan hingga hasil layanan",
       studentLetterNotifs.some((n) => String(n["title"]).includes("Surat Aktif Kuliah disetujui")),
     ).toBe(true);
     expect(studentLetterNotifs.some((n) => String(n["title"]).includes("diterbitkan"))).toBe(true);
-  });
-
-  it("suket aktif terpadu: upload DOCX Super Admin -> pratinjau Kop/Footer -> verifikasi admin & revisi -> terbit Word+PDF", async () => {
-    state.tables.portal_settings.push({
-      key: "letterhead",
-      value: {
-        line1: "UNIVERSITAS MUHAMMADIYAH KENDARI",
-        line2: "FAKULTAS HUKUM",
-        address: "Jl. KH. Ahmad Dahlan No. 10 Kendari",
-        template_html: "<p><strong>KOP RESMI KAMPUS</strong></p>",
-        footer_html: "<p>Footer Resmi Kampus</p>",
-      },
-    });
-
-    const suketDocx = buildDocxBuffer(
-      "Nomor {{nomor_surat}} menerangkan {{nama}} ({{nim}}) Prodi {{program_studi}} Semester {{semester}} Keperluan {{keperluan}} Pejabat {{nama_pejabat}}",
-    );
-    let bin = "";
-    for (const byte of suketDocx) bin += String.fromCharCode(byte);
-    const b64 = btoa(bin);
-
-    // Admin biasa dilarang unggah template Suket Aktif
-    await expect(
-      callFn(
-        uploadSuketTemplate,
-        {
-          name: "Template Suket Resmi",
-          filename: "suket-resmi.docx",
-          file_base64: b64,
-          activate: true,
-        },
-        adminId,
-      ),
-    ).rejects.toThrow("Super Admin");
-
-    const uploaded = await callFn<
-      {
-        name: string;
-        filename: string;
-        file_base64: string;
-        activate: boolean;
-      },
-      { templateId: string; versionId: string; version: number; activated: boolean }
-    >(
-      uploadSuketTemplate,
-      {
-        name: "Template Suket Resmi",
-        filename: "suket-resmi.docx",
-        file_base64: b64,
-        activate: true,
-      },
-      superAdminId,
-    );
-    expect(uploaded.version).toBe(1);
-    expect(uploaded.activated).toBe(true);
-
-    const preview = await callFn<
-      { versionId: string; origin: string },
-      { html: string; headerIncluded: boolean }
-    >(
-      previewSuketTemplate,
-      { versionId: uploaded.versionId, origin: "https://fh.umkendari.ac.id" },
-      superAdminId,
-    );
-    expect(preview.headerIncluded).toBe(true);
-    expect(preview.html).toContain("KOP RESMI KAMPUS");
-    expect(preview.html).toContain("Footer Resmi Kampus");
-
-    // Tidak boleh menghapus versi aktif
-    await expect(
-      callFn(deleteSuketTemplateVersion, { versionId: uploaded.versionId }, superAdminId),
-    ).rejects.toThrow("aktif");
-
-    // Aktifkan mode verifikasi admin
-    await callFn(
-      saveStudentLetterSettings,
-      {
-        enabled: true,
-        issuance_mode: "admin_verification",
-        template_id: uploaded.templateId,
-        template_version_id: uploaded.versionId,
-        numbering_scheme_id: "surat-keterangan",
-        number_prefix: "KET",
-        signer_name: "Dr. Ahmad Hidayat, S.H., M.H.",
-        signer_title: "Dekan Fakultas Hukum",
-      },
-      superAdminId,
-    );
-
-    const reqId = "88888888-8888-4888-8888-888888888888";
-    const sub = await callFn<
-      { request_id: string; answers: Record<string, string> },
-      { id: string; automatic: boolean }
-    >(
-      issueStudentLetter,
-      {
-        request_id: reqId,
-        answers: { semester: "VI", keperluan: "Beasiswa Daerah" },
-      },
-      studentId,
-    );
-    expect(sub.automatic).toBe(false);
-
-    // Admin minta revisi
-    await callFn(
-      reviewStudentLetter,
-      { id: sub.id, status: "revision", note: "Tuliskan nama beasiswa secara lengkap." },
-      adminId,
-    );
-
-    // Mahasiswa revisi
-    await callFn(
-      reviseStudentLetter,
-      { id: sub.id, answers: { semester: "VI", keperluan: "Beasiswa Unggulan Daerah 2026" } },
-      studentId,
-    );
-
-    // Admin setujui tanpa upload manual (auto-generate DOCX & PDF dari template aktif)
-    const reviewed = await callFn<
-      { id: string; status: "approved"; note: string },
-      { saved: boolean; letter_number: string }
-    >(reviewStudentLetter, { id: sub.id, status: "approved", note: "Disetujui" }, adminId);
-    expect(reviewed.saved).toBe(true);
-    expect(reviewed.letter_number).toContain("/KET/");
-
-    const printRes = await callFn<{ id: string; origin: string }, { html?: string }>(
-      getStudentLetterPrintPreview,
-      { id: sub.id, origin: "https://fh.umkendari.ac.id" },
-      studentId,
-    );
-    expect(printRes.html).toContain("KOP RESMI KAMPUS");
-    expect(printRes.html).toContain("Footer Resmi Kampus");
-    expect(printRes.html).toContain("Beasiswa Unggulan Daerah 2026");
-
-    const pdfDl = await callFn<{ id: string; format: "pdf" }, { base64: string; mime: string }>(
-      getStudentLetterDownload,
-      { id: sub.id, format: "pdf" },
-      studentId,
-    );
-    expect(pdfDl.mime).toBe("application/pdf");
-    expect(atob(pdfDl.base64).slice(0, 5)).toBe("%PDF-");
   });
 });

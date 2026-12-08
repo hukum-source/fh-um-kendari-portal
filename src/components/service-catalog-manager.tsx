@@ -754,11 +754,7 @@ export function ServiceCatalogManager({
                 ))}
               </dl>
               {selectedSubmission.result_file_path && selectedSubmission.status === "approved" && (
-                <ServiceResultDownload
-                  id={selectedSubmission.id}
-                  kind="custom"
-                  filePath={selectedSubmission.result_file_path}
-                />
+                <ServiceResultDownload id={selectedSubmission.id} kind="custom" />
               )}
             </>
           )}

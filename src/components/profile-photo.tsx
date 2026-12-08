@@ -14,6 +14,7 @@ export function ProfilePhoto({
   className: string;
 }) {
   const download = useServerFn(downloadPrivateFile);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
   const [privatePhoto, setPrivatePhoto] = useState<{ path: string; url: string } | null>(null);
   useEffect(() => {
     if (!isPrivateProfilePhoto(src)) return;
@@ -34,8 +35,8 @@ export function ProfilePhoto({
       ? privatePhoto.url
       : null
     : profilePhotoSource(src);
-  return url ? (
-    <img src={url} alt={alt} className={className} />
+  return url && failedSource !== url ? (
+    <img key={url} src={url} alt={alt} decoding="async" onLoad={() => setFailedSource(null)} onError={() => setFailedSource(url)} className={className} />
   ) : (
     <span aria-label={alt} className={className}>
       <UserRound aria-hidden="true" className="size-full p-4 text-muted-foreground" />

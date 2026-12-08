@@ -22,7 +22,7 @@ const fields: Array<["line1" | "line2" | "line3" | "address" | "contact", string
   ["line1", "Baris 1", "Contoh: Universitas Muhammadiyah Kendari"],
   ["line2", "Baris 2 (utama)", "Contoh: Fakultas Hukum"],
   ["line3", "Baris 3 (opsional)", "Contoh: Program Studi Ilmu Hukum"],
-  ["address", "Alamat (sisi kanan)", "Alamat lengkap kantor"],
+  ["address", "Alamat (footer tengah bawah)", "Alamat lengkap kantor"],
   ["contact", "No. telepon & situs web (tengah bawah)", "Telp. (0401) … · fh.umkendari.ac.id"],
 ];
 

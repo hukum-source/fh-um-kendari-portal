@@ -55,7 +55,6 @@ const STATUS_LABELS: Record<string, string> = {
   dispositioned: "Didisposisikan",
   submitted: "Diajukan",
   in_review: "Diproses",
-  revision: "Perlu Revisi",
   approved: "Disetujui",
   rejected: "Ditolak",
   completed: "Selesai",
@@ -258,7 +257,7 @@ export function LetterNumberRegistry({
   async function downloadEntryDocx(row: RegisteredLetterNumberRow) {
     try {
       if (row.source === "student") {
-        const res = await downloadStudentDocx({ data: { id: row.id, format: "docx" } });
+        const res = await downloadStudentDocx({ data: { id: row.id } });
         const binary = atob(res.base64);
         const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
         await deliverFile(
@@ -306,20 +305,6 @@ export function LetterNumberRegistry({
       await deliverFile(blob, `${(row.letter_number || "surat").replace(/[^\w.-]+/g, "-")}.docx`);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Dokumen Word surat belum dapat diunduh.");
-    }
-  }
-
-  async function downloadEntryPdf(row: RegisteredLetterNumberRow) {
-    try {
-      const res = await downloadStudentDocx({ data: { id: row.id, format: "pdf" } });
-      const binary = atob(res.base64);
-      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-      await deliverFile(
-        new Blob([bytes], { type: "application/pdf" }),
-        res.filename || `${(row.letter_number || "surat").replace(/[^\w.-]+/g, "-")}.pdf`,
-      );
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Dokumen PDF surat belum dapat diunduh.");
     }
   }
 
@@ -669,10 +654,8 @@ export function LetterNumberRegistry({
               />
               <DialogFooter className="flex-wrap gap-2">
                 {((previewState.row.source === "student" &&
-                  (previewState.row.status === "approved" ||
-                    previewState.row.status === "completed") &&
-                  Boolean(previewState.row.file_path) &&
-                  !previewState.row.file_path.toLowerCase().endsWith(".pdf")) ||
+                  previewState.row.status === "approved" &&
+                  Boolean(previewState.row.file_path)) ||
                   (previewState.row.source === "admin" &&
                     Boolean(previewState.row.template_id))) && (
                   <Button
@@ -681,21 +664,9 @@ export function LetterNumberRegistry({
                     onClick={() => void downloadEntryDocx(previewState.row)}
                   >
                     <FileDown className="size-4" />
-                    Simpan Word
+                    Unduh Word (.docx)
                   </Button>
                 )}
-                {previewState.row.source === "student" &&
-                  (previewState.row.status === "approved" ||
-                    previewState.row.status === "completed") && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => void downloadEntryPdf(previewState.row)}
-                    >
-                      <FileText className="size-4" />
-                      Simpan PDF
-                    </Button>
-                  )}
                 <Button
                   type="button"
                   onClick={() => {
@@ -703,7 +674,7 @@ export function LetterNumberRegistry({
                   }}
                 >
                   <Printer className="size-4" />
-                  Cetak
+                  Cetak / Simpan PDF
                 </Button>
               </DialogFooter>
             </>

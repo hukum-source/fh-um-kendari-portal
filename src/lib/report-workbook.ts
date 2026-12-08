@@ -99,6 +99,15 @@ const ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const pkg = "http://schemas.openxmlformats.org/package/2006/relationships";
 const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
+/** Bounded content-based widths keep numeric columns compact and long answers readable. */
+export function reportColumnWidths(headers: readonly string[], rows: readonly (readonly string[])[]) {
+  return headers.map((header, index) => {
+    const values = [header, ...rows.map((row) => row[index] ?? "")];
+    const longest = Math.max(...values.map((v) => Math.max(...v.split(/\r?\n/).map((line) => line.length), 0)), 0);
+    if (/^no\.?$/i.test(header.trim())) return Math.max(4, Math.min(8, longest + 2));
+    return Math.max(10, Math.min(58, longest + 3));
+  });
+}
 export function workbook(groups: { name: string; headers: string[]; rows: string[][] }[]) {
   const files: Record<string, string> = {};
   let sheets = "",
@@ -117,6 +126,7 @@ export function workbook(groups: { name: string; headers: string[]; rows: string
       '"/>';
     links += '<Relationship Id="r' + id + '" Type="' + rel + '/worksheet" Target="' + path + '"/>';
     types += '<Override PartName="/xl/' + path + '" ContentType="' + mime + 'worksheet+xml"/>';
+    const widths = reportColumnWidths(g.headers, g.rows);
     const cols = g.headers
       .map(
         (_, j) =>
@@ -125,7 +135,7 @@ export function workbook(groups: { name: string; headers: string[]; rows: string
           '" max="' +
           (j + 1) +
           '" customWidth="1" width="' +
-          (j === 0 ? 7 : j === 4 ? 48 : 30) +
+          (widths[j] ?? 10) +
           '"/>',
       )
       .join("");

@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { ServiceResultDownload } from "./service-result-download";
+import { ConfiguredServiceProcessingInfo } from "./service-processing-info";
 
 type Field = {
   id: string;
@@ -31,7 +32,7 @@ type Field = {
   options: string[];
   helpText: string;
 };
-type Service = { slug: string; title: string; description: string; fields: Field[] };
+type Service = { id: string; slug: string; title: string; description: string; fields: Field[] };
 
 export function CustomServiceForm({
   service,
@@ -146,6 +147,7 @@ export function CustomServiceForm({
           Isi semua pertanyaan yang bertanda wajib.
         </p>
       </div>
+      <ConfiguredServiceProcessingInfo service={`custom_${service.id}`} />
       {service.fields.map((f, i) => (
         <div key={f.id} className="grid gap-2">
           <Label htmlFor={"custom-" + f.id}>

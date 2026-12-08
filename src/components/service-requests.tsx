@@ -17,6 +17,9 @@ import {
   type PublishedCustomService,
 } from "@/lib/service-catalog.functions";
 import { ServiceReportControls } from "@/components/service-report-controls";
+import { Checkbox } from "@/components/ui/checkbox";
+import { titleSubmissionSchedule } from "@/lib/title-submission-schedule";
+import { ConfiguredServiceProcessingInfo } from "./service-processing-info";
 import { useEffect, useMemo, useState } from "react";
 import {
   BookOpenCheck,
@@ -185,7 +188,7 @@ function Details({
         <div>
           <dt className="text-xs font-semibold text-muted-foreground">Hasil layanan</dt>
           <dd className="mt-2">
-            <ServiceResultDownload id={row.id} kind="builtin" filePath={row.result_file_path} />
+            <ServiceResultDownload id={row.id} kind="builtin" />
           </dd>
         </div>
       )}
@@ -588,6 +591,7 @@ export function StudentServices({
             ))}
         </div>
       </div>
+      {(!publicService || publicService === "judul_skripsi") && <aside className="border-l-4 border-primary bg-primary/5 px-4 py-3" aria-label="Informasi proses pengajuan judul"><h3 className="text-sm font-semibold">Waktu proses pengajuan judul</h3><p className="mt-1 text-sm">Pengajuan judul diproses selama {titleSubmissionSchedule.processingWeeks} minggu untuk diajukan kepada pimpinan/Dekan. Pengajuan disampaikan setiap hari Senin pada waktu kerja aktif (WITA).</p></aside>}
       {message && (
         <p
           role="status"
@@ -678,11 +682,7 @@ export function StudentServices({
                   </TableCell>
                   <TableCell>
                     {r.status === "approved" && r.result_file_path ? (
-                      <ServiceResultDownload
-                        id={r.id}
-                        kind="builtin"
-                        filePath={r.result_file_path}
-                      />
+                      <ServiceResultDownload id={r.id} kind="builtin" />
                     ) : (
                       <span className="text-xs text-muted-foreground">Belum tersedia</span>
                     )}
@@ -746,6 +746,7 @@ export function StudentServices({
                 </DialogDescription>
               </DialogHeader>
             )}
+            <ConfiguredServiceProcessingInfo service={form.service} />
             {!usesAutoTitle(form.service, config.fields) && (
               <div className="grid gap-1.5">
                 <Label htmlFor="svc-title-input">{config.titleLabel} *</Label>
@@ -998,6 +999,7 @@ export function AdminServices({
     setRequests(initialRequests);
   }, [initialRequests]);
   const service = selectedService;
+  const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [status, setStatus] = useState<ServiceStatus | "all">("all");
   const [query, setQuery] = useState("");
   const [review, setReview] = useState<{
@@ -1173,7 +1175,7 @@ export function AdminServices({
           </p>
         )}
       </div>
-      <ServiceReportControls scope="admin" service={service} status={status} query={query} />
+      <ServiceReportControls scope="admin" service={service} status={status} query={query} selectedCodes={selectedCodes.filter((code) => filtered.some((r) => r.code === code))} visibleCodes={filtered.map((r) => r.code)} />
       {[service].map((tableService) => {
         const columns = resolveBuiltinTableColumns(
           tableService,
@@ -1186,6 +1188,7 @@ export function AdminServices({
               <Table aria-label={serviceConfig[tableService].label}>
                 <TableHeader className="portal-gradient">
                   <TableRow className="hover:bg-transparent">
+                    {tableService === "judul_skripsi" && <TableHead className="w-12"><Checkbox aria-label="Pilih semua pengajuan terfilter" checked={filtered.length > 0 && filtered.every((r) => selectedCodes.includes(r.code))} onCheckedChange={(checked) => setSelectedCodes(checked === true ? filtered.map((r) => r.code) : [])} /></TableHead>}
                     {columns.map((column) => (
                       <TableHead
                         key={column.key}
@@ -1203,7 +1206,7 @@ export function AdminServices({
                   {!rows.length ? (
                     <TableRow>
                       <TableCell
-                        colSpan={columns.length + 1}
+                        colSpan={columns.length + (tableService === "judul_skripsi" ? 2 : 1)}
                         className="py-10 text-center text-sm text-muted-foreground"
                       >
                         Belum ada pengajuan yang sesuai.
@@ -1212,6 +1215,7 @@ export function AdminServices({
                   ) : (
                     rows.map((r) => (
                       <TableRow key={r.id} className="odd:bg-background even:bg-muted/40">
+                        {tableService === "judul_skripsi" && <TableCell className="align-top"><Checkbox aria-label={`Pilih pengajuan ${r.code}`} checked={selectedCodes.includes(r.code)} onCheckedChange={(checked) => setSelectedCodes((current) => checked === true ? [...current, r.code] : current.filter((code) => code !== r.code))} /></TableCell>}
                         {columns.map((column) => (
                           <TableCell
                             key={column.key}

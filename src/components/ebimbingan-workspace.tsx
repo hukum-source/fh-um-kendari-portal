@@ -1,3 +1,4 @@
+import { isOverloadedPick, rankByLoad, suggestPair } from "@/lib/ebimbingan-fairness";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -3214,6 +3215,41 @@ export function EbimbinganWorkspace({
                   );
                 })()}
 
+                {overview.lecturerWorkloads.length > 0 && (() => {
+                  const ranked = rankByLoad(overview.lecturerWorkloads);
+                  const [s1, s2] = suggestPair(overview.lecturerWorkloads);
+                  const max = Math.max(1, ...ranked.map((w) => w.total_active));
+                  const warn = [decKind !== "replace_p2" ? decP1 : "", decKind !== "replace_p1" ? decP2 : ""]
+                    .filter((id) => id && isOverloadedPick(overview.lecturerWorkloads, id))
+                    .map((id) => ranked.find((w) => w.user_id === id)?.display_name);
+                  return (
+                    <div className="space-y-2 rounded-lg border bg-muted/20 p-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong>Pemerataan beban pembimbing</strong>
+                        <Button type="button" size="sm" variant="outline" onClick={() => {
+                          if (decKind === "replace_p2") setDecP2(s1 ?? "");
+                          else if (decKind === "replace_p1") setDecP1(s1 ?? "");
+                          else { setDecP1(s1 ?? ""); setDecP2(s2 ?? ""); }
+                        }}>Pilih dosen dengan beban terendah</Button>
+                      </div>
+                      <ul className="max-h-48 space-y-1 overflow-y-auto">
+                        {ranked.map((w) => (
+                          <li key={w.user_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                            <div className="min-w-0">
+                              <div className="truncate">{w.display_name}</div>
+                              <div className="h-1.5 rounded bg-muted"><div className="h-1.5 rounded bg-primary" style={{ width: `${(w.total_active / max) * 100}%` }} /></div>
+                            </div>
+                            <span className="shrink-0 tabular-nums">P1 {w.p1_count} · P2 {w.p2_count} · <strong>{w.total_active}</strong></span>
+                          </li>
+                        ))}
+                      </ul>
+                      {warn.length > 0 && (
+                        <p className="text-destructive">Perhatian: {warn.join(", ")} sudah membimbing lebih banyak dari dosen dengan beban terendah. Pertimbangkan dosen lain agar merata.</p>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 <div className="grid gap-3 sm:grid-cols-2">
                   {decKind !== "replace_p2" && (
                     <div className="space-y-1">
@@ -3225,9 +3261,9 @@ export function EbimbinganWorkspace({
                         required
                       >
                         <option value="">-- Pilih Dosen Pembimbing 1 --</option>
-                        {overview.lecturers.map((l) => (
+                        {rankByLoad(overview.lecturerWorkloads).map((l) => (
                           <option key={l.user_id} value={l.user_id}>
-                            {l.display_name} {l.nidn ? `(${l.nidn})` : ""}
+                            {l.display_name} {l.nidn ? `(${l.nidn})` : ""} — {l.total_active} bimbingan aktif
                           </option>
                         ))}
                       </select>
@@ -3243,9 +3279,9 @@ export function EbimbinganWorkspace({
                         required
                       >
                         <option value="">-- Pilih Dosen Pembimbing 2 --</option>
-                        {overview.lecturers.map((l) => (
+                        {rankByLoad(overview.lecturerWorkloads).map((l) => (
                           <option key={l.user_id} value={l.user_id}>
-                            {l.display_name} {l.nidn ? `(${l.nidn})` : ""}
+                            {l.display_name} {l.nidn ? `(${l.nidn})` : ""} — {l.total_active} bimbingan aktif
                           </option>
                         ))}
                       </select>

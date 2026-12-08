@@ -59,6 +59,10 @@ vi.mock("@/lib/builtin-services.functions", () => ({
   saveBuiltinService: mocks.saveBuiltinService,
 }));
 
+vi.mock("@/lib/service-processing.functions", () => ({
+  getServiceProcessingMode: vi.fn().mockResolvedValue({ automatic: false }),
+}));
+
 vi.mock("@/lib/services.functions", () => ({
   listMyServiceRequests: mocks.listMyServiceRequests,
   submitServiceRequest: mocks.submitServiceRequest,
@@ -70,7 +74,7 @@ vi.mock("@/lib/services.functions", () => ({
 
 vi.mock("@/lib/service-results.functions", () => ({
   getServiceResultDownload: mocks.getServiceResultDownload,
-  getServiceResultPrint: vi.fn().mockResolvedValue({ html: "<html><body></body></html>" }),
+  getServiceResultPrint: vi.fn(),
   uploadServiceResult: mocks.uploadServiceResult,
   listMyCustomSubmissions: mocks.listMyCustomSubmissions,
   listResultTemplateSettings: vi.fn().mockResolvedValue({ settings: {} }),
@@ -92,16 +96,8 @@ vi.mock("@/lib/student-letters.functions", () => ({
   getStudentLetterWorkspace: mocks.getStudentLetterWorkspace,
   issueStudentLetter: mocks.issueStudentLetter,
   getStudentLetterDownload: mocks.getStudentLetterDownload,
-  getStudentLetterPrintPreview: vi.fn().mockResolvedValue({ html: "<html><body></body></html>" }),
   saveStudentLetterSettings: mocks.saveStudentLetterSettings,
   reviewStudentLetter: mocks.reviewStudentLetter,
-  reviseStudentLetter: vi.fn().mockResolvedValue({ revised: true }),
-  uploadSuketTemplate: vi.fn().mockResolvedValue({ version: 1 }),
-  previewSuketTemplate: vi.fn().mockResolvedValue({ html: "<html></html>" }),
-  activateSuketTemplateVersion: vi.fn().mockResolvedValue({ activated: true }),
-  toggleSuketTemplateActive: vi.fn().mockResolvedValue({ active: true }),
-  deleteSuketTemplateVersion: vi.fn().mockResolvedValue({ deleted: true }),
-  SUKET_PLACEHOLDER_CATALOG: [],
 }));
 
 vi.mock("@/lib/letters.functions", () => ({
@@ -261,15 +257,8 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Kirim$/i }));
 
     await waitFor(() => expect(mocks.submitServiceRequest).toHaveBeenCalledTimes(1));
-    expect(
-      await screen.findByText(/Hasil layanan sudah tersedia\. Buka detail pengajuan/i),
-    ).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Lihat detail" }));
-    const downloadWordBtn = await screen.findByRole("button", { name: /Simpan Word/i });
-    expect(screen.getByRole("button", { name: /Simpan PDF/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Cetak$/i })).toBeTruthy();
-    fireEvent.click(downloadWordBtn);
+    const downloadBtn = await screen.findByRole("button", { name: /Unduh hasil/i });
+    fireEvent.click(downloadBtn);
     await waitFor(() => expect(mocks.deliverFile).toHaveBeenCalledTimes(1));
   });
 
@@ -356,6 +345,7 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
     const { unmount } = render(
       <CustomServiceForm
         service={{
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
           slug: "izin-penelitian",
           title: "Izin Penelitian",
           description: "Ajukan surat izin penelitian",
@@ -380,33 +370,20 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
 
     expect(await screen.findByText(/Hasil layanan tersedia/i)).toBeTruthy();
     expect(screen.getByText("KST-1")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Simpan Word/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Simpan PDF/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Cetak$/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Unduh hasil/i }));
+    await waitFor(() => expect(mocks.deliverFile).toHaveBeenCalledTimes(1));
+    mocks.deliverFile.mockClear();
     unmount();
 
     const letterId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
     const workspace = {
       staff: false,
-      superAdmin: false,
       settings: null,
       available: true,
-      issuanceMode: "automatic" as const,
-      requirementsText: "",
       fields: [{ key: "semester", label: "Semester" }],
       templateName: "Suket Aktif",
-      templateVersion: 1,
-      activeTemplateInspection: null,
-      templateVersions: [],
       letters: [],
-      identity: {
-        name: "Andi Pratama",
-        nim: "22101001",
-        program: "Ilmu Hukum",
-        degree: "S1",
-        faculty: "Fakultas Hukum",
-        academicStatus: "Aktif Kuliah",
-      },
+      identity: { name: "Andi Pratama", nim: "22101001", program: "Ilmu Hukum" },
     };
     mocks.issueStudentLetter.mockResolvedValue({ id: letterId, automatic: true });
     mocks.getStudentLetterWorkspace.mockResolvedValue({
@@ -416,14 +393,10 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
           id: letterId,
           letter_number: "SKAK/FH/2026/1",
           template_name: "Suket Aktif",
-          template_version: 1,
-          issuance_mode: "automatic",
           answers: { nama_mahasiswa: "Andi Pratama" },
           status: "approved",
           admin_note: "",
           file_path: `${studentId}/${letterId}.docx`,
-          pdf_path: `${studentId}/${letterId}.pdf`,
-          verification_code: "SL-12345678",
           created_at: "2026-12-06T00:00:00Z",
         },
       ],
@@ -431,17 +404,14 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
     mocks.getStudentLetterDownload.mockResolvedValue({
       base64: btoa("WORD-DOC"),
       filename: `surat-aktif-kuliah-${letterId}.docx`,
-      mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     });
 
     render(<StudentLetters initialData={workspace} />);
     fireEvent.change(screen.getByLabelText(/Semester/i), { target: { value: "VII" } });
-    fireEvent.click(screen.getByRole("button", { name: /Buat Surat Sekarang/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /Terbitkan Surat/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Buat surat/i }));
 
-    expect(await screen.findByText(/Surat Keterangan Aktif Kuliah Siap/i)).toBeTruthy();
-    const wordButtons = screen.getAllByRole("button", { name: /Simpan Word/i });
-    fireEvent.click(wordButtons[0]!);
+    expect(await screen.findByText(/Surat siap diunduh/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Unduh surat Word/i }));
     await waitFor(() => expect(mocks.deliverFile).toHaveBeenCalledTimes(1));
   });
 
@@ -583,25 +553,12 @@ describe("uji UI alur layanan mahasiswa hingga hasil layanan", () => {
 
     const workspace = {
       staff: false,
-      superAdmin: false,
       settings: null,
       available: false,
-      issuanceMode: "admin_verification" as const,
-      requirementsText: "",
       fields: [{ key: "semester", label: "Semester" }],
       templateName: "",
-      templateVersion: null,
-      activeTemplateInspection: null,
-      templateVersions: [],
       letters: [],
-      identity: {
-        name: "Andi Pratama",
-        nim: "22101001",
-        program: "Ilmu Hukum",
-        degree: "S1",
-        faculty: "Fakultas Hukum",
-        academicStatus: "Aktif Kuliah",
-      },
+      identity: { name: "Andi Pratama", nim: "22101001", program: "Ilmu Hukum" },
     };
 
     render(<StudentLetters initialData={workspace} />);

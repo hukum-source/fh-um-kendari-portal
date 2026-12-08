@@ -64,11 +64,7 @@ export function CustomSubmissionHistory({
                   </td>
                   <td className="p-3">
                     {r.result_file_path && r.status === "approved" ? (
-                      <ServiceResultDownload
-                        id={r.id}
-                        kind="custom"
-                        filePath={r.result_file_path}
-                      />
+                      <ServiceResultDownload id={r.id} kind="custom" />
                     ) : (
                       "Belum tersedia"
                     )}

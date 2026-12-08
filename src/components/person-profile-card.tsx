@@ -1,23 +1,61 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLoaderData } from "@tanstack/react-router";
 import { ArrowUpRight, UserRound, GraduationCap, BriefcaseBusiness } from "lucide-react";
+import fallbackLogoAsset from "@/assets/umkendari-fakultas-hukum-logo.png.asset.json";
+import { normalizePublicMediaText } from "@/lib/public-media-url";
 
 export function ProfilePortrait({
   photo,
   name,
   detail = false,
+  logoSrc,
 }: {
   photo: string | null;
   name: string;
   detail?: boolean;
+  logoSrc?: string | null;
 }) {
+  const rootData = useLoaderData({ from: "__root__" }) as
+    | {
+        portal?: { identity?: { logo_url?: string | null } | null };
+      }
+    | undefined;
+  const resolvedLogoSrc =
+    normalizePublicMediaText(
+      (logoSrc === undefined ? rootData?.portal?.identity?.logo_url : logoSrc) ||
+        fallbackLogoAsset.url,
+    ) || fallbackLogoAsset.url;
+
   return (
     <div className={`profile-portrait ${detail ? "profile-portrait-detail" : ""}`}>
+      {photo && (
+        <div
+          data-testid="profile-portrait-web-logo"
+          aria-hidden="true"
+          className={`flex items-center justify-start bg-transparent ${detail ? "mb-2" : "mb-1"}`}
+        >
+          <img
+            src={resolvedLogoSrc}
+            alt=""
+            decoding="async"
+            onError={(event) => {
+              if (!event.currentTarget.dataset["fallback"]) {
+                event.currentTarget.dataset["fallback"] = "1";
+                event.currentTarget.src = "/logo-fh-umkendari.webp";
+              }
+            }}
+            className={`block w-auto bg-transparent object-contain object-left ${
+              detail ? "h-6 max-w-[65%] sm:h-7" : "h-3.5 max-w-[78%] sm:h-4"
+            }`}
+          />
+        </div>
+      )}
       <div className="profile-portrait-image">
         {photo ? (
           <img
             src={photo}
             alt={`Foto ${name}`}
             loading={detail ? "eager" : "lazy"}
+            decoding="async"
             className="h-full w-full object-contain"
           />
         ) : (
