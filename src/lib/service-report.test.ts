@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { groupReport, printHtml, reportCsv, reportPaperSizes, type ReportRow } from "./service-report";
+import { groupReport, printHtml, reportCsv, reportPaperSizes, reportPageDimensions, type ReportRow } from "./service-report";
 import { workbook } from "./report-workbook";
 const row: ReportRow = {
   service: "judul_skripsi",
@@ -60,6 +60,12 @@ it("uses landscape A4 dimensions", () => {
 });
 it("uses landscape F4 dimensions", () => {
   expect(reportPaperSizes.F4).toEqual([330, 210]);
+});
+it("supports A4 portrait dimensions", () => {
+  expect(reportPageDimensions("A4", "portrait")).toEqual([210, 297]);
+});
+it("supports F4 portrait dimensions", () => {
+  expect(reportPageDimensions("F4", "portrait")).toEqual([210, 330]);
 });
 it("escapes print content and includes each service separately", () => {
   const html = printHtml(groupReport(sample, ""), "<filter>");

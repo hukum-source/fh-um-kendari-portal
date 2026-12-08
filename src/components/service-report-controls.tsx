@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
-import { letterheadHtml } from "@/lib/letterhead";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,7 @@ import {
   type ServiceStatus,
 } from "@/lib/service-config";
 import { formatWitaDateTime, toWitaInputValue } from "@/lib/portal-dates";
-import { groupReport, printHtml, reportCsv, titleReportKeys, type TitleReportKey, type ReportPaper, type ReportRow } from "@/lib/service-report";
+import { groupReport, printHtml, reportCsv, reportLetterhead, titleReportKeys, type TitleReportKey, type ReportPaper, type ReportOrientation, type ReportRow } from "@/lib/service-report";
 import { Checkbox } from "@/components/ui/checkbox";
 import { workbook } from "@/lib/report-workbook";
 
@@ -39,6 +38,7 @@ export function ServiceReportControls(props: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [paper, setPaper] = useState<ReportPaper>("A4");
+  const [orientation, setOrientation] = useState<ReportOrientation>("landscape");
   const [titles, setTitles] = useState<TitleReportKey[]>([...titleReportKeys]);
   const fetchPage = useServerFn(serviceReportPage);
   const service: ServiceKey = own;
@@ -94,12 +94,11 @@ export function ServiceReportControls(props: Props) {
           .join(" · ");
         preview.document.open();
         const result = await fetchKop();
-        const kop = letterheadHtml(result.letterhead, window.location.origin);
-        preview.document.write(printHtml(groups, caption, kop, paper));
+        const kop = reportLetterhead(result.letterhead, window.location.origin);
+        preview.document.write(printHtml(groups, caption, kop, paper, orientation));
         preview.document.close();
-        await Promise.all(Array.from(preview.document.images).map((image) => image.complete ? Promise.resolve() : new Promise<void>((resolve, reject) => {
-          image.onload = () => resolve();
-          image.onerror = () => reject(Error("Gambar kop belum dapat dimuat. Coba ekspor kembali."));
+        await Promise.all(Array.from(preview.document.images).map((image) => image.decode().catch(() => {
+          throw Error("Gambar kop/footer belum dapat dimuat. Coba ekspor kembali.");
         })));
         await preview.document.fonts.ready;
         preview.focus();
@@ -159,9 +158,10 @@ export function ServiceReportControls(props: Props) {
           </select>
         }
         <select aria-label="Ukuran kertas PDF" className="rounded-md border bg-background px-3 py-2 text-sm" value={paper} onChange={(e) => setPaper(e.target.value as ReportPaper)}>
-          <option value="A4">A4 · Landscape</option>
-          <option value="F4">F4 · Landscape</option>
+          <option value="A4">A4</option>
+          <option value="F4">F4</option>
         </select>
+        <select aria-label="Orientasi PDF" className="rounded-md border bg-background px-3 py-2 text-sm" value={orientation} onChange={(e) => setOrientation(e.target.value as ReportOrientation)}><option value="portrait">Potret</option><option value="landscape">Landscape</option></select>
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" disabled={busy} onClick={() => void run("xlsx")}>
             <Download aria-hidden="true" />

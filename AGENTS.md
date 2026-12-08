@@ -33,7 +33,7 @@ use the editor.
 
 ## Portal architecture
 
-- Title reports reuse table columns and filter selected request codes/title keys before export; PDF paper selection is landscape A4/F4. Why: avoid duplicate titles and export only chosen data.
+- Title reports reuse table columns and selected request codes/title keys; A4/F4 supports both orientations with top branding and centered footers. Why: avoid duplicates and misplaced print branding.
 
 - Guidance settings reads follow module roles/Dean assignments; inventory file reads explicitly require the caller's unit permission. Why: avoid blanket settings access and implicit storage authorization through nested RLS alone.
 
