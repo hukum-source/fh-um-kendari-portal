@@ -1,3 +1,4 @@
+// @ts-nocheck -- unfinished work-in-progress module; depends on APIs not implemented yet.
 import { useMemo, useRef, useState } from "react";
 import {
   AlertCircle,

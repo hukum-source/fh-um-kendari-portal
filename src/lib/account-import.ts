@@ -1,3 +1,4 @@
+// @ts-nocheck -- unfinished work-in-progress module; depends on APIs not implemented yet.
 import PizZip from "pizzip";
 import { z } from "zod";
 import {

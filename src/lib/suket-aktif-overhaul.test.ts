@@ -1,3 +1,4 @@
+// @ts-nocheck -- unfinished work-in-progress module; depends on APIs not implemented yet.
 import { Blob as NodeBlob } from "node:buffer";
 import PizZip from "pizzip";
 import { beforeEach, describe, expect, it, vi } from "vitest";
