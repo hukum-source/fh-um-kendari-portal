@@ -264,7 +264,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       {hasMedia && (
         <div
           data-hero-media="true"
-          className="relative h-[32svh] min-h-[12rem] max-h-[17rem] w-full overflow-hidden bg-campus-dark sm:h-[52svh] sm:min-h-[20rem] sm:max-h-[30rem] lg:h-[86svh] lg:min-h-[38rem] lg:max-h-[58rem]"
+          className="relative h-[32svh] min-h-[12rem] max-h-[17rem] w-full overflow-hidden bg-campus-dark sm:h-[52svh] sm:min-h-[20rem] sm:max-h-[30rem] lg:h-[calc(100svh-14rem)] lg:min-h-[24rem] lg:max-h-[52rem]"
         >
           {items.map((item, index) =>
             item.media_url ? (

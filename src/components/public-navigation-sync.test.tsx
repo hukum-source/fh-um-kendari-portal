@@ -303,14 +303,21 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
       const imageWrapper = hero.querySelector("[data-hero-media]");
       expect(imageWrapper).toBeTruthy();
       expect(imageWrapper?.className).toContain("h-[32svh]");
-      expect(imageWrapper?.className).toContain("lg:h-[86svh]");
-      expect(imageWrapper?.className).toContain("lg:max-h-[58rem]");
+      expect(imageWrapper?.className).toContain("lg:h-[calc(100svh-14rem)]");
+      expect(imageWrapper?.className).toContain("lg:min-h-[24rem]");
+      expect(imageWrapper?.className).toContain("lg:max-h-[52rem]");
       const captionLayer = hero.querySelector("[data-hero-caption]");
       expect(captionLayer?.className).toContain("-mt-16");
       expect(captionLayer?.className).toContain("lg:-mt-48");
       expect(captionLayer?.className).toContain("bg-gradient-to-t");
       expect(captionLayer?.className).toContain("to-transparent");
-      expect(hero.querySelector(".hero-image")?.className).not.toContain("sm:absolute");
+      const heroImages = hero.querySelectorAll(".hero-image");
+      expect(heroImages.length).toBe(2);
+      for (const img of heroImages) {
+        expect(img.className).not.toContain("sm:absolute");
+        expect(img.className).toContain("size-full");
+        expect(img.className).toContain("object-cover");
+      }
       const heroHeading = within(hero).getByRole("heading", {
         name: "Kuliah Umum Hukum Konstitusi",
       });
