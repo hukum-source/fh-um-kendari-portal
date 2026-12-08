@@ -303,12 +303,14 @@ describe("Sinkronisasi menu Jelajahi dengan header, menu Inventaris, dan slider 
       const imageWrapper = hero.querySelector("[data-hero-media]");
       expect(imageWrapper).toBeTruthy();
       expect(imageWrapper?.className).toContain("h-[32svh]");
-      expect(imageWrapper?.className).toContain("lg:h-[calc(100svh-14rem)]");
-      expect(imageWrapper?.className).toContain("lg:min-h-[24rem]");
-      expect(imageWrapper?.className).toContain("lg:max-h-[52rem]");
+      expect(imageWrapper?.className).toContain("lg:h-[calc(100svh-6.25rem)]");
+      expect(imageWrapper?.className).toContain("lg:min-h-[32rem]");
+      expect(imageWrapper?.className).toContain("lg:max-h-none");
       const captionLayer = hero.querySelector("[data-hero-caption]");
       expect(captionLayer?.className).toContain("-mt-16");
-      expect(captionLayer?.className).toContain("lg:-mt-48");
+      expect(captionLayer?.className).toContain("lg:absolute");
+      expect(captionLayer?.className).toContain("lg:inset-x-0");
+      expect(captionLayer?.className).toContain("lg:bottom-0");
       expect(captionLayer?.className).toContain("bg-gradient-to-t");
       expect(captionLayer?.className).toContain("to-transparent");
       const heroImages = hero.querySelectorAll(".hero-image");

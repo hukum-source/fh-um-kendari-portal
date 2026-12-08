@@ -264,7 +264,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       {hasMedia && (
         <div
           data-hero-media="true"
-          className="relative h-[32svh] min-h-[12rem] max-h-[17rem] w-full overflow-hidden bg-campus-dark sm:h-[52svh] sm:min-h-[20rem] sm:max-h-[30rem] lg:h-[calc(100svh-14rem)] lg:min-h-[24rem] lg:max-h-[52rem]"
+          className="relative h-[32svh] min-h-[12rem] max-h-[17rem] w-full overflow-hidden bg-campus-dark sm:h-[52svh] sm:min-h-[20rem] sm:max-h-[30rem] lg:h-[calc(100svh-6.25rem)] lg:min-h-[32rem] lg:max-h-none"
         >
           {items.map((item, index) =>
             item.media_url ? (
@@ -272,7 +272,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
                 key={item.id}
                 data-hero-slide={index === activeIndex ? "active" : "inactive"}
                 aria-hidden={index !== activeIndex}
-                className={`hero-slide absolute inset-0 ${
+                className={`hero-slide absolute inset-0 h-full w-full ${
                   index === activeIndex
                     ? "z-10 scale-100 opacity-100"
                     : "pointer-events-none z-0 scale-[1.03] opacity-0"
@@ -295,7 +295,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
         data-hero-caption="true"
         className={`relative z-20 ${
           hasMedia
-            ? "-mt-16 bg-gradient-to-t from-campus-dark from-50% via-campus-dark/80 via-80% to-transparent pt-10 sm:-mt-28 sm:pt-16 lg:-mt-48 lg:pt-24"
+            ? "-mt-16 bg-gradient-to-t from-campus-dark from-50% via-campus-dark/80 via-80% to-transparent pt-10 sm:-mt-28 sm:pt-16 lg:absolute lg:inset-x-0 lg:bottom-0 lg:mt-0 lg:from-45% lg:via-75% lg:pt-24"
             : "border-t border-campus-dark-foreground/15 bg-campus-dark"
         }`}
       >
