@@ -53,16 +53,39 @@ export const getLetterhead = createServerFn({ method: "GET" })
 export const getPrintableLetterhead = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
+    const printableSchema = schema.omit({ template_path: true, template_name: true });
     const row = await context.supabase
       .from("portal_settings")
       .select("value")
       .eq("key", "letterhead_print")
       .eq("is_public", true)
       .maybeSingle();
-    const parsed = schema
-      .omit({ template_path: true, template_name: true })
-      .safeParse(normalizePublicMediaValue(row.data?.value ?? {}));
-    return { letterhead: (parsed.success ? parsed.data : emptyLetterhead) as Letterhead };
+    if (row.data?.value) {
+      const parsed = printableSchema.safeParse(normalizePublicMediaValue(row.data.value));
+      if (parsed.success) {
+        return { letterhead: parsed.data as Letterhead };
+      }
+    }
+    // Fallback to private `letterhead` (omitting template_path/template_name) if `letterhead_print` was not yet resaved.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const fallbackRow = await supabaseAdmin
+        .from("portal_settings")
+        .select("value")
+        .eq("key", "letterhead")
+        .maybeSingle();
+      if (fallbackRow.data?.value && typeof fallbackRow.data.value === "object") {
+        const raw = normalizePublicMediaValue(fallbackRow.data.value) as Record<string, unknown>;
+        const { template_path: _p, template_name: _n, ...safeFields } = raw;
+        const parsedFallback = printableSchema.safeParse(safeFields);
+        if (parsedFallback.success) {
+          return { letterhead: parsedFallback.data as Letterhead };
+        }
+      }
+    } catch {
+      /* Ignore fallback lookup failure in client-only contexts. */
+    }
+    return { letterhead: emptyLetterhead };
   });
 
 export const saveLetterhead = createServerFn({ method: "POST" })

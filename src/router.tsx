@@ -11,8 +11,7 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    defaultPendingMs: 400,
-    defaultPendingMinMs: 0,
+    defaultPendingMs: 120,
     defaultPendingComponent: () => <PortalLoader fullScreen label="Memuat halaman…" />,
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,

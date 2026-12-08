@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  absolutizeMediaUrlsInHtml,
   emptyLetterhead,
   letterheadHtml,
   letterFooterHtml,
@@ -7,6 +8,7 @@ import {
   pageMarginCss,
 } from "./letterhead";
 import { sanitizeRichHtml } from "./rich-text.server";
+import { buildStudentLetterPdfHtml } from "./student-letter-pdf";
 test("Word kop takes precedence over manual kop", () => {
   const result = letterheadHtml({
     ...emptyLetterhead,
@@ -27,8 +29,45 @@ test("preview and print include both Word header and footer", () => {
   expect(result).toContain('<div class="kop kop-word"><p>Kop resmi</p></div>');
   expect(result).toContain('<footer class="document-footer"><p>Footer resmi</p></footer>');
 });
+test("absolutizeMediaUrlsInHtml converts relative media URLs to origin", () => {
+  const resolved = absolutizeMediaUrlsInHtml(
+    '<img src="/media/portal/logo.png"><img src="/api/public/media/footer.png">',
+    "https://fh.umkendari.ac.id/",
+  );
+  expect(resolved).toContain('src="https://fh.umkendari.ac.id/media/portal/logo.png"');
+  expect(resolved).toContain('src="https://fh.umkendari.ac.id/api/public/media/footer.png"');
+});
+test("buildStudentLetterPdfHtml excludes internal kop metadata, duplicate keperluan, and ugly borders", () => {
+  const html = buildStudentLetterPdfHtml({
+    answers: {
+      nama: "Andi Pratama",
+      nim: "22101001",
+      program_studi: "Ilmu Hukum",
+      keperluan: "Pengajuan Beasiswa",
+      kop_line1: "INTERNAL",
+      kop_address: "Jl Internal",
+    },
+    letterhead: {
+      ...emptyLetterhead,
+      template_html: '<img src="/media/kop.png"><p>KOP RESMI</p>',
+      footer_html: "<p>Footer Resmi</p>",
+    },
+    origin: "https://fh.umkendari.ac.id",
+    createdAt: "2026-12-06T08:00:00Z",
+  });
+  expect(html).toContain('<base href="https://fh.umkendari.ac.id/">');
+  expect(html).toContain('src="https://fh.umkendari.ac.id/media/kop.png"');
+  expect(html).toContain("Footer Resmi");
+  expect(html).not.toContain("Kop line1");
+  expect(html).not.toContain("Kop address");
+  expect(html.match(/Pengajuan Beasiswa/g)?.length ?? 0).toBe(1);
+});
 test("old templates without footer do not invent footer text", () =>
   expect(letterFooterHtml(emptyLetterhead)).toBe(""));
+test("print reserves space for footer without adding a page", () => {
+  expect(documentFooterCss).toContain("padding-bottom:2cm");
+  expect(documentFooterCss).toContain("bottom:0;max-height:2cm");
+});
 test("imported Word content cannot persist scripts", () =>
   expect(
     sanitizeRichHtml('<p>Kop</p><script>alert(1)</script><a href="javascript:alert(1)">link</a>'),

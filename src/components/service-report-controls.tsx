@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
+import { letterheadHtml } from "@/lib/letterhead";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,8 +13,7 @@ import {
   type ServiceStatus,
 } from "@/lib/service-config";
 import { formatWitaDateTime, toWitaInputValue } from "@/lib/portal-dates";
-import { groupReport, printHtml, reportCsv, reportLetterhead, titleReportKeys, type TitleReportKey, type ReportPaper, type ReportOrientation, type ReportRow } from "@/lib/service-report";
-import { Checkbox } from "@/components/ui/checkbox";
+import { groupReport, printHtml, reportCsv, type ReportRow } from "@/lib/service-report";
 import { workbook } from "@/lib/report-workbook";
 
 type Props =
@@ -23,8 +23,6 @@ type Props =
       service: ServiceKey | "all";
       status: ServiceStatus | "all";
       query: string;
-      selectedCodes?: readonly string[];
-      visibleCodes?: readonly string[];
     };
 export function ServiceReportControls(props: Props) {
   const initial: ServiceKey =
@@ -37,14 +35,11 @@ export function ServiceReportControls(props: Props) {
   const fetchKop = useServerFn(getPrintableLetterhead);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [paper, setPaper] = useState<ReportPaper>("A4");
-  const [orientation, setOrientation] = useState<ReportOrientation>("landscape");
-  const [titles, setTitles] = useState<TitleReportKey[]>([...titleReportKeys]);
   const fetchPage = useServerFn(serviceReportPage);
   const service: ServiceKey = own;
   const status = props.scope === "mine" ? "all" : props.status;
   const query = props.scope === "mine" ? "" : props.query.trim();
-  async function run(format: "xlsx" | "csv" | "print", selectedOnly = false) {
+  async function run(format: "xlsx" | "csv" | "print") {
     const preview = format === "print" ? window.open("", "_blank") : null;
     if (format === "print" && !preview) {
       setMessage("Izinkan jendela cetak pada browser, lalu coba lagi.");
@@ -71,9 +66,7 @@ export function ServiceReportControls(props: Props) {
         total = page.count;
         rows.push(...page.rows);
       } while (rows.length < total);
-      const allowed = props.scope === "admin" ? (selectedOnly ? props.selectedCodes : props.visibleCodes) : undefined;
-      const scoped = allowed ? rows.filter((r) => allowed.includes(r.code)) : rows;
-      const groups = groupReport(scoped, query, titles);
+      const groups = groupReport(rows, query);
       if (!groups.length) throw Error("Tidak ada pengajuan yang sesuai dengan filter laporan.");
       const count = groups.reduce((sum, g) => sum + g.rows.length, 0);
       const now = new Date().toISOString();
@@ -93,14 +86,11 @@ export function ServiceReportControls(props: Props) {
           .filter(Boolean)
           .join(" · ");
         preview.document.open();
-        const result = await fetchKop();
-        const kop = reportLetterhead(result.letterhead, window.location.origin);
-        preview.document.write(printHtml(groups, caption, kop, paper, orientation));
+        const kop = await fetchKop()
+          .then((r) => letterheadHtml(r.letterhead, window.location.origin))
+          .catch(() => letterheadHtml(null));
+        preview.document.write(printHtml(groups, caption, kop));
         preview.document.close();
-        await Promise.all(Array.from(preview.document.images).map((image) => image.decode().catch(() => {
-          throw Error("Gambar kop/footer belum dapat dimuat. Coba ekspor kembali.");
-        })));
-        await preview.document.fonts.ready;
         preview.focus();
         preview.print();
       } else {
@@ -128,7 +118,7 @@ export function ServiceReportControls(props: Props) {
     }
   }
   return (
-    <div className="space-y-3 border-y py-4">
+    <div className="rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold">
@@ -140,7 +130,7 @@ export function ServiceReportControls(props: Props) {
             Ekspor dilakukan per layanan; kolom mengikuti isian formulir layanan.
           </p>
         </div>
-        {(props.scope === "mine" || props.service === "all") &&
+        {
           <select
             aria-label="Layanan untuk laporan"
             className="max-w-full rounded-md border bg-background px-3 py-2 text-sm"
@@ -157,11 +147,6 @@ export function ServiceReportControls(props: Props) {
             ))}
           </select>
         }
-        <select aria-label="Ukuran kertas PDF" className="rounded-md border bg-background px-3 py-2 text-sm" value={paper} onChange={(e) => setPaper(e.target.value as ReportPaper)}>
-          <option value="A4">A4</option>
-          <option value="F4">F4</option>
-        </select>
-        <select aria-label="Orientasi PDF" className="rounded-md border bg-background px-3 py-2 text-sm" value={orientation} onChange={(e) => setOrientation(e.target.value as ReportOrientation)}><option value="portrait">Potret</option><option value="landscape">Landscape</option></select>
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" disabled={busy} onClick={() => void run("xlsx")}>
             <Download aria-hidden="true" />
@@ -180,16 +165,14 @@ export function ServiceReportControls(props: Props) {
             type="button"
             size="sm"
             variant="outline"
-            disabled={busy || (service === "judul_skripsi" && !titles.length)}
+            disabled={busy}
             onClick={() => void run("print")}
           >
             <Printer aria-hidden="true" />
-            {service === "judul_skripsi" ? "PDF semua pengajuan" : "Cetak / PDF"}
+            Cetak / PDF
           </Button>
-          {props.scope === "admin" && service === "judul_skripsi" && <Button type="button" size="sm" variant="outline" disabled={busy || !titles.length || !props.selectedCodes?.length} onClick={() => void run("print", true)}><Printer aria-hidden="true" />PDF pilihan ({props.selectedCodes?.length ?? 0})</Button>}
         </div>
       </div>
-      {service === "judul_skripsi" && <div className="flex flex-wrap items-center gap-4"><span className="text-sm font-medium">Judul yang diekspor:</span>{titleReportKeys.map((key, index) => <label key={key} className="flex items-center gap-2 text-sm"><Checkbox checked={titles.includes(key)} onCheckedChange={(checked) => setTitles((current) => checked === true ? [...current, key] : current.filter((k) => k !== key))} />Judul {index + 1}</label>)}</div>}
       {message && (
         <p role="status" className="mt-2 text-sm text-muted-foreground">
           {message}

@@ -189,7 +189,6 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const current = items[active] ?? items[0];
-  const hasMedia = items.some((item) => Boolean(item.media_url));
   useEffect(() => {
     if (items.length < 2 || paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
       return;
@@ -225,7 +224,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       onBlurCapture={() => setPaused(false)}
       className="relative overflow-hidden bg-campus-dark text-campus-dark-foreground"
     >
-      {hasMedia && (
+      {current.media_url && (
         <div
           data-hero-media="true"
           className="relative h-[32svh] min-h-[12rem] max-h-[17rem] w-full overflow-hidden bg-campus-dark sm:h-[52svh] sm:min-h-[20rem] sm:max-h-[30rem] lg:h-[86svh] lg:min-h-[38rem] lg:max-h-[58rem]"
@@ -246,7 +245,6 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
                   src={item.media_url}
                   alt=""
                   loading={index === 0 ? "eager" : "lazy"}
-                  fetchPriority={index === 0 ? "high" : "low"}
                   decoding="async"
                   className="hero-image size-full object-cover object-center"
                 />
@@ -258,43 +256,41 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       <div
         data-hero-caption="true"
         className={`relative z-20 ${
-          hasMedia
+          current.media_url
             ? "-mt-16 bg-gradient-to-t from-campus-dark from-50% via-campus-dark/80 via-80% to-transparent pt-10 sm:-mt-28 sm:pt-16 lg:-mt-48 lg:pt-24"
             : "border-t border-campus-dark-foreground/15 bg-campus-dark"
         }`}
       >
         <div className="mx-auto flex max-w-portal flex-col justify-center px-4 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-6">
-          <div className="grid max-w-4xl">
-          {items.map((slide, index) => <div key={slide.id} aria-hidden={index !== active} className={`col-start-1 row-start-1 ${index === active ? "portal-reveal" : "invisible pointer-events-none"}`}>
+          <div className="max-w-4xl portal-reveal" key={`content-${current.id}`}>
             <div className="mb-2 h-1 w-12 bg-campus-gold sm:mb-2.5 sm:w-14" />
-            {slide.subtitle && (
+            {current.subtitle && (
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-campus-gold sm:text-xs sm:tracking-[0.18em]">
-                {slide.subtitle}
+                {current.subtitle}
               </p>
             )}
             <h1
-              className={`mt-1.5 break-words font-extrabold leading-tight sm:mt-2 ${slide.title.length > 75 ? "text-lg leading-snug sm:text-xl sm:leading-tight lg:text-lg lg:leading-snug" : "text-xl leading-snug sm:text-2xl sm:leading-tight lg:text-xl lg:leading-snug"}`}
+              className={`mt-1.5 break-words font-extrabold leading-tight sm:mt-2 ${current.title.length > 75 ? "text-lg leading-snug sm:text-xl sm:leading-tight lg:text-lg lg:leading-snug" : "text-xl leading-snug sm:text-2xl sm:leading-tight lg:text-xl lg:leading-snug"}`}
             >
-              {slide.title}
+              {current.title}
             </h1>
-            {slide.body && (
+            {current.body && (
               <p className="mt-1.5 line-clamp-2 max-w-3xl whitespace-pre-wrap text-xs leading-5 text-campus-dark-foreground/90 sm:mt-2 sm:text-sm sm:leading-6">
-                {slide.body}
+                {current.body}
               </p>
             )}
-            {slide.link_url && (
+            {current.link_url && (
               <Button
                 asChild
                 size="sm"
                 className="mt-3 rounded-lg bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:mt-3.5"
               >
-                <ContentLink item={slide} tabIndex={index === active ? 0 : -1}>
-                  {slide.link_label || "Selengkapnya"}
+                <ContentLink item={current}>
+                  {current.link_label || "Selengkapnya"}
                   <ArrowRight aria-hidden="true" />
                 </ContentLink>
               </Button>
             )}
-          </div>)}
           </div>
           {items.length > 1 && (
             <div className="mt-3.5 flex items-center justify-between border-t border-campus-dark-foreground/15 pt-3 sm:mt-4 sm:pt-3.5">
@@ -312,6 +308,26 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
                     className={`h-1.5 shrink-0 rounded-full transition-all ${index === active ? "w-10 bg-campus-red dark:bg-campus-gold" : "w-5 bg-campus-dark-foreground/35"}`}
                   />
                 ))}
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <Button
+                  type="button"
+                  size="icon"
+                  className="size-9 bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:size-10"
+                  aria-label="Slide sebelumnya"
+                  onClick={() => setActive((active - 1 + items.length) % items.length)}
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon"
+                  className="size-9 bg-campus-gold text-campus-dark hover:bg-campus-gold/85 sm:size-10"
+                  aria-label="Slide berikutnya"
+                  onClick={() => setActive((active + 1) % items.length)}
+                >
+                  <ChevronRight aria-hidden="true" />
+                </Button>
               </div>
             </div>
           )}
@@ -561,8 +577,6 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
                           <img
                             src={item.media_url}
                             alt={isClone ? "" : item.title}
-                            loading="lazy"
-                            decoding="async"
                             className="max-h-full max-w-full object-contain"
                           />
                         </span>
@@ -914,8 +928,6 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                         <img
                           src={dean.media_url}
                           alt={dean.title}
-                          loading="lazy"
-                          decoding="async"
                           className="dean-photo relative aspect-[4/5] w-52 rounded-2xl bg-muted object-cover shadow-xl transition-opacity hover:opacity-90 sm:w-60"
                         />
                       </Link>
@@ -923,8 +935,6 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                       <img
                         src={dean.media_url}
                         alt={dean.title}
-                        loading="lazy"
-                        decoding="async"
                         className="dean-photo relative aspect-[4/5] w-52 rounded-2xl bg-muted object-cover shadow-xl sm:w-60"
                       />
                     )
@@ -1013,8 +1023,6 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 <img
                   src={about.media_url}
                   alt="Fakultas Hukum"
-                  loading="lazy"
-                  decoding="async"
                   className="aspect-[4/3] w-full rounded-xl object-cover"
                 />
               ) : (
@@ -1073,8 +1081,6 @@ export function HomeContent({ content }: { content: HomeContentData }) {
               <img
                 src={horizontalBanner.image_url}
                 alt={horizontalBanner.title}
-                loading="lazy"
-                decoding="async"
                 className="block aspect-[16/5] w-full object-cover sm:aspect-[16/4]"
               />
             </ContentLink>
@@ -1103,8 +1109,6 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                 <img
                   src={featuredNews.cover_image_url}
                   alt=""
-                  loading="lazy"
-                  decoding="async"
                   className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               )}
@@ -1146,8 +1150,6 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                       <img
                         src={item.cover_image_url}
                         alt=""
-                        loading="lazy"
-                        decoding="async"
                         className="h-20 w-24 shrink-0 rounded-lg object-cover sm:h-24 sm:w-32"
                       />
                     ) : (
@@ -1316,8 +1318,6 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                         <img
                           src={item.media_url}
                           alt={item.title}
-                          loading="lazy"
-                          decoding="async"
                           className="max-h-full max-w-full object-contain"
                         />
                       ) : (
@@ -1360,7 +1360,6 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                     <img
                       src={thumbnail}
                       alt=""
-                      loading="lazy"
                       decoding="async"
                       onError={(event) => {
                         if (fallbackThumb && event.currentTarget.src !== fallbackThumb) {

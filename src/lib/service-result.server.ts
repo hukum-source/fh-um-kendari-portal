@@ -7,6 +7,7 @@ import {
 } from "./service-result-schema";
 import { renderStudentLetter } from "./student-letter-document.server";
 import { allocateUniqueOutgoingNumber } from "./letter-numbering.server";
+import { readServerLetterheadBundle } from "./letterhead.server";
 export const resultBucket = "student-letter-results";
 export async function readResultSettings(db: SupabaseClient<Database>, service: string) {
   const row = await db
@@ -54,24 +55,7 @@ export async function generateServiceResult(
         .maybeSingle()
     : null;
   if (program?.error) throw new Error("Program studi belum dapat dibaca.");
-  const kopRow = await db
-    .from("portal_settings")
-    .select("value")
-    .eq("key", "letterhead")
-    .maybeSingle();
-  if (kopRow.error) throw new Error("Kop surat belum dapat dimuat.");
-  const kop =
-    kopRow.data?.value && typeof kopRow.data.value === "object" && !Array.isArray(kopRow.data.value)
-      ? kopRow.data.value
-      : {};
-  const kopData = Object.fromEntries(
-    ["line1", "line2", "line3", "address", "contact"].map((key) => [
-      `kop_${key}`,
-      String(
-        kop[key] ?? (key === "line2" ? "Fakultas Hukum Universitas Muhammadiyah Kendari" : ""),
-      ),
-    ]),
-  );
+  const kopBundle = await readServerLetterheadBundle(db);
   const file = await db.storage.from("letter-templates").download(template.data.file_path);
   if (file.error || !file.data) throw new Error("Berkas template hasil tidak tersedia.");
   const now = new Date();
@@ -86,9 +70,13 @@ export async function generateServiceResult(
     input.label,
     number,
     now,
-    kopData,
+    kopBundle.kopData,
   );
-  const output = renderStudentLetter(await file.data.arrayBuffer(), values);
+  const output = renderStudentLetter(await file.data.arrayBuffer(), values, {
+    preserveMargins: false,
+    letterheadDocxBuffer: kopBundle.letterheadDocxBuffer,
+    portalLetterhead: kopBundle.portalLetterhead,
+  });
   const path = `${input.userId}/${crypto.randomUUID()}.docx`;
   const upload = await db.storage.from(resultBucket).upload(path, output, {
     contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

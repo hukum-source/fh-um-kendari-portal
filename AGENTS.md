@@ -33,10 +33,6 @@ use the editor.
 
 ## Portal architecture
 
-- Title reports reuse table columns and selected request codes/title keys; A4/F4 supports both orientations with top branding and centered footers. Why: avoid duplicates and misplaced print branding.
-- PDF and Excel share bounded content-based widths; print reserves footer space and minimum short-column widths. Why: compact numbers without clipped answers.
-- Title processing schedule is informational, not an automated delivery task. Why: display the stated workflow without changing submission decisions.
-
 - Guidance settings reads follow module roles/Dean assignments; inventory file reads explicitly require the caller's unit permission. Why: avoid blanket settings access and implicit storage authorization through nested RLS alone.
 
 - All admin submissions use per-service tabs in Layanan Mahasiswa; Form Layanan holds settings/templates. Why: one review location.

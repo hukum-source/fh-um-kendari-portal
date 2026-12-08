@@ -114,8 +114,7 @@ export const listRegisteredLetterNumbers = createServerFn({ method: "GET" })
         .eq("direction", "outgoing")
         .order("created_at", { ascending: false })
         .limit(2000),
-      // Retain owner/admin policies for student applications, including Tendik callers.
-      context.supabase.from("student_letters").select("*").order("created_at", { ascending: false }).limit(2000),
+      db.from("student_letters").select("*").order("created_at", { ascending: false }).limit(2000),
       readTemplateMetaMap(db),
     ]);
 

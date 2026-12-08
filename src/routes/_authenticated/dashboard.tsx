@@ -1,6 +1,5 @@
 import { dashboardMenu, type DashboardSection } from "@/lib/dashboard-menu";
 import { dashboardSearchFor, parseDashboardSearch } from "@/lib/dashboard-search";
-import { dashboardLoadPlan, resolveDashboardLoadMenu } from "@/lib/dashboard-load-plan";
 import {
   createFileRoute,
   Link,
@@ -9,8 +8,16 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { AuditLog } from "@/components/audit-log";
+import { BackupManager } from "@/components/backup-manager";
+import { VisitorAnalytics } from "@/components/visitor-analytics";
+import { TendikManager } from "@/components/tendik-manager";
 import { listManagedTendik } from "@/lib/tendik.functions";
+import { ServiceCatalogManager } from "@/components/service-catalog-manager";
+import { PartnersManager } from "@/components/partners-manager";
+import { LetterheadManager } from "@/components/letterhead-manager";
+import { StudentLetters } from "@/components/student-letters";
 import { getStudentLetterWorkspace } from "@/lib/student-letters.functions";
 import { listPublishedCustomServices } from "@/lib/service-catalog.functions";
 import {
@@ -34,59 +41,47 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
-import type { SectionKey } from "@/components/cms-workspace";
+import { AccountsManager } from "@/components/accounts-manager";
+import { FileManager } from "@/components/file-manager";
+import { CmsWorkspace, type SectionKey } from "@/components/cms-workspace";
+import { ProfileEditor } from "@/components/profile-editor";
+import { StudentIdentityManager } from "@/components/student-identity-manager";
+import { LecturerWorkspace } from "@/components/lecturer-workspace";
 import {
   getDashboardState,
   getPortalOverviewStats,
   listStudentProfiles,
 } from "@/lib/dashboard.functions";
 import { getVisitorAnalytics } from "@/lib/traffic.functions";
+import { PortalOverview } from "@/components/portal-overview";
 import { NotificationBell } from "@/components/notification-bell";
 import { BroadcastTicker } from "@/components/broadcast-ticker";
 import { ThemeToggleButton } from "@/components/portal-floating-tools";
+import { AnnouncementsManager } from "@/components/announcements-manager";
 import { listAnnouncements, listMyActiveBroadcasts } from "@/lib/announcements.functions";
+import { LettersManager } from "@/components/letters-manager";
 import { listLetters } from "@/lib/letters.functions";
 import { getLecturerWorkspace } from "@/lib/lecturer.functions";
 import { getCmsWorkspace } from "@/lib/cms.functions";
 import { listPortalAccounts } from "@/lib/accounts.functions";
 import { listAllServiceRequests, listMyServiceRequests } from "@/lib/services.functions";
+import { StudentServices } from "@/components/service-requests";
+import { AdminServiceTabs } from "@/components/admin-service-tabs";
 import { roleCanManageAccounts, roleCanManageContent } from "@/lib/access-rules";
 import { supabase } from "@/integrations/supabase/client";
 import { PortalLogo } from "@/components/portal-logo";
 import { ProfilePhoto } from "@/components/profile-photo";
-const AuditLog = lazy(() => import("@/components/audit-log").then((m) => ({ default: m.AuditLog })));
-const BackupManager = lazy(() => import("@/components/backup-manager").then((m) => ({ default: m.BackupManager })));
-const VisitorAnalytics = lazy(() => import("@/components/visitor-analytics").then((m) => ({ default: m.VisitorAnalytics })));
-const TendikManager = lazy(() => import("@/components/tendik-manager").then((m) => ({ default: m.TendikManager })));
-const ServiceCatalogManager = lazy(() => import("@/components/service-catalog-manager").then((m) => ({ default: m.ServiceCatalogManager })));
-const PartnersManager = lazy(() => import("@/components/partners-manager").then((m) => ({ default: m.PartnersManager })));
-const LetterheadManager = lazy(() => import("@/components/letterhead-manager").then((m) => ({ default: m.LetterheadManager })));
-const StudentLetters = lazy(() => import("@/components/student-letters").then((m) => ({ default: m.StudentLetters })));
-const AccountsManager = lazy(() => import("@/components/accounts-manager").then((m) => ({ default: m.AccountsManager })));
-const FileManager = lazy(() => import("@/components/file-manager").then((m) => ({ default: m.FileManager })));
-const CmsWorkspace = lazy(() => import("@/components/cms-workspace").then((m) => ({ default: m.CmsWorkspace })));
-const ProfileEditor = lazy(() => import("@/components/profile-editor").then((m) => ({ default: m.ProfileEditor })));
-const StudentIdentityManager = lazy(() => import("@/components/student-identity-manager").then((m) => ({ default: m.StudentIdentityManager })));
-const LecturerWorkspace = lazy(() => import("@/components/lecturer-workspace").then((m) => ({ default: m.LecturerWorkspace })));
-const PortalOverview = lazy(() => import("@/components/portal-overview").then((m) => ({ default: m.PortalOverview })));
-const AnnouncementsManager = lazy(() => import("@/components/announcements-manager").then((m) => ({ default: m.AnnouncementsManager })));
-const LettersManager = lazy(() => import("@/components/letters-manager").then((m) => ({ default: m.LettersManager })));
-const StudentServices = lazy(() => import("@/components/service-requests").then((m) => ({ default: m.StudentServices })));
-const AdminServiceTabs = lazy(() => import("@/components/admin-service-tabs").then((m) => ({ default: m.AdminServiceTabs })));
-const EbimbinganWorkspace = lazy(() => import("@/components/ebimbingan-workspace").then((m) => ({ default: m.EbimbinganWorkspace })));
-const InventoryWorkspace = lazy(() => import("@/components/inventory-workspace").then((m) => ({ default: m.InventoryWorkspace })));
+import { EbimbinganWorkspace } from "@/components/ebimbingan-workspace";
+import { InventoryWorkspace } from "@/components/inventory-workspace";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: parseDashboardSearch,
-  loaderDeps: ({ search }) => ({ menu: search.menu }),
-  loader: async ({ deps }) => {
+  loader: async () => {
     const state = await getDashboardState();
-    const active = resolveDashboardLoadMenu(state.role, deps.menu, {
-      ebimbingan: Boolean(state.canAccessEbimbingan || ((state.role === "student" || state.role === "lecturer" || state.hasLecturerRole) && state.ebimbinganEnabled !== false)),
-      inventory: state.canAccessInventory,
-    });
-    const plan = dashboardLoadPlan(state.role, active);
-    // Fetch only data used by the requested section, keeping authorization in each server function.
+    const isContentAdmin = roleCanManageContent(state.role);
+    const canManageAnnouncements = isContentAdmin || state.role === "tendik";
+    const canManageCorrespondence = isContentAdmin || state.role === "tendik";
+    // Fetch in parallel so the dashboard loads faster and one slow request cannot hold up the rest.
     const [
       workspace,
       accounts,
@@ -102,29 +97,29 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       studentProfilesResult,
       publishedCustomServicesResult,
     ] = await Promise.all([
-      plan.cms ? getCmsWorkspace() : Promise.resolve(null),
-      plan.accounts
+      isContentAdmin ? getCmsWorkspace() : Promise.resolve(null),
+      roleCanManageAccounts(state.role)
         ? listPortalAccounts().catch(() => null)
         : Promise.resolve(null),
-      plan.lecturers ? getLecturerWorkspace() : Promise.resolve(null),
-      plan.services && roleCanManageContent(state.role)
+      isContentAdmin || state.role === "lecturer" ? getLecturerWorkspace() : Promise.resolve(null),
+      isContentAdmin
         ? listAllServiceRequests().catch(() => null)
-        : plan.services && state.role === "student"
+        : state.role === "student"
           ? listMyServiceRequests().catch(() => null)
           : Promise.resolve(null),
-      plan.overview ? getPortalOverviewStats() : Promise.resolve(null),
-      plan.announcements ? listAnnouncements().catch(() => null) : Promise.resolve(null),
-      plan.letters ? listLetters().catch(() => null) : Promise.resolve(null),
-      plan.traffic
+      isContentAdmin ? getPortalOverviewStats() : Promise.resolve(null),
+      canManageAnnouncements ? listAnnouncements().catch(() => null) : Promise.resolve(null),
+      canManageCorrespondence ? listLetters().catch(() => null) : Promise.resolve(null),
+      state.role === "super_admin"
         ? getVisitorAnalytics().catch(() => null)
         : Promise.resolve(null),
-      plan.tendik ? listManagedTendik().catch(() => null) : Promise.resolve(null),
-      plan.studentLetters
+      isContentAdmin ? listManagedTendik().catch(() => null) : Promise.resolve(null),
+      isContentAdmin || state.role === "student"
         ? getStudentLetterWorkspace().catch(() => null)
         : Promise.resolve(null),
       listMyActiveBroadcasts().catch(() => ({ broadcasts: [] })),
-      plan.students ? listStudentProfiles().catch(() => null) : Promise.resolve(null),
-      plan.customServices
+      isContentAdmin ? listStudentProfiles().catch(() => null) : Promise.resolve(null),
+      state.role === "student"
         ? listPublishedCustomServices().catch(() => ({ services: [] }))
         : Promise.resolve({ services: [] }),
     ]);
@@ -296,8 +291,8 @@ function DashboardPage() {
       state.ebimbinganEnabled !== false);
   type DashSection = DashboardSection;
   const menuGroups = dashboardMenu(state.role, {
-    accounts: roleCanManageAccounts(state.role),
-    lecturer: isContentAdmin || state.role === "lecturer",
+    accounts: Boolean(accounts),
+    lecturer: Boolean(lecturerWorkspace),
     ebimbingan: canOpenEbimbingan,
     inventory: state.canAccessInventory,
   });
@@ -681,7 +676,6 @@ function DashboardPage() {
               </nav>
             )}
             <div className="dashboard-panel dashboard-module portal-reveal" key={active}>
-              <Suspense fallback={<p role="status" className="py-6 text-sm text-muted-foreground">Memuat bagian ini…</p>}>
               {isContentAdmin && cmsSection ? (
                 workspace ? (
                   <CmsWorkspace
@@ -857,7 +851,6 @@ function DashboardPage() {
                   Akun belum memiliki peran portal. Hubungi pengelola untuk pemeriksaan akses.
                 </div>
               )}
-              </Suspense>
             </div>
           </div>
         </main>

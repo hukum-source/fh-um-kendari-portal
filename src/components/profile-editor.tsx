@@ -1,5 +1,5 @@
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Check, LoaderCircle, UserRound, Camera, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,25 +37,11 @@ export function ProfileEditor({
   const [semester, setSemester] = useState(profile?.semester ? String(profile.semester) : "");
   const [photoUrl, setPhotoUrl] = useState(profile?.photo_url ?? "");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const saveProfile = useSavingServerFn(updateMyProfile);
   const removeAccount = useServerFn(deleteMyAccount);
   const [deleting, setDeleting] = useState(false);
-
-  useEffect(() => {
-    if (!photoFile) {
-      setPhotoPreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(photoFile);
-    setPhotoPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [photoFile]);
-  useEffect(() => {
-    setPhotoUrl(profile?.photo_url ?? "");
-  }, [profile?.photo_url]);
 
   async function removePhoto() {
     if (!(await confirmAction("Hapus foto profil?", { confirmLabel: "Hapus foto" }))) return;
@@ -178,7 +164,7 @@ export function ProfileEditor({
       <form className="grid max-w-2xl gap-5" onSubmit={(event) => void handleSubmit(event)}>
         <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-muted/30 p-4">
           <ProfilePhoto
-            src={photoPreview ?? photoUrl}
+            src={photoUrl}
             alt="Foto profil"
             className="size-20 rounded-full border object-cover"
           />
@@ -188,16 +174,7 @@ export function ProfileEditor({
               id="profile-photo"
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                setMessage(null);
-                if (file && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-                  setMessage("Foto harus berupa JPG, PNG, atau WebP.");
-                  event.target.value = "";
-                  return;
-                }
-                setPhotoFile(file ?? null);
-              }}
+              onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)}
             />
             <p className="text-xs text-muted-foreground">
               Format JPG, PNG, atau WebP (Full HD otomatis dioptimalkan jika &gt; 3 MB).

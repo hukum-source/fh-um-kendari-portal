@@ -116,7 +116,11 @@ export function CustomServiceSubmissionTables({
                       </TableCell>
                       <TableCell>
                         {row.result_file_path && row.status === "approved" ? (
-                          <ServiceResultDownload id={row.id} kind="custom" />
+                          <ServiceResultDownload
+                            id={row.id}
+                            kind="custom"
+                            filePath={row.result_file_path}
+                          />
                         ) : (
                           "—"
                         )}

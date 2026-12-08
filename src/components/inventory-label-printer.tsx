@@ -14,11 +14,6 @@ import { normalizePublicMediaText } from "@/lib/public-media-url";
 type LabelSize = "small" | "medium" | "large";
 type LabelColumns = 1 | 2 | 3;
 
-const GREEN_PATTERN_SRC = "/assets/aistudio/green_islamic_lattice_pattern.png";
-const LOGO_GREEN = "#029241";
-const LOGO_GREEN_DARK = "#016B2F";
-const LOGO_GOLD = "#EAB308";
-
 const LABEL_SIZE_CONFIG: Record<
   LabelSize,
   {
@@ -35,28 +30,28 @@ const LABEL_SIZE_CONFIG: Record<
     label: "Kecil (40 × 25 mm)",
     widthMm: 40,
     heightMm: 25,
-    qrPx: 38,
-    logoPx: 19,
-    titleFontPt: 5.8,
-    codeFontPt: 5,
+    qrPx: 54,
+    logoPx: 20,
+    titleFontPt: 6.5,
+    codeFontPt: 6.5,
   },
   medium: {
     label: "Sedang (60 × 35 mm)",
     widthMm: 60,
     heightMm: 35,
-    qrPx: 54,
-    logoPx: 29,
-    titleFontPt: 7.6,
-    codeFontPt: 7,
+    qrPx: 78,
+    logoPx: 28,
+    titleFontPt: 8,
+    codeFontPt: 8,
   },
   large: {
     label: "Besar (85 × 55 mm)",
     widthMm: 85,
     heightMm: 55,
-    qrPx: 94,
-    logoPx: 44,
-    titleFontPt: 9.8,
-    codeFontPt: 9,
+    qrPx: 112,
+    logoPx: 38,
+    titleFontPt: 10,
+    codeFontPt: 9.5,
   },
 };
 
@@ -85,14 +80,8 @@ export function InventoryLabelPrinter({
   units,
   initialSelectedIds,
 }: InventoryLabelPrinterProps) {
-  const rootData = useLoaderData({ from: "__root__" }) as
-    | {
-        portal?: { identity?: { logo_url?: string | null } | null };
-      }
-    | undefined;
-  const logoSrc =
-    normalizePublicMediaText(rootData?.portal?.identity?.logo_url || fallbackLogoAsset.url) ||
-    fallbackLogoAsset.url;
+  const { portal } = useLoaderData({ from: "__root__" });
+  const logoSrc = normalizePublicMediaText(portal.identity?.logo_url || fallbackLogoAsset.url);
 
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
     initialSelectedIds && initialSelectedIds.length > 0
@@ -110,6 +99,8 @@ export function InventoryLabelPrinter({
       setSelectedIds(initialSelectedIds);
     }
   }, [initialSelectedIds]);
+
+
 
   const unitMap = useMemo(() => new Map(units.map((u) => [u.id, u])), [units]);
 
@@ -178,10 +169,6 @@ export function InventoryLabelPrinter({
       logoSrc.startsWith("/") && typeof window !== "undefined"
         ? `${window.location.origin}${logoSrc}`
         : logoSrc;
-    const resolvedPattern =
-      GREEN_PATTERN_SRC.startsWith("/") && typeof window !== "undefined"
-        ? `${window.location.origin}${GREEN_PATTERN_SRC}`
-        : GREEN_PATTERN_SRC;
 
     const qrMap: Record<string, string> = { ...qrDataUrls };
     for (const item of selectedItems) {
@@ -198,36 +185,22 @@ export function InventoryLabelPrinter({
     }
 
     const cfg = LABEL_SIZE_CONFIG[labelSize];
-    const padY = labelSize === "small" ? "0.7mm" : labelSize === "medium" ? "1.1mm" : "1.8mm";
-    const padX = labelSize === "small" ? "1.3mm" : labelSize === "medium" ? "1.8mm" : "2.6mm";
-    const fallbackPrintLogo =
-      typeof window !== "undefined"
-        ? `${window.location.origin}/logo-fh-umkendari.webp`
-        : "/logo-fh-umkendari.webp";
     const cardsHtml = selectedItems
       .map((item) => {
         const unit = unitMap.get(item.owner_unit_id);
         return `<article class="sticker">
-          <div class="sticker-accent" aria-hidden="true"></div>
-          <div class="sticker-watermark" aria-hidden="true"></div>
-          <div class="sticker-inner">
-            <header class="sticker-head">
-              <div class="sticker-head-top">
-                <img src="${escHtml(resolvedLogo)}" alt="Logo" class="sticker-logo" onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${escHtml(fallbackPrintLogo)}';}" />
-                <div class="sticker-brand">
-                  <div class="sticker-line-1">INVENTARIS</div>
-                  <div class="sticker-line-2">FAKULTAS HUKUM</div>
-                </div>
-              </div>
-              <div class="sticker-line-3">Universitas Muhammadiyah Kendari</div>
-            </header>
-            <div class="sticker-body">
-              <div class="sticker-info">
-                <div class="sticker-name">${escHtml(item.name)}</div>
-                <div class="sticker-code">${escHtml(item.inventory_code)}</div>
-                ${labelSize !== "small" ? `<div class="sticker-hint">${escHtml(unit?.code ?? "FH")} · Pindai untuk verifikasi</div>` : ""}
-              </div>
-              <img src="${qrMap[item.id]}" alt="QR ${escHtml(item.inventory_code)}" class="sticker-qr" />
+          <div class="sticker-head">
+            <img src="${escHtml(resolvedLogo)}" alt="Logo" class="sticker-logo" />
+            <div class="sticker-brand">
+              <div class="sticker-campus">INVENTARIS UM KENDARI</div>
+              <div class="sticker-unit">${escHtml(unit?.code ?? "FH")}</div>
+            </div>
+          </div>
+          <div class="sticker-body">
+            <img src="${qrMap[item.id]}" alt="QR ${escHtml(item.inventory_code)}" class="sticker-qr" />
+            <div class="sticker-info">
+              <div class="sticker-name">${escHtml(item.name)}</div>
+              <div class="sticker-code">${escHtml(item.inventory_code)}</div>
             </div>
           </div>
         </article>`;
@@ -241,12 +214,8 @@ export function InventoryLabelPrinter({
 <title>Cetak Label QR Inventaris Kampus</title>
 <style>
   @page { size: A4; margin: 10mm; }
-  * {
-    box-sizing: border-box;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-  body { margin: 0; font-family: "Inter", "Segoe UI", Arial, Helvetica, sans-serif; color: #0f172a; background: #fff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #111827; background: #fff; }
   .sheet {
     display: grid;
     grid-template-columns: repeat(${columns}, ${cfg.widthMm}mm);
@@ -254,134 +223,63 @@ export function InventoryLabelPrinter({
     align-content: start;
   }
   .sticker {
-    position: relative;
     width: ${cfg.widthMm}mm;
     height: ${cfg.heightMm}mm;
-    border: 0.3mm solid rgba(2, 146, 65, 0.25);
-    border-radius: 2.2mm;
-    background-color: #ffffff;
+    border: 0.4mm solid #111827;
+    border-radius: 1.5mm;
+    padding: 1.5mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
     overflow: hidden;
     break-inside: avoid;
     page-break-inside: avoid;
   }
-  .sticker-accent {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: ${labelSize === "small" ? "0.9mm" : "1.15mm"};
-    background: linear-gradient(180deg, ${LOGO_GREEN} 0%, ${LOGO_GREEN} 74%, ${LOGO_GOLD} 100%);
-    z-index: 2;
-  }
-  .sticker-watermark {
-    position: absolute;
-    inset: 0;
-    background-image: url("${escHtml(resolvedPattern)}");
-    background-size: cover;
-    background-position: center right;
-    background-repeat: no-repeat;
-    opacity: 0.72;
-    -webkit-mask-image: linear-gradient(125deg, transparent 32%, rgba(0, 0, 0, 0.85) 100%);
-    mask-image: linear-gradient(125deg, transparent 32%, rgba(0, 0, 0, 0.85) 100%);
-    pointer-events: none;
-    z-index: 0;
-  }
-  .sticker-inner {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    padding: ${padY} ${padX} ${padY} calc(${padX} + ${labelSize === "small" ? "0.45mm" : "0.6mm"});
-  }
   .sticker-head {
     display: flex;
-    flex-direction: column;
-    padding-bottom: ${labelSize === "small" ? "0.45mm" : labelSize === "medium" ? "0.65mm" : "0.9mm"};
-    border-bottom: 0.2mm solid rgba(15, 23, 42, 0.08);
-    background: transparent;
-  }
-  .sticker-head-top {
-    display: flex;
     align-items: center;
-    gap: ${labelSize === "small" ? "1.2mm" : labelSize === "medium" ? "1.8mm" : "2.2mm"};
+    gap: 1.5mm;
+    border-bottom: 0.25mm solid #cbd5e1;
+    padding-bottom: 1mm;
   }
   .sticker-logo {
-    width: auto;
+    width: ${cfg.logoPx}px;
     height: ${cfg.logoPx}px;
-    max-width: ${labelSize === "small" ? "44%" : labelSize === "medium" ? "46%" : "47%"};
     object-fit: contain;
-    object-position: left center;
-    display: block;
     flex-shrink: 0;
-    background: transparent;
   }
-  .sticker-brand { min-width: 0; flex: 1; line-height: 1.18; }
-  .sticker-line-1 {
-    font-size: ${labelSize === "small" ? "4.6pt" : labelSize === "medium" ? "6.6pt" : "9.5pt"};
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    color: ${LOGO_GREEN};
-  }
-  .sticker-line-2 {
-    font-size: ${labelSize === "small" ? "5.6pt" : labelSize === "medium" ? "8.4pt" : "12pt"};
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    color: #0f172a;
-    margin-top: ${labelSize === "small" ? "0.2mm" : labelSize === "medium" ? "0.3mm" : "0.45mm"};
-  }
-  .sticker-line-3 {
-    font-size: ${labelSize === "small" ? "4.2pt" : labelSize === "medium" ? "5.8pt" : "8.2pt"};
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    color: #475569;
-    margin-top: ${labelSize === "small" ? "0.35mm" : labelSize === "medium" ? "0.5mm" : "0.7mm"};
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+  .sticker-brand { min-width: 0; line-height: 1.1; }
+  .sticker-campus { font-size: ${Math.max(5.5, cfg.titleFontPt - 1)}pt; font-weight: 700; letter-spacing: 0.03em; }
+  .sticker-unit { font-size: ${Math.max(5, cfg.titleFontPt - 1.5)}pt; color: #475569; font-weight: 600; }
   .sticker-body {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: ${labelSize === "small" ? "1.2mm" : "1.8mm"};
-    padding-top: ${labelSize === "small" ? "0.45mm" : "0.8mm"};
+    gap: 1.8mm;
     flex: 1;
     min-height: 0;
+  }
+  .sticker-qr {
+    width: ${cfg.qrPx}px;
+    height: ${cfg.qrPx}px;
+    flex-shrink: 0;
+    display: block;
   }
   .sticker-info { min-width: 0; flex: 1; }
   .sticker-name {
     font-size: ${cfg.titleFontPt}pt;
     font-weight: 700;
-    line-height: 1.18;
-    color: #0f172a;
+    line-height: 1.15;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
   .sticker-code {
-    margin-top: ${labelSize === "small" ? "0.45mm" : "0.75mm"};
-    color: ${LOGO_GREEN_DARK};
-    font-family: ui-monospace, "SFMono-Regular", Consolas, "Courier New", monospace;
+    margin-top: 1mm;
+    font-family: "Courier New", monospace;
     font-size: ${cfg.codeFontPt}pt;
     font-weight: 700;
-    letter-spacing: 0.02em;
-    overflow-wrap: anywhere;
-  }
-  .sticker-hint {
-    margin-top: 0.45mm;
-    font-size: ${Math.max(4.5, cfg.codeFontPt - 1.8)}pt;
-    font-weight: 500;
-    color: #64748b;
-  }
-  .sticker-qr {
-    width: ${cfg.qrPx}px;
-    height: ${cfg.qrPx}px;
-    display: block;
-    flex-shrink: 0;
-    border-radius: 1mm;
-    background: #ffffff;
+    word-break: break-all;
   }
 </style>
 </head>
@@ -576,126 +474,56 @@ export function InventoryLabelPrinter({
                 return (
                   <article
                     key={item.id}
-                    data-testid="inventory-qr-card"
-                    style={{
-                      backgroundColor: "#ffffff",
-                      borderColor: "rgba(2, 146, 65, 0.22)",
-                    }}
-                    className="relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-white text-slate-900 shadow-sm"
+                    className="flex flex-col justify-between rounded-md border-2 border-foreground/80 bg-white p-3 text-slate-900 shadow-xs"
                   >
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        background: `linear-gradient(180deg, ${LOGO_GREEN} 0%, ${LOGO_GREEN} 74%, ${LOGO_GOLD} 100%)`,
-                      }}
-                      className="pointer-events-none absolute inset-y-0 left-0 z-20 w-1.5"
-                    />
-                    <span
-                      aria-hidden="true"
-                      data-testid="inventory-qr-watermark"
-                      style={{
-                        backgroundImage: `url("${GREEN_PATTERN_SRC}")`,
-                        backgroundSize: "cover",
-                        backgroundPosition: "center right",
-                        backgroundRepeat: "no-repeat",
-                        opacity: 0.72,
-                        WebkitMaskImage:
-                          "linear-gradient(125deg, transparent 32%, rgba(0, 0, 0, 0.85) 100%)",
-                        maskImage:
-                          "linear-gradient(125deg, transparent 32%, rgba(0, 0, 0, 0.85) 100%)",
-                      }}
-                      className="pointer-events-none absolute inset-0 z-0"
-                    />
-                    <div className="relative z-10 flex h-full flex-col justify-between p-3.5 pl-5">
-                      <div className="border-b border-slate-900/10 pb-2.5">
-                        <div className="flex items-center gap-3">
-                          <img
-                            src={logoSrc}
-                            alt="Logo Portal UM Kendari"
-                            onError={(e) => {
-                              if (!e.currentTarget.dataset["fb"]) {
-                                e.currentTarget.dataset["fb"] = "1";
-                                e.currentTarget.src = "/logo-fh-umkendari.webp";
-                              }
-                            }}
-                            style={{
-                              height: sizeCfg.logoPx,
-                              width: "auto",
-                              maxWidth: labelSize === "small" ? "44%" : "47%",
-                            }}
-                            className="block shrink-0 bg-transparent object-contain object-left"
-                          />
-                          <div className="min-w-0 flex-1 leading-tight">
-                            <p
-                              style={{ color: LOGO_GREEN }}
-                              className={`font-extrabold tracking-[0.14em] ${
-                                labelSize === "small"
-                                  ? "text-[9.5px]"
-                                  : labelSize === "medium"
-                                    ? "text-[11px]"
-                                    : "text-xs"
-                              }`}
-                            >
-                              INVENTARIS
-                            </p>
-                            <p
-                              className={`mt-0.5 font-extrabold tracking-wide text-slate-900 ${
-                                labelSize === "small"
-                                  ? "text-xs"
-                                  : labelSize === "medium"
-                                    ? "text-sm"
-                                    : "text-base"
-                              }`}
-                            >
-                              FAKULTAS HUKUM
-                            </p>
-                          </div>
-                        </div>
-                        <p
-                          className={`mt-1.5 truncate font-semibold tracking-[0.01em] text-slate-600 ${
-                            labelSize === "small"
-                              ? "text-[10px]"
-                              : labelSize === "medium"
-                                ? "text-[11px]"
-                                : "text-xs"
-                          }`}
-                        >
-                          Universitas Muhammadiyah Kendari
+                    <div className="flex items-center gap-2 border-b border-slate-200 pb-1.5">
+                      <img
+                        src={logoSrc}
+                        alt="Logo Portal UM Kendari"
+                        onError={(e) => {
+                          if (!e.currentTarget.dataset["fb"]) {
+                            e.currentTarget.dataset["fb"] = "1";
+                            e.currentTarget.src = fallbackLogoAsset.url;
+                          }
+                        }}
+                        style={{ width: sizeCfg.logoPx, height: sizeCfg.logoPx }}
+                        className="shrink-0 object-contain"
+                      />
+                      <div className="min-w-0 leading-tight">
+                        <p className="truncate text-[10px] font-bold tracking-wider text-slate-900">
+                          INVENTARIS UM KENDARI
+                        </p>
+                        <p className="truncate text-[9px] font-semibold text-slate-600">
+                          {unit?.name ?? "Unit Kampus"}
                         </p>
                       </div>
+                    </div>
 
-                      <div className="flex items-center justify-between gap-3 pt-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-xs font-bold leading-snug text-slate-950">
-                            {item.name}
-                          </p>
-                          <p
-                            style={{ color: LOGO_GREEN_DARK }}
-                            className="mt-1 break-all font-mono text-[11px] font-bold tracking-wide"
-                          >
-                            {item.inventory_code}
-                          </p>
-                          <p className="mt-1 text-[10px] font-medium text-slate-500">
-                            {unit?.code ?? "FH"} · Pindai untuk verifikasi
-                          </p>
+                    <div className="mt-2.5 flex items-center gap-3">
+                      {qrUrl ? (
+                        <img
+                          src={qrUrl}
+                          alt={`QR ${item.inventory_code}`}
+                          className={`shrink-0 border border-slate-200 ${
+                            labelSize === "small"
+                              ? "size-14"
+                              : labelSize === "medium"
+                                ? "size-20"
+                                : "size-24"
+                          }`}
+                        />
+                      ) : (
+                        <div className="flex size-20 shrink-0 items-center justify-center rounded border bg-slate-100 text-[10px] text-slate-500">
+                          QR…
                         </div>
-                        {qrUrl ? (
-                          <img
-                            src={qrUrl}
-                            alt={`QR ${item.inventory_code}`}
-                            className={`block shrink-0 rounded-lg bg-white ${
-                              labelSize === "small"
-                                ? "size-14"
-                                : labelSize === "medium"
-                                  ? "size-16"
-                                  : "size-24"
-                            }`}
-                          />
-                        ) : (
-                          <div className="flex size-16 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-[10px] text-slate-500">
-                            QR…
-                          </div>
-                        )}
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 text-xs font-bold leading-snug text-slate-950">
+                          {item.name}
+                        </p>
+                        <p className="mt-1 break-all font-mono text-xs font-bold text-slate-800">
+                          {item.inventory_code}
+                        </p>
                       </div>
                     </div>
                   </article>

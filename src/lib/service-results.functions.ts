@@ -18,7 +18,10 @@ import { canUploadServiceResult, validateResultUpload } from "./service-result-u
 import { notifyRecipients } from "./notifications.server";
 import { readNumberingSchemes, writeNumberingSchemes } from "./letter-numbering.server";
 import * as mammoth from "mammoth";
-import { documentFooterCss, letterheadCss, letterheadHtml, noTrailingPageCss, pageMarginCss, trimTrailingEmptyBlocks, type Letterhead } from "./letterhead";
+import PizZip from "pizzip";
+import { documentFooterCss, letterheadCss, letterheadHtml, pageMarginCss } from "./letterhead";
+import { readServerLetterheadBundle } from "./letterhead.server";
+import { convertDocxToPdf } from "./docx-to-pdf.server";
 async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
   const [a, s] = await Promise.all([
     db.rpc("has_role", { _user_id: userId, _role: "admin" }),
@@ -129,7 +132,13 @@ export const saveResultTemplateSettings = createServerFn({ method: "POST" })
 export const getServiceResultDownload = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) =>
-    z.object({ id: z.string().uuid(), kind: z.enum(["builtin", "custom"]) }).parse(input),
+    z
+      .object({
+        id: z.string().uuid(),
+        kind: z.enum(["builtin", "custom"]),
+        format: z.enum(["auto", "docx", "pdf"]).optional().default("auto"),
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     const [adminRole, superAdminRole] = await Promise.all([
@@ -157,15 +166,33 @@ export const getServiceResultDownload = createServerFn({ method: "POST" })
       .from(resultBucket)
       .download(row.data.result_file_path);
     if (file.error || !file.data) throw new Error("Hasil belum dapat diunduh.");
-    const bytes = new Uint8Array(await file.data.arrayBuffer());
+    const rawBuffer = await file.data.arrayBuffer();
+    const isStoredPdf = row.data.result_file_path.toLowerCase().endsWith(".pdf");
+
+    if (data.format === "docx" && isStoredPdf) {
+      throw new Error(
+        "Hasil layanan diunggah petugas dalam format PDF sehingga tidak tersedia sebagai berkas Word.",
+      );
+    }
+
+    let outBytes: Uint8Array;
+    let outPdf = isStoredPdf;
+    if (data.format === "pdf" && !isStoredPdf) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
+      outBytes = await convertDocxToPdf(rawBuffer, kopBundle.pdfFallback);
+      outPdf = true;
+    } else {
+      outBytes = new Uint8Array(rawBuffer);
+    }
+
     let binary = "";
-    for (let i = 0; i < bytes.length; i += 8192)
-      binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    const pdf = row.data.result_file_path.toLowerCase().endsWith(".pdf");
+    for (let i = 0; i < outBytes.length; i += 8192)
+      binary += String.fromCharCode(...outBytes.subarray(i, i + 8192));
     return {
       base64: btoa(binary),
-      filename: `hasil-layanan-${data.id}.${pdf ? "pdf" : "docx"}`,
-      mime: pdf
+      filename: `hasil-layanan-${data.id}.${outPdf ? "pdf" : "docx"}`,
+      mime: outPdf
         ? "application/pdf"
         : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     };
@@ -173,7 +200,13 @@ export const getServiceResultDownload = createServerFn({ method: "POST" })
 export const getServiceResultPrint = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) =>
-    z.object({ id: z.string().uuid(), kind: z.enum(["builtin", "custom"]) }).parse(input),
+    z
+      .object({
+        id: z.string().uuid(),
+        kind: z.enum(["builtin", "custom"]),
+        origin: z.string().trim().max(300).optional(),
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     const [adminRole, superAdminRole] = await Promise.all([
@@ -211,15 +244,35 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
     if (!row.data.result_file_path.toLowerCase().endsWith(".docx"))
       throw new Error("Format hasil layanan tidak didukung untuk dicetak.");
     const converted = await mammoth.convertToHtml({ buffer: bytes });
-    const kopRow = await context.supabase
-      .from("portal_settings")
-      .select("value")
-      .eq("key", "letterhead_print")
-      .maybeSingle();
-    const raw = kopRow.data?.value;
-    const letterhead =
-      raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Letterhead) : null;
-    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",serif;font-size:12pt;line-height:1.45;margin:0;padding:0}${letterheadCss}${documentFooterCss}table{border-collapse:collapse;max-width:100%}td,th{padding:4px;border:1px solid #777}img{max-width:100%;height:auto}@media print{a{color:inherit;text-decoration:none}}${noTrailingPageCss}</style></head><body>${letterheadHtml(letterhead)}<main>${trimTrailingEmptyBlocks(converted.value)}</main></body></html>`;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
+
+    const zip = new PizZip(bytes);
+    const hasNativeWordHeader = Object.keys(zip.files).some((n) =>
+      /^word\/header\d+\.xml$/.test(n),
+    );
+    const hasNativeWordFooter = Object.keys(zip.files).some((n) =>
+      /^word\/footer\d+\.xml$/.test(n),
+    );
+
+    let headerMarkup = "";
+    let footerMarkup = "";
+    if (!hasNativeWordHeader && !hasNativeWordFooter) {
+      headerMarkup = letterheadHtml(kopBundle.letterhead, data.origin ?? "");
+    } else {
+      const fullChrome = letterheadHtml(kopBundle.letterhead, data.origin ?? "");
+      if (!hasNativeWordHeader) {
+        headerMarkup = fullChrome.replace(/<footer class="document-footer">[\s\S]*<\/footer>$/, "");
+      }
+      if (!hasNativeWordFooter) {
+        const footerMatch = fullChrome.match(/<footer class="document-footer">[\s\S]*<\/footer>$/);
+        footerMarkup = footerMatch ? footerMatch[0] : "";
+      }
+    }
+
+    const cleanOrigin = (data.origin ?? "").trim().replace(/\/+$/, "");
+    const baseTag = cleanOrigin ? `<base href="${cleanOrigin.replace(/"/g, "&quot;")}/">` : "";
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:12px 18px 2.4cm}${letterheadCss}${documentFooterCss}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{body{padding:0 0 2.4cm}a{color:inherit;text-decoration:none}}</style></head><body>${headerMarkup}<main>${converted.value}</main>${footerMarkup}</body></html>`;
     return { html };
   });
 
