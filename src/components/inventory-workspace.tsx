@@ -50,6 +50,7 @@ import {
 import type { InventoryItemRow } from "@/lib/inventory-database";
 import {
   archiveInventoryItem,
+  deleteInventoryItemPermanently,
   deleteInventoryPermission,
   deleteInventoryRoom,
   deleteInventoryUnit,
@@ -143,6 +144,7 @@ export function InventoryWorkspace({
   const fetchWorkspace = useServerFn(getInventoryWorkspace);
   const runCreateItem = useServerFn(createInventoryItem);
   const runArchiveItem = useServerFn(archiveInventoryItem);
+  const runDeleteItem = useServerFn(deleteInventoryItemPermanently);
   const runDeleteUnit = useServerFn(deleteInventoryUnit);
   const runDeleteRoom = useServerFn(deleteInventoryRoom);
   const runDeletePermission = useServerFn(deleteInventoryPermission);
@@ -457,9 +459,9 @@ export function InventoryWorkspace({
   }
 
   async function handleArchiveItem(item: InventoryItemRow) {
-    const ok = await confirmAction(`Hapus barang ${item.name}?`, {
+    const ok = await confirmAction(`Arsipkan barang ${item.name}?`, {
       description: "Barang akan dipindahkan ke arsip inventaris. Riwayat, foto, dan jejak audit tetap dipertahankan dan barang tidak lagi tampil pada daftar publik.",
-      confirmLabel: "Hapus / Arsipkan",
+      confirmLabel: "Arsipkan",
       destructive: true,
     });
     if (!ok) return;
@@ -468,6 +470,25 @@ export function InventoryWorkspace({
     try {
       await runArchiveItem({ data: { item_id: item.id, action: "archive", reason: "Dihapus dari daftar aktif melalui pengelolaan inventaris." } });
       setActionMsg(`Barang "${item.name}" berhasil diarsipkan.`);
+      if (detailItemId === item.id) setDetailItemId(null);
+      await refreshWorkspace();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Barang belum dapat dihapus.");
+    }
+  }
+
+  async function handleDeleteItem(item: InventoryItemRow) {
+    const ok = await confirmAction(`Hapus permanen barang ${item.name}?`, {
+      description: "Barang, seluruh foto, dan riwayatnya akan dihapus selamanya dan tidak dapat dipulihkan. Jejak penghapusan tetap tercatat di log audit.",
+      confirmLabel: "Hapus permanen",
+      destructive: true,
+    });
+    if (!ok) return;
+    setActionError(null);
+    setActionMsg(null);
+    try {
+      await runDeleteItem({ data: { item_id: item.id, reason: "Dihapus permanen melalui pengelolaan inventaris." } });
+      setActionMsg(`Barang "${item.name}" berhasil dihapus permanen.`);
       if (detailItemId === item.id) setDetailItemId(null);
       await refreshWorkspace();
     } catch (err) {
@@ -1179,15 +1200,30 @@ export function InventoryWorkspace({
                                   <DropdownMenuItem onSelect={() => { setPrintItemIds([item.id]); setActiveTab("labels"); }}>
                                     <Printer aria-hidden="true" /> Cetak QR
                                   </DropdownMenuItem>
-                                  {!item.is_archived && (access?.isInventoryAdmin || access?.officerUnitIds.includes(item.owner_unit_id)) && (
+                                  {item.is_archived && access?.isInventoryAdmin && (
+                                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleDeleteItem(item)}>
+                                      <Trash2 aria-hidden="true" /> Hapus permanen
+                                    </DropdownMenuItem>
+                                  )}
+                                  {item.is_archived && access?.isInventoryAdmin && (
+                                  <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleDeleteItem(item)}>
+                                    <Trash2 aria-hidden="true" /> Hapus permanen
+                                  </DropdownMenuItem>
+                                )}
+                                {!item.is_archived && (access?.isInventoryAdmin || access?.officerUnitIds.includes(item.owner_unit_id)) && (
                                     <>
                                       <DropdownMenuSeparator />
                                       <DropdownMenuItem onSelect={() => openEditDialog(item)}>
                                         <Pencil aria-hidden="true" /> Edit
                                       </DropdownMenuItem>
                                       <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleArchiveItem(item)}>
-                                        <Trash2 aria-hidden="true" /> Hapus / Arsipkan
+                                        <Trash2 aria-hidden="true" /> Arsipkan
                                       </DropdownMenuItem>
+                                      {access?.isInventoryAdmin && (
+                                        <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleDeleteItem(item)}>
+                                          <Trash2 aria-hidden="true" /> Hapus permanen
+                                        </DropdownMenuItem>
+                                      )}
                                     </>
                                   )}
                                 </DropdownMenuContent>
@@ -1448,8 +1484,13 @@ export function InventoryWorkspace({
                                         className="text-destructive focus:text-destructive"
                                         onSelect={() => void handleArchiveItem(item)}
                                       >
-                                        <Trash2 aria-hidden="true" /> Hapus / Arsipkan
+                                        <Trash2 aria-hidden="true" /> Arsipkan
                                       </DropdownMenuItem>
+                                      {access?.isInventoryAdmin && (
+                                        <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleDeleteItem(item)}>
+                                          <Trash2 aria-hidden="true" /> Hapus permanen
+                                        </DropdownMenuItem>
+                                      )}
                                     </>
                                   )}
                               </DropdownMenuContent>

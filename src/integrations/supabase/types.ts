@@ -2609,6 +2609,12 @@ export type Database = {
         Args: { _session_id: string }
         Returns: boolean
       }
+      delete_inventory_item: {
+        Args: { _item_id: string; _reason: string }
+        Returns: {
+          storage_key: string
+        }[]
+      }
       ensure_tendik_role_profile: {
         Args: { _user_id: string }
         Returns: undefined

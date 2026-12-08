@@ -1293,3 +1293,23 @@ export const listPublicInventory = createServerFn({ method: "GET" }).handler(
     };
   },
 );
+
+export const deleteInventoryItemPermanently = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ item_id: z.string().uuid(), reason: z.string().trim().min(3).max(300) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const db = context.supabase;
+    const { data: rows, error } = await (db as any).rpc("delete_inventory_item", {
+      _item_id: data.item_id,
+      _reason: data.reason,
+    });
+    if (error) throw new Error(error.message || "Barang belum dapat dihapus.");
+    const keys = ((rows ?? []) as { storage_key: string }[]).map((r) => r.storage_key).filter(Boolean);
+    if (keys.length) {
+      const admin = await getSupabaseAdmin();
+      await (admin ?? db).storage.from(INVENTORY_BUCKET).remove(keys).catch(() => undefined);
+    }
+    return { ok: true };
+  });
