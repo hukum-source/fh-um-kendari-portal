@@ -596,18 +596,14 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
                   {...(isClone ? { ariaHidden: true, tabIndex: -1 } : {})}
                   className="quick-access-link group block h-full min-w-0"
                 >
-                  <article className="quick-access-card service-card relative flex aspect-square h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-primary/[0.035] p-3.5 text-left shadow-sm transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-primary/45 group-hover:shadow-[0_18px_36px_-14px_color-mix(in_oklab,var(--primary)_28%,transparent)] dark:border-[#303441] dark:bg-[#171A26] dark:bg-none dark:group-hover:border-[#EAB83F]/50 dark:group-hover:bg-[#1D202C] dark:group-hover:shadow-[0_12px_28px_rgb(0_0_0_/_38%)] sm:p-5">
+                  <article className="quick-access-card service-card relative flex aspect-square h-full w-full flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left transition-colors duration-150 group-hover:border-primary/40 dark:border-[#303441] dark:bg-[#171A26] dark:group-hover:border-[#EAB83F]/45 dark:group-hover:bg-[#1D202C] sm:p-5">
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-1.5 portal-gradient opacity-90 transition-opacity group-hover:opacity-100"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute -right-7 -top-7 size-24 rounded-full bg-gradient-to-br from-campus-gold/20 via-primary/10 to-transparent blur-xl transition-transform duration-300 group-hover:scale-125 dark:from-campus-gold/10 dark:via-[#781719]/10"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-1 portal-gradient opacity-85"
                     />
                     <div className="relative flex items-start justify-between gap-2">
                       {item.media_url ? (
-                        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-background p-1.5 shadow-xs sm:size-12 dark:border-[#303441] dark:bg-[#1D202C]">
+                        <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border/70 bg-background p-1.5 sm:size-12 dark:border-[#303441] dark:bg-[#1D202C]">
                           <img
                             src={item.media_url}
                             alt={isClone ? "" : item.title}
@@ -617,13 +613,13 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
                           />
                         </span>
                       ) : (
-                        <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md ring-1 ring-campus-gold/40 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-2 sm:size-12 dark:shadow-sm dark:shadow-black/30">
+                        <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-xs sm:size-12">
                           <Icon aria-hidden="true" className="size-5 text-campus-gold sm:size-6" />
                         </span>
                       )}
                       <span
                         aria-hidden="true"
-                        className="flex size-7 shrink-0 items-center justify-center rounded-full border border-primary/15 bg-primary/[0.06] text-primary transition-all duration-300 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground dark:border-[#303441] dark:bg-[#1D202C] dark:text-[#EAB83F] dark:group-hover:border-[#EAB83F]/60 dark:group-hover:bg-[#781719] dark:group-hover:text-[#F5F5F5] sm:size-8"
+                        className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border/80 bg-muted/50 text-primary transition-colors duration-150 group-hover:border-primary/50 group-hover:bg-primary group-hover:text-primary-foreground dark:border-[#303441] dark:bg-[#1D202C] dark:text-[#EAB83F] dark:group-hover:border-[#EAB83F]/50 dark:group-hover:bg-[#781719] dark:group-hover:text-[#F5F5F5] sm:size-8"
                       >
                         {isExternal ? (
                           <ExternalLink className="size-3.5" />
@@ -643,10 +639,7 @@ function QuickAccessCarousel({ items }: { items: HomeItem[] }) {
                         <span className="truncate">
                           {item.link_label?.trim() || "Buka layanan"}
                         </span>
-                        <ChevronRight
-                          aria-hidden="true"
-                          className="size-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
-                        />
+                        <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />
                       </span>
                     )}
                   </article>
@@ -912,13 +905,13 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                   }}
                   className="group w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.625rem)] lg:w-auto lg:min-w-[13rem] lg:max-w-md lg:flex-1"
                 >
-                  <article className="service-card relative flex h-full min-h-[12rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left shadow-sm transition-all duration-200 group-hover:-translate-y-1 group-hover:border-primary/40 group-hover:shadow-lg sm:min-h-[13.5rem] sm:p-6">
+                  <article className="service-card relative flex h-full min-h-[12rem] flex-col overflow-hidden rounded-2xl border border-border/80 bg-card p-3.5 text-left transition-colors duration-150 group-hover:border-primary/40 sm:min-h-[13.5rem] sm:p-6">
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-1 portal-gradient opacity-85 transition-opacity group-hover:opacity-100"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-1 portal-gradient opacity-85"
                     />
                     <div className="flex items-start justify-between gap-3">
-                      <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-md ring-1 ring-campus-gold/30 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-105 sm:size-12">
+                      <span className="portal-gradient flex size-10 shrink-0 items-center justify-center rounded-xl text-primary-foreground shadow-xs sm:size-12">
                         <Icon aria-hidden="true" className="size-5 text-campus-gold sm:size-6" />
                       </span>
                     </div>
@@ -930,10 +923,7 @@ export function HomeContent({ content }: { content: HomeContentData }) {
                     </p>
                     <span className="mt-auto flex items-center justify-between border-t border-border/60 pt-3 text-xs font-semibold text-primary sm:pt-3.5">
                       <span>Ajukan layanan</span>
-                      <ArrowRight
-                        aria-hidden="true"
-                        className="size-4 transition-transform duration-200 group-hover:translate-x-1"
-                      />
+                      <ArrowRight aria-hidden="true" className="size-4" />
                     </span>
                   </article>
                 </Link>
