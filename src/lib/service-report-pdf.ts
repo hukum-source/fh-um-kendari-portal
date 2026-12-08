@@ -127,18 +127,73 @@ function computeColumnWidths(headers: string[], totalWidth: number): number[] {
   return weights.map((w) => (w / sum) * totalWidth);
 }
 
+async function imageViaFetchToDataUrl(targetUrl: string): Promise<string | null> {
+  if (
+    typeof fetch !== "function" ||
+    typeof URL === "undefined" ||
+    typeof document === "undefined"
+  ) {
+    return null;
+  }
+  try {
+    const res = await fetch(targetUrl, {
+      credentials:
+        /^https?:\/\//i.test(targetUrl) && !targetUrl.startsWith(window.location.origin)
+          ? "omit"
+          : "same-origin",
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const objUrl = URL.createObjectURL(blob);
+    try {
+      return await new Promise<string | null>((resolve) => {
+        const img = new Image();
+        const timer = window.setTimeout(() => resolve(null), 5000);
+        img.onload = () => {
+          window.clearTimeout(timer);
+          try {
+            const w = img.naturalWidth || img.width || 160;
+            const h = img.naturalHeight || img.height || 160;
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              resolve(null);
+              return;
+            }
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/png"));
+          } catch {
+            resolve(null);
+          }
+        };
+        img.onerror = () => {
+          window.clearTimeout(timer);
+          resolve(null);
+        };
+        img.src = objUrl;
+      });
+    } finally {
+      URL.revokeObjectURL(objUrl);
+    }
+  } catch {
+    return null;
+  }
+}
+
 async function imageUrlToDataUrl(targetUrl: string): Promise<string | null> {
   if (typeof document === "undefined" || typeof Image === "undefined" || !targetUrl) {
     return null;
   }
   if (targetUrl.startsWith("data:")) return targetUrl;
 
-  return new Promise<string | null>((resolve) => {
+  const direct = await new Promise<string | null>((resolve) => {
     const img = new Image();
     if (/^https?:\/\//i.test(targetUrl) && !targetUrl.startsWith(window.location.origin)) {
       img.crossOrigin = "anonymous";
     }
-    const timer = window.setTimeout(() => resolve(null), 2500);
+    const timer = window.setTimeout(() => resolve(null), 6000);
     img.onload = () => {
       window.clearTimeout(timer);
       try {
@@ -164,6 +219,8 @@ async function imageUrlToDataUrl(targetUrl: string): Promise<string | null> {
     };
     img.src = targetUrl;
   });
+
+  return direct ?? imageViaFetchToDataUrl(targetUrl);
 }
 
 async function defaultLoadImageAsPng(url: string): Promise<Uint8Array | null> {
@@ -230,14 +287,20 @@ async function rasterizeHtmlChromeBlock(
     const root = parsed.body.firstElementChild as HTMLElement | null;
     if (!root) return null;
 
-    // Inline all external/relative <img> tags as data URLs so SVG foreignObject stays untainted.
+    // Inline all external/relative <img> tags as data URLs so SVG foreignObject stays untainted
+    // and strip lazy loading so offscreen layout measurement includes full image dimensions.
     const imgs = Array.from(root.querySelectorAll("img"));
     await Promise.all(
       imgs.map(async (img) => {
+        img.removeAttribute("loading");
+        img.setAttribute("decoding", "sync");
         const rawSrc = img.getAttribute("src")?.trim() || "";
         if (!rawSrc) return;
+        const baseOrigin = origin || (typeof window !== "undefined" ? window.location.origin : "");
         const resolvedSrc =
-          rawSrc.startsWith("/") && origin ? `${origin.replace(/\/+$/, "")}${rawSrc}` : rawSrc;
+          rawSrc.startsWith("/") && baseOrigin
+            ? `${baseOrigin.replace(/\/+$/, "")}${rawSrc}`
+            : rawSrc;
         const dataUrl = await imageUrlToDataUrl(resolvedSrc);
         if (dataUrl) {
           img.setAttribute("src", dataUrl);
@@ -254,7 +317,7 @@ async function rasterizeHtmlChromeBlock(
       `.report-footer,.document-footer{position:static!important;max-height:none!important;width:100%!important;margin-top:0!important}` +
       `.kop,.kop-report{margin-bottom:0!important}`;
 
-    // Measure natural rendered height inside a hidden DOM node.
+    // Measure natural rendered height inside an offscreen DOM node after images decode.
     host = document.createElement("div");
     Object.assign(host.style, {
       position: "fixed",
@@ -271,13 +334,33 @@ async function rasterizeHtmlChromeBlock(
     host.appendChild(document.importNode(root, true));
     document.body.appendChild(host);
 
+    const mountedImgs = Array.from(host.querySelectorAll("img"));
+    if (mountedImgs.length > 0) {
+      await Promise.race([
+        Promise.all(
+          mountedImgs.map(async (el) => {
+            if (!el.complete) {
+              await new Promise<void>((resolve) => {
+                el.addEventListener("load", () => resolve(), { once: true });
+                el.addEventListener("error", () => resolve(), { once: true });
+              });
+            }
+            if (typeof el.decode === "function") {
+              await el.decode().catch(() => undefined);
+            }
+          }),
+        ),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 2500)),
+      ]);
+    }
+
     const measuredHeight = Math.max(24, Math.ceil(host.getBoundingClientRect().height || 80));
     const serializedHtml = new XMLSerializer().serializeToString(host.lastElementChild!);
 
     const svgMarkup =
       `<svg xmlns="http://www.w3.org/2000/svg" width="${widthPx}" height="${measuredHeight}">` +
       `<foreignObject width="100%" height="100%">` +
-      `<div xmlns="http://www.w3.org/1999/xhtml"><style>${staticCss}</style>${serializedHtml}</div>` +
+      `<div xmlns="http://www.w3.org/1999/xhtml"><style><![CDATA[${staticCss.replaceAll("]]>", "]]]]><![CDATA[>")}]]></style>${serializedHtml}</div>` +
       `</foreignObject></svg>`;
 
     const svgBlob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
@@ -286,9 +369,12 @@ async function rasterizeHtmlChromeBlock(
     try {
       const pngBytes = await new Promise<Uint8Array | null>((resolve) => {
         const img = new Image();
-        const timer = window.setTimeout(() => resolve(null), 2500);
-        img.onload = () => {
+        const timer = window.setTimeout(() => resolve(null), 5000);
+        img.onload = async () => {
           window.clearTimeout(timer);
+          if (typeof img.decode === "function") {
+            await img.decode().catch(() => undefined);
+          }
           try {
             const scale = 2;
             const canvas = document.createElement("canvas");
@@ -380,32 +466,44 @@ export async function buildServiceReportPdf(options: ServiceReportPdfOptions): P
     : [null, null];
 
   let headPdfImage: PDFImage | null = null;
+  let headImgWidthPt = contentWidth;
   let headImgHeightPt = 0;
+  let headImgX = marginX;
   if (headRaster) {
     try {
       headPdfImage = await pdfDoc.embedPng(headRaster.pngBytes);
-      headImgHeightPt = Math.min(130, (headRaster.heightPx / headRaster.widthPx) * contentWidth);
+      const naturalHeadH = (headRaster.heightPx / headRaster.widthPx) * contentWidth;
+      const maxHeadH = 165;
+      const headScale = naturalHeadH > maxHeadH ? maxHeadH / naturalHeadH : 1;
+      headImgHeightPt = naturalHeadH * headScale;
+      headImgWidthPt = contentWidth * headScale;
+      headImgX = marginX + (contentWidth - headImgWidthPt) / 2;
     } catch {
       headPdfImage = null;
     }
   }
 
   let footerPdfImage: PDFImage | null = null;
+  let footerImgWidthPt = contentWidth;
   let footerImgHeightPt = 0;
+  let footerImgX = marginX;
   if (footerRaster) {
     try {
       footerPdfImage = await pdfDoc.embedPng(footerRaster.pngBytes);
-      footerImgHeightPt = Math.min(
-        68,
-        (footerRaster.heightPx / footerRaster.widthPx) * contentWidth,
-      );
+      const naturalFooterH = (footerRaster.heightPx / footerRaster.widthPx) * contentWidth;
+      const maxFooterH = 76;
+      const footerScale = naturalFooterH > maxFooterH ? maxFooterH / naturalFooterH : 1;
+      footerImgHeightPt = naturalFooterH * footerScale;
+      footerImgWidthPt = contentWidth * footerScale;
+      footerImgX = marginX + (contentWidth - footerImgWidthPt) / 2;
     } catch {
       footerPdfImage = null;
     }
   }
 
   // Fallback vector kop + footer branding for headless environments or when rasterization is skipped
-  const { logoUrl, headLines, footerLines } = resolveReportBranding(letterhead, origin);
+  const effectiveOrigin = origin || (typeof window !== "undefined" ? window.location.origin : "");
+  const { logoUrl, headLines, footerLines } = resolveReportBranding(letterhead, effectiveOrigin);
   let logoImage: PDFImage | null = null;
   if (!headPdfImage) {
     const logoBytes = await loadImageAsPng(logoUrl).catch(() => null);
@@ -438,9 +536,9 @@ export async function buildServiceReportPdf(options: ServiceReportPdfOptions): P
 
     if (headPdfImage) {
       page.drawImage(headPdfImage, {
-        x: marginX,
+        x: headImgX,
         y: topY - headImgHeightPt,
-        width: contentWidth,
+        width: headImgWidthPt,
         height: headImgHeightPt,
       });
       contentStartY = topY - headImgHeightPt - 10;
@@ -509,9 +607,9 @@ export async function buildServiceReportPdf(options: ServiceReportPdfOptions): P
 
     if (footerPdfImage) {
       page.drawImage(footerPdfImage, {
-        x: marginX,
+        x: footerImgX,
         y: marginBottom + 8,
-        width: contentWidth,
+        width: footerImgWidthPt,
         height: footerImgHeightPt,
       });
     } else {

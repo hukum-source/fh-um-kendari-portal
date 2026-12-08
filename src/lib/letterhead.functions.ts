@@ -4,12 +4,21 @@ import { requireAuth } from "@/lib/auth-mfa-middleware";
 import type { Json } from "@/integrations/supabase/types";
 import { emptyLetterhead, type Letterhead } from "./letterhead";
 import { sanitizeRichHtml } from "./rich-text.server";
-import { normalizePublicMediaValue } from "./public-media-url";
+import { normalizePublicMediaText, normalizePublicMediaValue } from "./public-media-url";
+
+function normalizeLetterheadMediaText(value: string): string {
+  const withoutLocalOrigin = value.replace(
+    /https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?=\/(?:api\/public\/)?media\/)/gi,
+    "",
+  );
+  return normalizePublicMediaText(withoutLocalOrigin);
+}
 
 const schema = z.object({
   logo_url: z
     .string()
     .max(1000)
+    .transform(normalizeLetterheadMediaText)
     .refine(
       (v) =>
         v === "" ||
@@ -23,8 +32,16 @@ const schema = z.object({
   line3: z.string().trim().max(160),
   address: z.string().trim().max(300),
   contact: z.string().trim().max(300),
-  template_html: z.string().max(100000).default("").transform(sanitizeRichHtml),
-  footer_html: z.string().max(100000).default("").transform(sanitizeRichHtml),
+  template_html: z
+    .string()
+    .max(100000)
+    .default("")
+    .transform((v) => sanitizeRichHtml(normalizeLetterheadMediaText(v))),
+  footer_html: z
+    .string()
+    .max(100000)
+    .default("")
+    .transform((v) => sanitizeRichHtml(normalizeLetterheadMediaText(v))),
   template_name: z.string().max(200).default(""),
   template_path: z
     .string()
@@ -141,5 +158,16 @@ export const saveLetterhead = createServerFn({ method: "POST" })
       },
     ]);
     if (error) throw new Error("Kop belum dapat disimpan.");
+    try {
+      const [{ invalidatePublishedMediaSnapshot }, { invalidatePublicMediaCache }] =
+        await Promise.all([
+          import("./media-access.server"),
+          import("./public-media-response.server"),
+        ]);
+      invalidatePublishedMediaSnapshot();
+      invalidatePublicMediaCache("media:");
+    } catch {
+      /* Ignore cache invalidation in isolated test contexts. */
+    }
     return { saved: true };
   });

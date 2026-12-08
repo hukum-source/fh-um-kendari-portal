@@ -203,24 +203,33 @@ export function resolveReportBranding(k: Letterhead | null, origin = "") {
 export function reportLetterheadCss(orientation: PageOrientation = "landscape"): string {
   const logoSize = orientation === "landscape" ? 72 : 76;
   return (
-    `.kop[data-report-kop]{width:100%;box-sizing:border-box;color:#000;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:12px}` +
+    `.kop[data-report-kop]{width:100%;box-sizing:border-box;color:#000;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:12px;font-family:"Times New Roman",Times,Arial,sans-serif}` +
     `.kop[data-report-kop] *{color:#000}` +
     `.kop[data-report-kop] .row{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%}` +
     `.kop[data-report-kop] .logo{flex:0 0 ${logoSize}px}` +
     `.kop[data-report-kop] .logo img{width:${logoSize}px;height:${logoSize}px;object-fit:contain;display:block}` +
     `.kop[data-report-kop] .logo-balance{flex:0 0 ${logoSize}px}` +
     `.kop[data-report-kop] .names{flex:1;text-align:center;line-height:1.3}` +
+    `.kop.kop-word[data-report-kop]{font-size:11pt;line-height:1.35}` +
+    `.kop.kop-word[data-report-kop] p{margin:2px 0;line-height:1.3}` +
+    `.kop.kop-word[data-report-kop] h1,.kop.kop-word[data-report-kop] h2,.kop.kop-word[data-report-kop] h3{font-size:14pt;margin:3px 0;line-height:1.25}` +
     `.kop.kop-word[data-report-kop] table{width:100%!important;table-layout:auto;border-collapse:collapse}` +
-    `.kop.kop-word[data-report-kop] td{vertical-align:middle;padding:3px 6px;overflow-wrap:anywhere;border:none}` +
+    `.kop.kop-word[data-report-kop] td,.kop.kop-word[data-report-kop] th{vertical-align:middle;padding:3px 6px;overflow-wrap:anywhere;white-space:normal;border:none;background:transparent}` +
     `.kop.kop-word[data-report-kop] img{max-width:100%;max-height:110px;width:auto;object-fit:contain}` +
-    `.document-footer[data-report-footer]{position:fixed;bottom:0;left:0;right:0;width:100%;box-sizing:border-box;color:#000;background:#fff;border-top:1px solid #444;padding:6px 12px 4px;font-size:8.5pt;line-height:1.35;text-align:center}` +
+    `.document-footer[data-report-footer]{position:fixed;bottom:0;left:0;right:0;width:100%;box-sizing:border-box;color:#000;background:#fff;border-top:1px solid #444;padding:6px 12px 4px;font-family:"Times New Roman",Times,Arial,sans-serif;font-size:8.5pt;line-height:1.35;text-align:center}` +
     `.document-footer[data-report-footer] *{color:#000}` +
     `.document-footer[data-report-footer] p{margin:2px 0;text-align:center}` +
     `.document-footer[data-report-footer] table{width:100%!important;border-collapse:collapse;table-layout:auto}` +
-    `.document-footer[data-report-footer] td{padding:2px 4px;border:none;text-align:center}` +
+    `.document-footer[data-report-footer] td,.document-footer[data-report-footer] th{padding:2px 4px;border:none;background:transparent;white-space:normal;text-align:center}` +
     `.document-footer[data-report-footer] img{max-width:100%;max-height:60px;object-fit:contain}` +
     `@media print{body{padding-bottom:2cm}.document-footer[data-report-footer]{bottom:0;max-height:2cm;overflow:hidden}}`
   );
+}
+
+function forceEagerPrintImages(html: string): string {
+  return html
+    .replace(/\s+loading\s*=\s*["']lazy["']/gi, ' loading="eager"')
+    .replace(/\s+decoding\s*=\s*["']async["']/gi, ' decoding="sync"');
 }
 
 export function reportLetterheadParts(
@@ -233,7 +242,7 @@ export function reportLetterheadParts(
 
   let headHtml: string;
   if (h.template_html?.trim()) {
-    const wordHtml = absolutizeMediaUrlsInHtml(h.template_html, origin);
+    const wordHtml = forceEagerPrintImages(absolutizeMediaUrlsInHtml(h.template_html, origin));
     const hasImg = /<img\b/i.test(wordHtml);
     headHtml = hasImg
       ? `<header class="kop kop-word" data-report-kop="${orientation}">${wordHtml}</header>`
@@ -250,7 +259,7 @@ export function reportLetterheadParts(
 
   let footerHtml: string;
   if (h.footer_html?.trim()) {
-    footerHtml = `<footer class="document-footer" data-report-footer="${orientation}">${absolutizeMediaUrlsInHtml(h.footer_html, origin)}</footer>`;
+    footerHtml = `<footer class="document-footer" data-report-footer="${orientation}">${forceEagerPrintImages(absolutizeMediaUrlsInHtml(h.footer_html, origin))}</footer>`;
   } else {
     footerHtml = `<footer class="document-footer" data-report-footer="${orientation}">${footerLines.map((line) => `<p>${esc(line)}</p>`).join("")}</footer>`;
   }

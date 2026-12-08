@@ -203,6 +203,33 @@ describe("ServiceReportControls & bulk export pada Pengajuan Judul Tugas Akhir",
       expect.objectContaining({
         paperSize: "F4",
         orientation: "landscape",
+        letterhead: expect.objectContaining({
+          line1: "Universitas Muhammadiyah Kendari",
+          line2: "Fakultas Hukum",
+        }),
+      }),
+    );
+
+    mocks.getPrintableLetterhead.mockResolvedValueOnce({
+      letterhead: {
+        logo_url: "/api/public/media/home/updated-kop.png",
+        line1: "UNIVERSITAS MUHAMMADIYAH KENDARI",
+        line2: "FAKULTAS HUKUM BARU",
+        line3: "",
+        address: "Jl. Baru No. 99",
+        contact: "fh.umkendari.ac.id",
+        template_html: '<p><img src="/api/public/media/home/updated-kop.png">KOP TERBARU</p>',
+        footer_html: "<p>FOOTER TERBARU</p>",
+      },
+    });
+    fireEvent.click(pdfBtn);
+    await waitFor(() => expect(mocks.buildServiceReportPdf).toHaveBeenCalledTimes(2));
+    expect(mocks.buildServiceReportPdf).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        letterhead: expect.objectContaining({
+          template_html: '<p><img src="/api/public/media/home/updated-kop.png">KOP TERBARU</p>',
+          footer_html: "<p>FOOTER TERBARU</p>",
+        }),
       }),
     );
 

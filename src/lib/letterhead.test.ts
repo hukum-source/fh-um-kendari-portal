@@ -94,3 +94,21 @@ test("buildDocumentChrome places logo in head and address/contact in footer clea
   expect(chrome.footerHtml).toContain("Jl. KH. Ahmad Dahlan No. 10 Kendari");
   expect(chrome.footerHtml).toContain("Email: fh@umkendari.ac.id");
 });
+test("Word kop reports force eager image loading and normalize table cell styling", () => {
+  const chrome = buildDocumentChrome(
+    {
+      ...emptyLetterhead,
+      template_html:
+        '<table><tr><td><img src="/api/public/media/home/logo.png" loading="lazy" decoding="async"></td><td><p>KOP WORD</p></td></tr></table>',
+      footer_html:
+        '<p><img src="/api/public/media/home/footer.png" loading="lazy" decoding="async">Footer Word</p>',
+    },
+    "https://fh.umkendari.ac.id",
+    "landscape",
+  );
+  expect(chrome.headHtml).toContain('loading="eager"');
+  expect(chrome.headHtml).toContain('decoding="sync"');
+  expect(chrome.headHtml).not.toContain('loading="lazy"');
+  expect(chrome.footerHtml).toContain('loading="eager"');
+  expect(chrome.footerHtml).not.toContain('loading="lazy"');
+});

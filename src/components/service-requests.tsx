@@ -17,7 +17,8 @@ import {
   type PublishedCustomService,
 } from "@/lib/service-catalog.functions";
 import { ServiceReportControls } from "@/components/service-report-controls";
-import { useEffect, useMemo, useState } from "react";
+import { useRealtimePortalSync } from "@/hooks/use-realtime-news";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BookOpenCheck,
   CheckCircle2,
@@ -226,28 +227,43 @@ function useLetterheadState() {
     kop: "",
     letterhead: null,
   });
-  useEffect(() => {
-    load()
-      .then((r) => {
-        const chrome = buildDocumentChrome(r.letterhead, window.location.origin, "portrait");
-        setState({
-          kop: `${chrome.headHtml}${chrome.footerHtml}`,
-          letterhead: r.letterhead,
-        });
-      })
-      .catch(() => {
-        const chrome = buildDocumentChrome(null, "", "portrait");
-        setState({
-          kop: `${chrome.headHtml}${chrome.footerHtml}`,
-          letterhead: null,
-        });
-      });
-  }, [load]);
-  return state;
-}
 
-function useKop() {
-  return useLetterheadState().kop;
+  const refresh = useCallback(async (): Promise<Letterhead | null> => {
+    try {
+      const r = await load();
+      const chrome = buildDocumentChrome(r.letterhead, window.location.origin, "portrait");
+      setState({
+        kop: `${chrome.headHtml}${chrome.footerHtml}`,
+        letterhead: r.letterhead,
+      });
+      return r.letterhead;
+    } catch {
+      const chrome = buildDocumentChrome(null, "", "portrait");
+      setState((prev) =>
+        prev.letterhead
+          ? prev
+          : {
+              kop: `${chrome.headHtml}${chrome.footerHtml}`,
+              letterhead: null,
+            },
+      );
+      return null;
+    }
+  }, [load]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  useRealtimePortalSync({
+    tables: ["portal_settings"],
+    pollIntervalMs: 0,
+    onSync: () => {
+      void refresh();
+    },
+  });
+
+  return { ...state, refresh };
 }
 
 function downloadReportBlob(blob: Blob, filename: string) {
@@ -281,6 +297,7 @@ function buildRequestReceiptHtml(
   row: ServiceRequestRow,
   kop: string,
   configOverride?: (typeof serviceConfig)[ServiceKey],
+  letterheadOverride?: Letterhead | null,
 ): string {
   const config = configOverride ?? serviceConfig[row.service];
   const esc = (s: string) =>
@@ -302,13 +319,15 @@ function buildRequestReceiptHtml(
     ["Diajukan", formatWitaDateTime(row.created_at)],
     ["Diperbarui", formatWitaDateTime(row.updated_at)],
   ].filter(([, v]) => v);
-  const fallbackChrome = buildDocumentChrome(null, "", "portrait");
-  const resolvedKop = kop || `${fallbackChrome.headHtml}${fallbackChrome.footerHtml}`;
-  const hasFooter = /class\s*=\s*["'][^"']*\bdocument-footer\b/.test(resolvedKop);
-  const fallbackFooter = hasFooter
-    ? ""
-    : '<footer class="document-footer report-footer"><p>Bukti Pengajuan Layanan Akademik · Fakultas Hukum Universitas Muhammadiyah Kendari</p></footer>';
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>@page{size:A4;${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;padding:12px 18px 2.4cm;color:#222;background:#fff}${letterheadCss}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}@media print{body{padding:0 0 2.4cm}}</style></head><body>${resolvedKop}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table>${fallbackFooter}</body></html>`;
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const chrome = buildDocumentChrome(letterheadOverride ?? null, origin, "portrait");
+  const resolvedHead = letterheadOverride ? chrome.headHtml : kop || chrome.headHtml;
+  const resolvedFooter = letterheadOverride
+    ? chrome.footerHtml
+    : /class\s*=\s*["'][^"']*\bdocument-footer\b/.test(resolvedHead)
+      ? ""
+      : '<footer class="document-footer report-footer"><p>Bukti Pengajuan Layanan Akademik · Fakultas Hukum Universitas Muhammadiyah Kendari</p></footer>';
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>@page{size:A4;${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;padding:12px 18px 2.4cm;color:#222;background:#fff}${letterheadCss}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}@media print{body{padding:0 0 2.4cm}}</style></head><body>${resolvedHead}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table>${resolvedFooter}</body></html>`;
 }
 
 function ReceiptPreviewDialog({
@@ -683,7 +702,7 @@ export function StudentServices({
       active = false;
     };
   }, [publicService, readCustomServices]);
-  const kop = useKop();
+  const { kop, letterhead: studentLetterhead } = useLetterheadState();
   const identity = (service: ServiceKey, details: Record<string, string> = {}) =>
     ["cek_plagiasi", "judul_skripsi"].includes(service)
       ? {
@@ -1086,7 +1105,12 @@ export function StudentServices({
                           onSelect: () => {
                             setReceiptPreview({
                               title: `Bukti ${r.code}`,
-                              html: buildRequestReceiptHtml(r, kop, serviceConfig[r.service]),
+                              html: buildRequestReceiptHtml(
+                                r,
+                                kop,
+                                serviceConfig[r.service],
+                                studentLetterhead,
+                              ),
                             });
                           },
                         },
@@ -1399,7 +1423,7 @@ export function AdminServices({
   const [receiptPreview, setReceiptPreview] = useState<{ title: string; html: string } | null>(
     null,
   );
-  const { kop, letterhead } = useLetterheadState();
+  const { kop, letterhead, refresh: refreshLetterhead } = useLetterheadState();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [bulkPaperSize, setBulkPaperSize] = useState<PaperSize>("A4");
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -1454,34 +1478,37 @@ export function AdminServices({
           `${baseName}.xlsx`,
         );
         setMessage(`${selectedRows.length} pengajuan terpilih berhasil diekspor ke Excel.`);
-      } else if (format === "pdf") {
-        const pdfBytes = await buildServiceReportPdf({
-          groups,
-          caption,
-          letterhead,
-          origin: window.location.origin,
-          paperSize: bulkPaperSize,
-          orientation: "landscape",
-        });
-        const pdfBuffer = new ArrayBuffer(pdfBytes.byteLength);
-        new Uint8Array(pdfBuffer).set(pdfBytes);
-        downloadReportBlob(
-          new Blob([pdfBuffer], { type: "application/pdf" }),
-          `${baseName}-${bulkPaperSize.toLowerCase()}-landscape.pdf`,
-        );
-        setMessage(
-          `${selectedRows.length} pengajuan terpilih berhasil diekspor ke PDF (${bulkPaperSize} Landscape).`,
-        );
       } else {
-        setBulkPrintPreview({
-          title: `Rekap Terpilih ${serviceConfig[service].label} (${bulkPaperSize} Landscape)`,
-          html: printHtml(groups, caption, "", {
+        const freshLetterhead = (await refreshLetterhead()) ?? letterhead;
+        if (format === "pdf") {
+          const pdfBytes = await buildServiceReportPdf({
+            groups,
+            caption,
+            letterhead: freshLetterhead,
+            origin: window.location.origin,
             paperSize: bulkPaperSize,
             orientation: "landscape",
-            letterhead,
-            origin: window.location.origin,
-          }),
-        });
+          });
+          const pdfBuffer = new ArrayBuffer(pdfBytes.byteLength);
+          new Uint8Array(pdfBuffer).set(pdfBytes);
+          downloadReportBlob(
+            new Blob([pdfBuffer], { type: "application/pdf" }),
+            `${baseName}-${bulkPaperSize.toLowerCase()}-landscape.pdf`,
+          );
+          setMessage(
+            `${selectedRows.length} pengajuan terpilih berhasil diekspor ke PDF (${bulkPaperSize} Landscape).`,
+          );
+        } else {
+          setBulkPrintPreview({
+            title: `Rekap Terpilih ${serviceConfig[service].label} (${bulkPaperSize} Landscape)`,
+            html: printHtml(groups, caption, "", {
+              paperSize: bulkPaperSize,
+              orientation: "landscape",
+              letterhead: freshLetterhead,
+              origin: window.location.origin,
+            }),
+          });
+        }
       }
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Ekspor data terpilih belum dapat dibuat.");
@@ -1887,7 +1914,12 @@ export function AdminServices({
                                 onSelect: () => {
                                   setReceiptPreview({
                                     title: `Bukti ${r.code}`,
-                                    html: buildRequestReceiptHtml(r, kop, serviceConfig[r.service]),
+                                    html: buildRequestReceiptHtml(
+                                      r,
+                                      kop,
+                                      serviceConfig[r.service],
+                                      letterhead,
+                                    ),
                                   });
                                 },
                               },
