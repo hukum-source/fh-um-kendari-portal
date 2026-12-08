@@ -57,7 +57,7 @@ export function sanitizeRichHtml(html: string) {
     allowedAttributes: {
       "*": ["style", "class"],
       a: ["href", "target", "rel"],
-      img: ["src", "alt", "title", "width", "height"],
+      img: ["src", "alt", "title", "width", "height", "loading", "decoding"],
       iframe: ["src", "width", "height", "allowfullscreen", "frameborder", "allow"],
       div: ["data-youtube-video"],
       th: ["colspan", "rowspan", "colwidth"],
@@ -71,6 +71,7 @@ export function sanitizeRichHtml(html: string) {
     allowedIframeHostnames: ["www.youtube.com", "www.youtube-nocookie.com", "youtube.com"],
     transformTags: {
       a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer" }, true),
+      img: sanitizeHtml.simpleTransform("img", { loading: "lazy", decoding: "async" }, true),
     },
     exclusiveFilter: (frame) => frame.tag === "img" && !frame.attribs["src"],
   });

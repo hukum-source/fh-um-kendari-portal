@@ -106,6 +106,7 @@ export function TrafficWidget() {
                       width={20}
                       height={15}
                       loading="lazy"
+                      decoding="async"
                       className="h-[15px] w-5 rounded-[2px] object-cover"
                     />
                   ) : (

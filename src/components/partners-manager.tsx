@@ -256,6 +256,8 @@ export function PartnersManager() {
                         <img
                           src={p.logo_url}
                           alt=""
+                          loading="lazy"
+                          decoding="async"
                           className="size-9 shrink-0 rounded border bg-background object-contain p-0.5"
                         />
                       ) : (

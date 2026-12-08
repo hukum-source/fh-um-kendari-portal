@@ -117,7 +117,11 @@ export async function prepareHdImage(file: File, options: HdImageOptions): Promi
     const maxTargetEdge = Math.min(srcLongEdge, options.maxLongEdge ?? MAX_OPTIMIZED_LONG_EDGE);
     const candidateEdges = [
       ...new Set(
-        [maxTargetEdge, Math.min(srcLongEdge, FULL_HD_LONG_EDGE)].filter((edge) => edge > 0),
+        [
+          maxTargetEdge,
+          Math.min(srcLongEdge, FULL_HD_LONG_EDGE),
+          Math.min(srcLongEdge, 1440),
+        ].filter((edge) => edge > 0),
       ),
     ];
 
@@ -142,7 +146,7 @@ export async function prepareHdImage(file: File, options: HdImageOptions): Promi
         : file.type === "image/webp"
           ? "image/webp"
           : "image/jpeg";
-      const qualities = [0.96, 0.94, 0.92, 0.9, 0.86];
+      const qualities = [0.88, 0.82, 0.76, 0.7];
 
       for (const quality of qualities) {
         const blob = await canvasToBlob(canvas, outputMime, quality);

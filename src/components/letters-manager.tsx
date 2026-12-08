@@ -1638,6 +1638,7 @@ export function LettersManager({
                   <img
                     src={qrDialogState.dataUrl}
                     alt={`Barcode verifikasi surat ${qrDialogState.letter.letter_number}`}
+                    decoding="async"
                     className="size-52"
                   />
                 </div>

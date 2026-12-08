@@ -412,6 +412,7 @@ export function ContentEditorPage({
                 <img
                   src={draft.cover_image_url}
                   alt=""
+                  decoding="async"
                   className="aspect-video w-full rounded-lg object-cover"
                 />
                 <div className="mt-2 flex gap-2">

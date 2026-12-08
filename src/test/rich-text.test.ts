@@ -21,4 +21,11 @@ describe("sanitizeRichHtml", () => {
   it("leaves plain-text bodies untouched", () => {
     expect(cleanBody("Paragraf 1\n\nParagraf 2")).toBe("Paragraf 1\n\nParagraf 2");
   });
+  it("enforces lazy loading and async decoding on sanitized images", () => {
+    const html = sanitizeRichHtml(
+      '<p><img src="/api/public/media/news/photo.webp" alt="foto"></p>',
+    );
+    expect(html).toContain('loading="lazy"');
+    expect(html).toContain('decoding="async"');
+  });
 });

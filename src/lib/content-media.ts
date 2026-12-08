@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { prepareHdImage } from "./image-hd";
 
 export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+const WEB_TARGET_MEDIA_BYTES = 900 * 1024;
 
 /** Uploads an image and returns its publication-checked public endpoint. */
 export async function uploadContentImage(
@@ -9,8 +10,9 @@ export async function uploadContentImage(
   folder: "news" | "pages" | "inline" | "banners" | "home",
 ) {
   const ready = await prepareHdImage(file, {
-    maxBytes: MAX_MEDIA_BYTES,
+    maxBytes: WEB_TARGET_MEDIA_BYTES,
     allowGif: true,
+    maxLongEdge: 1920,
   });
   const ext =
     ready.type === "image/png"

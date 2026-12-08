@@ -46,7 +46,7 @@ function AgendaArchivePage() {
       title="Daftar Agenda"
       summary="Jadwal kegiatan, seminar, yudisium, dan acara akademik Fakultas Hukum. Seluruh waktu ditampilkan dalam WITA."
       icon={CalendarDays}
-      heroVisual="https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1920&q=95"
+      heroVisual="https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1280&q=75"
       currentPath="/agenda"
     >
       <div className="space-y-6">

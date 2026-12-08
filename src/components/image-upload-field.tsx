@@ -107,6 +107,7 @@ export function ImageUploadField({
             key={previewSrc}
             src={previewSrc}
             alt=""
+            decoding="async"
             className={
               originalPreview
                 ? "h-auto max-h-32 w-auto max-w-full rounded-lg border bg-card/60 p-2 object-contain object-left"

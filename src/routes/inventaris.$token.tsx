@@ -298,6 +298,7 @@ function PublicInventoryDetailPage() {
                             src={photoSrc}
                             alt={`${slot.label} ${item.name}`}
                             loading="lazy"
+                            decoding="async"
                             className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                           />
                         </button>
@@ -335,6 +336,7 @@ function PublicInventoryDetailPage() {
                 <img
                   src={`/api/public/inventory-photo/${previewSide.id}?token=${encodeURIComponent(item.public_token)}`}
                   alt={`${previewSide.label} ${item.name}`}
+                  decoding="async"
                   className="max-h-[70dvh] w-full object-contain"
                 />
               </div>

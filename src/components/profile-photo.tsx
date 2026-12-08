@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { UserRound } from "lucide-react";
 import { downloadPrivateFile } from "@/lib/private-files.functions";
+import { getCachedPrivateImageUrl, loadPrivateImageUrl } from "@/lib/private-image-cache";
 import { isPrivateProfilePhoto, profilePhotoSource } from "@/lib/profile-photo";
 
 export function ProfilePhoto({
@@ -14,13 +15,23 @@ export function ProfilePhoto({
   className: string;
 }) {
   const download = useServerFn(downloadPrivateFile);
-  const [privatePhoto, setPrivatePhoto] = useState<{ path: string; url: string } | null>(null);
+  const cachedPrivateUrl = isPrivateProfilePhoto(src)
+    ? getCachedPrivateImageUrl("lecturer-photos", src)
+    : null;
+  const [privatePhoto, setPrivatePhoto] = useState<{ path: string; url: string } | null>(() =>
+    isPrivateProfilePhoto(src) && cachedPrivateUrl ? { path: src, url: cachedPrivateUrl } : null,
+  );
   useEffect(() => {
     if (!isPrivateProfilePhoto(src)) return;
+    const hit = getCachedPrivateImageUrl("lecturer-photos", src);
+    if (hit) {
+      setPrivatePhoto({ path: src, url: hit });
+      return;
+    }
     let active = true;
-    void download({ data: { bucket: "lecturer-photos", path: src } })
-      .then((file) => {
-        if (active) setPrivatePhoto({ path: src, url: `data:${file.mime};base64,${file.base64}` });
+    void loadPrivateImageUrl("lecturer-photos", src, download)
+      .then((url) => {
+        if (active) setPrivatePhoto({ path: src, url });
       })
       .catch(() => {
         if (active) setPrivatePhoto(null);
@@ -32,10 +43,10 @@ export function ProfilePhoto({
   const url = isPrivateProfilePhoto(src)
     ? privatePhoto?.path === src
       ? privatePhoto.url
-      : null
+      : cachedPrivateUrl
     : profilePhotoSource(src);
   return url ? (
-    <img src={url} alt={alt} className={className} />
+    <img src={url} alt={alt} loading="lazy" decoding="async" className={className} />
   ) : (
     <span aria-label={alt} className={className}>
       <UserRound aria-hidden="true" className="size-full p-4 text-muted-foreground" />

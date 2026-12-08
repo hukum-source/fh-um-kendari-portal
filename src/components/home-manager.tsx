@@ -315,6 +315,8 @@ export function HomeManager({
                   <img
                     src={linkedArticle.cover_image_url}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     className="aspect-video w-full rounded-lg object-cover"
                   />
                 )}

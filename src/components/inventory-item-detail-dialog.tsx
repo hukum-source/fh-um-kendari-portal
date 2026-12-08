@@ -455,6 +455,7 @@ export function InventoryItemDetailDialog({
                     <img
                       src={qrPreview}
                       alt={`QR ${currentItem.inventory_code}`}
+                      decoding="async"
                       className="mx-auto mt-3 size-36 rounded border bg-white p-1.5"
                     />
                   ) : null}

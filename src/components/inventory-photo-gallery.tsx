@@ -82,7 +82,12 @@ export function InventoryPhotoGallery({
     setBusySide(side);
     try {
       const existing = photoMap.get(side);
-      const payload = await filePayload(file, file.name);
+      const { prepareHdImage } = await import("@/lib/image-hd");
+      const readyFile = await prepareHdImage(file, {
+        maxBytes: 700 * 1024,
+        maxLongEdge: 1600,
+      });
+      const payload = await filePayload(readyFile, readyFile.name);
       const captionValue = captions[side] ?? existing?.caption ?? "";
       const dateValue = dates[side] ?? existing?.documented_at ?? today;
 
@@ -90,7 +95,7 @@ export function InventoryPhotoGallery({
         data: {
           item_id: item.id,
           side,
-          mime_type: file.type as "image/jpeg" | "image/png" | "image/webp",
+          mime_type: readyFile.type as "image/jpeg" | "image/png" | "image/webp",
           base64: payload.base64,
           caption: captionValue,
           documented_at: dateValue,
@@ -212,6 +217,7 @@ export function InventoryPhotoGallery({
                       src={photoUrl}
                       alt={`${slot.label} ${item.name}`}
                       loading="lazy"
+                      decoding="async"
                       className="size-full object-cover"
                     />
                     <button
@@ -342,6 +348,7 @@ export function InventoryPhotoGallery({
               <img
                 src={`/api/public/inventory-photo/${previewPhoto.id}?token=${encodeURIComponent(item.public_token)}`}
                 alt={`${previewLabel} ${item.name}`}
+                decoding="async"
                 className="max-h-[70dvh] w-full object-contain"
               />
             </div>

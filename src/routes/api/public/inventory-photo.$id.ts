@@ -15,6 +15,12 @@ export const Route = createFileRoute("/api/public/inventory-photo/$id")({
           return new Response("Not found", { status: 404 });
         }
 
+        const cacheKey = `inventory-photo:${params.id}:${token}`;
+        const { buildPublicMediaResponse, getCachedPublicMediaResponse, inferMediaContentType } =
+          await import("@/lib/public-media-response.server");
+        const cached = getCachedPublicMediaResponse(cacheKey, request);
+        if (cached) return cached;
+
         const { getSupabaseAdmin } = await import("@/lib/supabase-admin.server");
         const { createPublicPortalClient } = await import("@/lib/portal-data.server");
 
@@ -66,13 +72,8 @@ export const Route = createFileRoute("/api/public/inventory-photo/$id")({
           return new Response("Not found", { status: 404 });
         }
 
-        return new Response(file.data, {
-          headers: {
-            "Content-Type": file.data.type || mimeType,
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-          },
-        });
+        const contentType = inferMediaContentType(storageKey, file.data.type || mimeType);
+        return buildPublicMediaResponse(cacheKey, file.data, contentType, request);
       },
     },
   },

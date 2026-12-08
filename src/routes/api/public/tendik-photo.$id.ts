@@ -3,8 +3,14 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/tendik-photo/$id")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         if (!/^[a-f0-9-]{36}$/.test(params.id)) return new Response("Not found", { status: 404 });
+        const cacheKey = `tendik-photo:${params.id}`;
+        const { buildPublicMediaResponse, getCachedPublicMediaResponse, inferMediaContentType } =
+          await import("@/lib/public-media-response.server");
+        const cached = getCachedPublicMediaResponse(cacheKey, request);
+        if (cached) return cached;
+
         const { publishedTendikPhoto } = await import("@/lib/media-access.server");
         const path = await publishedTendikPhoto(params.id);
         if (!path) return new Response("Not found", { status: 404 });
@@ -14,13 +20,8 @@ export const Route = createFileRoute("/api/public/tendik-photo/$id")({
         if (!client) return new Response("Not found", { status: 404 });
         const file = await client.storage.from("lecturer-photos").download(path);
         if (file.error || !file.data) return new Response("Not found", { status: 404 });
-        return new Response(file.data, {
-          headers: {
-            "Content-Type": file.data.type || "image/jpeg",
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-          },
-        });
+        const contentType = inferMediaContentType(path, file.data.type);
+        return buildPublicMediaResponse(cacheKey, file.data, contentType, request);
       },
     },
   },

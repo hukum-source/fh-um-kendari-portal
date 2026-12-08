@@ -180,7 +180,7 @@ describe("fitur tema, aksesibilitas, wa.me, akses cepat footer, dan logo loader"
   it("PortalLoader menggunakan gambar logo lampiran dengan ring kuning dan merah berukuran ringkas", () => {
     const { container } = render(<PortalLoader label="Memuat portal…" />);
     const logoImg = screen.getByAltText(/Logo Fakultas Hukum/i);
-    expect(logoImg.getAttribute("src")).toBe("/assets/aistudio/logo__4__2bbbfe8e.png");
+    expect(logoImg.getAttribute("src")).toBe("/assets/aistudio/logo__4__2bbbfe8e.webp");
     const stage = container.querySelector(".portal-loader-stage");
     expect(stage?.className).toContain("size-24");
     expect(container.querySelector(".portal-loader-ring-yellow")).toBeTruthy();

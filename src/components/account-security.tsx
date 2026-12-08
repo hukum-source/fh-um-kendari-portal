@@ -269,6 +269,7 @@ export function AccountSecurity() {
                 <img
                   src={qrCode}
                   alt="QR Code untuk mengaktifkan autentikasi dua faktor"
+                  decoding="async"
                   className="size-48 max-w-full"
                 />
               </div>

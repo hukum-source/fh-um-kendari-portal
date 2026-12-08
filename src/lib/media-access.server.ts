@@ -12,6 +12,80 @@ function containsMedia(value: unknown, ref: string): boolean {
   return false;
 }
 
+const PUBLISHED_SNAPSHOT_TTL_MS = 15_000;
+let snapshotCache: { expiresAt: number; refs: unknown[] } | null = null;
+let snapshotPromise: Promise<unknown[] | null> | null = null;
+
+function isTestRuntime() {
+  return typeof process !== "undefined" && Boolean(process.env["VITEST"]);
+}
+
+async function loadPublishedMediaSources(): Promise<unknown[] | null> {
+  if (!isTestRuntime() && snapshotCache && snapshotCache.expiresAt > Date.now()) {
+    return snapshotCache.refs;
+  }
+  if (!isTestRuntime() && snapshotPromise) {
+    return snapshotPromise;
+  }
+
+  const run = async (): Promise<unknown[] | null> => {
+    const client = createPublicPortalClient();
+    if (!client) return null;
+    const now = new Date().toISOString();
+    const [pages, news, home, banners, tendik, settings, partners] = await Promise.all([
+      client.from("cms_pages").select("cover_image_url,body").eq("status", "published").limit(1000),
+      client
+        .from("news_posts")
+        .select("cover_image_url,body")
+        .eq("status", "published")
+        .lte("published_at", now)
+        .limit(1000),
+      client
+        .from("home_content_items")
+        .select("media_url,body")
+        .eq("status", "published")
+        .lte("published_at", now)
+        .limit(1000),
+      client
+        .from("banners")
+        .select(
+          "image_url,link_url,placement,priority,frequency,starts_at,ends_at,status,published_at",
+        )
+        .eq("status", "published")
+        .lte("published_at", now)
+        .limit(500),
+      client.from("tendik_profiles").select("photo_url").eq("is_published", true).limit(1000),
+      client.from("portal_settings").select("value").eq("is_public", true).limit(100),
+      listPublicPartners(),
+    ]);
+
+    const refs: unknown[] = [];
+    for (const result of [pages, news, home, tendik]) {
+      if (!result.error && result.data) refs.push(result.data);
+    }
+    if (!banners.error && banners.data) {
+      refs.push(banners.data.filter((banner) => isBannerActive(banner, new Date(now))));
+    }
+    if (!settings.error && settings.data) {
+      refs.push(settings.data.map((row) => row.value));
+    }
+    if (!partners.error && partners.partners) {
+      refs.push(partners.partners);
+    }
+
+    if (!isTestRuntime()) {
+      snapshotCache = { expiresAt: Date.now() + PUBLISHED_SNAPSHOT_TTL_MS, refs };
+    }
+    return refs;
+  };
+
+  if (isTestRuntime()) return run();
+  snapshotPromise = run().finally(() => {
+    snapshotPromise = null;
+  });
+  return snapshotPromise;
+}
+
 /**
  * Public media is served only when a currently published record references
  * the exact /media path. Compare returned values in application code rather
@@ -19,50 +93,10 @@ function containsMedia(value: unknown, ref: string): boolean {
  */
 export async function publishedMedia(path: string) {
   if (!/^(news|pages|inline|banners|home)\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/i.test(path)) return false;
-  const client = createPublicPortalClient();
-  if (!client) return false;
+  const refs = await loadPublishedMediaSources();
+  if (!refs) return false;
   const ref = `/api/public/media/${path}`;
-  const now = new Date().toISOString();
-  const [pages, news, home, banners, tendik, settings, partners] = await Promise.all([
-    client.from("cms_pages").select("cover_image_url,body").eq("status", "published").limit(1000),
-    client
-      .from("news_posts")
-      .select("cover_image_url,body")
-      .eq("status", "published")
-      .lte("published_at", now)
-      .limit(1000),
-    client
-      .from("home_content_items")
-      .select("media_url,body")
-      .eq("status", "published")
-      .lte("published_at", now)
-      .limit(1000),
-    client
-      .from("banners")
-      .select(
-        "image_url,link_url,placement,priority,frequency,starts_at,ends_at,status,published_at",
-      )
-      .eq("status", "published")
-      .lte("published_at", now)
-      .limit(500),
-    client.from("tendik_profiles").select("photo_url").eq("is_published", true).limit(1000),
-    client.from("portal_settings").select("value").eq("is_public", true).limit(100),
-    listPublicPartners(),
-  ]);
-
-  const referenced = [pages, news, home, tendik].some(
-    (result) => !result.error && (result.data ?? []).some((row) => containsMedia(row, ref)),
-  );
-  const activeBannerReferences =
-    !banners.error &&
-    (banners.data ?? []).some(
-      (banner) => isBannerActive(banner, new Date(now)) && containsMedia(banner, ref),
-    );
-  const publicSettingReferences =
-    !settings.error && (settings.data ?? []).some((row) => containsMedia(row.value, ref));
-  const activePartnerReferences =
-    !partners.error && partners.partners.some((row) => containsMedia(row, ref));
-  return referenced || activeBannerReferences || publicSettingReferences || activePartnerReferences;
+  return containsMedia(refs, ref);
 }
 
 export async function publishedLecturerPhoto(id: string) {

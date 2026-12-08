@@ -5,10 +5,21 @@ type CachedMediaEntry = {
   expiresAt: number;
 };
 
-const MEDIA_CACHE_TTL_MS = 60_000;
-const MEDIA_CACHE_MAX_ENTRIES = 48;
-const MEDIA_CACHE_MAX_BYTES = 2 * 1024 * 1024;
+const MEDIA_CACHE_TTL_MS = 5 * 60_000;
+const MEDIA_CACHE_MAX_ENTRIES = 160;
+const MEDIA_CACHE_MAX_BYTES = 5 * 1024 * 1024;
 const PUBLIC_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=3600";
+
+export function inferMediaContentType(path: string, blobType?: string | null): string {
+  if (blobType && blobType !== "application/octet-stream") return blobType;
+  const ext = path.split(".").pop()?.toLowerCase();
+  if (ext === "png") return "image/png";
+  if (ext === "webp") return "image/webp";
+  if (ext === "gif") return "image/gif";
+  if (ext === "svg") return "image/svg+xml";
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  return "application/octet-stream";
+}
 
 const mediaBufferCache = new Map<string, CachedMediaEntry>();
 

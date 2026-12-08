@@ -55,7 +55,7 @@ function PartnersPage() {
       title="Mitra Kerja Sama"
       summary="Daftar institusi, lembaga, dan instansi yang menjalin kerja sama tridharma perguruan tinggi dengan Fakultas Hukum Universitas Muhammadiyah Kendari."
       icon={Handshake}
-      heroVisual="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1920&q=95"
+      heroVisual="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1280&q=75"
       currentPath="/mitra"
     >
       <div className="space-y-6">
@@ -153,6 +153,7 @@ function PartnersPage() {
                               src={p.logo_url}
                               alt={`Logo ${p.name}`}
                               loading="lazy"
+                              decoding="async"
                               className="size-10 shrink-0 rounded-md border bg-background object-contain p-0.5"
                             />
                           ) : (

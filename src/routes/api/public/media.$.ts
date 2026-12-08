@@ -3,8 +3,14 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/media/$")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
+      GET: async ({ params, request }) => {
         const path = params._splat ?? "";
+        const cacheKey = `media:${path}`;
+        const { buildPublicMediaResponse, getCachedPublicMediaResponse, inferMediaContentType } =
+          await import("@/lib/public-media-response.server");
+        const cached = getCachedPublicMediaResponse(cacheKey, request);
+        if (cached) return cached;
+
         const { publishedMedia } = await import("@/lib/media-access.server");
         if (!(await publishedMedia(path))) return new Response("Not found", { status: 404 });
         const { getSupabaseAdmin } = await import("@/lib/supabase-admin.server");
@@ -13,26 +19,8 @@ export const Route = createFileRoute("/api/public/media/$")({
         if (!client) return new Response("Not found", { status: 404 });
         const { data, error } = await client.storage.from("content-media").download(path);
         if (error || !data) return new Response("Not found", { status: 404 });
-        const ext = path.split(".").pop()?.toLowerCase();
-        const inferredMime =
-          ext === "png"
-            ? "image/png"
-            : ext === "webp"
-              ? "image/webp"
-              : ext === "gif"
-                ? "image/gif"
-                : ext === "jpg" || ext === "jpeg"
-                  ? "image/jpeg"
-                  : "application/octet-stream";
-        const contentType =
-          data.type && data.type !== "application/octet-stream" ? data.type : inferredMime;
-        return new Response(data, {
-          headers: {
-            "Content-Type": contentType,
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-          },
-        });
+        const contentType = inferMediaContentType(path, data.type);
+        return buildPublicMediaResponse(cacheKey, data, contentType, request);
       },
     },
   },

@@ -480,6 +480,7 @@ export function InventoryLabelPrinter({
                       <img
                         src={logoSrc}
                         alt="Logo Portal UM Kendari"
+                        decoding="async"
                         onError={(e) => {
                           if (!e.currentTarget.dataset["fb"]) {
                             e.currentTarget.dataset["fb"] = "1";
@@ -504,6 +505,7 @@ export function InventoryLabelPrinter({
                         <img
                           src={qrUrl}
                           alt={`QR ${item.inventory_code}`}
+                          decoding="async"
                           className={`shrink-0 border border-slate-200 ${
                             labelSize === "small"
                               ? "size-14"

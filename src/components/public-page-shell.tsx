@@ -36,7 +36,7 @@ export const facultyPages = [
     short: "Perjalanan dan tonggak perkembangan Fakultas Hukum.",
     icon: History,
     visual:
-      "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1920&q=95",
+      "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1280&q=75",
   },
   {
     slug: "visi-dan-misi",
@@ -44,7 +44,7 @@ export const facultyPages = [
     short: "Arah, cita-cita, dan komitmen pengembangan fakultas.",
     icon: Target,
     visual:
-      "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1920&q=95",
+      "https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=1280&q=75",
   },
   {
     slug: "struktur-organisasi",
@@ -52,7 +52,7 @@ export const facultyPages = [
     short: "Tata kelola dan unsur pimpinan fakultas.",
     icon: GitBranch,
     visual:
-      "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1920&q=95",
+      "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1280&q=75",
   },
   {
     slug: "sambutan-dekan",
@@ -60,7 +60,7 @@ export const facultyPages = [
     short: "Pesan dan arah kepemimpinan Fakultas Hukum.",
     icon: MessageSquareQuote,
     visual:
-      "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1920&q=95",
+      "https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1280&q=75",
   },
   {
     slug: "profil-prodi-s1",
@@ -68,7 +68,7 @@ export const facultyPages = [
     short: "Informasi program sarjana Ilmu Hukum.",
     icon: GraduationCap,
     visual:
-      "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=1920&q=95",
+      "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=1280&q=75",
   },
   {
     slug: "profil-prodi-s2",
@@ -76,7 +76,7 @@ export const facultyPages = [
     short: "Informasi program magister Hukum.",
     icon: BookOpenCheck,
     visual:
-      "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1920&q=95",
+      "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1280&q=75",
   },
 ] as const;
 
@@ -162,7 +162,7 @@ export function PublicPageShell({
   currentPath?: string;
 }) {
   const defaultVisual =
-    "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1920&q=95";
+    "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1280&q=75";
   const visual = heroVisual || defaultVisual;
   const navigationTree = buildNavigationTree(portal.navigation);
 
@@ -210,6 +210,8 @@ export function PublicPageShell({
             <img
               src={visual}
               alt=""
+              decoding="async"
+              fetchPriority="low"
               className="absolute inset-0 -z-20 size-full object-cover object-center"
             />
           ) : null}

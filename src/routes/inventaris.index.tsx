@@ -226,7 +226,7 @@ function PublicInventoryPage() {
       title="Inventaris Barang"
       summary="Informasi aset dan barang inventaris resmi Fakultas Hukum Universitas Muhammadiyah Kendari, mencakup kode aset, lokasi, kondisi, serta dokumentasi enam sisi."
       icon={Package}
-      heroVisual="https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1920&q=95"
+      heroVisual="https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1280&q=75"
       currentPath="/inventaris"
     >
       <div className="space-y-6">
