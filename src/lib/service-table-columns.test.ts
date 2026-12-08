@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
 import { serviceTableColumns, serviceTableValue } from "./service-table-columns";
 
-test("Pendaftaran Judul hanya memuat identitas, prodi, konsentrasi dan tiga judul", () => {
+test("Pendaftaran Judul hanya memuat identitas, prodi, konsentrasi, jenis tugas akhir dan tiga judul", () => {
   expect(serviceTableColumns.judul_skripsi.map((column) => column.key)).toEqual([
     "identity",
     "program_studi",
     "konsentrasi",
+    "jenis_tugas_akhir",
     "judul_1",
     "judul_2",
     "judul_3",

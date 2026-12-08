@@ -159,6 +159,12 @@ describe("ServiceReportControls & bulk export pada Pengajuan Judul Tugas Akhir",
     );
     const pdfCallGroups = mocks.buildServiceReportPdf.mock.calls[0]![0].groups;
     expect(pdfCallGroups[0].headers.filter((h: string) => h === "Judul 1")).toHaveLength(1);
+    const konsIdx = pdfCallGroups[0].headers.indexOf("Konsentrasi");
+    expect(pdfCallGroups[0].headers.slice(konsIdx, konsIdx + 3)).toEqual([
+      "Konsentrasi",
+      "Jenis tugas akhir",
+      "Judul 1",
+    ]);
 
     fireEvent.click(screen.getByRole("button", { name: /^Cetak$/i }));
     expect(await screen.findByText(/Pratinjau Cetak/i)).toBeTruthy();
@@ -166,6 +172,16 @@ describe("ServiceReportControls & bulk export pada Pengajuan Judul Tugas Akhir",
 
   it("tabel pengajuan judul tugas akhir mendukung bulk select untuk Ekspor Excel, Ekspor PDF, dan Cetak", async () => {
     render(<AdminServices initialRequests={[sampleJudulRow]} selectedService="judul_skripsi" />);
+
+    const headerLabels = Array.from(document.querySelectorAll("th")).map((el) =>
+      el.textContent?.trim(),
+    );
+    const tableKonsIdx = headerLabels.indexOf("Konsentrasi");
+    expect(headerLabels.slice(tableKonsIdx, tableKonsIdx + 3)).toEqual([
+      "Konsentrasi",
+      "Jenis tugas akhir",
+      "Judul 1",
+    ]);
 
     const rowCheckbox = await screen.findByLabelText("Pilih SKR-010");
     fireEvent.click(rowCheckbox);

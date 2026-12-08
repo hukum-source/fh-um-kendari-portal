@@ -42,6 +42,12 @@ it("builds A4 and F4 landscape PDFs with embedded logo, kop, footer, and paginat
   }));
   const groups = groupReport(rows, "");
   expect(groups[0]!.headers.filter((h) => h === "Judul 1")).toHaveLength(1);
+  const kIdx = groups[0]!.headers.indexOf("Konsentrasi");
+  const jtaIdx = groups[0]!.headers.indexOf("Jenis tugas akhir");
+  const j1Idx = groups[0]!.headers.indexOf("Judul 1");
+  expect(kIdx).toBeGreaterThan(-1);
+  expect(jtaIdx).toBe(kIdx + 1);
+  expect(j1Idx).toBe(jtaIdx + 1);
 
   const a4Bytes = await buildServiceReportPdf({
     groups,

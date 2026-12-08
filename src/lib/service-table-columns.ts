@@ -6,6 +6,7 @@ export const serviceTableColumns: Record<ServiceKey, readonly { key: string; lab
     { key: "identity", label: "Nama Mahasiswa / NIM" },
     { key: "program_studi", label: "Prodi" },
     { key: "konsentrasi", label: "Konsentrasi" },
+    { key: "jenis_tugas_akhir", label: "Jenis Tugas Akhir" },
     { key: "judul_1", label: "Judul 1" },
     { key: "judul_2", label: "Judul 2" },
     { key: "judul_3", label: "Judul 3" },

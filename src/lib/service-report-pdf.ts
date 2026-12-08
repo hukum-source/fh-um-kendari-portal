@@ -102,6 +102,7 @@ function columnWeight(header: string, colCount: number): number {
   if (h === "nim") return 0.85;
   if (h === "prodi" || h === "program studi") return 0.9;
   if (h === "konsentrasi") return 0.85;
+  if (h === "jenis tugas akhir") return 0.88;
   if (h === "status") return 0.78;
   if (
     h.includes("judul") ||
