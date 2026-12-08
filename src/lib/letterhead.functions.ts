@@ -50,23 +50,53 @@ export const getLetterhead = createServerFn({ method: "GET" })
     return { letterhead: (parsed.success ? parsed.data : emptyLetterhead) as Letterhead };
   });
 
+function normalizePrintableLetterheadRecord(raw: unknown): Letterhead {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return emptyLetterhead;
+  const normalized = normalizePublicMediaValue(raw) as Record<string, unknown>;
+  const str = (key: string) => (typeof normalized[key] === "string" ? normalized[key].trim() : "");
+  return {
+    logo_url: str("logo_url"),
+    line1: str("line1"),
+    line2: str("line2"),
+    line3: str("line3"),
+    address: str("address"),
+    contact: str("contact"),
+    template_html: sanitizeRichHtml(
+      typeof normalized["template_html"] === "string" ? normalized["template_html"] : "",
+    ),
+    footer_html: sanitizeRichHtml(
+      typeof normalized["footer_html"] === "string" ? normalized["footer_html"] : "",
+    ),
+  };
+}
+
+function hasAnyLetterheadContent(h: Letterhead): boolean {
+  return Boolean(
+    h.logo_url ||
+    h.line1 ||
+    h.line2 ||
+    h.line3 ||
+    h.address ||
+    h.contact ||
+    h.template_html?.trim() ||
+    h.footer_html?.trim(),
+  );
+}
+
 export const getPrintableLetterhead = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const printableSchema = schema.omit({ template_path: true, template_name: true });
     const row = await context.supabase
       .from("portal_settings")
       .select("value")
       .eq("key", "letterhead_print")
       .eq("is_public", true)
       .maybeSingle();
-    if (row.data?.value) {
-      const parsed = printableSchema.safeParse(normalizePublicMediaValue(row.data.value));
-      if (parsed.success) {
-        return { letterhead: parsed.data as Letterhead };
-      }
+    const fromPrint = normalizePrintableLetterheadRecord(row.data?.value);
+    if (hasAnyLetterheadContent(fromPrint)) {
+      return { letterhead: fromPrint };
     }
-    // Fallback to private `letterhead` (omitting template_path/template_name) if `letterhead_print` was not yet resaved.
+    // Fallback to private `letterhead` (omitting template_path/template_name) if `letterhead_print` is absent or empty.
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const fallbackRow = await supabaseAdmin
@@ -74,13 +104,9 @@ export const getPrintableLetterhead = createServerFn({ method: "GET" })
         .select("value")
         .eq("key", "letterhead")
         .maybeSingle();
-      if (fallbackRow.data?.value && typeof fallbackRow.data.value === "object") {
-        const raw = normalizePublicMediaValue(fallbackRow.data.value) as Record<string, unknown>;
-        const { template_path: _p, template_name: _n, ...safeFields } = raw;
-        const parsedFallback = printableSchema.safeParse(safeFields);
-        if (parsedFallback.success) {
-          return { letterhead: parsedFallback.data as Letterhead };
-        }
+      const fromMain = normalizePrintableLetterheadRecord(fallbackRow.data?.value);
+      if (hasAnyLetterheadContent(fromMain)) {
+        return { letterhead: fromMain };
       }
     } catch {
       /* Ignore fallback lookup failure in client-only contexts. */

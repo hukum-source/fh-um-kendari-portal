@@ -18,7 +18,13 @@ import {
   INVENTORY_OWNERSHIP_LABELS,
   INVENTORY_STATUS_LABELS,
 } from "@/lib/inventory-rules";
-import { documentFooterCss, letterheadCss, letterheadHtml, pageMarginCss } from "@/lib/letterhead";
+import {
+  buildDocumentChrome,
+  documentFooterCss,
+  letterheadCss,
+  reportLetterheadCss,
+  pageMarginCss,
+} from "@/lib/letterhead";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
 
 function escHtml(value: string) {
@@ -110,12 +116,12 @@ export function InventoryReportsPanel({ items, units, rooms, photos }: Inventory
   async function handlePrintPdfReport() {
     const origin =
       typeof window !== "undefined" ? window.location.origin : "https://fh.umkendari.ac.id";
-    let kop = letterheadHtml(null, origin);
+    let chrome = buildDocumentChrome(null, origin, "landscape");
     try {
       const res = await loadLetterhead();
-      kop = letterheadHtml(res.letterhead, origin);
+      chrome = buildDocumentChrome(res.letterhead, origin, "landscape");
     } catch {
-      kop = letterheadHtml(null, origin);
+      chrome = buildDocumentChrome(null, origin, "landscape");
     }
 
     const printedAt = new Intl.DateTimeFormat("id-ID", {
@@ -161,6 +167,7 @@ export function InventoryReportsPanel({ items, units, rooms, photos }: Inventory
   body { font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 9.5pt; margin: 0; }
   ${letterheadCss}
   ${documentFooterCss}
+  ${reportLetterheadCss("landscape")}
   h1 { font-size: 13pt; margin: 10px 0 4px; text-align: center; text-transform: uppercase; }
   .subtitle { text-align: center; font-size: 8.5pt; color: #475569; margin: 0 0 12px; }
   .summary-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 12px; }
@@ -176,7 +183,7 @@ export function InventoryReportsPanel({ items, units, rooms, photos }: Inventory
 </style>
 </head>
 <body>
-  ${kop}
+  ${chrome.headHtml}
   <h1>Laporan Rekapitulasi Inventaris Barang Kampus</h1>
   <p class="subtitle">Dicetak pada ${escHtml(printedAt)} WITA · Total ${filteredItems.length} barang</p>
   <div class="summary-grid">
@@ -203,6 +210,7 @@ export function InventoryReportsPanel({ items, units, rooms, photos }: Inventory
     </thead>
     <tbody>${rowsHtml || '<tr><td colspan="10" style="text-align:center">Tidak ada data inventaris pada filter terpilih.</td></tr>'}</tbody>
   </table>
+  ${chrome.footerHtml}
 </body>
 </html>`;
 

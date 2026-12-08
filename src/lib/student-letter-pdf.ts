@@ -1,7 +1,8 @@
 import {
+  buildDocumentChrome,
   documentFooterCss,
   letterheadCss,
-  letterheadHtml,
+  reportLetterheadCss,
   pageMarginCss,
   type Letterhead,
 } from "./letterhead";
@@ -124,17 +125,19 @@ export function buildStudentLetterPdfHtml(options: {
     .join("");
 
   const cleanOrigin = origin.trim().replace(/\/+$/, "");
-  const headerAndCustomFooter = letterheadHtml(letterhead, cleanOrigin);
-  const hasFooterHtml = Boolean(letterhead?.footer_html?.trim());
-  const fallbackFooterLines = [
-    letterhead?.address?.trim() || "",
-    letterhead?.contact?.trim() || "",
-    faculty,
-    verificationCode ? `Kode Verifikasi: ${verificationCode}` : "",
-  ].filter(Boolean);
-  const fallbackFooterHtml = hasFooterHtml
-    ? ""
-    : `<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">${fallbackFooterLines.map((line) => escapeHtml(line)).join(" · ")}</p></footer>`;
+  const chrome = buildDocumentChrome(letterhead, cleanOrigin, "portrait");
+  const hasCustomFooter = Boolean(letterhead?.footer_html?.trim());
+  const footerHtml = hasCustomFooter
+    ? chrome.footerHtml
+    : `<footer class="document-footer" data-report-footer="portrait"><p>${[
+        letterhead?.address?.trim() || "",
+        letterhead?.contact?.trim() || "",
+        faculty,
+        verificationCode ? `Kode Verifikasi: ${verificationCode}` : "",
+      ]
+        .filter(Boolean)
+        .map((line) => escapeHtml(line))
+        .join(" · ")}</p></footer>`;
 
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${cleanOrigin ? `<base href="${escapeHtml(cleanOrigin)}/">` : ""}<title>Surat Keterangan Aktif Kuliah - ${escapeHtml(nim || letterNumber)}</title><style>
     @page{size:A4;${pageMarginCss}}
@@ -142,6 +145,7 @@ export function buildStudentLetterPdfHtml(options: {
     body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.55;margin:0;padding:12px 18px 2.4cm}
     ${letterheadCss}
     ${documentFooterCss}
+    ${reportLetterheadCss("portrait")}
     .doc-body{max-width:100%}
     .title{text-align:center;font-weight:bold;text-decoration:underline;margin:18px 0 3px;font-size:13pt;text-transform:uppercase;letter-spacing:0.03em}
     .number{text-align:center;margin:0 0 20px;font-size:11.5pt}
@@ -159,7 +163,7 @@ export function buildStudentLetterPdfHtml(options: {
     .verify-note{margin-top:20px;font-size:8.5pt;color:#444;border-top:1px dashed #ccc;padding-top:6px}
     @media print{body{padding:0 0 2.4cm}}
   </style></head><body>
-    ${headerAndCustomFooter}
+    ${chrome.headHtml}
     <main class="doc-body">
       <div class="title">Surat Keterangan Aktif Kuliah</div>
       <div class="number">Nomor: ${escapeHtml(letterNumber)}</div>
@@ -182,7 +186,7 @@ export function buildStudentLetterPdfHtml(options: {
       </div>
       ${verificationCode ? `<div class="verify-note">Kode Verifikasi Dokumen: <strong>${escapeHtml(verificationCode)}</strong></div>` : ""}
     </main>
-    ${fallbackFooterHtml}
+    ${footerHtml}
   </body></html>`;
 }
 

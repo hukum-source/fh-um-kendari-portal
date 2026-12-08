@@ -9,6 +9,10 @@ import {
 import {
   DEFAULT_PORTAL_LOGO_URL,
   PAPER_DIMENSIONS_MM,
+  buildDocumentChrome,
+  documentFooterCss,
+  letterheadCss,
+  reportLetterheadCss,
   resolveReportBranding,
   type Letterhead,
   type PageOrientation,
@@ -71,7 +75,6 @@ function wrapLineToWidth(
         if (font.widthOfTextAtSize(word, fontSize) <= maxWidth) {
           current = word;
         } else {
-          // Break very long words/URLs cleanly so they stay inside cell borders.
           let chunk = "";
           for (const ch of word) {
             const next = chunk + ch;
@@ -94,9 +97,11 @@ function wrapLineToWidth(
 
 function columnWeight(header: string, colCount: number): number {
   const h = header.trim().toLowerCase();
-  if (h === "no") return 0.36;
+  if (h === "no") return 0.34;
   if (h === "kode") return 0.68;
-  if (h === "nim") return 0.82;
+  if (h === "nim") return 0.85;
+  if (h === "prodi" || h === "program studi") return 0.9;
+  if (h === "konsentrasi") return 0.85;
   if (h === "status") return 0.78;
   if (
     h.includes("judul") ||
@@ -104,10 +109,10 @@ function columnWeight(header: string, colCount: number): number {
     h.includes("catatan") ||
     h.includes("tautan")
   ) {
-    return colCount > 12 ? 1.85 : 2.1;
+    return colCount > 12 ? 1.85 : 2.15;
   }
-  if (h.includes("nama") || h.includes("program studi") || h.includes("hasil")) {
-    return 1.25;
+  if (h.includes("nama") || h.includes("hasil")) {
+    return 1.2;
   }
   if (h.includes("wita") || h.includes("diajukan") || h.includes("diperbarui")) {
     return 0.95;
@@ -121,59 +126,212 @@ function computeColumnWidths(headers: string[], totalWidth: number): number[] {
   return weights.map((w) => (w / sum) * totalWidth);
 }
 
+async function imageUrlToDataUrl(targetUrl: string): Promise<string | null> {
+  if (typeof document === "undefined" || typeof Image === "undefined" || !targetUrl) {
+    return null;
+  }
+  if (targetUrl.startsWith("data:")) return targetUrl;
+
+  return new Promise<string | null>((resolve) => {
+    const img = new Image();
+    if (/^https?:\/\//i.test(targetUrl) && !targetUrl.startsWith(window.location.origin)) {
+      img.crossOrigin = "anonymous";
+    }
+    const timer = window.setTimeout(() => resolve(null), 2500);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      try {
+        const w = img.naturalWidth || img.width || 160;
+        const h = img.naturalHeight || img.height || 160;
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/png"));
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = targetUrl;
+  });
+}
+
 async function defaultLoadImageAsPng(url: string): Promise<Uint8Array | null> {
   if (typeof document === "undefined" || typeof Image === "undefined" || !url) {
     return null;
   }
-  const loadSingle = (targetUrl: string) =>
-    new Promise<Uint8Array | null>((resolve) => {
-      const img = new Image();
-      if (/^https?:\/\//i.test(targetUrl) && !targetUrl.startsWith(window.location.origin)) {
-        img.crossOrigin = "anonymous";
-      }
-      const timer = window.setTimeout(() => resolve(null), 2500);
-      img.onload = () => {
-        window.clearTimeout(timer);
-        try {
-          const w = img.naturalWidth || img.width || 160;
-          const h = img.naturalHeight || img.height || 160;
-          const canvas = document.createElement("canvas");
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) {
-            resolve(null);
-            return;
-          }
-          ctx.drawImage(img, 0, 0, w, h);
-          canvas.toBlob((blob) => {
-            if (!blob) {
-              resolve(null);
-              return;
-            }
-            void blob.arrayBuffer().then(
-              (buf) => resolve(new Uint8Array(buf)),
-              () => resolve(null),
-            );
-          }, "image/png");
-        } catch {
-          resolve(null);
-        }
-      };
-      img.onerror = () => {
-        window.clearTimeout(timer);
-        resolve(null);
-      };
-      img.src = targetUrl;
-    });
+  const loadPngBytes = async (targetUrl: string) => {
+    const dataUrl = await imageUrlToDataUrl(targetUrl);
+    if (!dataUrl) return null;
+    const base64 = dataUrl.split(",")[1];
+    if (!base64) return null;
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  };
 
-  const primary = await loadSingle(url);
+  const primary = await loadPngBytes(url);
   if (primary) return primary;
   const fallbackUrl = `${window.location.origin}${DEFAULT_PORTAL_LOGO_URL}`;
   if (url !== fallbackUrl && url !== DEFAULT_PORTAL_LOGO_URL) {
-    return loadSingle(fallbackUrl);
+    return loadPngBytes(fallbackUrl);
   }
   return null;
+}
+
+type RasterizedHtmlBlock = {
+  pngBytes: Uint8Array;
+  widthPx: number;
+  heightPx: number;
+};
+
+async function rasterizeHtmlChromeBlock(
+  htmlSnippet: string,
+  cssText: string,
+  widthPx: number,
+  origin: string,
+): Promise<RasterizedHtmlBlock | null> {
+  if (
+    typeof document === "undefined" ||
+    typeof DOMParser === "undefined" ||
+    typeof XMLSerializer === "undefined" ||
+    !htmlSnippet.trim()
+  ) {
+    return null;
+  }
+  try {
+    const probeCanvas = document.createElement("canvas");
+    if (!probeCanvas.getContext || !probeCanvas.getContext("2d")) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+
+  let host: HTMLDivElement | null = null;
+  try {
+    const parsed = new DOMParser().parseFromString(
+      `<div class="chrome-root">${htmlSnippet}</div>`,
+      "text/html",
+    );
+    const root = parsed.body.firstElementChild as HTMLElement | null;
+    if (!root) return null;
+
+    // Inline all external/relative <img> tags as data URLs so SVG foreignObject stays untainted.
+    const imgs = Array.from(root.querySelectorAll("img"));
+    await Promise.all(
+      imgs.map(async (img) => {
+        const rawSrc = img.getAttribute("src")?.trim() || "";
+        if (!rawSrc) return;
+        const resolvedSrc =
+          rawSrc.startsWith("/") && origin ? `${origin.replace(/\/+$/, "")}${rawSrc}` : rawSrc;
+        const dataUrl = await imageUrlToDataUrl(resolvedSrc);
+        if (dataUrl) {
+          img.setAttribute("src", dataUrl);
+        } else {
+          img.remove();
+        }
+      }),
+    );
+
+    const staticCss =
+      `*{box-sizing:border-box}` +
+      `.chrome-root{width:${widthPx}px;background:#fff;color:#000;font-family:"Times New Roman",Arial,sans-serif}` +
+      cssText +
+      `.report-footer,.document-footer{position:static!important;max-height:none!important;width:100%!important;margin-top:0!important}` +
+      `.kop,.kop-report{margin-bottom:0!important}`;
+
+    // Measure natural rendered height inside a hidden DOM node.
+    host = document.createElement("div");
+    Object.assign(host.style, {
+      position: "fixed",
+      left: "-10000px",
+      top: "0",
+      width: `${widthPx}px`,
+      background: "#fff",
+      pointerEvents: "none",
+      visibility: "hidden",
+    });
+    const styleEl = document.createElement("style");
+    styleEl.textContent = staticCss;
+    host.appendChild(styleEl);
+    host.appendChild(document.importNode(root, true));
+    document.body.appendChild(host);
+
+    const measuredHeight = Math.max(24, Math.ceil(host.getBoundingClientRect().height || 80));
+    const serializedHtml = new XMLSerializer().serializeToString(host.lastElementChild!);
+
+    const svgMarkup =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${widthPx}" height="${measuredHeight}">` +
+      `<foreignObject width="100%" height="100%">` +
+      `<div xmlns="http://www.w3.org/1999/xhtml"><style>${staticCss}</style>${serializedHtml}</div>` +
+      `</foreignObject></svg>`;
+
+    const svgBlob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
+    const svgUrl = URL.createObjectURL(svgBlob);
+
+    try {
+      const pngBytes = await new Promise<Uint8Array | null>((resolve) => {
+        const img = new Image();
+        const timer = window.setTimeout(() => resolve(null), 2500);
+        img.onload = () => {
+          window.clearTimeout(timer);
+          try {
+            const scale = 2;
+            const canvas = document.createElement("canvas");
+            canvas.width = widthPx * scale;
+            canvas.height = measuredHeight * scale;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) {
+              resolve(null);
+              return;
+            }
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.scale(scale, scale);
+            ctx.drawImage(img, 0, 0, widthPx, measuredHeight);
+            canvas.toBlob((blob) => {
+              if (!blob) {
+                resolve(null);
+                return;
+              }
+              void blob.arrayBuffer().then(
+                (buf) => resolve(new Uint8Array(buf)),
+                () => resolve(null),
+              );
+            }, "image/png");
+          } catch {
+            resolve(null);
+          }
+        };
+        img.onerror = () => {
+          window.clearTimeout(timer);
+          resolve(null);
+        };
+        img.src = svgUrl;
+      });
+      if (!pngBytes?.length) return null;
+      return { pngBytes, widthPx, heightPx: measuredHeight };
+    } finally {
+      URL.revokeObjectURL(svgUrl);
+    }
+  } catch {
+    return null;
+  } finally {
+    host?.remove();
+  }
 }
 
 export type ServiceReportPdfOptions = {
@@ -203,21 +361,62 @@ export async function buildServiceReportPdf(options: ServiceReportPdfOptions): P
 
   const pageDims = getPaperSizePt(paperSize, orientation);
   const marginX = 34;
-  const marginTop = 28;
-  const marginBottom = 26;
+  const marginTop = 26;
+  const marginBottom = 24;
   const contentWidth = pageDims.width - marginX * 2;
+  const chromeWidthPx = Math.round((contentWidth * 96) / 72);
 
+  // Attempt exact HTML visual kop & footer rasterization matching Manajemen Kop Persuratan
+  const { headHtml, footerHtml } = buildDocumentChrome(letterhead, origin, orientation);
+  const chromeCss = `${letterheadCss}${documentFooterCss}${reportLetterheadCss(orientation)}`;
+  const useHtmlRaster = !options.loadImageAsPng;
+
+  const [headRaster, footerRaster] = useHtmlRaster
+    ? await Promise.all([
+        rasterizeHtmlChromeBlock(headHtml, chromeCss, chromeWidthPx, origin),
+        rasterizeHtmlChromeBlock(footerHtml, chromeCss, chromeWidthPx, origin),
+      ])
+    : [null, null];
+
+  let headPdfImage: PDFImage | null = null;
+  let headImgHeightPt = 0;
+  if (headRaster) {
+    try {
+      headPdfImage = await pdfDoc.embedPng(headRaster.pngBytes);
+      headImgHeightPt = Math.min(130, (headRaster.heightPx / headRaster.widthPx) * contentWidth);
+    } catch {
+      headPdfImage = null;
+    }
+  }
+
+  let footerPdfImage: PDFImage | null = null;
+  let footerImgHeightPt = 0;
+  if (footerRaster) {
+    try {
+      footerPdfImage = await pdfDoc.embedPng(footerRaster.pngBytes);
+      footerImgHeightPt = Math.min(
+        68,
+        (footerRaster.heightPx / footerRaster.widthPx) * contentWidth,
+      );
+    } catch {
+      footerPdfImage = null;
+    }
+  }
+
+  // Fallback vector kop + footer branding for headless environments or when rasterization is skipped
   const { logoUrl, headLines, footerLines } = resolveReportBranding(letterhead, origin);
   let logoImage: PDFImage | null = null;
-  const logoBytes = await loadImageAsPng(logoUrl).catch(() => null);
-  if (logoBytes?.length) {
-    try {
-      logoImage = await pdfDoc.embedPng(logoBytes);
-    } catch {
+  if (!headPdfImage) {
+    const logoBytes = await loadImageAsPng(logoUrl).catch(() => null);
+    if (logoBytes?.length) {
       try {
-        logoImage = await pdfDoc.embedJpg(logoBytes);
+        logoImage = await pdfDoc.embedPng(logoBytes);
       } catch {
-        logoImage = null;
+        try {
+          logoImage = await pdfDoc.embedJpg(logoBytes);
+        } catch {
+          logoImage = null;
+        }
       }
     }
   }
@@ -227,96 +426,118 @@ export async function buildServiceReportPdf(options: ServiceReportPdfOptions): P
     wrapLineToWidth(line, fontRegular, 7.5, footerTextMaxWidth),
   );
   const footerLineHeight = 10;
-  const footerAreaHeight = Math.max(24, wrappedFooterLines.length * footerLineHeight + 14);
+  const footerAreaHeight = footerPdfImage
+    ? footerImgHeightPt + 14
+    : Math.max(24, wrappedFooterLines.length * footerLineHeight + 14);
   const footerTopY = marginBottom + footerAreaHeight;
 
   const drawPageChrome = (page: PDFPage): number => {
     const topY = pageDims.height - marginTop;
-    const logoMaxSize = orientation === "landscape" ? 44 : 48;
-    let drawnLogoWidth = 0;
+    let contentStartY: number;
 
-    if (logoImage) {
-      const dims = logoImage.scale(1);
-      const scale = Math.min(logoMaxSize / dims.width, logoMaxSize / dims.height);
-      const drawW = dims.width * scale;
-      const drawH = dims.height * scale;
-      drawnLogoWidth = drawW;
-      page.drawImage(logoImage, {
+    if (headPdfImage) {
+      page.drawImage(headPdfImage, {
         x: marginX,
-        y: topY - drawH,
-        width: drawW,
-        height: drawH,
+        y: topY - headImgHeightPt,
+        width: contentWidth,
+        height: headImgHeightPt,
       });
-    }
+      contentStartY = topY - headImgHeightPt - 10;
+    } else {
+      const logoMaxSize = orientation === "landscape" ? 44 : 48;
+      let drawnLogoWidth = 0;
 
-    const sidePadding = Math.max(drawnLogoWidth + 12, logoMaxSize + 12);
-    const headMaxTextWidth = Math.max(160, contentWidth - sidePadding * 2);
-
-    const renderedHeadLines: Array<{ text: string; font: PDFFont; size: number }> = [];
-    headLines.forEach((rawLine, idx) => {
-      const size = idx === 0 ? 10.5 : idx === 1 ? 12.5 : 9.5;
-      const font = idx <= 1 ? fontBold : fontRegular;
-      const formatted = idx <= 1 ? rawLine.toUpperCase() : rawLine;
-      for (const wrapped of wrapLineToWidth(formatted, font, size, headMaxTextWidth)) {
-        renderedHeadLines.push({ text: wrapped, font, size });
+      if (logoImage) {
+        const dims = logoImage.scale(1);
+        const scale = Math.min(logoMaxSize / dims.width, logoMaxSize / dims.height);
+        const drawW = dims.width * scale;
+        const drawH = dims.height * scale;
+        drawnLogoWidth = drawW;
+        page.drawImage(logoImage, {
+          x: marginX,
+          y: topY - drawH,
+          width: drawW,
+          height: drawH,
+        });
       }
-    });
 
-    let headTextY = topY - 10;
-    const headTextLineStep = 13.5;
-    for (const item of renderedHeadLines) {
-      const w = item.font.widthOfTextAtSize(item.text, item.size);
-      const x = marginX + (contentWidth - w) / 2;
-      page.drawText(item.text, {
-        x,
-        y: headTextY,
-        size: item.size,
-        font: item.font,
+      const sidePadding = Math.max(drawnLogoWidth + 12, logoMaxSize + 12);
+      const headMaxTextWidth = Math.max(160, contentWidth - sidePadding * 2);
+
+      const renderedHeadLines: Array<{ text: string; font: PDFFont; size: number }> = [];
+      headLines.forEach((rawLine, idx) => {
+        const size = idx === 0 ? 10.5 : idx === 1 ? 12.5 : 9.5;
+        const font = idx <= 1 ? fontBold : fontRegular;
+        const formatted = idx <= 1 ? rawLine.toUpperCase() : rawLine;
+        for (const wrapped of wrapLineToWidth(formatted, font, size, headMaxTextWidth)) {
+          renderedHeadLines.push({ text: wrapped, font, size });
+        }
+      });
+
+      let headTextY = topY - 10;
+      const headTextLineStep = 13.5;
+      for (const item of renderedHeadLines) {
+        const w = item.font.widthOfTextAtSize(item.text, item.size);
+        const x = marginX + (contentWidth - w) / 2;
+        page.drawText(item.text, {
+          x,
+          y: headTextY,
+          size: item.size,
+          font: item.font,
+          color: rgb(0, 0, 0),
+        });
+        headTextY -= headTextLineStep;
+      }
+
+      const headBottomY = Math.min(topY - (logoImage ? logoMaxSize + 6 : 30), headTextY - 2);
+
+      page.drawLine({
+        start: { x: marginX, y: headBottomY },
+        end: { x: pageDims.width - marginX, y: headBottomY },
+        thickness: 1.5,
         color: rgb(0, 0, 0),
       });
-      headTextY -= headTextLineStep;
-    }
-
-    const headBottomY = Math.min(topY - (logoImage ? logoMaxSize + 6 : 30), headTextY - 2);
-
-    // Double rule under kop header
-    page.drawLine({
-      start: { x: marginX, y: headBottomY },
-      end: { x: pageDims.width - marginX, y: headBottomY },
-      thickness: 1.5,
-      color: rgb(0, 0, 0),
-    });
-    page.drawLine({
-      start: { x: marginX, y: headBottomY - 2.5 },
-      end: { x: pageDims.width - marginX, y: headBottomY - 2.5 },
-      thickness: 0.5,
-      color: rgb(0, 0, 0),
-    });
-
-    // Footer separator rule & address/contact lines
-    const ruleY = footerTopY - 4;
-    page.drawLine({
-      start: { x: marginX, y: ruleY },
-      end: { x: pageDims.width - marginX, y: ruleY },
-      thickness: 0.6,
-      color: rgb(0.35, 0.35, 0.35),
-    });
-
-    let fy = ruleY - 11;
-    for (const fLine of wrappedFooterLines) {
-      const w = fontRegular.widthOfTextAtSize(fLine, 7.5);
-      const fx = marginX + (contentWidth - w) / 2;
-      page.drawText(fLine, {
-        x: fx,
-        y: fy,
-        size: 7.5,
-        font: fontRegular,
-        color: rgb(0.15, 0.15, 0.15),
+      page.drawLine({
+        start: { x: marginX, y: headBottomY - 2.5 },
+        end: { x: pageDims.width - marginX, y: headBottomY - 2.5 },
+        thickness: 0.5,
+        color: rgb(0, 0, 0),
       });
-      fy -= footerLineHeight;
+      contentStartY = headBottomY - 14;
     }
 
-    return headBottomY - 14;
+    if (footerPdfImage) {
+      page.drawImage(footerPdfImage, {
+        x: marginX,
+        y: marginBottom + 8,
+        width: contentWidth,
+        height: footerImgHeightPt,
+      });
+    } else {
+      const ruleY = footerTopY - 4;
+      page.drawLine({
+        start: { x: marginX, y: ruleY },
+        end: { x: pageDims.width - marginX, y: ruleY },
+        thickness: 0.6,
+        color: rgb(0.35, 0.35, 0.35),
+      });
+
+      let fy = ruleY - 11;
+      for (const fLine of wrappedFooterLines) {
+        const w = fontRegular.widthOfTextAtSize(fLine, 7.5);
+        const fx = marginX + (contentWidth - w) / 2;
+        page.drawText(fLine, {
+          x: fx,
+          y: fy,
+          size: 7.5,
+          font: fontRegular,
+          color: rgb(0.15, 0.15, 0.15),
+        });
+        fy -= footerLineHeight;
+      }
+    }
+
+    return contentStartY;
   };
 
   const pages: PDFPage[] = [];
@@ -354,10 +575,10 @@ export async function buildServiceReportPdf(options: ServiceReportPdfOptions): P
 
     const colCount = group.headers.length;
     const colWidths = computeColumnWidths(group.headers, contentWidth);
-    const tableFontSize = colCount > 13 ? 6.6 : 7.3;
-    const cellPadX = 3;
+    const tableFontSize = colCount > 12 ? 6.8 : 7.6;
+    const cellPadX = 3.5;
     const cellPadY = 3.5;
-    const lineHeight = tableFontSize + 2.4;
+    const lineHeight = tableFontSize + 2.5;
 
     const measureRow = (cells: string[], font: PDFFont) => {
       const wrapped = cells.map((cell, idx) =>
@@ -425,14 +646,13 @@ export async function buildServiceReportPdf(options: ServiceReportPdfOptions): P
     }
   }
 
-  // Stamp exact page numbers at bottom right inside footer area
   const totalPages = pages.length;
   pages.forEach((p, idx) => {
     const label = sanitizeWinAnsi(`Halaman ${idx + 1} dari ${totalPages}`);
     const labelWidth = fontRegular.widthOfTextAtSize(label, 7.2);
     p.drawText(label, {
       x: pageDims.width - marginX - labelWidth,
-      y: marginBottom - 6,
+      y: Math.max(8, marginBottom - 8),
       size: 7.2,
       font: fontRegular,
       color: rgb(0.35, 0.35, 0.35),

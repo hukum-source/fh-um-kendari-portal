@@ -62,4 +62,37 @@ describe("Kop privat dan salinan cetak", () => {
     expect(result.letterhead).not.toHaveProperty("template_path");
     expect(result.letterhead).not.toHaveProperty("template_name");
   });
+  it("tetap mengembalikan kop dan footer meski ada field opsional bernilai null", async () => {
+    const handler = collected.handlers[1];
+    if (!handler) throw new Error("Missing handler");
+    const query = {
+      select: () => query,
+      eq: () => query,
+      maybeSingle: async () => ({
+        data: {
+          value: {
+            logo_url: "/media/home/logo.png",
+            line1: "UM Kendari",
+            line2: "Fakultas Hukum",
+            line3: null,
+            address: "Jl. KH. Ahmad Dahlan",
+            contact: null,
+            template_html: null,
+            footer_html: "<p>Footer Resmi</p>",
+          },
+        },
+        error: null,
+      }),
+    };
+    const result = await handler({
+      context: {
+        userId: "00000000-0000-4000-8000-000000000002",
+        supabase: { rpc: async () => ({ data: false, error: null }), from: () => query },
+      },
+    });
+    expect(result.letterhead["line1"]).toBe("UM Kendari");
+    expect(result.letterhead["line2"]).toBe("Fakultas Hukum");
+    expect(result.letterhead["address"]).toBe("Jl. KH. Ahmad Dahlan");
+    expect(result.letterhead["footer_html"]).toContain("Footer Resmi");
+  });
 });

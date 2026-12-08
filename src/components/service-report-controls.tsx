@@ -25,6 +25,7 @@ import { groupReport, printHtml, reportCsv, type ReportRow } from "@/lib/service
 import { buildServiceReportPdf } from "@/lib/service-report-pdf";
 import { workbook } from "@/lib/report-workbook";
 import { printStudentLetterPdf } from "@/lib/student-letter-pdf";
+import { useBuiltinServices } from "@/hooks/use-builtin-services";
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -63,6 +64,7 @@ export function ServiceReportControls(props: Props) {
     }
   }, [adminService]);
 
+  const { config: configuredServices } = useBuiltinServices();
   const fetchKop = useServerFn(getPrintableLetterhead);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -92,7 +94,9 @@ export function ServiceReportControls(props: Props) {
         total = page.count;
         rows.push(...page.rows);
       } while (rows.length < total);
-      const groups = groupReport(rows, query);
+      const groups = groupReport(rows, query, {
+        [service]: configuredServices[service].fields,
+      });
       if (!groups.length) throw Error("Tidak ada pengajuan yang sesuai dengan filter laporan.");
       const count = groups.reduce((sum, g) => sum + g.rows.length, 0);
       const now = new Date().toISOString();

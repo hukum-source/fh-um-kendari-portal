@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   absolutizeMediaUrlsInHtml,
+  buildDocumentChrome,
   emptyLetterhead,
   letterheadHtml,
   letterFooterHtml,
@@ -72,3 +73,24 @@ test("imported Word content cannot persist scripts", () =>
   expect(
     sanitizeRichHtml('<p>Kop</p><script>alert(1)</script><a href="javascript:alert(1)">link</a>'),
   ).not.toContain("javascript:"));
+test("buildDocumentChrome places logo in head and address/contact in footer cleanly", () => {
+  const chrome = buildDocumentChrome(
+    {
+      logo_url: "/media/portal/logo.png",
+      line1: "UNIVERSITAS MUHAMMADIYAH KENDARI",
+      line2: "FAKULTAS HUKUM",
+      line3: "",
+      address: "Jl. KH. Ahmad Dahlan No. 10 Kendari",
+      contact: "Email: fh@umkendari.ac.id",
+    },
+    "https://fh.umkendari.ac.id",
+    "landscape",
+  );
+  expect(chrome.headHtml).toContain('class="kop"');
+  expect(chrome.headHtml).toContain('data-report-kop="landscape"');
+  expect(chrome.headHtml).toContain("https://fh.umkendari.ac.id/media/portal/logo.png");
+  expect(chrome.headHtml).not.toContain("Jl. KH. Ahmad Dahlan No. 10 Kendari");
+  expect(chrome.footerHtml).toContain('class="document-footer"');
+  expect(chrome.footerHtml).toContain("Jl. KH. Ahmad Dahlan No. 10 Kendari");
+  expect(chrome.footerHtml).toContain("Email: fh@umkendari.ac.id");
+});

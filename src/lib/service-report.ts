@@ -3,9 +3,11 @@ import {
   serviceKeys,
   statusLabels,
   toCsv,
+  type ServiceField,
   type ServiceKey,
   type ServiceStatus,
 } from "./service-config";
+import { resolveBuiltinTableColumns, serviceTableValue } from "./service-table-columns";
 import { formatWitaDateTime } from "./portal-dates";
 import { escapeText as esc } from "./report-workbook";
 import {
@@ -41,23 +43,59 @@ export type ReportGroup = {
   rows: string[][];
 };
 
-export function groupReport(data: ReportRow[], query: string): ReportGroup[] {
+export function groupReport(
+  data: ReportRow[],
+  query: string,
+  fieldsOverride?: Partial<Record<ServiceKey, readonly ServiceField[]>>,
+): ReportGroup[] {
   const q = query.trim().toLowerCase();
   return serviceKeys.flatMap((key) => {
     const config = serviceConfig[key];
+    const activeFields = fieldsOverride?.[key] ?? config.fields;
     const matches = data.filter(
       (r) =>
         r.service === key &&
         (!q ||
-          [r.code, r.student_name, r.student_nim, r.title].some((s) =>
-            s?.toLowerCase().includes(q),
-          )),
+          [
+            r.code,
+            r.student_name,
+            r.student_nim,
+            r.title,
+            r.details["judul_1"],
+            r.details["judul_2"],
+            r.details["judul_3"],
+          ].some((s) => s?.toLowerCase().includes(q))),
     );
     if (!matches.length) return [];
 
-    // Judul 1 is already represented by config.titleLabel on judul_skripsi; skip duplicate field.
+    if (key === "judul_skripsi") {
+      const tableCols = resolveBuiltinTableColumns(key, activeFields);
+      const headers = [
+        "No",
+        ...tableCols.flatMap((col) =>
+          col.key === "identity" ? ["Nama Mahasiswa", "NIM"] : [col.label],
+        ),
+      ];
+      const rows = matches.map((r, i) => [
+        String(i + 1),
+        ...tableCols.flatMap((col) => {
+          if (col.key === "identity") {
+            return [
+              r.student_name || r.details["nama_lengkap"] || "",
+              r.student_nim ?? r.details["nim"] ?? "",
+            ];
+          }
+          if (col.key === "judul_1") {
+            return [r.details["judul_1"]?.trim() || r.title];
+          }
+          return [serviceTableValue(col.key, r)];
+        }),
+      ]);
+      return [{ service: key, name: config.label.replace(/^Pengajuan /, ""), headers, rows }];
+    }
+
     const titleLabelLower = config.titleLabel.trim().toLowerCase();
-    const fields = config.fields.filter(
+    const fields = activeFields.filter(
       (f) => f.key !== "judul_1" && f.label.trim().toLowerCase() !== titleLabelLower,
     );
 
@@ -79,7 +117,7 @@ export function groupReport(data: ReportRow[], query: string): ReportGroup[] {
       r.code,
       r.student_name,
       r.student_nim ?? "",
-      key === "judul_skripsi" ? r.details["judul_1"]?.trim() || r.title : r.title,
+      r.title,
       ...fields.map((f) => r.details[f.key] ?? ""),
       statusLabels[r.status],
       r.result_value ?? "",
@@ -121,19 +159,17 @@ export function printHtml(groups: Groups, caption: string, kop = "", options?: P
   const paperSize: PaperSize = options?.paperSize ?? "A4";
   const orientation: PageOrientation = options?.orientation ?? "landscape";
   const sizeCss = pageSizeCss(paperSize, orientation);
+  const cleanOrigin = (options?.origin ?? "").trim().replace(/\/+$/, "");
+  const baseTag = cleanOrigin ? `<base href="${esc(cleanOrigin)}/">` : "";
 
   let resolvedHeadHtml = kop;
   let resolvedFooterHtml = "";
   if (options && "letterhead" in options) {
-    const parts = reportLetterheadParts(
-      options.letterhead ?? null,
-      options.origin ?? "",
-      orientation,
-    );
+    const parts = reportLetterheadParts(options.letterhead ?? null, cleanOrigin, orientation);
     resolvedHeadHtml = parts.headHtml;
     resolvedFooterHtml = parts.footerHtml;
   } else if (!kop.trim()) {
-    const parts = reportLetterheadParts(null, options?.origin ?? "", orientation);
+    const parts = reportLetterheadParts(null, cleanOrigin, orientation);
     resolvedHeadHtml = parts.headHtml;
     resolvedFooterHtml = parts.footerHtml;
   } else if (!/class\s*=\s*["'][^"']*\b(?:document-footer|report-footer)\b/.test(kop)) {
@@ -142,7 +178,9 @@ export function printHtml(groups: Groups, caption: string, kop = "", options?: P
   }
 
   const head =
-    '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Rekap layanan mahasiswa</title><style>@page{size:' +
+    '<!doctype html><html lang="id"><head><meta charset="utf-8">' +
+    baseTag +
+    "<title>Rekap layanan mahasiswa</title><style>@page{size:" +
     sizeCss +
     ";" +
     pageMarginCss +

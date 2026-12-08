@@ -62,12 +62,13 @@ import {
 import { ActionMenu } from "@/components/action-menu";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
 import {
+  buildDocumentChrome,
   letterheadCss as headerCss,
   documentFooterCss,
-  letterheadHtml,
+  reportLetterheadCss,
   pageMarginCss,
 } from "@/lib/letterhead";
-const letterheadCss = headerCss + documentFooterCss;
+const letterheadCss = headerCss + documentFooterCss + reportLetterheadCss("portrait");
 import { confirmAction } from "@/components/confirm-dialog";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
@@ -227,13 +228,20 @@ function useLetterheadState() {
   });
   useEffect(() => {
     load()
-      .then((r) =>
+      .then((r) => {
+        const chrome = buildDocumentChrome(r.letterhead, window.location.origin, "portrait");
         setState({
-          kop: letterheadHtml(r.letterhead, window.location.origin),
+          kop: `${chrome.headHtml}${chrome.footerHtml}`,
           letterhead: r.letterhead,
-        }),
-      )
-      .catch(() => setState({ kop: letterheadHtml(null), letterhead: null }));
+        });
+      })
+      .catch(() => {
+        const chrome = buildDocumentChrome(null, "", "portrait");
+        setState({
+          kop: `${chrome.headHtml}${chrome.footerHtml}`,
+          letterhead: null,
+        });
+      });
   }, [load]);
   return state;
 }
@@ -294,11 +302,12 @@ function buildRequestReceiptHtml(
     ["Diajukan", formatWitaDateTime(row.created_at)],
     ["Diperbarui", formatWitaDateTime(row.updated_at)],
   ].filter(([, v]) => v);
-  const resolvedKop = kop || letterheadHtml(null);
-  const hasFooter = /class\s*=\s*["']document-footer["']/.test(resolvedKop);
+  const fallbackChrome = buildDocumentChrome(null, "", "portrait");
+  const resolvedKop = kop || `${fallbackChrome.headHtml}${fallbackChrome.footerHtml}`;
+  const hasFooter = /class\s*=\s*["'][^"']*\bdocument-footer\b/.test(resolvedKop);
   const fallbackFooter = hasFooter
     ? ""
-    : '<footer class="document-footer"><p style="text-align:center;border-top:1px solid #555;padding-top:4px">Bukti Pengajuan Layanan Akademik · Fakultas Hukum Universitas Muhammadiyah Kendari</p></footer>';
+    : '<footer class="document-footer report-footer"><p>Bukti Pengajuan Layanan Akademik · Fakultas Hukum Universitas Muhammadiyah Kendari</p></footer>';
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>@page{size:A4;${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;padding:12px 18px 2.4cm;color:#222;background:#fff}${letterheadCss}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}@media print{body{padding:0 0 2.4cm}}</style></head><body>${resolvedKop}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table>${fallbackFooter}</body></html>`;
 }
 
@@ -1429,7 +1438,9 @@ export function AdminServices({
     setBulkBusy(true);
     setMessage(null);
     try {
-      const groups = groupReport(toReportRows(selectedRows), "");
+      const groups = groupReport(toReportRows(selectedRows), "", {
+        [service]: serviceConfig[service].fields,
+      });
       if (!groups.length) return;
       const now = new Date().toISOString();
       const baseName = `rekap-terpilih-${service.replaceAll("_", "-")}-${toWitaInputValue(now).slice(0, 10)}`;

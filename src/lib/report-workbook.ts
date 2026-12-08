@@ -99,6 +99,26 @@ const ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const pkg = "http://schemas.openxmlformats.org/package/2006/relationships";
 const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
+const columnLetters = (index: number) => {
+  let n = index;
+  let out = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out || "A";
+};
+const headerWidth = (header: string, idx: number) => {
+  const h = header.trim().toLowerCase();
+  if (h === "no" || idx === 0) return 7;
+  if (h === "nim") return 18;
+  if (h.includes("judul") || h.includes("dosen") || h.includes("catatan") || h.includes("tautan")) {
+    return 48;
+  }
+  if (h.includes("nama")) return 30;
+  return 24;
+};
 export function workbook(groups: { name: string; headers: string[]; rows: string[][] }[]) {
   const files: Record<string, string> = {};
   let sheets = "",
@@ -119,13 +139,13 @@ export function workbook(groups: { name: string; headers: string[]; rows: string
     types += '<Override PartName="/xl/' + path + '" ContentType="' + mime + 'worksheet+xml"/>';
     const cols = g.headers
       .map(
-        (_, j) =>
+        (header, j) =>
           '<col min="' +
           (j + 1) +
           '" max="' +
           (j + 1) +
           '" customWidth="1" width="' +
-          (j === 0 ? 7 : j === 4 ? 48 : 30) +
+          headerWidth(header, j) +
           '"/>',
       )
       .join("");
@@ -156,7 +176,7 @@ export function workbook(groups: { name: string; headers: string[]; rows: string
       "</cols><sheetData>" +
       rows +
       '</sheetData><autoFilter ref="A1:' +
-      String.fromCharCode(64 + g.headers.length) +
+      columnLetters(g.headers.length) +
       (g.rows.length + 1) +
       '"/></worksheet>';
   });

@@ -57,7 +57,7 @@ it("uses 4-4-3-3 cm margins, the letterhead and one column per form field", () =
   expect(html).toContain("KOP FH");
   expect(html).toContain("<th>Nama jurnal</th>");
 });
-it("does not duplicate Judul 1 column on judul_skripsi export and prefers details.judul_1", () => {
+it("matches judul_skripsi export columns to the system table without duplicate Judul 1", () => {
   const groups = groupReport(
     [
       {
@@ -66,17 +66,36 @@ it("does not duplicate Judul 1 column on judul_skripsi export and prefers detail
         details: {
           nama_lengkap: "Andi",
           nim: "22101001",
+          program_studi: "Ilmu Hukum",
+          konsentrasi: "Pidana",
           judul_1: "Judul Utama",
           judul_2: "Judul Alternatif",
+          judul_3: "Judul Cadangan",
         },
       },
     ],
     "",
   );
-  const judulHeaders = groups[0]!.headers.filter((h) => h === "Judul 1");
-  expect(judulHeaders).toHaveLength(1);
-  expect(groups[0]!.rows[0]).toContain("Judul Utama");
-  expect(groups[0]!.rows[0]).not.toContain("Pendaftaran Skripsi - Andi: Judul Utama");
+  expect(groups[0]!.headers).toEqual([
+    "No",
+    "Nama Mahasiswa",
+    "NIM",
+    "Program studi",
+    "Konsentrasi",
+    "Judul 1",
+    "Judul 2 (opsional)",
+    "Judul 3 (opsional)",
+  ]);
+  expect(groups[0]!.rows[0]).toEqual([
+    "1",
+    "A & B",
+    "00123",
+    "Ilmu Hukum",
+    "Pidana",
+    "Judul Utama",
+    "Judul Alternatif",
+    "Judul Cadangan",
+  ]);
 });
 it("supports F4 landscape and places logo in head and address/contact in footer", () => {
   const html = printHtml(groupReport([row], ""), "Semua status", "", {

@@ -1,8 +1,9 @@
 import QRCode from "qrcode";
 import {
+  buildDocumentChrome,
   documentFooterCss,
   letterheadCss,
-  letterheadHtml,
+  reportLetterheadCss,
   pageMarginCss,
   type Letterhead,
 } from "./letterhead";
@@ -84,7 +85,8 @@ export function buildPrintableOutgoingLetterBodyHtml(options: {
   includeStatusBanner?: boolean;
 }): string {
   const { letter, templateFields, letterhead, origin, qrSvg, includeStatusBanner = true } = options;
-  const kop = letterheadHtml(letterhead, origin);
+  const chrome = buildDocumentChrome(letterhead, origin, "portrait");
+  const kop = chrome.headHtml;
   const dateText = formatIndonesianDate(letter.issued_at ?? letter.created_at);
   const verificationUrl = buildVerificationUrl(origin, letter.code);
   const isIssued = letter.status === "issued";
@@ -215,6 +217,7 @@ export function buildPrintableOutgoingLetterHtml(options: {
   body { font-family: "Times New Roman", Georgia, serif; font-size: 11.5pt; line-height: 1.5; color: #111; margin: 0; padding: 12px 18px; background: #fff; }
   ${letterheadCss}
   ${documentFooterCss}
+  ${reportLetterheadCss("portrait")}
   .draft-note { border: 1px dashed #b45309; background: #fffbeb; color: #92400e; padding: 8px 12px; font-family: Arial, sans-serif; font-size: 9.5pt; margin-bottom: 12px; border-radius: 6px; }
   .draft-note.revoked { border-color: #b91c1c; background: #fef2f2; color: #991b1b; }
   .date-line { text-align: right; margin: 10px 0 12px; }
@@ -244,7 +247,7 @@ export function buildPrintableOutgoingLetterHtml(options: {
   }
 </style>
 </head>
-<body>${content}</body>
+<body>${content}${buildDocumentChrome(options.letterhead, options.origin, "portrait").footerHtml}</body>
 </html>`;
 }
 

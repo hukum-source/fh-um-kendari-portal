@@ -29,12 +29,12 @@ const esc = (v: string) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
   );
 
-/** Resolves relative `/media/...` and `/api/public/media/...` image src attributes to absolute origin URLs for isolated print windows/iframes. */
+/** Resolves root-relative image src attributes (e.g. `/media/...`, `/api/public/media/...`, `/logo-...`) to absolute origin URLs for isolated print windows/iframes. */
 export function absolutizeMediaUrlsInHtml(html: string, origin = ""): string {
   const cleanOrigin = origin.trim().replace(/\/+$/, "");
   if (!cleanOrigin || !html) return html;
   return html.replace(
-    /(src\s*=\s*["'])(\/(?:api\/public\/)?media\/[^"']+)(["'])/gi,
+    /(src\s*=\s*["'])(\/(?!\/)[^"']+)(["'])/gi,
     (_m, prefix: string, path: string, suffix: string) => `${prefix}${cleanOrigin}${path}${suffix}`,
   );
 }
@@ -201,25 +201,25 @@ export function resolveReportBranding(k: Letterhead | null, origin = "") {
 }
 
 export function reportLetterheadCss(orientation: PageOrientation = "landscape"): string {
-  const logoSize = orientation === "landscape" ? 68 : 74;
+  const logoSize = orientation === "landscape" ? 72 : 76;
   return (
-    `.kop-report{width:100%;box-sizing:border-box;color:#000;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:12px}` +
-    `.kop-report *{color:#000}` +
-    `.kop-report .row{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%}` +
-    `.kop-report .logo{flex:0 0 ${logoSize}px}` +
-    `.kop-report .logo img{width:${logoSize}px;height:${logoSize}px;object-fit:contain;display:block}` +
-    `.kop-report .logo-balance{flex:0 0 ${logoSize}px}` +
-    `.kop-report .names{flex:1;text-align:center;line-height:1.3}` +
-    `.kop-report.kop-word table{width:100%!important;table-layout:auto;border-collapse:collapse}` +
-    `.kop-report.kop-word td{vertical-align:middle;padding:3px 6px;overflow-wrap:anywhere;border:none}` +
-    `.kop-report.kop-word img{max-height:${logoSize + 10}px;width:auto;object-fit:contain}` +
-    `.report-footer{position:fixed;bottom:0;left:0;right:0;width:100%;box-sizing:border-box;color:#000;background:#fff;border-top:1px solid #444;padding:6px 12px 4px;font-size:8.5pt;line-height:1.35;text-align:center}` +
-    `.report-footer *{color:#000}` +
-    `.report-footer p{margin:2px 0;text-align:center}` +
-    `.report-footer table{width:100%!important;border-collapse:collapse;table-layout:auto}` +
-    `.report-footer td{padding:2px 4px;border:none;text-align:center}` +
-    `.report-footer img{max-width:100%;max-height:48px;object-fit:contain}` +
-    `@media print{body{padding-bottom:2cm}.report-footer{bottom:0;max-height:2cm;overflow:hidden}}`
+    `.kop[data-report-kop]{width:100%;box-sizing:border-box;color:#000;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:12px}` +
+    `.kop[data-report-kop] *{color:#000}` +
+    `.kop[data-report-kop] .row{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%}` +
+    `.kop[data-report-kop] .logo{flex:0 0 ${logoSize}px}` +
+    `.kop[data-report-kop] .logo img{width:${logoSize}px;height:${logoSize}px;object-fit:contain;display:block}` +
+    `.kop[data-report-kop] .logo-balance{flex:0 0 ${logoSize}px}` +
+    `.kop[data-report-kop] .names{flex:1;text-align:center;line-height:1.3}` +
+    `.kop.kop-word[data-report-kop] table{width:100%!important;table-layout:auto;border-collapse:collapse}` +
+    `.kop.kop-word[data-report-kop] td{vertical-align:middle;padding:3px 6px;overflow-wrap:anywhere;border:none}` +
+    `.kop.kop-word[data-report-kop] img{max-width:100%;max-height:110px;width:auto;object-fit:contain}` +
+    `.document-footer[data-report-footer]{position:fixed;bottom:0;left:0;right:0;width:100%;box-sizing:border-box;color:#000;background:#fff;border-top:1px solid #444;padding:6px 12px 4px;font-size:8.5pt;line-height:1.35;text-align:center}` +
+    `.document-footer[data-report-footer] *{color:#000}` +
+    `.document-footer[data-report-footer] p{margin:2px 0;text-align:center}` +
+    `.document-footer[data-report-footer] table{width:100%!important;border-collapse:collapse;table-layout:auto}` +
+    `.document-footer[data-report-footer] td{padding:2px 4px;border:none;text-align:center}` +
+    `.document-footer[data-report-footer] img{max-width:100%;max-height:60px;object-fit:contain}` +
+    `@media print{body{padding-bottom:2cm}.document-footer[data-report-footer]{bottom:0;max-height:2cm;overflow:hidden}}`
   );
 }
 
@@ -236,8 +236,8 @@ export function reportLetterheadParts(
     const wordHtml = absolutizeMediaUrlsInHtml(h.template_html, origin);
     const hasImg = /<img\b/i.test(wordHtml);
     headHtml = hasImg
-      ? `<header class="kop kop-word kop-report kop-${orientation}">${wordHtml}</header>`
-      : `<header class="kop kop-word kop-report kop-${orientation}"><div class="row"><div class="logo"><img src="${esc(logoUrl)}" alt="Logo"></div><div class="names">${wordHtml}</div><div class="logo-balance" aria-hidden="true"></div></div></header>`;
+      ? `<header class="kop kop-word" data-report-kop="${orientation}">${wordHtml}</header>`
+      : `<header class="kop kop-word" data-report-kop="${orientation}"><div class="row"><div class="logo"><img src="${esc(logoUrl)}" alt="Logo"></div><div class="names">${wordHtml}</div><div class="logo-balance" aria-hidden="true"></div></div></header>`;
   } else {
     const l1 =
       h.line1.trim() ||
@@ -245,15 +245,17 @@ export function reportLetterheadParts(
     const l2 = h.line2.trim() || (!h.line1.trim() && !h.line3.trim() ? "Fakultas Hukum" : "");
     const l3 = h.line3.trim();
     const namesHtml = `<div class="names">${l1 ? `<span class="l1">${esc(l1)}</span><br>` : ""}${l2 ? `<span class="l2">${esc(l2)}</span>${l3 ? "<br>" : ""}` : ""}${l3 ? `<span class="l3">${esc(l3)}</span>` : ""}</div>`;
-    headHtml = `<header class="kop kop-report kop-${orientation}"><div class="row"><div class="logo"><img src="${esc(logoUrl)}" alt="Logo"></div>${namesHtml}<div class="logo-balance" aria-hidden="true"></div></div></header>`;
+    headHtml = `<header class="kop" data-report-kop="${orientation}"><div class="row"><div class="logo"><img src="${esc(logoUrl)}" alt="Logo"></div>${namesHtml}<div class="logo-balance" aria-hidden="true"></div></div></header>`;
   }
 
   let footerHtml: string;
   if (h.footer_html?.trim()) {
-    footerHtml = `<footer class="document-footer report-footer report-footer-${orientation}">${absolutizeMediaUrlsInHtml(h.footer_html, origin)}</footer>`;
+    footerHtml = `<footer class="document-footer" data-report-footer="${orientation}">${absolutizeMediaUrlsInHtml(h.footer_html, origin)}</footer>`;
   } else {
-    footerHtml = `<footer class="document-footer report-footer report-footer-${orientation}">${footerLines.map((line) => `<p>${esc(line)}</p>`).join("")}</footer>`;
+    footerHtml = `<footer class="document-footer" data-report-footer="${orientation}">${footerLines.map((line) => `<p>${esc(line)}</p>`).join("")}</footer>`;
   }
 
   return { headHtml, footerHtml };
 }
+
+export const buildDocumentChrome = reportLetterheadParts;
