@@ -7,7 +7,10 @@ import {
   Database,
   Eye,
   FileSpreadsheet,
+  LayoutGrid,
+  LayoutList,
   Lock,
+  MapPin,
   MoreHorizontal,
   Package,
   Pencil,
@@ -15,10 +18,13 @@ import {
   Printer,
   QrCode,
   RefreshCw,
+  Rows3,
   Search,
   ShieldCheck,
   Sparkles,
+  Table2,
   Trash2,
+  UserCheck,
   UserPlus,
 } from "lucide-react";
 import { InventoryItemDetailDialog } from "@/components/inventory-item-detail-dialog";
@@ -44,7 +50,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { InventoryItemRow } from "@/lib/inventory-database";
+import type { InventoryItemPhotoRow, InventoryItemRow } from "@/lib/inventory-database";
 import {
   archiveInventoryItem,
   deleteInventoryPermission,
@@ -74,6 +80,59 @@ import {
 } from "@/lib/inventory-rules";
 
 type WorkspaceTab = "overview" | "items" | "labels" | "reports" | "settings";
+type InventoryItemViewMode = "card" | "tiles" | "table" | "detail";
+
+function workspaceConditionDotClass(item: InventoryItemRow): string {
+  if (item.condition === "lost" || item.condition === "major_damage") {
+    return "bg-destructive";
+  }
+  if (item.condition === "minor_damage" || item.operational_status === "in_repair") {
+    return "bg-amber-500";
+  }
+  return "bg-emerald-600";
+}
+
+function InventoryWorkspaceThumbnail({
+  itemName,
+  publicToken,
+  photoId,
+  className,
+  iconClassName = "size-8 text-primary/35",
+  showEmptyLabel = false,
+}: {
+  itemName: string;
+  publicToken: string;
+  photoId?: string;
+  className: string;
+  iconClassName?: string;
+  showEmptyLabel?: boolean;
+}) {
+  const [imgBroken, setImgBroken] = useState(false);
+  const photoUrl =
+    photoId && !imgBroken
+      ? `/api/public/inventory-photo/${photoId}?token=${encodeURIComponent(publicToken)}`
+      : null;
+
+  if (photoUrl) {
+    return (
+      <img
+        src={photoUrl}
+        alt={itemName}
+        loading="lazy"
+        decoding="async"
+        onError={() => setImgBroken(true)}
+        className={className}
+      />
+    );
+  }
+
+  return (
+    <div className="flex size-full flex-col items-center justify-center gap-1.5 text-muted-foreground/60">
+      <Package aria-hidden="true" className={iconClassName} />
+      {showEmptyLabel && <span className="text-[11px] font-medium">Foto belum tersedia</span>}
+    </div>
+  );
+}
 
 type ItemFormState = {
   inventory_code: string;
@@ -165,6 +224,7 @@ export function InventoryWorkspace({
   const [buildingFilter, setBuildingFilter] = useState<string>("all");
   const [roomFilter, setRoomFilter] = useState<string>("all");
   const [showArchived, setShowArchived] = useState(true);
+  const [itemViewMode, setItemViewMode] = useState<InventoryItemViewMode>("table");
 
   const [detailItemId, setDetailItemId] = useState<string | null>(null);
   const [printItemIds, setPrintItemIds] = useState<string[] | undefined>(undefined);
@@ -229,6 +289,17 @@ export function InventoryWorkspace({
     const map = new Map<string, number>();
     for (const p of photos) {
       map.set(p.item_id, (map.get(p.item_id) ?? 0) + 1);
+    }
+    return map;
+  }, [photos]);
+
+  const coverPhotoByItem = useMemo(() => {
+    const map = new Map<string, InventoryItemPhotoRow>();
+    for (const p of photos) {
+      const existing = map.get(p.item_id);
+      if (!existing || p.side === "front") {
+        map.set(p.item_id, p);
+      }
     }
     return map;
   }, [photos]);
@@ -445,7 +516,8 @@ export function InventoryWorkspace({
 
   async function handleArchiveItem(item: InventoryItemRow) {
     const ok = await confirmAction(`Hapus barang ${item.name}?`, {
-      description: "Barang akan dipindahkan ke arsip inventaris. Riwayat, foto, dan jejak audit tetap dipertahankan dan barang tidak lagi tampil pada daftar publik.",
+      description:
+        "Barang akan dipindahkan ke arsip inventaris. Riwayat, foto, dan jejak audit tetap dipertahankan dan barang tidak lagi tampil pada daftar publik.",
       confirmLabel: "Hapus / Arsipkan",
       destructive: true,
     });
@@ -453,7 +525,13 @@ export function InventoryWorkspace({
     setActionError(null);
     setActionMsg(null);
     try {
-      await runArchiveItem({ data: { item_id: item.id, action: "archive", reason: "Dihapus dari daftar aktif melalui pengelolaan inventaris." } });
+      await runArchiveItem({
+        data: {
+          item_id: item.id,
+          action: "archive",
+          reason: "Dihapus dari daftar aktif melalui pengelolaan inventaris.",
+        },
+      });
       setActionMsg(`Barang "${item.name}" berhasil diarsipkan.`);
       if (detailItemId === item.id) setDetailItemId(null);
       await refreshWorkspace();
@@ -482,7 +560,11 @@ export function InventoryWorkspace({
       setUnitCode("");
       setUnitName("");
       setEditingUnitId(null);
-      setActionMsg(editingUnitId ? "Data fakultas/unit berhasil diperbarui." : "Data fakultas/unit berhasil ditambahkan.");
+      setActionMsg(
+        editingUnitId
+          ? "Data fakultas/unit berhasil diperbarui."
+          : "Data fakultas/unit berhasil ditambahkan.",
+      );
       await refreshWorkspace();
       if (formOpen && result.unit) {
         setItemForm(createEmptyItemForm(result.unit.id));
@@ -524,28 +606,58 @@ export function InventoryWorkspace({
   }
 
   async function handleDeactivateUnit(unit: InventoryWorkspaceData["units"][number]) {
-    const ok = await confirmAction(`Nonaktifkan unit ${unit.name}?`, { description: "Unit tidak dihapus permanen agar data barang dan relasi lama tetap aman.", confirmLabel: "Nonaktifkan", destructive: true });
+    const ok = await confirmAction(`Nonaktifkan unit ${unit.name}?`, {
+      description: "Unit tidak dihapus permanen agar data barang dan relasi lama tetap aman.",
+      confirmLabel: "Nonaktifkan",
+      destructive: true,
+    });
     if (!ok) return;
     try {
-      await runSaveUnit({ data: { id: unit.id, code: unit.code, name: unit.name, unit_type: unit.unit_type, is_active: false } });
+      await runSaveUnit({
+        data: {
+          id: unit.id,
+          code: unit.code,
+          name: unit.name,
+          unit_type: unit.unit_type,
+          is_active: false,
+        },
+      });
       setActionMsg(`Unit ${unit.name} berhasil dinonaktifkan.`);
       await refreshWorkspace();
-    } catch (err) { setActionError(err instanceof Error ? err.message : "Unit belum dapat dinonaktifkan."); }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Unit belum dapat dinonaktifkan.");
+    }
   }
 
   async function handleDeactivateRoom(room: InventoryWorkspaceData["rooms"][number]) {
-    const ok = await confirmAction(`Nonaktifkan ruangan ${room.room_name}?`, { description: "Ruangan tidak dihapus permanen agar riwayat lokasi barang tetap utuh.", confirmLabel: "Nonaktifkan", destructive: true });
+    const ok = await confirmAction(`Nonaktifkan ruangan ${room.room_name}?`, {
+      description: "Ruangan tidak dihapus permanen agar riwayat lokasi barang tetap utuh.",
+      confirmLabel: "Nonaktifkan",
+      destructive: true,
+    });
     if (!ok) return;
     try {
-      await runSaveRoom({ data: { id: room.id, unit_id: room.unit_id, building: room.building, floor: room.floor, room_name: room.room_name, is_active: false } });
+      await runSaveRoom({
+        data: {
+          id: room.id,
+          unit_id: room.unit_id,
+          building: room.building,
+          floor: room.floor,
+          room_name: room.room_name,
+          is_active: false,
+        },
+      });
       setActionMsg(`Ruangan ${room.room_name} berhasil dinonaktifkan.`);
       await refreshWorkspace();
-    } catch (err) { setActionError(err instanceof Error ? err.message : "Ruangan belum dapat dinonaktifkan."); }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Ruangan belum dapat dinonaktifkan.");
+    }
   }
 
   async function handleDeleteUnit(unit: InventoryWorkspaceData["units"][number]) {
     const ok = await confirmAction(`Hapus master fakultas/unit ${unit.name}?`, {
-      description: "Penghapusan hanya dapat dilakukan jika unit tidak memiliki barang, gedung/ruangan, atau kewenangan yang masih terhubung.",
+      description:
+        "Penghapusan hanya dapat dilakukan jika unit tidak memiliki barang, gedung/ruangan, atau kewenangan yang masih terhubung.",
       confirmLabel: "Hapus Master",
       destructive: true,
     });
@@ -555,37 +667,55 @@ export function InventoryWorkspace({
     setSavingSetting(true);
     try {
       await runDeleteUnit({ data: { id: unit.id } });
-      if (editingUnitId === unit.id) { setEditingUnitId(null); setUnitCode(""); setUnitName(""); }
+      if (editingUnitId === unit.id) {
+        setEditingUnitId(null);
+        setUnitCode("");
+        setUnitName("");
+      }
       setActionMsg(`Master unit ${unit.name} berhasil dihapus.`);
       await refreshWorkspace();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Master unit belum dapat dihapus.");
-    } finally { setSavingSetting(false); }
+    } finally {
+      setSavingSetting(false);
+    }
   }
 
   async function handleDeleteRoom(room: InventoryWorkspaceData["rooms"][number]) {
-    const ok = await confirmAction(`Hapus lokasi ${room.building} · ${room.floor || "-"} · ${room.room_name}?`, {
-      description: "Lokasi hanya dapat dihapus jika tidak lagi digunakan oleh barang inventaris. Data barang dan riwayat tidak akan dihapus.",
-      confirmLabel: "Hapus Lokasi",
-      destructive: true,
-    });
+    const ok = await confirmAction(
+      `Hapus lokasi ${room.building} · ${room.floor || "-"} · ${room.room_name}?`,
+      {
+        description:
+          "Lokasi hanya dapat dihapus jika tidak lagi digunakan oleh barang inventaris. Data barang dan riwayat tidak akan dihapus.",
+        confirmLabel: "Hapus Lokasi",
+        destructive: true,
+      },
+    );
     if (!ok) return;
     setActionError(null);
     setActionMsg(null);
     setSavingSetting(true);
     try {
       await runDeleteRoom({ data: { id: room.id } });
-      if (editingRoomId === room.id) { setEditingRoomId(null); setRoomBuilding(""); setRoomFloor(""); setRoomName(""); }
+      if (editingRoomId === room.id) {
+        setEditingRoomId(null);
+        setRoomBuilding("");
+        setRoomFloor("");
+        setRoomName("");
+      }
       setActionMsg(`Lokasi ${room.room_name} berhasil dihapus.`);
       await refreshWorkspace();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Lokasi belum dapat dihapus.");
-    } finally { setSavingSetting(false); }
+    } finally {
+      setSavingSetting(false);
+    }
   }
 
   async function handleDeletePermission(id: string, userName: string) {
     const ok = await confirmAction(`Hapus kewenangan inventaris untuk ${userName}?`, {
-      description: "Pengguna portal tetap ada. Yang dihapus hanya pemberian akses ke modul inventaris.",
+      description:
+        "Pengguna portal tetap ada. Yang dihapus hanya pemberian akses ke modul inventaris.",
       confirmLabel: "Hapus Kewenangan",
       destructive: true,
     });
@@ -599,7 +729,9 @@ export function InventoryWorkspace({
       await refreshWorkspace();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Kewenangan belum dapat dihapus.");
-    } finally { setSavingSetting(false); }
+    } finally {
+      setSavingSetting(false);
+    }
   }
 
   async function handleGrantPermission(e: React.FormEvent) {
@@ -1037,7 +1169,39 @@ export function InventoryWorkspace({
                 </label>
               </div>
 
-              <div className="flex items-end justify-end">
+              <div className="flex flex-wrap items-end justify-between gap-2 sm:col-span-2 lg:col-span-1 lg:justify-end">
+                <div
+                  role="group"
+                  aria-label="Pilih tampilan inventaris"
+                  className="inline-flex items-center gap-1 rounded-lg border bg-muted/40 p-1"
+                >
+                  {(
+                    [
+                      { key: "card", label: "Card", icon: LayoutGrid },
+                      { key: "tiles", label: "Tiles", icon: Rows3 },
+                      { key: "table", label: "Tabel", icon: Table2 },
+                      { key: "detail", label: "Detail", icon: LayoutList },
+                    ] as const
+                  ).map(({ key, label, icon: Icon }) => {
+                    const active = itemViewMode === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setItemViewMode(key)}
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                          active
+                            ? "bg-background text-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        <Icon aria-hidden="true" className="size-3.5" />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   Menampilkan {filteredItems.length} dari {items.length} barang
                 </span>
@@ -1045,127 +1209,657 @@ export function InventoryWorkspace({
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-xl border bg-card">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[54rem] border-collapse text-sm">
-                <thead>
-                  <tr className="border-b bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
-                    <th className="px-4 py-3">Kode &amp; Barang</th>
-                    <th className="px-3 py-3">Kondisi &amp; Status</th>
-                    <th className="px-3 py-3">Unit &amp; Lokasi</th>
-                    <th className="px-3 py-3">Penanggung Jawab</th>
-                    <th className="px-3 py-3 text-center">Foto 6 Sisi</th>
-                    <th className="px-4 py-3 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {filteredItems.map((item) => {
-                    const unit = unitMap.get(item.owner_unit_id);
-                    const room = item.room_id ? roomMap.get(item.room_id) : undefined;
-                    const locText = [
-                      room?.building ?? item.building_name,
-                      room?.room_name ?? item.room_name,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ");
-                    const pCount = photoCountByItem.get(item.id) ?? 0;
+          {itemViewMode === "table" && (
+            <section
+              data-testid="inventory-workspace-table-view"
+              className="overflow-hidden rounded-xl border bg-card"
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[54rem] border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b bg-muted/40 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                      <th className="px-4 py-3">Kode &amp; Barang</th>
+                      <th className="px-3 py-3">Kondisi &amp; Status</th>
+                      <th className="px-3 py-3">Unit &amp; Lokasi</th>
+                      <th className="px-3 py-3">Penanggung Jawab</th>
+                      <th className="px-3 py-3 text-center">Foto 6 Sisi</th>
+                      <th className="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {filteredItems.map((item) => {
+                      const unit = unitMap.get(item.owner_unit_id);
+                      const room = item.room_id ? roomMap.get(item.room_id) : undefined;
+                      const locText = [
+                        room?.building ?? item.building_name,
+                        room?.room_name ?? item.room_name,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ");
+                      const pCount = photoCountByItem.get(item.id) ?? 0;
 
-                    return (
-                      <tr key={item.id} className="hover:bg-muted/25">
-                        <td className="px-4 py-3">
-                          <p className="font-mono text-xs font-bold text-primary">
-                            {item.inventory_code}
-                          </p>
-                          <p className="font-semibold text-foreground">{item.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {item.category}
-                            {item.brand
-                              ? ` · ${[item.brand, item.model].filter(Boolean).join(" ")}`
-                              : ""}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3 text-xs">
-                          <p className="font-semibold text-foreground">
-                            {INVENTORY_CONDITION_LABELS[item.condition]}
-                          </p>
-                          <p className="text-muted-foreground">
-                            {INVENTORY_STATUS_LABELS[item.operational_status]}
-                            {item.is_archived ? " · Arsip" : ""}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3 text-xs">
-                          <p className="font-medium text-foreground">{unit?.name ?? "-"}</p>
-                          <p className="text-muted-foreground">
-                            {locText || "-"} · {INVENTORY_OWNERSHIP_LABELS[item.ownership_type]}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3 text-xs text-foreground">
-                          {item.responsible_name}
-                        </td>
-                        <td className="px-3 py-3 text-center">
-                          <span
-                            className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
-                              pCount >= 6
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-amber-600 dark:text-amber-400"
-                            }`}
-                          >
-                            {pCount >= 6 ? (
-                              <CheckCircle2 aria-hidden="true" className="size-3.5" />
-                            ) : (
-                              <Camera aria-hidden="true" className="size-3.5" />
-                            )}
-                            {pCount}/6
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex justify-end">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 px-2.5 text-xs" aria-label={`Aksi untuk ${item.name}`}>
-                                  <MoreHorizontal aria-hidden="true" className="size-4" />
-                                  Aksi
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end" className="w-44">
-                                <DropdownMenuItem onSelect={() => setDetailItemId(item.id)}>
-                                  <Eye aria-hidden="true" /> Lihat Detail
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => { setPrintItemIds([item.id]); setActiveTab("labels"); }}>
-                                  <Printer aria-hidden="true" /> Cetak QR
-                                </DropdownMenuItem>
-                                {!item.is_archived && (access?.isInventoryAdmin || access?.officerUnitIds.includes(item.owner_unit_id)) && (
-                                  <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem onSelect={() => openEditDialog(item)}>
-                                      <Pencil aria-hidden="true" /> Edit
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleArchiveItem(item)}>
-                                      <Trash2 aria-hidden="true" /> Hapus / Arsipkan
-                                    </DropdownMenuItem>
-                                  </>
-                                )}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </div>
+                      return (
+                        <tr key={item.id} className="hover:bg-muted/25">
+                          <td className="px-4 py-3">
+                            <p className="font-mono text-xs font-bold text-primary">
+                              {item.inventory_code}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setDetailItemId(item.id)}
+                              className="text-left font-semibold text-foreground hover:text-primary hover:underline"
+                            >
+                              {item.name}
+                            </button>
+                            <p className="text-xs text-muted-foreground">
+                              {item.category}
+                              {item.brand
+                                ? ` · ${[item.brand, item.model].filter(Boolean).join(" ")}`
+                                : ""}
+                            </p>
+                          </td>
+                          <td className="px-3 py-3 text-xs">
+                            <p className="font-semibold text-foreground">
+                              {INVENTORY_CONDITION_LABELS[item.condition]}
+                            </p>
+                            <p className="text-muted-foreground">
+                              {INVENTORY_STATUS_LABELS[item.operational_status]}
+                              {item.is_archived ? " · Arsip" : ""}
+                            </p>
+                          </td>
+                          <td className="px-3 py-3 text-xs">
+                            <p className="font-medium text-foreground">{unit?.name ?? "-"}</p>
+                            <p className="text-muted-foreground">
+                              {locText || "-"} · {INVENTORY_OWNERSHIP_LABELS[item.ownership_type]}
+                            </p>
+                          </td>
+                          <td className="px-3 py-3 text-xs text-foreground">
+                            {item.responsible_name}
+                          </td>
+                          <td className="px-3 py-3 text-center">
+                            <span
+                              className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
+                                pCount >= 6
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-amber-600 dark:text-amber-400"
+                              }`}
+                            >
+                              {pCount >= 6 ? (
+                                <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                              ) : (
+                                <Camera aria-hidden="true" className="size-3.5" />
+                              )}
+                              {pCount}/6
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="flex justify-end">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 gap-1.5 px-2.5 text-xs"
+                                    aria-label={`Aksi untuk ${item.name}`}
+                                  >
+                                    <MoreHorizontal aria-hidden="true" className="size-4" />
+                                    Aksi
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-44">
+                                  <DropdownMenuItem onSelect={() => setDetailItemId(item.id)}>
+                                    <Eye aria-hidden="true" /> Lihat Detail
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onSelect={() => {
+                                      setPrintItemIds([item.id]);
+                                      setActiveTab("labels");
+                                    }}
+                                  >
+                                    <Printer aria-hidden="true" /> Cetak QR
+                                  </DropdownMenuItem>
+                                  {!item.is_archived &&
+                                    (access?.isInventoryAdmin ||
+                                      access?.officerUnitIds.includes(item.owner_unit_id)) && (
+                                      <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem onSelect={() => openEditDialog(item)}>
+                                          <Pencil aria-hidden="true" /> Edit
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                          className="text-destructive focus:text-destructive"
+                                          onSelect={() => void handleArchiveItem(item)}
+                                        >
+                                          <Trash2 aria-hidden="true" /> Hapus / Arsipkan
+                                        </DropdownMenuItem>
+                                      </>
+                                    )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredItems.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-4 py-10 text-center text-sm text-muted-foreground"
+                        >
+                          Tidak ada barang inventaris yang sesuai filter saat ini.
                         </td>
                       </tr>
-                    );
-                  })}
-                  {filteredItems.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="px-4 py-10 text-center text-sm text-muted-foreground"
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {itemViewMode !== "table" && filteredItems.length === 0 && (
+            <section className="rounded-xl border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+              Tidak ada barang inventaris yang sesuai filter saat ini.
+            </section>
+          )}
+
+          {itemViewMode === "card" && filteredItems.length > 0 && (
+            <div
+              data-testid="inventory-workspace-card-view"
+              className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+            >
+              {filteredItems.map((item) => {
+                const unit = unitMap.get(item.owner_unit_id);
+                const room = item.room_id ? roomMap.get(item.room_id) : undefined;
+                const locText = [
+                  room?.building ?? item.building_name,
+                  room?.floor ?? item.floor_name,
+                  room?.room_name ?? item.room_name,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                const pCount = photoCountByItem.get(item.id) ?? 0;
+                const coverPhoto = coverPhotoByItem.get(item.id);
+                const canModify =
+                  !item.is_archived &&
+                  (access?.isInventoryAdmin || access?.officerUnitIds.includes(item.owner_unit_id));
+
+                return (
+                  <article
+                    key={item.id}
+                    className="flex flex-col overflow-hidden rounded-xl border bg-card"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setDetailItemId(item.id)}
+                      className="block aspect-[4/3] w-full overflow-hidden border-b bg-muted/50 text-left"
+                    >
+                      <InventoryWorkspaceThumbnail
+                        itemName={item.name}
+                        publicToken={item.public_token}
+                        photoId={coverPhoto?.id}
+                        className="size-full object-cover transition-transform duration-300 hover:scale-105"
+                        showEmptyLabel
+                      />
+                    </button>
+
+                    <div className="flex flex-1 flex-col p-4">
+                      <div className="flex items-center justify-between gap-2 border-b pb-2 text-[11px] text-muted-foreground">
+                        <span className="truncate font-mono font-bold text-primary">
+                          {item.inventory_code}
+                        </span>
+                        <span className="shrink-0 tabular-nums">Tahun {item.purchase_year}</span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setDetailItemId(item.id)}
+                        className="mt-2.5 line-clamp-2 text-left text-base font-bold leading-snug text-foreground hover:text-primary"
                       >
-                        Tidak ada barang inventaris yang sesuai filter saat ini.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                        {item.name}
+                      </button>
+
+                      <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
+                        {item.category}
+                        {item.brand
+                          ? ` · ${[item.brand, item.model].filter(Boolean).join(" ")}`
+                          : ""}
+                      </p>
+
+                      <dl className="mt-3 space-y-1.5 border-t pt-3 text-xs">
+                        <div className="flex items-start gap-2 text-muted-foreground">
+                          <Building2
+                            aria-hidden="true"
+                            className="mt-0.5 size-3.5 shrink-0 text-primary"
+                          />
+                          <dd className="truncate text-foreground">{unit?.name ?? "-"}</dd>
+                        </div>
+                        <div className="flex items-start gap-2 text-muted-foreground">
+                          <MapPin
+                            aria-hidden="true"
+                            className="mt-0.5 size-3.5 shrink-0 text-primary"
+                          />
+                          <dd className="line-clamp-1">{locText || "-"}</dd>
+                        </div>
+                        <div className="flex items-start gap-2 text-muted-foreground">
+                          <UserCheck
+                            aria-hidden="true"
+                            className="mt-0.5 size-3.5 shrink-0 text-primary"
+                          />
+                          <dd className="truncate">{item.responsible_name}</dd>
+                        </div>
+                      </dl>
+
+                      <div className="mt-3 flex items-center gap-2 border-t pt-2.5 text-xs">
+                        <span
+                          aria-hidden="true"
+                          className={`size-2 shrink-0 rounded-full ${workspaceConditionDotClass(item)}`}
+                        />
+                        <span className="font-semibold text-foreground">
+                          {INVENTORY_CONDITION_LABELS[item.condition]}
+                        </span>
+                        <span className="text-muted-foreground">
+                          · {INVENTORY_STATUS_LABELS[item.operational_status]}
+                          {item.is_archived ? " · Arsip" : ""}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-auto flex items-center justify-between border-t bg-muted/20 px-4 py-2.5 text-xs">
+                      <span
+                        className={`inline-flex items-center gap-1 font-semibold tabular-nums ${
+                          pCount >= 6
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-amber-600 dark:text-amber-400"
+                        }`}
+                      >
+                        {pCount >= 6 ? (
+                          <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                        ) : (
+                          <Camera aria-hidden="true" className="size-3.5" />
+                        )}
+                        {pCount}/6 foto
+                      </span>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 px-2 text-xs"
+                            aria-label={`Aksi untuk ${item.name}`}
+                          >
+                            <MoreHorizontal aria-hidden="true" className="size-3.5" />
+                            Aksi
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-44">
+                          <DropdownMenuItem onSelect={() => setDetailItemId(item.id)}>
+                            <Eye aria-hidden="true" /> Lihat Detail
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onSelect={() => {
+                              setPrintItemIds([item.id]);
+                              setActiveTab("labels");
+                            }}
+                          >
+                            <Printer aria-hidden="true" /> Cetak QR
+                          </DropdownMenuItem>
+                          {canModify && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem onSelect={() => openEditDialog(item)}>
+                                <Pencil aria-hidden="true" /> Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={() => void handleArchiveItem(item)}
+                              >
+                                <Trash2 aria-hidden="true" /> Hapus / Arsipkan
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
-          </section>
+          )}
+
+          {itemViewMode === "tiles" && filteredItems.length > 0 && (
+            <div data-testid="inventory-workspace-tiles-view" className="grid gap-3 sm:grid-cols-2">
+              {filteredItems.map((item) => {
+                const unit = unitMap.get(item.owner_unit_id);
+                const room = item.room_id ? roomMap.get(item.room_id) : undefined;
+                const locText = [
+                  room?.building ?? item.building_name,
+                  room?.room_name ?? item.room_name,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                const pCount = photoCountByItem.get(item.id) ?? 0;
+                const coverPhoto = coverPhotoByItem.get(item.id);
+                const canModify =
+                  !item.is_archived &&
+                  (access?.isInventoryAdmin || access?.officerUnitIds.includes(item.owner_unit_id));
+
+                return (
+                  <article
+                    key={item.id}
+                    className="flex items-stretch overflow-hidden rounded-xl border bg-card"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setDetailItemId(item.id)}
+                      className="block w-24 shrink-0 overflow-hidden border-r bg-muted/50 sm:w-28"
+                    >
+                      <InventoryWorkspaceThumbnail
+                        itemName={item.name}
+                        publicToken={item.public_token}
+                        photoId={coverPhoto?.id}
+                        className="size-full object-cover"
+                        iconClassName="size-6 text-primary/35"
+                      />
+                    </button>
+
+                    <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3.5">
+                      <div>
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="truncate font-mono font-bold text-primary">
+                            {item.inventory_code}
+                          </span>
+                          <span className="inline-flex shrink-0 items-center gap-1.5">
+                            <span
+                              aria-hidden="true"
+                              className={`size-2 rounded-full ${workspaceConditionDotClass(item)}`}
+                            />
+                            <span className="font-semibold text-foreground">
+                              {INVENTORY_CONDITION_LABELS[item.condition]}
+                            </span>
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setDetailItemId(item.id)}
+                          className="mt-1 line-clamp-1 text-left text-sm font-bold text-foreground hover:text-primary"
+                        >
+                          {item.name}
+                        </button>
+
+                        <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                          {item.category}
+                          {item.brand
+                            ? ` · ${[item.brand, item.model].filter(Boolean).join(" ")}`
+                            : ""}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 border-t pt-2 text-[11px]">
+                        <span className="truncate text-muted-foreground">
+                          {unit?.code ?? "-"} · {locText || "-"} · {pCount}/6 foto
+                        </span>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 shrink-0 gap-1 px-2 text-xs"
+                              aria-label={`Aksi untuk ${item.name}`}
+                            >
+                              <MoreHorizontal aria-hidden="true" className="size-3.5" />
+                              Aksi
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuItem onSelect={() => setDetailItemId(item.id)}>
+                              <Eye aria-hidden="true" /> Lihat Detail
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                setPrintItemIds([item.id]);
+                                setActiveTab("labels");
+                              }}
+                            >
+                              <Printer aria-hidden="true" /> Cetak QR
+                            </DropdownMenuItem>
+                            {canModify && (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={() => openEditDialog(item)}>
+                                  <Pencil aria-hidden="true" /> Edit
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  className="text-destructive focus:text-destructive"
+                                  onSelect={() => void handleArchiveItem(item)}
+                                >
+                                  <Trash2 aria-hidden="true" /> Hapus / Arsipkan
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {itemViewMode === "detail" && filteredItems.length > 0 && (
+            <div data-testid="inventory-workspace-detail-view" className="space-y-3.5">
+              {filteredItems.map((item) => {
+                const unit = unitMap.get(item.owner_unit_id);
+                const room = item.room_id ? roomMap.get(item.room_id) : undefined;
+                const locText = [
+                  room?.building ?? item.building_name,
+                  room?.floor ?? item.floor_name,
+                  room?.room_name ?? item.room_name,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                const pCount = photoCountByItem.get(item.id) ?? 0;
+                const coverPhoto = coverPhotoByItem.get(item.id);
+                const canModify =
+                  !item.is_archived &&
+                  (access?.isInventoryAdmin || access?.officerUnitIds.includes(item.owner_unit_id));
+
+                return (
+                  <article
+                    key={item.id}
+                    className="flex flex-col overflow-hidden rounded-xl border bg-card sm:flex-row"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setDetailItemId(item.id)}
+                      className="block aspect-[4/3] shrink-0 overflow-hidden border-b bg-muted/50 sm:aspect-auto sm:w-56 sm:border-b-0 sm:border-r"
+                    >
+                      <InventoryWorkspaceThumbnail
+                        itemName={item.name}
+                        publicToken={item.public_token}
+                        photoId={coverPhoto?.id}
+                        className="size-full object-cover transition-transform duration-300 hover:scale-105"
+                        showEmptyLabel
+                      />
+                    </button>
+
+                    <div className="flex min-w-0 flex-1 flex-col justify-between p-4 sm:p-5">
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                            <span className="font-mono font-bold text-primary">
+                              {item.inventory_code}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums">Tahun {item.purchase_year}</span>
+                            {item.serial_number && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>No. Seri {item.serial_number}</span>
+                              </>
+                            )}
+                            <span aria-hidden="true">·</span>
+                            <span>{INVENTORY_OWNERSHIP_LABELS[item.ownership_type]}</span>
+                          </div>
+                          <div className="inline-flex items-center gap-1.5 text-xs">
+                            <span
+                              aria-hidden="true"
+                              className={`size-2 shrink-0 rounded-full ${workspaceConditionDotClass(item)}`}
+                            />
+                            <span className="font-semibold text-foreground">
+                              {INVENTORY_CONDITION_LABELS[item.condition]}
+                            </span>
+                            <span className="text-muted-foreground">
+                              · {INVENTORY_STATUS_LABELS[item.operational_status]}
+                              {item.is_archived ? " · Arsip" : ""}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setDetailItemId(item.id)}
+                          className="mt-2 text-left text-base font-bold leading-snug text-foreground hover:text-primary sm:text-lg"
+                        >
+                          {item.name}
+                        </button>
+
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {item.category}
+                          {item.brand
+                            ? ` · ${[item.brand, item.model].filter(Boolean).join(" ")}`
+                            : ""}
+                          {item.specifications ? ` · ${item.specifications}` : ""}
+                        </p>
+
+                        <dl className="mt-3 grid gap-2 border-t pt-3 text-xs sm:grid-cols-3">
+                          <div className="flex items-start gap-2 text-muted-foreground">
+                            <Building2
+                              aria-hidden="true"
+                              className="mt-0.5 size-3.5 shrink-0 text-primary"
+                            />
+                            <div className="min-w-0">
+                              <dt className="text-[11px] text-muted-foreground">Unit pemilik</dt>
+                              <dd className="truncate font-medium text-foreground">
+                                {unit?.name ?? "-"}
+                              </dd>
+                            </div>
+                          </div>
+                          <div className="flex items-start gap-2 text-muted-foreground">
+                            <MapPin
+                              aria-hidden="true"
+                              className="mt-0.5 size-3.5 shrink-0 text-primary"
+                            />
+                            <div className="min-w-0">
+                              <dt className="text-[11px] text-muted-foreground">Lokasi</dt>
+                              <dd className="line-clamp-1 font-medium text-foreground">
+                                {locText || "-"}
+                              </dd>
+                            </div>
+                          </div>
+                          <div className="flex items-start gap-2 text-muted-foreground">
+                            <UserCheck
+                              aria-hidden="true"
+                              className="mt-0.5 size-3.5 shrink-0 text-primary"
+                            />
+                            <div className="min-w-0">
+                              <dt className="text-[11px] text-muted-foreground">
+                                Penanggung jawab
+                              </dt>
+                              <dd className="truncate font-medium text-foreground">
+                                {item.responsible_name}
+                              </dd>
+                            </div>
+                          </div>
+                        </dl>
+
+                        {item.public_notes && (
+                          <p className="mt-2.5 line-clamp-2 text-xs text-muted-foreground">
+                            {item.public_notes}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs">
+                        <span
+                          className={`inline-flex items-center gap-1.5 font-semibold tabular-nums ${
+                            pCount >= 6
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-amber-600 dark:text-amber-400"
+                          }`}
+                        >
+                          {pCount >= 6 ? (
+                            <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                          ) : (
+                            <Camera aria-hidden="true" className="size-3.5" />
+                          )}
+                          {pCount}/6 dokumentasi foto
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1.5 px-2.5 text-xs"
+                            onClick={() => setDetailItemId(item.id)}
+                          >
+                            <Eye aria-hidden="true" className="size-3.5" />
+                            Lihat Detail
+                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-8 gap-1.5 px-2.5 text-xs"
+                                aria-label={`Aksi untuk ${item.name}`}
+                              >
+                                <MoreHorizontal aria-hidden="true" className="size-4" />
+                                Aksi
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44">
+                              <DropdownMenuItem onSelect={() => setDetailItemId(item.id)}>
+                                <Eye aria-hidden="true" /> Lihat Detail
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onSelect={() => {
+                                  setPrintItemIds([item.id]);
+                                  setActiveTab("labels");
+                                }}
+                              >
+                                <Printer aria-hidden="true" /> Cetak QR
+                              </DropdownMenuItem>
+                              {canModify && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onSelect={() => openEditDialog(item)}>
+                                    <Pencil aria-hidden="true" /> Edit
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    className="text-destructive focus:text-destructive"
+                                    onSelect={() => void handleArchiveItem(item)}
+                                  >
+                                    <Trash2 aria-hidden="true" /> Hapus / Arsipkan
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="labels" className="mt-4">
@@ -1311,16 +2005,35 @@ export function InventoryWorkspace({
                             <div className="flex justify-end">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button type="button" size="sm" variant="outline" disabled={savingSetting} className="h-8 gap-1 px-2.5 text-xs">
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={savingSetting}
+                                    className="h-8 gap-1 px-2.5 text-xs"
+                                  >
                                     <MoreHorizontal aria-hidden="true" className="size-4" /> Aksi
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="w-40">
-                                  <DropdownMenuItem onSelect={() => { setPermUserId(perm.user_id); setPermRole(perm.role); setPermUnitId(perm.unit_id ?? ""); setPermNote(perm.note ?? ""); }}>
+                                  <DropdownMenuItem
+                                    onSelect={() => {
+                                      setPermUserId(perm.user_id);
+                                      setPermRole(perm.role);
+                                      setPermUnitId(perm.unit_id ?? "");
+                                      setPermNote(perm.note ?? "");
+                                    }}
+                                  >
                                     <Pencil aria-hidden="true" /> Edit
                                   </DropdownMenuItem>
                                   <DropdownMenuSeparator />
-                                  <DropdownMenuItem disabled={savingSetting} className="text-destructive focus:text-destructive" onSelect={() => void handleDeletePermission(perm.id, perm.user_name)}>
+                                  <DropdownMenuItem
+                                    disabled={savingSetting}
+                                    className="text-destructive focus:text-destructive"
+                                    onSelect={() =>
+                                      void handleDeletePermission(perm.id, perm.user_name)
+                                    }
+                                  >
                                     <Trash2 aria-hidden="true" /> Hapus
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
@@ -1403,7 +2116,20 @@ export function InventoryWorkspace({
                     <Button type="submit" size="sm" disabled={savingSetting} className="h-9 w-full">
                       {editingUnitId ? "Simpan Perubahan" : "Tambah Unit"}
                     </Button>
-                    {editingUnitId && <Button type="button" size="sm" variant="ghost" onClick={() => { setEditingUnitId(null); setUnitCode(""); setUnitName(""); }}>Batal</Button>}
+                    {editingUnitId && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditingUnitId(null);
+                          setUnitCode("");
+                          setUnitName("");
+                        }}
+                      >
+                        Batal
+                      </Button>
+                    )}
                   </div>
                 </form>
 
@@ -1415,19 +2141,40 @@ export function InventoryWorkspace({
                         <span className="font-medium text-foreground">{u.name}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-muted-foreground">{INVENTORY_UNIT_TYPE_LABELS[u.unit_type]}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {INVENTORY_UNIT_TYPE_LABELS[u.unit_type]}
+                        </span>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button type="button" size="sm" variant="outline" disabled={savingSetting} className="h-8 gap-1 px-2.5 text-xs" aria-label={`Aksi untuk ${u.name}`}>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={savingSetting}
+                              className="h-8 gap-1 px-2.5 text-xs"
+                              aria-label={`Aksi untuk ${u.name}`}
+                            >
                               <MoreHorizontal aria-hidden="true" className="size-4" /> Aksi
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-40">
-                            <DropdownMenuItem onSelect={() => { setActionError(null); setActionMsg(null); setEditingUnitId(u.id); setUnitCode(u.code); setUnitName(u.name); setUnitType(u.unit_type); }}>
+                            <DropdownMenuItem
+                              onSelect={() => {
+                                setActionError(null);
+                                setActionMsg(null);
+                                setEditingUnitId(u.id);
+                                setUnitCode(u.code);
+                                setUnitName(u.name);
+                                setUnitType(u.unit_type);
+                              }}
+                            >
                               <Pencil aria-hidden="true" /> Edit
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleDeleteUnit(u)}>
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onSelect={() => void handleDeleteUnit(u)}
+                            >
                               <Trash2 aria-hidden="true" /> Hapus
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -1457,11 +2204,13 @@ export function InventoryWorkspace({
                       onChange={(e) => setRoomUnitId(e.target.value)}
                       className="mt-1 h-9 w-full rounded-md border bg-background px-2.5 text-sm"
                     >
-                      {units.filter((u) => u.is_active).map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.code} · {u.name}
-                        </option>
-                      ))}
+                      {units
+                        .filter((u) => u.is_active)
+                        .map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.code} · {u.name}
+                          </option>
+                        ))}
                     </select>
                   </div>
                   <div>
@@ -1503,10 +2252,29 @@ export function InventoryWorkspace({
                     />
                   </div>
                   <div className="flex items-end">
-                    <Button type="submit" size="sm" disabled={savingSetting || !units.some((u) => u.is_active)} className="h-9 w-full">
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={savingSetting || !units.some((u) => u.is_active)}
+                      className="h-9 w-full"
+                    >
                       {editingRoomId ? "Simpan Perubahan" : "Tambah Ruangan"}
                     </Button>
-                    {editingRoomId && <Button type="button" size="sm" variant="ghost" onClick={() => { setEditingRoomId(null); setRoomBuilding(""); setRoomFloor(""); setRoomName(""); }}>Batal</Button>}
+                    {editingRoomId && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditingRoomId(null);
+                          setRoomBuilding("");
+                          setRoomFloor("");
+                          setRoomName("");
+                        }}
+                      >
+                        Batal
+                      </Button>
+                    )}
                   </div>
                 </form>
 
@@ -1517,20 +2285,40 @@ export function InventoryWorkspace({
                         {r.building} · {r.floor || "-"} · {r.room_name}
                       </p>
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs text-muted-foreground">{unitMap.get(r.unit_id)?.name ?? "-"}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {unitMap.get(r.unit_id)?.name ?? "-"}
+                        </p>
                         <div className="flex justify-end">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button type="button" size="sm" variant="outline" disabled={savingSetting} className="h-8 gap-1 px-2.5 text-xs" aria-label={`Aksi untuk ${r.room_name}`}>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={savingSetting}
+                                className="h-8 gap-1 px-2.5 text-xs"
+                                aria-label={`Aksi untuk ${r.room_name}`}
+                              >
                                 <MoreHorizontal aria-hidden="true" className="size-4" /> Aksi
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-40">
-                              <DropdownMenuItem onSelect={() => { setEditingRoomId(r.id); setRoomUnitId(r.unit_id); setRoomBuilding(r.building); setRoomFloor(r.floor); setRoomName(r.room_name); }}>
+                              <DropdownMenuItem
+                                onSelect={() => {
+                                  setEditingRoomId(r.id);
+                                  setRoomUnitId(r.unit_id);
+                                  setRoomBuilding(r.building);
+                                  setRoomFloor(r.floor);
+                                  setRoomName(r.room_name);
+                                }}
+                              >
                                 <Pencil aria-hidden="true" /> Edit
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void handleDeleteRoom(r)}>
+                              <DropdownMenuItem
+                                className="text-destructive focus:text-destructive"
+                                onSelect={() => void handleDeleteRoom(r)}
+                              >
                                 <Trash2 aria-hidden="true" /> Hapus
                               </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -1563,489 +2351,516 @@ export function InventoryWorkspace({
             </DialogDescription>
           </DialogHeader>
 
-          {actionError && <p role="alert" className="text-sm text-destructive">{actionError}</p>}
+          {actionError && (
+            <p role="alert" className="text-sm text-destructive">
+              {actionError}
+            </p>
+          )}
 
           {!editingItem && writableUnits.length === 0 ? (
             <form onSubmit={(e) => void handleAddUnit(e)} className="space-y-4">
               <h3 className="font-semibold text-foreground">Unit Pemilik Barang</h3>
               <div>
                 <Label htmlFor="setup-unit-code">Kode Unit *</Label>
-                <Input id="setup-unit-code" required value={unitCode} onChange={(e) => setUnitCode(e.target.value)} />
+                <Input
+                  id="setup-unit-code"
+                  required
+                  value={unitCode}
+                  onChange={(e) => setUnitCode(e.target.value)}
+                />
               </div>
               <div>
                 <Label htmlFor="setup-unit-name">Nama Fakultas / Unit *</Label>
-                <Input id="setup-unit-name" required value={unitName} onChange={(e) => setUnitName(e.target.value)} />
+                <Input
+                  id="setup-unit-name"
+                  required
+                  value={unitName}
+                  onChange={(e) => setUnitName(e.target.value)}
+                />
               </div>
               <div>
                 <Label htmlFor="setup-unit-type">Tingkat</Label>
-                <select id="setup-unit-type" value={unitType} onChange={(e) => setUnitType(e.target.value as "university" | "faculty" | "unit")} className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm">
-                  {Object.entries(INVENTORY_UNIT_TYPE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                <select
+                  id="setup-unit-type"
+                  value={unitType}
+                  onChange={(e) => setUnitType(e.target.value as "university" | "faculty" | "unit")}
+                  className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                >
+                  {Object.entries(INVENTORY_UNIT_TYPE_LABELS).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div className="flex justify-end gap-2 border-t pt-3">
-                <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>Batal</Button>
-                <Button type="submit" disabled={savingSetting}>{savingSetting ? "Menyimpan…" : "Simpan Unit & Lanjutkan Pendataan"}</Button>
+                <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={savingSetting}>
+                  {savingSetting ? "Menyimpan…" : "Simpan Unit & Lanjutkan Pendataan"}
+                </Button>
               </div>
             </form>
           ) : (
-          <form onSubmit={(e) => void handleSubmitItemForm(e)} className="mt-2 space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="f-unit" className="text-xs font-semibold">
-                  Fakultas / Unit Pemilik *
-                </Label>
-                <select
-                  id="f-unit"
-                  required
-                  disabled={Boolean(editingItem)}
-                  value={itemForm.owner_unit_id}
-                  onChange={(e) =>
-                    setItemForm((prev) => ({
-                      ...prev,
-                      owner_unit_id: e.target.value,
-                      room_id: "",
-                    }))
-                  }
-                  className="mt-1 h-10 w-full rounded-md border bg-background px-2.5 text-sm disabled:opacity-60"
-                >
-                  {(editingItem ? units : writableUnits).map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.code} · {u.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <Label htmlFor="f-code" className="text-xs font-semibold">
-                  Kode Inventaris Unik *
-                </Label>
-                <div className="mt-1 flex gap-2">
-                  <Input
-                    id="f-code"
+            <form onSubmit={(e) => void handleSubmitItemForm(e)} className="mt-2 space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="f-unit" className="text-xs font-semibold">
+                    Fakultas / Unit Pemilik *
+                  </Label>
+                  <select
+                    id="f-unit"
                     required
                     disabled={Boolean(editingItem)}
-                    value={itemForm.inventory_code}
+                    value={itemForm.owner_unit_id}
                     onChange={(e) =>
                       setItemForm((prev) => ({
                         ...prev,
-                        inventory_code: e.target.value.toUpperCase(),
+                        owner_unit_id: e.target.value,
+                        room_id: "",
                       }))
                     }
-                    placeholder="INV-FH-2026-0001"
-                    className="h-10 font-mono text-sm disabled:opacity-70"
-                  />
-                  {!editingItem && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleGenerateCode}
-                      className="h-10 shrink-0 gap-1 text-xs"
-                    >
-                      <Sparkles aria-hidden="true" className="size-3.5" />
-                      Generate
-                    </Button>
-                  )}
+                    className="mt-1 h-10 w-full rounded-md border bg-background px-2.5 text-sm disabled:opacity-60"
+                  >
+                    {(editingItem ? units : writableUnits).map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.code} · {u.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              </div>
-            </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="f-name" className="text-xs font-semibold">
-                  Nama Barang *
-                </Label>
-                <Input
-                  id="f-name"
-                  required
-                  value={itemForm.name}
-                  onChange={(e) => setItemForm((prev) => ({ ...prev, name: e.target.value }))}
-                  placeholder="Contoh: Proyektor LCD Ruang Sidang"
-                  className="mt-1 h-10 text-sm"
-                />
-              </div>
-              <div>
-                <Label htmlFor="f-cat" className="text-xs font-semibold">
-                  Kategori *
-                </Label>
-                <Input
-                  id="f-cat"
-                  required
-                  value={itemForm.category}
-                  onChange={(e) => setItemForm((prev) => ({ ...prev, category: e.target.value }))}
-                  placeholder="Contoh: Elektronik / Mebel / IT"
-                  className="mt-1 h-10 text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <Label htmlFor="f-brand" className="text-xs font-semibold">
-                  Merek
-                </Label>
-                <Input
-                  id="f-brand"
-                  value={itemForm.brand}
-                  onChange={(e) => setItemForm((prev) => ({ ...prev, brand: e.target.value }))}
-                  className="mt-1 h-10 text-sm"
-                />
-              </div>
-              <div>
-                <Label htmlFor="f-model" className="text-xs font-semibold">
-                  Model / Tipe
-                </Label>
-                <Input
-                  id="f-model"
-                  value={itemForm.model}
-                  onChange={(e) => setItemForm((prev) => ({ ...prev, model: e.target.value }))}
-                  className="mt-1 h-10 text-sm"
-                />
-              </div>
-              <div>
-                <Label htmlFor="f-sn" className="text-xs font-semibold">
-                  Nomor Seri (S/N)
-                </Label>
-                <Input
-                  id="f-sn"
-                  value={itemForm.serial_number}
-                  onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, serial_number: e.target.value }))
-                  }
-                  className="mt-1 h-10 font-mono text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <Label htmlFor="f-spec" className="text-xs font-semibold">
-                Spesifikasi Teknis
-              </Label>
-              <Textarea
-                id="f-spec"
-                rows={2}
-                value={itemForm.specifications}
-                onChange={(e) =>
-                  setItemForm((prev) => ({ ...prev, specifications: e.target.value }))
-                }
-                placeholder="Ukuran, daya, kapasitas, atau deskripsi teknis lain"
-                className="mt-1 text-sm"
-              />
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-4">
-              <div>
-                <Label htmlFor="f-year" className="text-xs font-semibold">
-                  Tahun Pembelian *
-                </Label>
-                <Input
-                  id="f-year"
-                  type="number"
-                  min={1950}
-                  max={2100}
-                  required
-                  value={itemForm.purchase_year}
-                  onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, purchase_year: e.target.value }))
-                  }
-                  className="mt-1 h-10 text-sm"
-                />
-              </div>
-              <div>
-                <Label htmlFor="f-pdate" className="text-xs font-semibold">
-                  Tanggal Pembelian
-                </Label>
-                <Input
-                  id="f-pdate"
-                  type="date"
-                  value={itemForm.purchase_date}
-                  onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, purchase_date: e.target.value }))
-                  }
-                  className="mt-1 h-10 text-sm"
-                />
-              </div>
-              <div>
-                <Label htmlFor="f-cost" className="text-xs font-semibold">
-                  Harga Perolehan (Rp)
-                </Label>
-                <Input
-                  id="f-cost"
-                  type="number"
-                  min={0}
-                  step="1"
-                  value={itemForm.acquisition_cost}
-                  onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, acquisition_cost: e.target.value }))
-                  }
-                  placeholder="7500000"
-                  className="mt-1 h-10 text-sm"
-                />
-              </div>
-              <div>
-                <Label htmlFor="f-fund" className="text-xs font-semibold">
-                  Sumber Dana
-                </Label>
-                <Input
-                  id="f-fund"
-                  value={itemForm.funding_source}
-                  onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, funding_source: e.target.value }))
-                  }
-                  placeholder="RKAT Fakultas / Hibah"
-                  className="mt-1 h-10 text-sm"
-                />
-              </div>
-            </div>
-
-            {editingItem ? (
-              <div className="flex items-start gap-2.5 rounded-lg border bg-muted/35 p-3 text-xs text-muted-foreground">
-                <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div>
-                  <p className="font-semibold text-foreground">
-                    Kondisi ({INVENTORY_CONDITION_LABELS[editingItem.condition]}), Status (
-                    {INVENTORY_STATUS_LABELS[editingItem.operational_status]}), &amp; Lokasi (
-                    {[editingItem.building_name, editingItem.room_name]
-                      .filter(Boolean)
-                      .join(" · ") || "-"}
-                    ) terkunci pada form edit umum.
-                  </p>
-                  <p className="mt-0.5">
-                    Gunakan tombol <strong>Detail &rarr; Riwayat &amp; Mutasi</strong> untuk
-                    mengubah kondisi, status, atau memindahkan barang agar terekam di audit trail.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <Label htmlFor="f-cond" className="text-xs font-semibold">
-                      Kondisi Barang *
-                    </Label>
-                    <select
-                      id="f-cond"
-                      value={itemForm.condition}
+                  <Label htmlFor="f-code" className="text-xs font-semibold">
+                    Kode Inventaris Unik *
+                  </Label>
+                  <div className="mt-1 flex gap-2">
+                    <Input
+                      id="f-code"
+                      required
+                      disabled={Boolean(editingItem)}
+                      value={itemForm.inventory_code}
                       onChange={(e) =>
                         setItemForm((prev) => ({
                           ...prev,
-                          condition: e.target.value as InventoryCondition,
+                          inventory_code: e.target.value.toUpperCase(),
                         }))
                       }
-                      className="mt-1 h-10 w-full rounded-md border bg-background px-2.5 text-sm"
-                    >
-                      {Object.entries(INVENTORY_CONDITION_LABELS).map(([k, v]) => (
-                        <option key={k} value={k}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <Label htmlFor="f-stat" className="text-xs font-semibold">
-                      Status Operasional *
-                    </Label>
-                    <select
-                      id="f-stat"
-                      value={itemForm.operational_status}
-                      onChange={(e) =>
-                        setItemForm((prev) => ({
-                          ...prev,
-                          operational_status: e.target.value as InventoryOperationalStatus,
-                        }))
-                      }
-                      className="mt-1 h-10 w-full rounded-md border bg-background px-2.5 text-sm"
-                    >
-                      {Object.entries(INVENTORY_STATUS_LABELS).map(([k, v]) => (
-                        <option key={k} value={k}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <Label htmlFor="f-room" className="text-xs font-semibold">
-                      Pilih Ruangan Terdaftar
-                    </Label>
-                    <select
-                      id="f-room"
-                      value={itemForm.room_id}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const found = rooms.find((r) => r.id === val);
-                        setItemForm((prev) => ({
-                          ...prev,
-                          room_id: val,
-                          building_name: found?.building ?? prev.building_name,
-                          floor_name: found?.floor ?? prev.floor_name,
-                          room_name: found?.room_name ?? prev.room_name,
-                        }));
-                      }}
-                      className="mt-1 h-10 w-full rounded-md border bg-background px-2.5 text-sm"
-                    >
-                      <option value="">Isi manual gedung & ruangan</option>
-                      {formRooms.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.building} · {r.floor || "-"} · {r.room_name}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="INV-FH-2026-0001"
+                      className="h-10 font-mono text-sm disabled:opacity-70"
+                    />
+                    {!editingItem && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleGenerateCode}
+                        className="h-10 shrink-0 gap-1 text-xs"
+                      >
+                        <Sparkles aria-hidden="true" className="size-3.5" />
+                        Generate
+                      </Button>
+                    )}
                   </div>
                 </div>
+              </div>
 
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <Label htmlFor="f-bldg" className="text-xs font-semibold">
-                      Gedung
-                    </Label>
-                    <Input
-                      id="f-bldg"
-                      disabled={Boolean(itemForm.room_id)}
-                      value={itemForm.building_name}
-                      onChange={(e) =>
-                        setItemForm((prev) => ({ ...prev, building_name: e.target.value }))
-                      }
-                      placeholder="Gedung FH"
-                      className="mt-1 h-10 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="f-flr" className="text-xs font-semibold">
-                      Lantai
-                    </Label>
-                    <Input
-                      id="f-flr"
-                      disabled={Boolean(itemForm.room_id)}
-                      value={itemForm.floor_name}
-                      onChange={(e) =>
-                        setItemForm((prev) => ({ ...prev, floor_name: e.target.value }))
-                      }
-                      placeholder="Lantai 1"
-                      className="mt-1 h-10 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="f-rname" className="text-xs font-semibold">
-                      Ruangan
-                    </Label>
-                    <Input
-                      id="f-rname"
-                      disabled={Boolean(itemForm.room_id)}
-                      value={itemForm.room_name}
-                      onChange={(e) =>
-                        setItemForm((prev) => ({ ...prev, room_name: e.target.value }))
-                      }
-                      placeholder="Ruang Dekanat"
-                      className="mt-1 h-10 text-sm"
-                    />
-                  </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="f-name" className="text-xs font-semibold">
+                    Nama Barang *
+                  </Label>
+                  <Input
+                    id="f-name"
+                    required
+                    value={itemForm.name}
+                    onChange={(e) => setItemForm((prev) => ({ ...prev, name: e.target.value }))}
+                    placeholder="Contoh: Proyektor LCD Ruang Sidang"
+                    className="mt-1 h-10 text-sm"
+                  />
                 </div>
-              </>
-            )}
+                <div>
+                  <Label htmlFor="f-cat" className="text-xs font-semibold">
+                    Kategori *
+                  </Label>
+                  <Input
+                    id="f-cat"
+                    required
+                    value={itemForm.category}
+                    onChange={(e) => setItemForm((prev) => ({ ...prev, category: e.target.value }))}
+                    placeholder="Contoh: Elektronik / Mebel / IT"
+                    className="mt-1 h-10 text-sm"
+                  />
+                </div>
+              </div>
 
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <Label htmlFor="f-own" className="text-xs font-semibold">
-                  Jenis Kepemilikan *
-                </Label>
-                <select
-                  id="f-own"
-                  value={itemForm.ownership_type}
-                  onChange={(e) =>
-                    setItemForm((prev) => ({
-                      ...prev,
-                      ownership_type: e.target.value as InventoryOwnershipType,
-                    }))
-                  }
-                  className="mt-1 h-10 w-full rounded-md border bg-background px-2.5 text-sm"
-                >
-                  {Object.entries(INVENTORY_OWNERSHIP_LABELS).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <Label htmlFor="f-brand" className="text-xs font-semibold">
+                    Merek
+                  </Label>
+                  <Input
+                    id="f-brand"
+                    value={itemForm.brand}
+                    onChange={(e) => setItemForm((prev) => ({ ...prev, brand: e.target.value }))}
+                    className="mt-1 h-10 text-sm"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="f-model" className="text-xs font-semibold">
+                    Model / Tipe
+                  </Label>
+                  <Input
+                    id="f-model"
+                    value={itemForm.model}
+                    onChange={(e) => setItemForm((prev) => ({ ...prev, model: e.target.value }))}
+                    className="mt-1 h-10 text-sm"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="f-sn" className="text-xs font-semibold">
+                    Nomor Seri (S/N)
+                  </Label>
+                  <Input
+                    id="f-sn"
+                    value={itemForm.serial_number}
+                    onChange={(e) =>
+                      setItemForm((prev) => ({ ...prev, serial_number: e.target.value }))
+                    }
+                    className="mt-1 h-10 font-mono text-sm"
+                  />
+                </div>
               </div>
-              <div>
-                <Label htmlFor="f-resp" className="text-xs font-semibold">
-                  Nama Penanggung Jawab *
-                </Label>
-                <Input
-                  id="f-resp"
-                  required
-                  value={itemForm.responsible_name}
-                  onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, responsible_name: e.target.value }))
-                  }
-                  placeholder="Nama penanggung jawab barang"
-                  className="mt-1 h-10 text-sm"
-                />
-              </div>
-              <div>
-                <Label htmlFor="f-rdate" className="text-xs font-semibold">
-                  Tanggal Pendataan *
-                </Label>
-                <Input
-                  id="f-rdate"
-                  type="date"
-                  required
-                  value={itemForm.recorded_at}
-                  onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, recorded_at: e.target.value }))
-                  }
-                  className="mt-1 h-10 text-sm"
-                />
-              </div>
-            </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="f-pub-note" className="text-xs font-semibold">
-                  Catatan Kondisi (Tampil saat QR dipindai)
+                <Label htmlFor="f-spec" className="text-xs font-semibold">
+                  Spesifikasi Teknis
                 </Label>
                 <Textarea
-                  id="f-pub-note"
+                  id="f-spec"
                   rows={2}
-                  value={itemForm.public_notes}
+                  value={itemForm.specifications}
                   onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, public_notes: e.target.value }))
+                    setItemForm((prev) => ({ ...prev, specifications: e.target.value }))
                   }
-                  placeholder="Catatan kondisi aman untuk publik"
+                  placeholder="Ukuran, daya, kapasitas, atau deskripsi teknis lain"
                   className="mt-1 text-sm"
                 />
               </div>
-              <div>
-                <Label htmlFor="f-int-note" className="text-xs font-semibold">
-                  Catatan Internal Petugas (Privat)
-                </Label>
-                <Textarea
-                  id="f-int-note"
-                  rows={2}
-                  value={itemForm.internal_notes}
-                  onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, internal_notes: e.target.value }))
-                  }
-                  placeholder="Catatan internal tidak tampil pada halaman QR publik"
-                  className="mt-1 text-sm"
-                />
-              </div>
-            </div>
 
-            <div className="flex justify-end gap-2 border-t pt-3">
-              <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
-                Batal
-              </Button>
-              <Button type="submit" disabled={savingItem}>
-                {savingItem
-                  ? "Menyimpan…"
-                  : editingItem
-                    ? "Simpan Perubahan Umum"
-                    : "Simpan & Lanjutkan Upload Foto"}
-              </Button>
-            </div>
-          </form>
+              <div className="grid gap-3 sm:grid-cols-4">
+                <div>
+                  <Label htmlFor="f-year" className="text-xs font-semibold">
+                    Tahun Pembelian *
+                  </Label>
+                  <Input
+                    id="f-year"
+                    type="number"
+                    min={1950}
+                    max={2100}
+                    required
+                    value={itemForm.purchase_year}
+                    onChange={(e) =>
+                      setItemForm((prev) => ({ ...prev, purchase_year: e.target.value }))
+                    }
+                    className="mt-1 h-10 text-sm"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="f-pdate" className="text-xs font-semibold">
+                    Tanggal Pembelian
+                  </Label>
+                  <Input
+                    id="f-pdate"
+                    type="date"
+                    value={itemForm.purchase_date}
+                    onChange={(e) =>
+                      setItemForm((prev) => ({ ...prev, purchase_date: e.target.value }))
+                    }
+                    className="mt-1 h-10 text-sm"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="f-cost" className="text-xs font-semibold">
+                    Harga Perolehan (Rp)
+                  </Label>
+                  <Input
+                    id="f-cost"
+                    type="number"
+                    min={0}
+                    step="1"
+                    value={itemForm.acquisition_cost}
+                    onChange={(e) =>
+                      setItemForm((prev) => ({ ...prev, acquisition_cost: e.target.value }))
+                    }
+                    placeholder="7500000"
+                    className="mt-1 h-10 text-sm"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="f-fund" className="text-xs font-semibold">
+                    Sumber Dana
+                  </Label>
+                  <Input
+                    id="f-fund"
+                    value={itemForm.funding_source}
+                    onChange={(e) =>
+                      setItemForm((prev) => ({ ...prev, funding_source: e.target.value }))
+                    }
+                    placeholder="RKAT Fakultas / Hibah"
+                    className="mt-1 h-10 text-sm"
+                  />
+                </div>
+              </div>
+
+              {editingItem ? (
+                <div className="flex items-start gap-2.5 rounded-lg border bg-muted/35 p-3 text-xs text-muted-foreground">
+                  <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <div>
+                    <p className="font-semibold text-foreground">
+                      Kondisi ({INVENTORY_CONDITION_LABELS[editingItem.condition]}), Status (
+                      {INVENTORY_STATUS_LABELS[editingItem.operational_status]}), &amp; Lokasi (
+                      {[editingItem.building_name, editingItem.room_name]
+                        .filter(Boolean)
+                        .join(" · ") || "-"}
+                      ) terkunci pada form edit umum.
+                    </p>
+                    <p className="mt-0.5">
+                      Gunakan tombol <strong>Detail &rarr; Riwayat &amp; Mutasi</strong> untuk
+                      mengubah kondisi, status, atau memindahkan barang agar terekam di audit trail.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <Label htmlFor="f-cond" className="text-xs font-semibold">
+                        Kondisi Barang *
+                      </Label>
+                      <select
+                        id="f-cond"
+                        value={itemForm.condition}
+                        onChange={(e) =>
+                          setItemForm((prev) => ({
+                            ...prev,
+                            condition: e.target.value as InventoryCondition,
+                          }))
+                        }
+                        className="mt-1 h-10 w-full rounded-md border bg-background px-2.5 text-sm"
+                      >
+                        {Object.entries(INVENTORY_CONDITION_LABELS).map(([k, v]) => (
+                          <option key={k} value={k}>
+                            {v}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="f-stat" className="text-xs font-semibold">
+                        Status Operasional *
+                      </Label>
+                      <select
+                        id="f-stat"
+                        value={itemForm.operational_status}
+                        onChange={(e) =>
+                          setItemForm((prev) => ({
+                            ...prev,
+                            operational_status: e.target.value as InventoryOperationalStatus,
+                          }))
+                        }
+                        className="mt-1 h-10 w-full rounded-md border bg-background px-2.5 text-sm"
+                      >
+                        {Object.entries(INVENTORY_STATUS_LABELS).map(([k, v]) => (
+                          <option key={k} value={k}>
+                            {v}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="f-room" className="text-xs font-semibold">
+                        Pilih Ruangan Terdaftar
+                      </Label>
+                      <select
+                        id="f-room"
+                        value={itemForm.room_id}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          const found = rooms.find((r) => r.id === val);
+                          setItemForm((prev) => ({
+                            ...prev,
+                            room_id: val,
+                            building_name: found?.building ?? prev.building_name,
+                            floor_name: found?.floor ?? prev.floor_name,
+                            room_name: found?.room_name ?? prev.room_name,
+                          }));
+                        }}
+                        className="mt-1 h-10 w-full rounded-md border bg-background px-2.5 text-sm"
+                      >
+                        <option value="">Isi manual gedung & ruangan</option>
+                        {formRooms.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.building} · {r.floor || "-"} · {r.room_name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <Label htmlFor="f-bldg" className="text-xs font-semibold">
+                        Gedung
+                      </Label>
+                      <Input
+                        id="f-bldg"
+                        disabled={Boolean(itemForm.room_id)}
+                        value={itemForm.building_name}
+                        onChange={(e) =>
+                          setItemForm((prev) => ({ ...prev, building_name: e.target.value }))
+                        }
+                        placeholder="Gedung FH"
+                        className="mt-1 h-10 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="f-flr" className="text-xs font-semibold">
+                        Lantai
+                      </Label>
+                      <Input
+                        id="f-flr"
+                        disabled={Boolean(itemForm.room_id)}
+                        value={itemForm.floor_name}
+                        onChange={(e) =>
+                          setItemForm((prev) => ({ ...prev, floor_name: e.target.value }))
+                        }
+                        placeholder="Lantai 1"
+                        className="mt-1 h-10 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="f-rname" className="text-xs font-semibold">
+                        Ruangan
+                      </Label>
+                      <Input
+                        id="f-rname"
+                        disabled={Boolean(itemForm.room_id)}
+                        value={itemForm.room_name}
+                        onChange={(e) =>
+                          setItemForm((prev) => ({ ...prev, room_name: e.target.value }))
+                        }
+                        placeholder="Ruang Dekanat"
+                        className="mt-1 h-10 text-sm"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <Label htmlFor="f-own" className="text-xs font-semibold">
+                    Jenis Kepemilikan *
+                  </Label>
+                  <select
+                    id="f-own"
+                    value={itemForm.ownership_type}
+                    onChange={(e) =>
+                      setItemForm((prev) => ({
+                        ...prev,
+                        ownership_type: e.target.value as InventoryOwnershipType,
+                      }))
+                    }
+                    className="mt-1 h-10 w-full rounded-md border bg-background px-2.5 text-sm"
+                  >
+                    {Object.entries(INVENTORY_OWNERSHIP_LABELS).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <Label htmlFor="f-resp" className="text-xs font-semibold">
+                    Nama Penanggung Jawab *
+                  </Label>
+                  <Input
+                    id="f-resp"
+                    required
+                    value={itemForm.responsible_name}
+                    onChange={(e) =>
+                      setItemForm((prev) => ({ ...prev, responsible_name: e.target.value }))
+                    }
+                    placeholder="Nama penanggung jawab barang"
+                    className="mt-1 h-10 text-sm"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="f-rdate" className="text-xs font-semibold">
+                    Tanggal Pendataan *
+                  </Label>
+                  <Input
+                    id="f-rdate"
+                    type="date"
+                    required
+                    value={itemForm.recorded_at}
+                    onChange={(e) =>
+                      setItemForm((prev) => ({ ...prev, recorded_at: e.target.value }))
+                    }
+                    className="mt-1 h-10 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="f-pub-note" className="text-xs font-semibold">
+                    Catatan Kondisi (Tampil saat QR dipindai)
+                  </Label>
+                  <Textarea
+                    id="f-pub-note"
+                    rows={2}
+                    value={itemForm.public_notes}
+                    onChange={(e) =>
+                      setItemForm((prev) => ({ ...prev, public_notes: e.target.value }))
+                    }
+                    placeholder="Catatan kondisi aman untuk publik"
+                    className="mt-1 text-sm"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="f-int-note" className="text-xs font-semibold">
+                    Catatan Internal Petugas (Privat)
+                  </Label>
+                  <Textarea
+                    id="f-int-note"
+                    rows={2}
+                    value={itemForm.internal_notes}
+                    onChange={(e) =>
+                      setItemForm((prev) => ({ ...prev, internal_notes: e.target.value }))
+                    }
+                    placeholder="Catatan internal tidak tampil pada halaman QR publik"
+                    className="mt-1 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 border-t pt-3">
+                <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
+                  Batal
+                </Button>
+                <Button type="submit" disabled={savingItem}>
+                  {savingItem
+                    ? "Menyimpan…"
+                    : editingItem
+                      ? "Simpan Perubahan Umum"
+                      : "Simpan & Lanjutkan Upload Foto"}
+                </Button>
+              </div>
+            </form>
           )}
         </DialogContent>
       </Dialog>

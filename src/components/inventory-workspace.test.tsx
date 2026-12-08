@@ -48,6 +48,9 @@ vi.mock("@/lib/inventory.functions", () => ({
   saveInventoryRoom: Symbol("saveInventoryRoom"),
   saveInventoryPermission: Symbol("saveInventoryPermission"),
   revokeInventoryPermission: Symbol("revokeInventoryPermission"),
+  deleteInventoryUnit: Symbol("deleteInventoryUnit"),
+  deleteInventoryRoom: Symbol("deleteInventoryRoom"),
+  deleteInventoryPermission: Symbol("deleteInventoryPermission"),
   recordInventoryMutation: Symbol("recordInventoryMutation"),
   archiveInventoryItem: Symbol("archiveInventoryItem"),
   correctInventoryHistory: Symbol("correctInventoryHistory"),
@@ -266,15 +269,60 @@ describe("InventoryWorkspace UI flows", () => {
     render(<InventoryWorkspace initialWorkspace={empty} />);
     fireEvent.click(screen.getByRole("button", { name: /Tambah Barang/i }));
     fireEvent.change(screen.getByLabelText(/Kode Unit/i), { target: { value: "FH" } });
-    fireEvent.change(screen.getByLabelText(/Nama Fakultas \/ Unit/i), { target: { value: "Fakultas Hukum UM Kendari" } });
+    fireEvent.change(screen.getByLabelText(/Nama Fakultas \/ Unit/i), {
+      target: { value: "Fakultas Hukum UM Kendari" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /Simpan Unit & Lanjutkan/i }));
-    await waitFor(() => expect(saveUnitMock).toHaveBeenCalledWith({ data: { code: "FH", name: "Fakultas Hukum UM Kendari", unit_type: "unit", is_active: true } }));
+    await waitFor(() =>
+      expect(saveUnitMock).toHaveBeenCalledWith({
+        data: { code: "FH", name: "Fakultas Hukum UM Kendari", unit_type: "unit", is_active: true },
+      }),
+    );
     await waitFor(() => expect(screen.getByLabelText(/Nama Barang/i)).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: /Generate/i }));
     fireEvent.change(screen.getByLabelText(/Nama Barang/i), { target: { value: "Scanner Arsip" } });
     fireEvent.change(screen.getByLabelText(/Kategori/i), { target: { value: "Elektronik" } });
-    fireEvent.change(screen.getByLabelText(/Nama Penanggung Jawab/i), { target: { value: "Petugas Uji" } });
+    fireEvent.change(screen.getByLabelText(/Nama Penanggung Jawab/i), {
+      target: { value: "Petugas Uji" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /Simpan & Lanjutkan Upload Foto/i }));
-    await waitFor(() => expect(createItemMock).toHaveBeenCalledWith({ data: expect.objectContaining({ owner_unit_id: UNIT_FH, inventory_code: "INV-FH-2026-0001", name: "Scanner Arsip", category: "Elektronik" }) }));
+    await waitFor(() =>
+      expect(createItemMock).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          owner_unit_id: UNIT_FH,
+          inventory_code: "INV-FH-2026-0001",
+          name: "Scanner Arsip",
+          category: "Elektronik",
+        }),
+      }),
+    );
+  });
+
+  it("menyediakan mode tampilan Card, Tiles, Tabel, dan Detail pada tab Data Barang", async () => {
+    render(<InventoryWorkspace initialWorkspace={sampleWorkspace()} />);
+
+    const itemsTab = screen.getByRole("tab", { name: /Data Barang/i });
+    fireEvent.mouseDown(itemsTab);
+    fireEvent.click(itemsTab);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("inventory-workspace-table-view")).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /^Tabel$/i })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Card$/i }));
+    expect(screen.getByTestId("inventory-workspace-card-view")).toBeInTheDocument();
+    expect(screen.getByText("Proyektor Ruang Sidang")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Tiles$/i }));
+    expect(screen.getByTestId("inventory-workspace-tiles-view")).toBeInTheDocument();
+    expect(screen.getByText("Proyektor Ruang Sidang")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Detail$/i }));
+    expect(screen.getByTestId("inventory-workspace-detail-view")).toBeInTheDocument();
+    expect(screen.getByText(/No\. Seri EPS-01/i)).toBeInTheDocument();
   });
 });

@@ -56,7 +56,7 @@ const SAMPLE_ITEMS: PublicInventoryItem[] = [
 ];
 
 describe("PublicInventoryCatalog", () => {
-  it("menyediakan pilihan tampilan Grid, Tiles / Detail, dan Tabel Grid pada laman inventaris", () => {
+  it("menyediakan pilihan tampilan Card, Tiles, Tabel, dan Detail pada laman inventaris", () => {
     render(
       <PublicInventoryCatalog
         items={SAMPLE_ITEMS}
@@ -64,20 +64,24 @@ describe("PublicInventoryCatalog", () => {
       />,
     );
 
-    expect(screen.getByTestId("public-inventory-grid-view")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Grid$/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("public-inventory-card-view")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Card$/i })).toHaveAttribute("aria-pressed", "true");
 
-    fireEvent.click(screen.getByRole("button", { name: /^Tiles \/ Detail$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Tiles$/i }));
     expect(screen.getByTestId("public-inventory-tiles-view")).toBeInTheDocument();
-    expect(screen.getByText(/No\. Seri EPS-2026-01/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Digunakan untuk kegiatan praktik peradilan semu\./i),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Proyektor Ruang Sidang")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Tabel Grid$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Tabel$/i }));
     expect(screen.getByTestId("public-inventory-table-view")).toBeInTheDocument();
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: /Kode & Tahun/i })).toBeInTheDocument();
     expect(screen.getByText("Proyektor Ruang Sidang")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Detail$/i }));
+    expect(screen.getByTestId("public-inventory-detail-view")).toBeInTheDocument();
+    expect(screen.getByText(/No\. Seri EPS-2026-01/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Digunakan untuk kegiatan praktik peradilan semu\./i),
+    ).toBeInTheDocument();
   });
 });

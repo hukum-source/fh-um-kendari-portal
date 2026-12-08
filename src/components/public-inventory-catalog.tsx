@@ -6,6 +6,7 @@ import {
   Camera,
   CheckCircle2,
   LayoutGrid,
+  LayoutList,
   MapPin,
   Package,
   Rows3,
@@ -18,12 +19,13 @@ import { Input } from "@/components/ui/input";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import {
   INVENTORY_CONDITION_LABELS,
+  INVENTORY_OWNERSHIP_LABELS,
   INVENTORY_STATUS_LABELS,
   type InventoryCondition,
   type PublicInventoryItem,
 } from "@/lib/inventory-rules";
 
-export type PublicInventoryViewMode = "grid" | "tiles" | "table";
+export type PublicInventoryViewMode = "card" | "tiles" | "table" | "detail";
 
 export type PublicInventoryUnitSummary = {
   id: string;
@@ -181,7 +183,75 @@ function InventoryAssetCard({ item }: { item: PublicInventoryItem }) {
   );
 }
 
-function InventoryDetailTile({ item }: { item: PublicInventoryItem }) {
+function InventoryCompactTile({ item }: { item: PublicInventoryItem }) {
+  const locationText = [item.building_name, item.room_name].filter(Boolean).join(" · ") || "—";
+  const brandModel = [item.brand, item.model].filter(Boolean).join(" · ");
+
+  return (
+    <article className="portal-card flex items-stretch overflow-hidden bg-card">
+      <Link
+        to="/inventaris/$token"
+        params={{ token: item.public_token }}
+        className="block w-24 shrink-0 overflow-hidden border-r bg-muted/50 sm:w-28"
+      >
+        <InventoryThumbnail
+          item={item}
+          className="size-full object-cover transition-transform duration-300 hover:scale-105"
+          iconClassName="size-7 text-primary/35"
+        />
+      </Link>
+
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 p-3.5">
+        <div>
+          <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span className="truncate font-mono font-semibold text-foreground">
+              {item.inventory_code}
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className={`size-2 rounded-full ${conditionDotClass(item)}`}
+              />
+              <span className="font-medium text-foreground">
+                {INVENTORY_CONDITION_LABELS[item.condition]}
+              </span>
+            </span>
+          </div>
+
+          <h2 className="mt-1 line-clamp-1 text-sm font-bold text-foreground">
+            <Link
+              to="/inventaris/$token"
+              params={{ token: item.public_token }}
+              className="transition-colors hover:text-primary"
+            >
+              {item.name}
+            </Link>
+          </h2>
+
+          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+            {item.category}
+            {brandModel ? ` · ${brandModel}` : ""}
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 border-t pt-2 text-[11px]">
+          <span className="truncate text-muted-foreground">
+            {item.owner_unit_code} · {locationText}
+          </span>
+          <Link
+            to="/inventaris/$token"
+            params={{ token: item.public_token }}
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline"
+          >
+            Detail & QR <ArrowRight aria-hidden="true" className="size-3" />
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function InventoryDetailCard({ item }: { item: PublicInventoryItem }) {
   const locationText =
     [item.building_name, item.floor_name, item.room_name].filter(Boolean).join(" · ") || "—";
   const brandModel = [item.brand, item.model].filter(Boolean).join(" · ");
@@ -191,7 +261,7 @@ function InventoryDetailTile({ item }: { item: PublicInventoryItem }) {
       <Link
         to="/inventaris/$token"
         params={{ token: item.public_token }}
-        className="block aspect-[4/3] shrink-0 overflow-hidden border-b bg-muted/50 sm:aspect-auto sm:w-52 sm:border-b-0 sm:border-r"
+        className="block aspect-[4/3] shrink-0 overflow-hidden border-b bg-muted/50 sm:aspect-auto sm:w-56 sm:border-b-0 sm:border-r"
       >
         <InventoryThumbnail
           item={item}
@@ -213,6 +283,8 @@ function InventoryDetailTile({ item }: { item: PublicInventoryItem }) {
                   <span>No. Seri {item.serial_number}</span>
                 </>
               )}
+              <span aria-hidden="true">·</span>
+              <span>{INVENTORY_OWNERSHIP_LABELS[item.ownership_type]}</span>
             </div>
             <div className="inline-flex items-center gap-1.5 text-xs">
               <span
@@ -400,7 +472,7 @@ export function PublicInventoryCatalog({
   const [search, setSearch] = useState("");
   const [unitFilter, setUnitFilter] = useState("");
   const [conditionFilter, setConditionFilter] = useState<"" | InventoryCondition>("");
-  const [viewMode, setViewMode] = useState<PublicInventoryViewMode>("grid");
+  const [viewMode, setViewMode] = useState<PublicInventoryViewMode>("card");
 
   const availableUnits =
     units.length > 0
@@ -445,9 +517,10 @@ export function PublicInventoryCatalog({
     label: string;
     icon: typeof LayoutGrid;
   }> = [
-    { key: "grid", label: "Grid", icon: LayoutGrid },
-    { key: "tiles", label: "Tiles / Detail", icon: Rows3 },
-    { key: "table", label: "Tabel Grid", icon: Table2 },
+    { key: "card", label: "Card", icon: LayoutGrid },
+    { key: "tiles", label: "Tiles", icon: Rows3 },
+    { key: "table", label: "Tabel", icon: Table2 },
+    { key: "detail", label: "Detail", icon: LayoutList },
   ];
 
   return (
@@ -612,9 +685,9 @@ export function PublicInventoryCatalog({
         </p>
       )}
 
-      {pager.pageItems.length > 0 && viewMode === "grid" && (
+      {pager.pageItems.length > 0 && viewMode === "card" && (
         <div
-          data-testid="public-inventory-grid-view"
+          data-testid="public-inventory-card-view"
           className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3"
         >
           {pager.pageItems.map((item) => (
@@ -624,9 +697,9 @@ export function PublicInventoryCatalog({
       )}
 
       {pager.pageItems.length > 0 && viewMode === "tiles" && (
-        <div data-testid="public-inventory-tiles-view" className="space-y-3.5">
+        <div data-testid="public-inventory-tiles-view" className="grid gap-3.5 sm:grid-cols-2">
           {pager.pageItems.map((item) => (
-            <InventoryDetailTile key={item.id} item={item} />
+            <InventoryCompactTile key={item.id} item={item} />
           ))}
         </div>
       )}
@@ -634,6 +707,14 @@ export function PublicInventoryCatalog({
       {pager.pageItems.length > 0 && viewMode === "table" && (
         <div data-testid="public-inventory-table-view">
           <InventoryTableGrid items={pager.pageItems} />
+        </div>
+      )}
+
+      {pager.pageItems.length > 0 && viewMode === "detail" && (
+        <div data-testid="public-inventory-detail-view" className="space-y-4">
+          {pager.pageItems.map((item) => (
+            <InventoryDetailCard key={item.id} item={item} />
+          ))}
         </div>
       )}
 
