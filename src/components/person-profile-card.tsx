@@ -1,5 +1,7 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLoaderData } from "@tanstack/react-router";
 import { ArrowUpRight, UserRound, GraduationCap, BriefcaseBusiness } from "lucide-react";
+import logo from "@/assets/umkendari-fakultas-hukum-logo.png.asset.json";
+import { normalizePublicMediaText } from "@/lib/public-media-url";
 
 export function ProfilePortrait({
   photo,
@@ -10,8 +12,33 @@ export function ProfilePortrait({
   name: string;
   detail?: boolean;
 }) {
+  const data = useLoaderData({ from: "__root__" });
+  const logoSrc = normalizePublicMediaText(data?.portal?.identity?.logo_url || logo.url);
+
   return (
     <div className={`profile-portrait ${detail ? "profile-portrait-detail" : ""}`}>
+      {photo && (
+        <div
+          data-testid="profile-portrait-web-logo"
+          className={`flex items-center justify-start bg-transparent ${detail ? "mb-1.5" : "mb-1"}`}
+        >
+          <img
+            src={logoSrc}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            onError={(event) => {
+              if (!event.currentTarget.dataset["fallback"]) {
+                event.currentTarget.dataset["fallback"] = "1";
+                event.currentTarget.src = "/logo-fh-umkendari.webp";
+              }
+            }}
+            className={`w-auto max-w-full bg-transparent object-contain object-left ${
+              detail ? "h-6 sm:h-7" : "h-3.5 sm:h-4"
+            }`}
+          />
+        </div>
+      )}
       <div className="profile-portrait-image">
         {photo ? (
           <img
