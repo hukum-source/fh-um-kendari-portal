@@ -3,6 +3,9 @@
 //   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
 //     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
+// Never override Nitro's preset here: Lovable preview runs on its Worker-compatible Cloudflare
+// runtime. In particular, node-server produces a Node server bundle that is incompatible with
+// the preview runtime and can cause HTTP 500 responses.
 // Never set ssr.external or resolve.external: the Worker has no runtime module resolution, so
 // the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
 // hosting already compresses at the edge.
@@ -12,11 +15,8 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
+    // Nitro/Vite builds from this entry using the runtime preset supplied by Lovable's config.
     server: { entry: "server" },
-  },
-  nitro: {
-    preset: "node-server",
   },
   vite: {
     optimizeDeps: {
