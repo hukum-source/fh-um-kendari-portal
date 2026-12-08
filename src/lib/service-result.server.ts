@@ -7,7 +7,11 @@ import {
 } from "./service-result-schema";
 import { renderStudentLetter } from "./student-letter-document.server";
 import { allocateUniqueOutgoingNumber } from "./letter-numbering.server";
-import { readServerLetterheadBundle } from "./letterhead.server";
+import { detectDocxOrientation } from "./letterhead";
+import {
+  readServerLetterheadBundle,
+  resolveServerLetterheadForOrientation,
+} from "./letterhead.server";
 export const resultBucket = "student-letter-results";
 export async function readResultSettings(db: SupabaseClient<Database>, service: string) {
   const row = await db
@@ -58,6 +62,9 @@ export async function generateServiceResult(
   const kopBundle = await readServerLetterheadBundle(db);
   const file = await db.storage.from("letter-templates").download(template.data.file_path);
   if (file.error || !file.data) throw new Error("Berkas template hasil tidak tersedia.");
+  const templateBuffer = await file.data.arrayBuffer();
+  const orientation = detectDocxOrientation(templateBuffer);
+  const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
   const now = new Date();
   const allocated = await allocateUniqueOutgoingNumber(db, settings.numbering_scheme_id, now);
   const number = allocated.letterNumber;
@@ -70,12 +77,13 @@ export async function generateServiceResult(
     input.label,
     number,
     now,
-    kopBundle.kopData,
+    resolvedKop.kopData,
   );
-  const output = renderStudentLetter(await file.data.arrayBuffer(), values, {
+  const output = renderStudentLetter(templateBuffer, values, {
     preserveMargins: false,
-    letterheadDocxBuffer: kopBundle.letterheadDocxBuffer,
-    portalLetterhead: kopBundle.portalLetterhead,
+    orientation,
+    letterheadDocxBuffer: resolvedKop.letterheadDocxBuffer,
+    portalLetterhead: resolvedKop.portalLetterhead,
   });
   const path = `${input.userId}/${crypto.randomUUID()}.docx`;
   const upload = await db.storage.from(resultBucket).upload(path, output, {

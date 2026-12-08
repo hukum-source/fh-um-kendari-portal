@@ -503,7 +503,11 @@ export async function buildServiceReportPdf(options: ServiceReportPdfOptions): P
 
   // Fallback vector kop + footer branding for headless environments or when rasterization is skipped
   const effectiveOrigin = origin || (typeof window !== "undefined" ? window.location.origin : "");
-  const { logoUrl, headLines, footerLines } = resolveReportBranding(letterhead, effectiveOrigin);
+  const { logoUrl, headLines, footerLines } = resolveReportBranding(
+    letterhead,
+    effectiveOrigin,
+    orientation,
+  );
   let logoImage: PDFImage | null = null;
   if (!headPdfImage) {
     const logoBytes = await loadImageAsPng(logoUrl).catch(() => null);

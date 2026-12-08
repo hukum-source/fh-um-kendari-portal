@@ -1,7 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import PizZip from "pizzip";
 import type { Database } from "@/integrations/supabase/types";
-import { emptyLetterhead, type Letterhead } from "./letterhead";
+import {
+  detectDocxOrientation,
+  emptyLetterhead,
+  resolveLetterheadForOrientation,
+  type Letterhead,
+  type PageOrientation,
+} from "./letterhead";
 
 const TEMPLATE_BUCKET = "letter-templates";
 const CONTENT_MEDIA_BUCKET = "content-media";
@@ -68,6 +74,19 @@ function parseLetterheadValue(raw: unknown): Letterhead | null {
     footer_html: str("footer_html"),
     template_name: str("template_name"),
     template_path: str("template_path"),
+    portrait_enabled: typeof obj["portrait_enabled"] === "boolean" ? obj["portrait_enabled"] : true,
+    landscape_enabled:
+      typeof obj["landscape_enabled"] === "boolean" ? obj["landscape_enabled"] : true,
+    landscape_logo_url: str("landscape_logo_url"),
+    landscape_line1: str("landscape_line1"),
+    landscape_line2: str("landscape_line2"),
+    landscape_line3: str("landscape_line3"),
+    landscape_address: str("landscape_address"),
+    landscape_contact: str("landscape_contact"),
+    landscape_template_html: str("landscape_template_html"),
+    landscape_footer_html: str("landscape_footer_html"),
+    landscape_template_name: str("landscape_template_name"),
+    landscape_template_path: str("landscape_template_path"),
   };
 }
 
@@ -160,6 +179,8 @@ export async function readPortalLetterheadForDocx(db: SupabaseClient<Database>):
   letterhead: Letterhead;
   templateDocxBytes: ArrayBuffer | null;
   logoImage: PortalLogoAsset | null;
+  landscapeTemplateDocxBytes: ArrayBuffer | null;
+  landscapeLogoImage: PortalLogoAsset | null;
 }> {
   let letterhead: Letterhead = emptyLetterhead;
   try {
@@ -181,24 +202,54 @@ export async function readPortalLetterheadForDocx(db: SupabaseClient<Database>):
       if (parsedPrintable) letterhead = parsedPrintable;
     }
   } catch {
-    return { letterhead: emptyLetterhead, templateDocxBytes: null, logoImage: null };
+    return {
+      letterhead: emptyLetterhead,
+      templateDocxBytes: null,
+      logoImage: null,
+      landscapeTemplateDocxBytes: null,
+      landscapeLogoImage: null,
+    };
   }
 
-  let templateDocxBytes: ArrayBuffer | null = null;
-  if (letterhead.template_path) {
+  const downloadTemplateBytes = async (path?: string): Promise<ArrayBuffer | null> => {
+    const clean = path?.trim();
+    if (!clean) return null;
     try {
-      const dl = await db.storage.from(TEMPLATE_BUCKET).download(letterhead.template_path);
+      const dl = await db.storage.from(TEMPLATE_BUCKET).download(clean);
       if (!dl.error && dl.data) {
-        templateDocxBytes = await dl.data.arrayBuffer();
+        return await dl.data.arrayBuffer();
       }
     } catch {
-      templateDocxBytes = null;
+      return null;
     }
-  }
+    return null;
+  };
 
-  const logoImage = await resolvePortalLogoForDocx(db, letterhead).catch(() => null);
+  const portraitResolved = resolveLetterheadForOrientation(letterhead, "portrait");
+  const landscapeResolved = resolveLetterheadForOrientation(letterhead, "landscape");
 
-  return { letterhead, templateDocxBytes, logoImage };
+  const portraitPath = portraitResolved.template_path?.trim() ?? "";
+  const landscapePath = landscapeResolved.template_path?.trim() ?? "";
+
+  const [templateDocxBytes, rawLandscapeBytes, logoImage, landscapeLogoImage] = await Promise.all([
+    downloadTemplateBytes(portraitPath),
+    landscapePath && landscapePath === portraitPath
+      ? Promise.resolve<ArrayBuffer | null>(null)
+      : downloadTemplateBytes(landscapePath),
+    resolvePortalLogoForDocx(db, portraitResolved).catch(() => null),
+    resolvePortalLogoForDocx(db, landscapeResolved).catch(() => null),
+  ]);
+
+  const landscapeTemplateDocxBytes =
+    landscapePath && landscapePath === portraitPath ? templateDocxBytes : rawLandscapeBytes;
+
+  return {
+    letterhead,
+    templateDocxBytes,
+    logoImage,
+    landscapeTemplateDocxBytes,
+    landscapeLogoImage,
+  };
 }
 
 function partHasVisibleContent(xml: string | undefined): boolean {
@@ -366,7 +417,11 @@ function copyHeaderOrFooterFromLetterheadDocx(options: {
   return { copied: true, contentTypesXml };
 }
 
-function buildFallbackKopHeaderXml(letterhead: Letterhead | null, logoRelId?: string): string {
+function buildFallbackKopHeaderXml(
+  letterhead: Letterhead | null,
+  logoRelId?: string,
+  orientation: PageOrientation = "portrait",
+): string {
   const h = letterhead ?? emptyLetterhead;
   const htmlLines = h.template_html ? htmlToPlainLines(h.template_html) : [];
   const line1 = h.line1.trim() || htmlLines[0] || "UNIVERSITAS MUHAMMADIYAH KENDARI";
@@ -387,8 +442,11 @@ function buildFallbackKopHeaderXml(letterhead: Letterhead | null, logoRelId?: st
   }
   if (logoRelId) {
     const logoSizeEmu = 685800; // 54pt
+    const tableW = orientation === "landscape" ? 13200 : 9000;
+    const logoColW = 1350;
+    const textColW = tableW - logoColW;
     const logoParagraph = `<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${logoSizeEmu}" cy="${logoSizeEmu}"/><wp:docPr id="1" name="Logo Kop"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="Logo Kop"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${escapeXmlText(logoRelId)}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${logoSizeEmu}" cy="${logoSizeEmu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
-    const tableXml = `<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/><w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="1350"/><w:gridCol w:w="7650"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="1350" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${logoParagraph}</w:tc><w:tc><w:tcPr><w:tcW w:w="7650" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${textParagraphs.join("")}</w:tc></w:tr></w:tbl>`;
+    const tableXml = `<w:tbl><w:tblPr><w:tblW w:w="${tableW}" w:type="dxa"/><w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="${logoColW}"/><w:gridCol w:w="${textColW}"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="${logoColW}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${logoParagraph}</w:tc><w:tc><w:tcPr><w:tcW w:w="${textColW}" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>${textParagraphs.join("")}</w:tc></w:tr></w:tbl>`;
     const ruleParagraph = `<w:p><w:pPr><w:pBdr><w:bottom w:val="double" w:sz="12" w:space="4" w:color="000000"/></w:pBdr><w:spacing w:before="0" w:after="60"/></w:pPr></w:p>`;
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">${tableXml}${ruleParagraph}</w:hdr>`;
   }
@@ -480,13 +538,37 @@ export function ensureSuketKopAndFooterInDocx(
     letterhead?: Letterhead | null;
     templateDocxBytes?: ArrayBuffer | null;
     logoImage?: PortalLogoAsset | null;
+    landscapeTemplateDocxBytes?: ArrayBuffer | null;
+    landscapeLogoImage?: PortalLogoAsset | null;
     verificationCode?: string;
+    orientation?: PageOrientation;
   } = {},
 ): Uint8Array {
   const rawBytes = docxBytes instanceof Uint8Array ? docxBytes : new Uint8Array(docxBytes);
   const zip = new PizZip(rawBytes);
   let docXml = zip.file("word/document.xml")?.asText();
   if (!docXml) return rawBytes;
+
+  const orientation: PageOrientation = options.orientation ?? detectDocxOrientation(zip);
+  const resolvedLetterhead = options.letterhead
+    ? resolveLetterheadForOrientation(options.letterhead, orientation)
+    : null;
+
+  const landscapeExplicitlyRequested =
+    orientation === "landscape" &&
+    (options.letterhead ? options.letterhead.landscape_enabled !== false : true);
+  const effectiveTemplateDocxBytes =
+    landscapeExplicitlyRequested && options.landscapeTemplateDocxBytes !== undefined
+      ? (options.landscapeTemplateDocxBytes ??
+        (resolvedLetterhead?.template_path &&
+        resolvedLetterhead.template_path === options.letterhead?.template_path
+          ? options.templateDocxBytes
+          : null))
+      : options.templateDocxBytes;
+  const effectiveLogoImage =
+    landscapeExplicitlyRequested && options.landscapeLogoImage !== undefined
+      ? options.landscapeLogoImage
+      : options.logoImage;
 
   let relsXml =
     zip.file("word/_rels/document.xml.rels")?.asText() ??
@@ -527,20 +609,20 @@ export function ensureSuketKopAndFooterInDocx(
   );
 
   let letterheadZip: PizZip | null = null;
-  if (options.templateDocxBytes) {
+  if (effectiveTemplateDocxBytes) {
     try {
-      letterheadZip = new PizZip(options.templateDocxBytes);
+      letterheadZip = new PizZip(effectiveTemplateDocxBytes);
     } catch {
       letterheadZip = null;
     }
   }
 
   const portalKopConfigured = hasPortalKopConfigured(
-    options.letterhead,
+    resolvedLetterhead,
     letterheadZip,
-    options.logoImage,
+    effectiveLogoImage,
   );
-  const portalFooterConfigured = hasPortalFooterConfigured(options.letterhead, letterheadZip);
+  const portalFooterConfigured = hasPortalFooterConfigured(resolvedLetterhead, letterheadZip);
 
   let injectedHeaderRid: string | null = null;
   let injectedFooterRid: string | null = null;
@@ -561,10 +643,10 @@ export function ensureSuketKopAndFooterInDocx(
     }
     if (!copied) {
       let logoRelId: string | undefined;
-      if (options.logoImage) {
-        const mediaName = `portal_kop_logo.${options.logoImage.ext}`;
-        zip.file(`word/media/${mediaName}`, options.logoImage.bytes);
-        contentTypesXml = ensureDefaultExtensionType(contentTypesXml, options.logoImage.ext);
+      if (effectiveLogoImage) {
+        const mediaName = `portal_kop_logo.${effectiveLogoImage.ext}`;
+        zip.file(`word/media/${mediaName}`, effectiveLogoImage.bytes);
+        contentTypesXml = ensureDefaultExtensionType(contentTypesXml, effectiveLogoImage.ext);
         logoRelId = "rId1";
         const headerRels = appendRelationship(
           '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>',
@@ -576,7 +658,7 @@ export function ensureSuketKopAndFooterInDocx(
       }
       zip.file(
         `word/${destHeaderName}`,
-        buildFallbackKopHeaderXml(options.letterhead ?? null, logoRelId),
+        buildFallbackKopHeaderXml(resolvedLetterhead, logoRelId, orientation),
       );
     }
     contentTypesXml = ensureContentTypeOverride(
@@ -609,7 +691,7 @@ export function ensureSuketKopAndFooterInDocx(
     if (!copied) {
       zip.file(
         `word/${destFooterName}`,
-        buildFallbackFooterXml(options.letterhead ?? null, options.verificationCode),
+        buildFallbackFooterXml(resolvedLetterhead, options.verificationCode),
       );
     }
     contentTypesXml = ensureContentTypeOverride(

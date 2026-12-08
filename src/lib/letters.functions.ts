@@ -320,7 +320,23 @@ export const updateRegisteredStudentLetter = createServerFn({ method: "POST" })
         const tplFile = await db.storage.from("letter-templates").download(tplRes.data.file_path);
         if (tplFile.data) {
           try {
-            const rendered = renderStudentLetter(await tplFile.data.arrayBuffer(), mergedAnswers);
+            const [
+              { detectDocxOrientation },
+              { readServerLetterheadBundle, resolveServerLetterheadForOrientation },
+            ] = await Promise.all([import("./letterhead"), import("./letterhead.server")]);
+            const tplBuf = await tplFile.data.arrayBuffer();
+            const orientation = detectDocxOrientation(tplBuf);
+            const kopBundle = await readServerLetterheadBundle(db);
+            const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
+            const rendered = renderStudentLetter(
+              tplBuf,
+              { ...resolvedKop.kopData, ...mergedAnswers },
+              {
+                orientation,
+                letterheadDocxBuffer: resolvedKop.letterheadDocxBuffer,
+                portalLetterhead: resolvedKop.portalLetterhead,
+              },
+            );
             await db.storage.from("student-letter-results").upload(existing.file_path, rendered, {
               upsert: true,
               contentType:

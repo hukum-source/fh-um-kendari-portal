@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import * as mammoth from "mammoth";
 import PizZip from "pizzip";
-import { emptyLetterhead, pageBrandingCss } from "./letterhead";
+import { detectDocxOrientation, emptyLetterhead, pageBrandingCss, pageSizeCss } from "./letterhead";
 import {
   PDFDocument,
   StandardFonts,
@@ -1421,6 +1421,9 @@ export function renderHeaderOrFooterPartsHtml(zip: PizZip, kind: "header" | "foo
 export async function buildDocxPreviewHtml(buffer: ArrayBuffer): Promise<string> {
   const bodyHtml = await convertDocxToHtmlSafe(buffer);
   const zip = new PizZip(buffer);
+  const orientation = detectDocxOrientation(zip);
+  const pageWidthCss = orientation === "landscape" ? "297mm" : "210mm";
+  const pageMinHeightCss = orientation === "landscape" ? "210mm" : "297mm";
   const headerInner = renderHeaderOrFooterPartsHtml(zip, "header");
   const footerInner = renderHeaderOrFooterPartsHtml(zip, "footer");
 
@@ -1428,8 +1431,8 @@ export async function buildDocxPreviewHtml(buffer: ArrayBuffer): Promise<string>
   const footerBanner = footerInner ? `<footer class="docx-footer">${footerInner}</footer>` : "";
 
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><style>
-    @page{size:A4;margin:4cm 3cm 3cm 4cm}
-    body{font-family:"Times New Roman",serif;font-size:11.5pt;line-height:1.5;color:#111;background:#fff;margin:20px auto;width:210mm;box-sizing:border-box;padding:42mm 30mm 34mm 40mm;border:1px solid #e5e7eb;position:relative;min-height:297mm}
+    @page{size:${pageSizeCss("A4", orientation)};margin:4cm 3cm 3cm 4cm}
+    body{font-family:"Times New Roman",serif;font-size:11.5pt;line-height:1.5;color:#111;background:#fff;margin:20px auto;width:${pageWidthCss};box-sizing:border-box;padding:42mm 30mm 34mm 40mm;border:1px solid #e5e7eb;position:relative;min-height:${pageMinHeightCss}}
     .docx-kop{position:absolute;top:10mm;left:40mm;right:30mm;min-height:24mm;box-sizing:border-box;padding-bottom:6px;border-bottom:2px solid #111}
     .docx-kop p{margin:2px 0}
     .docx-kop table{margin:0;border:none}
@@ -1442,6 +1445,6 @@ export async function buildDocxPreviewHtml(buffer: ArrayBuffer): Promise<string>
     p{margin:6px 0}
     .docx-footer p,.docx-footer td{text-align:center!important}
     @media print{body{width:auto;min-height:0;margin:0;padding:0 0 2.4cm;border:0}.docx-kop{position:static;margin-bottom:12px}.docx-footer{position:fixed;bottom:0;left:0;right:0;max-height:2.2cm}}
-    ${pageBrandingCss({ ...emptyLetterhead, template_html: headerInner, footer_html: footerInner }, "", ".docx-kop,.docx-footer")}
+    ${pageBrandingCss({ ...emptyLetterhead, template_html: headerInner, footer_html: footerInner }, "", ".docx-kop,.docx-footer", orientation)}
   </style></head><body>${headerBanner}<main class="docx-body">${bodyHtml}</main>${footerBanner}</body></html>`;
 }

@@ -33,7 +33,12 @@ import { LetterTemplates, type LetterTemplate } from "@/components/letter-templa
 import { OutgoingNumberingManager } from "@/components/outgoing-numbering-manager";
 import { supabase } from "@/integrations/supabase/client";
 import { fillTemplate } from "@/lib/letter-template";
-import { type Letterhead } from "@/lib/letterhead";
+import {
+  detectDocxOrientation,
+  resolveLetterheadForOrientation,
+  type Letterhead,
+  type PageOrientation,
+} from "@/lib/letterhead";
 import { getPrintableLetterhead } from "@/lib/letterhead.functions";
 import {
   deleteLetter,
@@ -188,6 +193,11 @@ export function LettersManager({
   const [previewState, setPreviewState] = useState<{
     letter: Letter;
     html: string;
+    orientation: PageOrientation;
+    templateFields: ConfiguredTemplateField[];
+    qrSvg: string;
+    origin: string;
+    letterhead: Letterhead | null;
   } | null>(null);
   const [qrDialogState, setQrDialogState] = useState<{
     letter: Letter;
@@ -409,14 +419,35 @@ export function LettersManager({
       const url = buildVerificationUrl(origin, letter.code);
       const qrSvg = await generateQrSvg(url, 120);
       const tpl = templates.find((x) => x.id === letter.template_id);
+      let orientation: PageOrientation = "portrait";
+      if (tpl?.file_path) {
+        try {
+          const dl = await supabase.storage.from("letter-templates").download(tpl.file_path);
+          if (dl && !dl.error && dl.data) {
+            orientation = detectDocxOrientation(await dl.data.arrayBuffer());
+          }
+        } catch {
+          orientation = "portrait";
+        }
+      }
+      const templateFields = tpl?.fields ?? [];
       const html = buildPrintableOutgoingLetterHtml({
         letter,
-        templateFields: tpl?.fields ?? [],
+        templateFields,
         letterhead: kop,
         origin,
         qrSvg,
+        orientation,
       });
-      setPreviewState({ letter, html });
+      setPreviewState({
+        letter,
+        html,
+        orientation,
+        templateFields,
+        qrSvg,
+        origin,
+        letterhead: kop,
+      });
     } catch {
       setMessage("Pratinjau surat siap tanda tangan belum dapat dibuat.");
     }
@@ -463,8 +494,24 @@ export function LettersManager({
     try {
       const { data, error } = await supabase.storage.from("letter-templates").download(t.file_path);
       if (error || !data) throw new Error();
+      const buf = await data.arrayBuffer();
+      const orientation = detectDocxOrientation(buf);
+      const kop = await ensureLetterhead();
+      const resolvedKop = kop ? resolveLetterheadForOrientation(kop, orientation) : null;
       const origin = typeof window !== "undefined" ? window.location.origin : "";
-      const blob = fillTemplate(await data.arrayBuffer(), buildTemplateFillContext(letter, origin));
+      const kopDefaults: Record<string, string> = resolvedKop
+        ? {
+            kop_line1: resolvedKop.line1,
+            kop_line2: resolvedKop.line2,
+            kop_line3: resolvedKop.line3,
+            kop_address: resolvedKop.address,
+            kop_contact: resolvedKop.contact,
+          }
+        : {};
+      const blob = fillTemplate(buf, {
+        ...kopDefaults,
+        ...buildTemplateFillContext(letter, origin),
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -973,8 +1020,7 @@ export function LettersManager({
                             </option>
                             {numberingSchemes.map((s) => (
                               <option key={s.id} value={s.id} disabled={!s.is_active}>
-                                {s.name} (
-                                {s.is_active ? previewNextOutgoingNumber(s) : "Nonaktif"})
+                                {s.name} ({s.is_active ? previewNextOutgoingNumber(s) : "Nonaktif"})
                               </option>
                             ))}
                           </select>
@@ -1586,6 +1632,59 @@ export function LettersManager({
                   {previewState.letter.letter_number} · {previewState.letter.subject}
                 </DialogDescription>
               </DialogHeader>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Orientasi:</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={previewState.orientation === "portrait" ? "default" : "outline"}
+                  onClick={() =>
+                    setPreviewState((current) =>
+                      current
+                        ? {
+                            ...current,
+                            orientation: "portrait",
+                            html: buildPrintableOutgoingLetterHtml({
+                              letter: current.letter,
+                              templateFields: current.templateFields,
+                              letterhead: current.letterhead,
+                              origin: current.origin,
+                              qrSvg: current.qrSvg,
+                              orientation: "portrait",
+                            }),
+                          }
+                        : null,
+                    )
+                  }
+                >
+                  Portrait
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={previewState.orientation === "landscape" ? "default" : "outline"}
+                  onClick={() =>
+                    setPreviewState((current) =>
+                      current
+                        ? {
+                            ...current,
+                            orientation: "landscape",
+                            html: buildPrintableOutgoingLetterHtml({
+                              letter: current.letter,
+                              templateFields: current.templateFields,
+                              letterhead: current.letterhead,
+                              origin: current.origin,
+                              qrSvg: current.qrSvg,
+                              orientation: "landscape",
+                            }),
+                          }
+                        : null,
+                    )
+                  }
+                >
+                  Landscape
+                </Button>
+              </div>
               <iframe
                 title={`Pratinjau ${previewState.letter.letter_number}`}
                 srcDoc={previewState.html}

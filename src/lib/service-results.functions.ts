@@ -20,14 +20,20 @@ import { readNumberingSchemes, writeNumberingSchemes } from "./letter-numbering.
 import * as mammoth from "mammoth";
 import PizZip from "pizzip";
 import {
+  detectDocxOrientation,
   documentFooterCss,
   letterheadCss,
   letterheadHtml,
   pageBrandingCss,
   pageMarginCss,
+  pageSizeCss,
+  reportLetterheadCss,
   trimTrailingEmptyBlocks,
 } from "./letterhead";
-import { readServerLetterheadBundle } from "./letterhead.server";
+import {
+  readServerLetterheadBundle,
+  resolveServerLetterheadForOrientation,
+} from "./letterhead.server";
 import { convertDocxToPdf } from "./docx-to-pdf.server";
 import { convertDocxToHtmlSafe, renderHeaderOrFooterPartsHtml } from "./suket-pdf-generator.server";
 async function assertAdmin(db: SupabaseClient<Database>, userId: string) {
@@ -48,10 +54,12 @@ async function buildServiceResultDocxHtml(
   );
   const bodyHtml = trimTrailingEmptyBlocks(rawBody);
   const zip = new PizZip(bytes);
+  const orientation = detectDocxOrientation(zip);
+  const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
   const nativeHeader = renderHeaderOrFooterPartsHtml(zip, "header");
   const nativeFooter = renderHeaderOrFooterPartsHtml(zip, "footer");
 
-  const fullChrome = letterheadHtml(kopBundle.letterhead, origin);
+  const fullChrome = letterheadHtml(kopBundle.letterhead, origin, orientation);
   const customFooterMatch = fullChrome.match(/<footer class="document-footer">[\s\S]*<\/footer>$/);
   const headerWithoutFooter = customFooterMatch
     ? fullChrome.slice(0, customFooterMatch.index)
@@ -63,8 +71,8 @@ async function buildServiceResultDocxHtml(
 
   const fallbackFooterLine =
     [
-      kopBundle.letterhead.address?.trim(),
-      kopBundle.letterhead.contact?.trim(),
+      resolvedKop.letterhead.address?.trim(),
+      resolvedKop.letterhead.contact?.trim(),
       "Fakultas Hukum Universitas Muhammadiyah Kendari",
     ]
       .filter(Boolean)
@@ -78,7 +86,7 @@ async function buildServiceResultDocxHtml(
 
   const cleanOrigin = origin.trim().replace(/\/+$/, "");
   const baseTag = cleanOrigin ? `<base href="${cleanOrigin.replace(/"/g, "&quot;")}/">` : "";
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>Hasil Layanan</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:16px 24px 2.8cm}${letterheadCss}${documentFooterCss}.docx-kop p{margin:2px 0}.docx-footer p,.docx-footer td{text-align:center!important}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{body{padding:0 0 2.4cm}a{color:inherit;text-decoration:none}}${pageBrandingCss(kopBundle.letterhead, origin, ".kop,.document-footer,.docx-kop,.docx-footer")}</style></head><body>${headerMarkup}<main>${bodyHtml}</main>${footerMarkup}</body></html>`;
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>Hasil Layanan</title><style>@page{size:${pageSizeCss("A4", orientation)};${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:16px 24px 2.8cm}${letterheadCss}${documentFooterCss}${reportLetterheadCss(orientation)}.docx-kop p{margin:2px 0}.docx-footer p,.docx-footer td{text-align:center!important}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{body{padding:0 0 2.4cm}a{color:inherit;text-decoration:none}}${pageBrandingCss(kopBundle.letterhead, origin, ".kop,.document-footer,.docx-kop,.docx-footer", orientation)}</style></head><body>${headerMarkup}<main>${bodyHtml}</main>${footerMarkup}</body></html>`;
 }
 
 export const getResultTemplateSettings = createServerFn({ method: "GET" })
@@ -232,7 +240,9 @@ export const getServiceResultDownload = createServerFn({ method: "POST" })
     if (data.format === "pdf" && !isStoredPdf) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
-      outBytes = await convertDocxToPdf(rawBuffer, kopBundle.pdfFallback);
+      const orientation = detectDocxOrientation(rawBuffer);
+      const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
+      outBytes = await convertDocxToPdf(rawBuffer, resolvedKop.pdfFallback);
       outPdf = true;
     } else {
       outBytes = new Uint8Array(rawBuffer);
@@ -302,8 +312,10 @@ export const getServiceResultPreview = createServerFn({ method: "POST" })
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
+    const orientation = detectDocxOrientation(bytes);
+    const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
     const [pdfBytes, htmlPreview] = await Promise.all([
-      convertDocxToPdf(bytes, kopBundle.pdfFallback),
+      convertDocxToPdf(bytes, resolvedKop.pdfFallback),
       buildServiceResultDocxHtml(bytes, kopBundle, data.origin ?? ""),
     ]);
     return {
@@ -363,8 +375,10 @@ export const getServiceResultPrint = createServerFn({ method: "POST" })
       throw new Error("Format hasil layanan tidak didukung untuk dicetak.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
+    const orientation = detectDocxOrientation(bytes);
+    const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
     const [pdfBytes, html] = await Promise.all([
-      convertDocxToPdf(bytes, kopBundle.pdfFallback).catch(() => null),
+      convertDocxToPdf(bytes, resolvedKop.pdfFallback).catch(() => null),
       buildServiceResultDocxHtml(bytes, kopBundle, data.origin ?? ""),
     ]);
     if (pdfBytes) {

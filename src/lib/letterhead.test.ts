@@ -1,12 +1,17 @@
+import PizZip from "pizzip";
 import { expect, test } from "vitest";
 import {
   absolutizeMediaUrlsInHtml,
   buildDocumentChrome,
+  detectDocxOrientation,
+  detectDocxOrientationFromXml,
   emptyLetterhead,
   letterheadHtml,
   letterFooterHtml,
   documentFooterCss,
   pageMarginCss,
+  resolveLetterheadForOrientation,
+  resolveReportBranding,
 } from "./letterhead";
 import { sanitizeRichHtml } from "./rich-text.server";
 import { buildStudentLetterPdfHtml } from "./student-letter-pdf";
@@ -111,4 +116,91 @@ test("Word kop reports force eager image loading and normalize table cell stylin
   expect(chrome.headHtml).not.toContain('loading="lazy"');
   expect(chrome.footerHtml).toContain('loading="eager"');
   expect(chrome.footerHtml).not.toContain('loading="lazy"');
+});
+
+test("detectDocxOrientation identifies portrait and landscape Word page sizes automatically", () => {
+  expect(
+    detectDocxOrientationFromXml(
+      '<w:document><w:body><w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>',
+    ),
+  ).toBe("portrait");
+  expect(
+    detectDocxOrientationFromXml(
+      '<w:document><w:body><w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/></w:sectPr></w:body></w:document>',
+    ),
+  ).toBe("landscape");
+
+  const zip = new PizZip();
+  zip.file(
+    "word/document.xml",
+    '<w:document><w:body><w:sectPr><w:pgSz w:w="16838" w:h="11906"/></w:sectPr></w:body></w:document>',
+  );
+  expect(detectDocxOrientation(zip)).toBe("landscape");
+});
+
+test("simultaneous Portrait & Landscape modes automatically switch kop and footer by document orientation", () => {
+  const dualKop = {
+    ...emptyLetterhead,
+    portrait_enabled: true,
+    landscape_enabled: true,
+    template_html: "<p>KOP PORTRAIT RESMI</p>",
+    footer_html: "<p>FOOTER PORTRAIT RESMI</p>",
+    landscape_template_html: '<p><img src="/media/home/land.png">KOP LANDSCAPE RESMI</p>',
+    landscape_footer_html: "<p>FOOTER LANDSCAPE RESMI</p>",
+  };
+
+  const portraitHtml = letterheadHtml(dualKop, "https://fh.umkendari.ac.id", "portrait");
+  expect(portraitHtml).toContain("KOP PORTRAIT RESMI");
+  expect(portraitHtml).toContain("FOOTER PORTRAIT RESMI");
+  expect(portraitHtml).not.toContain("KOP LANDSCAPE RESMI");
+
+  const landscapeHtml = letterheadHtml(dualKop, "https://fh.umkendari.ac.id", "landscape");
+  expect(landscapeHtml).toContain("KOP LANDSCAPE RESMI");
+  expect(landscapeHtml).toContain("FOOTER LANDSCAPE RESMI");
+  expect(landscapeHtml).toContain("https://fh.umkendari.ac.id/media/home/land.png");
+  expect(landscapeHtml).not.toContain("KOP PORTRAIT RESMI");
+
+  const reportPortrait = buildDocumentChrome(dualKop, "https://fh.umkendari.ac.id", "portrait");
+  expect(reportPortrait.headHtml).toContain("KOP PORTRAIT RESMI");
+  expect(reportPortrait.footerHtml).toContain("FOOTER PORTRAIT RESMI");
+
+  const reportLandscape = buildDocumentChrome(dualKop, "https://fh.umkendari.ac.id", "landscape");
+  expect(reportLandscape.headHtml).toContain("KOP LANDSCAPE RESMI");
+  expect(reportLandscape.footerHtml).toContain("FOOTER LANDSCAPE RESMI");
+
+  const brandingLandscape = resolveReportBranding(
+    dualKop,
+    "https://fh.umkendari.ac.id",
+    "landscape",
+  );
+  expect(brandingLandscape.headLines).toContain("KOP LANDSCAPE RESMI");
+  expect(brandingLandscape.footerLines).toContain("FOOTER LANDSCAPE RESMI");
+});
+
+test("orientation fallback respects disabled modes and isolates manual landscape kop from portrait Word kop", () => {
+  const manualLandscapeWithWordPortrait = {
+    ...emptyLetterhead,
+    portrait_enabled: true,
+    landscape_enabled: true,
+    template_html: "<p>WORD PORTRAIT</p>",
+    footer_html: "<p>FOOTER PORTRAIT</p>",
+    landscape_line1: "MANUAL LANDSCAPE LINE 1",
+    landscape_line2: "MANUAL LANDSCAPE LINE 2",
+  };
+  const resolvedManualLandscape = resolveLetterheadForOrientation(
+    manualLandscapeWithWordPortrait,
+    "landscape",
+  );
+  expect(resolvedManualLandscape.template_html).toBe("");
+  expect(resolvedManualLandscape.line1).toBe("MANUAL LANDSCAPE LINE 1");
+
+  const portraitOnly = resolveLetterheadForOrientation(
+    {
+      ...manualLandscapeWithWordPortrait,
+      landscape_enabled: false,
+      landscape_template_html: "<p>IGNORED LANDSCAPE</p>",
+    },
+    "landscape",
+  );
+  expect(portraitOnly.template_html).toBe("<p>WORD PORTRAIT</p>");
 });

@@ -1025,8 +1025,11 @@ export async function convertDocxToPdf(
 
   // A4 portrait defaults (595.28 x 841.89 pt) or template sectPr page dimensions
   const pgSzMatch = docXml.match(/<w:pgSz\b([^>]*)\/>/)?.[1] ?? "";
-  const pageWidthPt = twipsToPt(getAttr(pgSzMatch, "w:w"), 595.28);
-  const pageHeightPt = twipsToPt(getAttr(pgSzMatch, "w:h"), 841.89);
+  let pageWidthPt = twipsToPt(getAttr(pgSzMatch, "w:w"), 595.28);
+  let pageHeightPt = twipsToPt(getAttr(pgSzMatch, "w:h"), 841.89);
+  if (getAttr(pgSzMatch, "w:orient") === "landscape" && pageHeightPt > pageWidthPt) {
+    [pageWidthPt, pageHeightPt] = [pageHeightPt, pageWidthPt];
+  }
 
   const pgMarMatch = docXml.match(/<w:pgMar\b([^>]*)\/>/)?.[1] ?? "";
   const marginTopPt = Math.max(48, twipsToPt(getAttr(pgMarMatch, "w:top"), 72));

@@ -5,7 +5,9 @@ import {
   letterheadCss,
   reportLetterheadCss,
   pageMarginCss,
+  pageSizeCss,
   type Letterhead,
+  type PageOrientation,
 } from "./letterhead";
 import type { ConfiguredTemplateField } from "./outgoing-letter-config";
 
@@ -83,9 +85,18 @@ export function buildPrintableOutgoingLetterBodyHtml(options: {
   origin: string;
   qrSvg: string;
   includeStatusBanner?: boolean;
+  orientation?: PageOrientation;
 }): string {
-  const { letter, templateFields, letterhead, origin, qrSvg, includeStatusBanner = true } = options;
-  const chrome = buildDocumentChrome(letterhead, origin, "portrait");
+  const {
+    letter,
+    templateFields,
+    letterhead,
+    origin,
+    qrSvg,
+    includeStatusBanner = true,
+    orientation = "portrait",
+  } = options;
+  const chrome = buildDocumentChrome(letterhead, origin, orientation);
   const kop = chrome.headHtml;
   const dateText = formatIndonesianDate(letter.issued_at ?? letter.created_at);
   const verificationUrl = buildVerificationUrl(origin, letter.code);
@@ -205,19 +216,21 @@ export function buildPrintableOutgoingLetterHtml(options: {
   letterhead: Letterhead | null;
   origin: string;
   qrSvg: string;
+  orientation?: PageOrientation;
 }): string {
-  const content = buildPrintableOutgoingLetterBodyHtml(options);
+  const orientation: PageOrientation = options.orientation ?? "portrait";
+  const content = buildPrintableOutgoingLetterBodyHtml({ ...options, orientation });
   return `<!doctype html>
 <html lang="id">
 <head>
 <meta charset="utf-8">
 <title>${esc(options.letter.letter_number || "Surat Keluar")} - ${esc(options.letter.subject)}</title>
 <style>
-  @page { size: A4; ${pageMarginCss}; }
+  @page { size: ${pageSizeCss("A4", orientation)}; ${pageMarginCss}; }
   body { font-family: "Times New Roman", Georgia, serif; font-size: 11.5pt; line-height: 1.5; color: #111; margin: 0; padding: 12px 18px; background: #fff; }
   ${letterheadCss}
   ${documentFooterCss}
-  ${reportLetterheadCss("portrait")}
+  ${reportLetterheadCss(orientation)}
   .draft-note { border: 1px dashed #b45309; background: #fffbeb; color: #92400e; padding: 8px 12px; font-family: Arial, sans-serif; font-size: 9.5pt; margin-bottom: 12px; border-radius: 6px; }
   .draft-note.revoked { border-color: #b91c1c; background: #fef2f2; color: #991b1b; }
   .date-line { text-align: right; margin: 10px 0 12px; }
@@ -247,7 +260,7 @@ export function buildPrintableOutgoingLetterHtml(options: {
   }
 </style>
 </head>
-<body>${content}${buildDocumentChrome(options.letterhead, options.origin, "portrait").footerHtml}</body>
+<body>${content}${buildDocumentChrome(options.letterhead, options.origin, orientation).footerHtml}</body>
 </html>`;
 }
 

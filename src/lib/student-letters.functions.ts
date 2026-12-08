@@ -40,14 +40,19 @@ import {
   type StudentLetterStatus,
 } from "./service-config";
 import {
+  detectDocxOrientation,
   documentFooterCss,
   letterheadCss,
   letterheadHtml,
   pageBrandingCss,
   pageMarginCss,
+  pageSizeCss,
   trimTrailingEmptyBlocks,
 } from "./letterhead";
-import { readServerLetterheadBundle } from "./letterhead.server";
+import {
+  readServerLetterheadBundle,
+  resolveServerLetterheadForOrientation,
+} from "./letterhead.server";
 import { buildStudentLetterPdfHtml } from "./student-letter-pdf";
 import { buildFallbackSuketPdfBytes, convertDocxToPdf } from "./docx-to-pdf.server";
 import {
@@ -183,10 +188,12 @@ function formatPrintDocxHtml(options: {
     title = "Surat Keterangan Aktif Kuliah",
   } = options;
   const zip = new PizZip(docxBuffer);
+  const orientation = detectDocxOrientation(zip);
+  const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
   const nativeHeader = renderHeaderOrFooterPartsHtml(zip, "header");
   const nativeFooter = renderHeaderOrFooterPartsHtml(zip, "footer");
 
-  const fullChrome = letterheadHtml(kopBundle.letterhead, origin);
+  const fullChrome = letterheadHtml(kopBundle.letterhead, origin, orientation);
   const customFooterMatch = fullChrome.match(/<footer class="document-footer">[\s\S]*<\/footer>$/);
   const headerWithoutFooter = customFooterMatch
     ? fullChrome.slice(0, customFooterMatch.index)
@@ -198,8 +205,8 @@ function formatPrintDocxHtml(options: {
 
   const fallbackFooterLine =
     [
-      kopBundle.letterhead.address?.trim(),
-      kopBundle.letterhead.contact?.trim(),
+      resolvedKop.letterhead.address?.trim(),
+      resolvedKop.letterhead.contact?.trim(),
       "Fakultas Hukum Universitas Muhammadiyah Kendari",
     ]
       .filter(Boolean)
@@ -214,7 +221,7 @@ function formatPrintDocxHtml(options: {
   const cleanBody = trimTrailingEmptyBlocks(bodyHtml);
   const cleanOrigin = origin.trim().replace(/\/+$/, "");
   const baseTag = cleanOrigin ? `<base href="${cleanOrigin.replace(/"/g, "&quot;")}/">` : "";
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>${title}</title><style>@page{size:A4;${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:16px 24px 2.8cm}${letterheadCss}${documentFooterCss}.docx-kop p{margin:2px 0}.docx-footer p,.docx-footer td{text-align:center!important}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{body{padding:0 0 2.4cm}a{color:inherit;text-decoration:none}}${pageBrandingCss(kopBundle.letterhead, origin, ".kop,.document-footer,.docx-kop,.docx-footer")}</style></head><body>${headerMarkup}<main>${cleanBody}</main>${footerMarkup}</body></html>`;
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${baseTag}<title>${title}</title><style>@page{size:${pageSizeCss("A4", orientation)};${pageMarginCss}}html,body{background:#fff;color:#111}body{font-family:"Times New Roman",Times,serif;font-size:12pt;line-height:1.5;margin:0;padding:16px 24px 2.8cm}${letterheadCss}${documentFooterCss}.docx-kop p{margin:2px 0}.docx-footer p,.docx-footer td{text-align:center!important}main{max-width:100%}main p{margin:8px 0;text-align:justify}main table{border-collapse:collapse;width:100%;max-width:100%;margin:8px 0}main td,main th{padding:4px 6px;vertical-align:top;border:none}img{max-width:100%;height:auto}@media print{body{padding:0 0 2.4cm}a{color:inherit;text-decoration:none}}${pageBrandingCss(kopBundle.letterhead, origin, ".kop,.document-footer,.docx-kop,.docx-footer", orientation)}</style></head><body>${headerMarkup}<main>${cleanBody}</main>${footerMarkup}</body></html>`;
 }
 
 export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
@@ -682,6 +689,8 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
     });
 
     const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
+    const orientation = detectDocxOrientation(rawBuffer);
+    const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
     const sampleData = buildStudentLetterData(
       {
         semester: "VI (Enam)",
@@ -707,14 +716,15 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
       {
         verificationCode: "SL-PREVIEW1",
         verificationUrl: `${(data.origin ?? "").replace(/\/+$/, "")}/verifikasi-surat/SL-PREVIEW1`,
-        kop: kopBundle.kopData,
+        kop: resolvedKop.kopData,
       },
     );
 
     const renderedDocx = renderStudentLetter(rawBuffer, sampleData, {
       preserveMargins: true,
-      letterheadDocxBuffer: kopBundle.letterheadDocxBuffer,
-      portalLetterhead: kopBundle.portalLetterhead,
+      letterheadDocxBuffer: resolvedKop.letterheadDocxBuffer,
+      portalLetterhead: resolvedKop.portalLetterhead,
+      orientation,
     });
     const renderedArrayBuffer = renderedDocx.buffer.slice(
       renderedDocx.byteOffset,
@@ -723,7 +733,7 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
     const [bodyHtml, pdfBytes] = await Promise.all([
       convertDocxToHtmlSafe(renderedArrayBuffer),
       convertDocxBytesToPdf(renderedDocx).catch(() =>
-        convertDocxToPdf(renderedDocx, kopBundle.pdfFallback).catch(() => null),
+        convertDocxToPdf(renderedDocx, resolvedKop.pdfFallback).catch(() => null),
       ),
     ]);
     const html = formatPrintDocxHtml({
@@ -741,8 +751,8 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
       filename,
       headerIncluded: Boolean(
         inspection.hasWordHeader ||
-        kopBundle.letterhead.template_html ||
-        kopBundle.letterhead.line2,
+        resolvedKop.letterhead.template_html ||
+        resolvedKop.letterhead.line2,
       ),
     };
   });
@@ -1064,6 +1074,8 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
     }
 
     const verificationCode = generateVerificationCode();
+    const docOrientation = detectDocxOrientation(buffer);
+    const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, docOrientation);
     const merged = buildStudentLetterData(
       answers,
       {
@@ -1080,19 +1092,23 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       letterType,
       {
         verificationCode,
-        kop: kopBundle.kopData,
+        kop: resolvedKop.kopData,
       },
     );
 
     const output = renderStudentLetter(buffer, merged, {
       preserveMargins: true,
-      letterheadDocxBuffer: kopBundle.letterheadDocxBuffer,
-      portalLetterhead: kopBundle.portalLetterhead,
+      letterheadDocxBuffer: resolvedKop.letterheadDocxBuffer,
+      portalLetterhead: resolvedKop.portalLetterhead,
+      orientation: docOrientation,
     });
     const docxPath = `${context.userId}/${data.request_id}.docx`;
     const pdfPath = `${context.userId}/${data.request_id}.pdf`;
 
-    const pdfBytes = await convertDocxToPdf(output.buffer as ArrayBuffer, kopBundle.pdfFallback);
+    const pdfBytes = await convertDocxToPdf(
+      output.buffer.slice(output.byteOffset, output.byteOffset + output.byteLength) as ArrayBuffer,
+      resolvedKop.pdfFallback,
+    );
 
     const [docxUpload, pdfUpload] = await Promise.all([
       supabaseAdmin.storage.from(bucket).upload(docxPath, output, {
@@ -1388,10 +1404,12 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
       if (isFilePathDocx) {
         const dl = await context.supabase.storage.from(bucket).download(filePath);
         if (!dl.error && dl.data) {
-          const pdfBytes = await convertDocxToPdf(
-            await dl.data.arrayBuffer(),
-            kopBundle.pdfFallback,
+          const docxBuf = await dl.data.arrayBuffer();
+          const resolvedKop = resolveServerLetterheadForOrientation(
+            kopBundle,
+            detectDocxOrientation(docxBuf),
           );
+          const pdfBytes = await convertDocxToPdf(docxBuf, resolvedKop.pdfFallback);
           return {
             base64: uint8ToBase64(pdfBytes),
             filename: `surat-aktif-kuliah-${data.id}.pdf`,
@@ -1487,10 +1505,14 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
       const dl = await context.supabase.storage.from(bucket).download(filePath);
       if (!dl.error && dl.data) {
         const buffer = await dl.data.arrayBuffer();
+        const resolvedKop = resolveServerLetterheadForOrientation(
+          kopBundle,
+          detectDocxOrientation(buffer),
+        );
         const [bodyHtml, pdfBytes] = await Promise.all([
           convertDocxToHtmlSafe(buffer),
           convertDocxBytesToPdf(new Uint8Array(buffer)).catch(() =>
-            convertDocxToPdf(buffer, kopBundle.pdfFallback).catch(() => null),
+            convertDocxToPdf(buffer, resolvedKop.pdfFallback).catch(() => null),
           ),
         ]);
         const html = formatPrintDocxHtml({
@@ -1708,10 +1730,15 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
           if (up.error) throw new Error("Hasil surat belum dapat disimpan.");
 
           try {
-            const convertedPdf = await convertDocxToPdf(
-              bytes.buffer as ArrayBuffer,
-              kopBundle.pdfFallback,
+            const uploadedBuf = bytes.buffer.slice(
+              bytes.byteOffset,
+              bytes.byteOffset + bytes.byteLength,
+            ) as ArrayBuffer;
+            const resolvedKop = resolveServerLetterheadForOrientation(
+              kopBundle,
+              detectDocxOrientation(uploadedBuf),
             );
+            const convertedPdf = await convertDocxToPdf(uploadedBuf, resolvedKop.pdfFallback);
             const pPath = `${row.data.user_id}/${crypto.randomUUID()}.pdf`;
             const pdfUp = await supabaseAdmin.storage
               .from(bucket)
@@ -1736,16 +1763,20 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
               .from(templateBucket)
               .download(tpl.data.file_path);
             if (!dl.error && dl.data) {
+              const templateBuffer = await dl.data.arrayBuffer();
+              const orientation = detectDocxOrientation(templateBuffer);
+              const resolvedKop = resolveServerLetterheadForOrientation(kopBundle, orientation);
               const strMap: Record<string, string> = {
-                ...kopBundle.kopData,
+                ...resolvedKop.kopData,
               };
               for (const [k, v] of Object.entries(nextAnswers)) {
                 if (typeof v === "string") strMap[k] = v;
               }
-              const renderedDocx = renderStudentLetter(await dl.data.arrayBuffer(), strMap, {
+              const renderedDocx = renderStudentLetter(templateBuffer, strMap, {
                 preserveMargins: true,
-                letterheadDocxBuffer: kopBundle.letterheadDocxBuffer,
-                portalLetterhead: kopBundle.portalLetterhead,
+                letterheadDocxBuffer: resolvedKop.letterheadDocxBuffer,
+                portalLetterhead: resolvedKop.portalLetterhead,
+                orientation,
               });
               docxPath = `${row.data.user_id}/${crypto.randomUUID()}.docx`;
               const up = await supabaseAdmin.storage.from(bucket).upload(docxPath, renderedDocx, {
@@ -1754,8 +1785,11 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
               });
               if (up.error) throw new Error("Hasil surat otomatis belum dapat disimpan.");
               const convertedPdf = await convertDocxToPdf(
-                renderedDocx.buffer as ArrayBuffer,
-                kopBundle.pdfFallback,
+                renderedDocx.buffer.slice(
+                  renderedDocx.byteOffset,
+                  renderedDocx.byteOffset + renderedDocx.byteLength,
+                ) as ArrayBuffer,
+                resolvedKop.pdfFallback,
               );
               pdfPath = `${row.data.user_id}/${crypto.randomUUID()}.pdf`;
               await supabaseAdmin.storage

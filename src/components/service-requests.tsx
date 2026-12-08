@@ -68,8 +68,9 @@ import {
   documentFooterCss,
   reportLetterheadCss,
   pageMarginCss,
+  pageSizeCss,
 } from "@/lib/letterhead";
-const letterheadCss = headerCss + documentFooterCss + reportLetterheadCss("portrait");
+const letterheadCss = headerCss + documentFooterCss;
 import { confirmAction } from "@/components/confirm-dialog";
 import { PaginationBar, usePagination } from "@/components/paged-list";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
@@ -78,7 +79,7 @@ import { formatWitaDateTime, toWitaInputValue } from "@/lib/portal-dates";
 import { groupReport, printHtml, type ReportRow } from "@/lib/service-report";
 import { buildServiceReportPdf } from "@/lib/service-report-pdf";
 import { workbook } from "@/lib/report-workbook";
-import type { Letterhead, PaperSize } from "@/lib/letterhead";
+import type { Letterhead, PageOrientation, PaperSize } from "@/lib/letterhead";
 import {
   reviewTransitions,
   serviceConfig,
@@ -298,6 +299,7 @@ function buildRequestReceiptHtml(
   kop: string,
   configOverride?: (typeof serviceConfig)[ServiceKey],
   letterheadOverride?: Letterhead | null,
+  orientation: PageOrientation = "portrait",
 ): string {
   const config = configOverride ?? serviceConfig[row.service];
   const esc = (s: string) =>
@@ -320,23 +322,37 @@ function buildRequestReceiptHtml(
     ["Diperbarui", formatWitaDateTime(row.updated_at)],
   ].filter(([, v]) => v);
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const chrome = buildDocumentChrome(letterheadOverride ?? null, origin, "portrait");
+  const chrome = buildDocumentChrome(letterheadOverride ?? null, origin, orientation);
   const resolvedHead = letterheadOverride ? chrome.headHtml : kop || chrome.headHtml;
   const resolvedFooter = letterheadOverride
     ? chrome.footerHtml
     : /class\s*=\s*["'][^"']*\bdocument-footer\b/.test(resolvedHead)
       ? ""
       : '<footer class="document-footer report-footer"><p>Bukti Pengajuan Layanan Akademik · Fakultas Hukum Universitas Muhammadiyah Kendari</p></footer>';
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>@page{size:A4;${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;padding:12px 18px 2.4cm;color:#222;background:#fff}${letterheadCss}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}@media print{body{padding:0 0 2.4cm}}</style></head><body>${resolvedHead}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table>${resolvedFooter}</body></html>`;
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Bukti ${esc(row.code)}</title><style>@page{size:${pageSizeCss("A4", orientation)};${pageMarginCss}}body{font-family:Roboto,Arial,sans-serif;margin:0;padding:12px 18px 2.4cm;color:#222;background:#fff}${letterheadCss}${reportLetterheadCss(orientation)}h2{font-size:14px;margin:4px 0 16px;text-align:center;text-transform:uppercase}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px;font-size:13px;vertical-align:top}td:first-child{width:35%;background:#faf5f0;font-weight:600}@media print{body{padding:0 0 2.4cm}}</style></head><body>${resolvedHead}<h2>Bukti ${esc(config.label)}</h2><table>${rows.map(([k, v]) => `<tr><td>${esc(k!)}</td><td>${esc(v!).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table>${resolvedFooter}</body></html>`;
 }
+
+type ReceiptPreviewState = {
+  title: string;
+  html: string;
+  orientation?: PageOrientation;
+  render?: (orientation: PageOrientation) => string;
+};
 
 function ReceiptPreviewDialog({
   preview,
   onClose,
 }: {
-  preview: { title: string; html: string } | null;
+  preview: ReceiptPreviewState | null;
   onClose: () => void;
 }) {
+  const [orientation, setOrientation] = useState<PageOrientation>("portrait");
+  useEffect(() => {
+    setOrientation(preview?.orientation ?? "portrait");
+  }, [preview]);
+
+  const activeHtml = preview?.render ? preview.render(orientation) : (preview?.html ?? "");
+
   return (
     <Dialog
       open={preview !== null}
@@ -353,9 +369,30 @@ function ReceiptPreviewDialog({
                 Periksa bukti pengajuan beserta kop dan footer sebelum mencetak atau menyimpan PDF.
               </DialogDescription>
             </DialogHeader>
+            {preview.render && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Orientasi:</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={orientation === "portrait" ? "default" : "outline"}
+                  onClick={() => setOrientation("portrait")}
+                >
+                  Portrait
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={orientation === "landscape" ? "default" : "outline"}
+                  onClick={() => setOrientation("landscape")}
+                >
+                  Landscape
+                </Button>
+              </div>
+            )}
             <iframe
               title={`Pratinjau ${preview.title}`}
-              srcDoc={preview.html}
+              srcDoc={activeHtml}
               sandbox="allow-same-origin"
               className="h-[60vh] w-full rounded-xl border bg-white"
             />
@@ -363,7 +400,7 @@ function ReceiptPreviewDialog({
               <Button type="button" variant="outline" onClick={onClose}>
                 Tutup
               </Button>
-              <Button type="button" onClick={() => void printStudentLetterPdf(preview.html)}>
+              <Button type="button" onClick={() => void printStudentLetterPdf(activeHtml)}>
                 <Printer className="size-4" />
                 Cetak / Simpan PDF
               </Button>
@@ -682,9 +719,7 @@ export function StudentServices({
   );
   const [activeCustomForm, setActiveCustomForm] = useState<PublishedCustomService | null>(null);
   const [customHistoryVersion, setCustomHistoryVersion] = useState(0);
-  const [receiptPreview, setReceiptPreview] = useState<{ title: string; html: string } | null>(
-    null,
-  );
+  const [receiptPreview, setReceiptPreview] = useState<ReceiptPreviewState | null>(null);
   useEffect(() => {
     if (initialCustomServices) setCustomServices(initialCustomServices);
   }, [initialCustomServices]);
@@ -1103,14 +1138,19 @@ export function StudentServices({
                           label: "Cetak bukti (PDF)",
                           icon: Download,
                           onSelect: () => {
+                            const cfg = serviceConfig[r.service];
                             setReceiptPreview({
                               title: `Bukti ${r.code}`,
+                              orientation: "portrait",
                               html: buildRequestReceiptHtml(
                                 r,
                                 kop,
-                                serviceConfig[r.service],
+                                cfg,
                                 studentLetterhead,
+                                "portrait",
                               ),
+                              render: (orient) =>
+                                buildRequestReceiptHtml(r, kop, cfg, studentLetterhead, orient),
                             });
                           },
                         },
@@ -1420,18 +1460,22 @@ export function AdminServices({
   const remove = useSavingServerFn(deleteServiceRequest);
   const setArchived = useSavingServerFn(setServiceRequestArchived);
   const [showArchived, setShowArchived] = useState(false);
-  const [receiptPreview, setReceiptPreview] = useState<{ title: string; html: string } | null>(
-    null,
-  );
+  const [receiptPreview, setReceiptPreview] = useState<ReceiptPreviewState | null>(null);
   const { kop, letterhead, refresh: refreshLetterhead } = useLetterheadState();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [bulkPaperSize, setBulkPaperSize] = useState<PaperSize>("A4");
+  const [bulkOrientation, setBulkOrientation] = useState<PageOrientation>("landscape");
+  const effectiveBulkOrientation: PageOrientation =
+    service === "judul_skripsi" ? "landscape" : bulkOrientation;
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkPrintPreview, setBulkPrintPreview] = useState<{ title: string; html: string } | null>(
     null,
   );
   useEffect(() => {
     setSelectedIds(new Set());
+    if (service === "judul_skripsi") {
+      setBulkOrientation("landscape");
+    }
   }, [service, showArchived]);
 
   const filtered = useMemo(() => {
@@ -1487,23 +1531,25 @@ export function AdminServices({
             letterhead: freshLetterhead,
             origin: window.location.origin,
             paperSize: bulkPaperSize,
-            orientation: "landscape",
+            orientation: effectiveBulkOrientation,
           });
           const pdfBuffer = new ArrayBuffer(pdfBytes.byteLength);
           new Uint8Array(pdfBuffer).set(pdfBytes);
+          const orientLabel = effectiveBulkOrientation === "landscape" ? "Landscape" : "Portrait";
           downloadReportBlob(
             new Blob([pdfBuffer], { type: "application/pdf" }),
-            `${baseName}-${bulkPaperSize.toLowerCase()}-landscape.pdf`,
+            `${baseName}-${bulkPaperSize.toLowerCase()}-${effectiveBulkOrientation}.pdf`,
           );
           setMessage(
-            `${selectedRows.length} pengajuan terpilih berhasil diekspor ke PDF (${bulkPaperSize} Landscape).`,
+            `${selectedRows.length} pengajuan terpilih berhasil diekspor ke PDF (${bulkPaperSize} ${orientLabel}).`,
           );
         } else {
+          const orientLabel = effectiveBulkOrientation === "landscape" ? "Landscape" : "Portrait";
           setBulkPrintPreview({
-            title: `Rekap Terpilih ${serviceConfig[service].label} (${bulkPaperSize} Landscape)`,
+            title: `Rekap Terpilih ${serviceConfig[service].label} (${bulkPaperSize} ${orientLabel})`,
             html: printHtml(groups, caption, "", {
               paperSize: bulkPaperSize,
-              orientation: "landscape",
+              orientation: effectiveBulkOrientation,
               letterhead: freshLetterhead,
               origin: window.location.origin,
             }),
@@ -1721,8 +1767,23 @@ export function AdminServices({
                     value={bulkPaperSize}
                     onChange={(e) => setBulkPaperSize(e.target.value as PaperSize)}
                   >
-                    <option value="A4">Kertas A4 (Landscape)</option>
-                    <option value="F4">Kertas F4 (Landscape)</option>
+                    <option value="A4">Kertas A4</option>
+                    <option value="F4">Kertas F4</option>
+                  </select>
+                  <select
+                    aria-label="Orientasi ekspor terpilih"
+                    className="rounded-md border bg-background px-3 py-1.5 text-sm"
+                    value={effectiveBulkOrientation}
+                    disabled={service === "judul_skripsi"}
+                    title={
+                      service === "judul_skripsi"
+                        ? "Pendaftaran Judul Tugas Akhir otomatis menggunakan mode Landscape"
+                        : undefined
+                    }
+                    onChange={(e) => setBulkOrientation(e.target.value as PageOrientation)}
+                  >
+                    <option value="landscape">Landscape</option>
+                    <option value="portrait">Portrait</option>
                   </select>
                   <Button
                     type="button"
@@ -1912,14 +1973,19 @@ export function AdminServices({
                                 label: "Cetak bukti (PDF)",
                                 icon: Download,
                                 onSelect: () => {
+                                  const cfg = serviceConfig[r.service];
                                   setReceiptPreview({
                                     title: `Bukti ${r.code}`,
+                                    orientation: "portrait",
                                     html: buildRequestReceiptHtml(
                                       r,
                                       kop,
-                                      serviceConfig[r.service],
+                                      cfg,
                                       letterhead,
+                                      "portrait",
                                     ),
+                                    render: (orient) =>
+                                      buildRequestReceiptHtml(r, kop, cfg, letterhead, orient),
                                   });
                                 },
                               },

@@ -1,6 +1,7 @@
 import PizZip from "pizzip";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadContentImage } from "./content-media";
+import { detectDocxOrientation } from "./letterhead";
 
 export async function importWordLetterhead(file: File, existingPath?: string) {
   if (!file.name.toLowerCase().endsWith(".docx") || file.size > 10 * 1024 * 1024)
@@ -8,6 +9,7 @@ export async function importWordLetterhead(file: File, existingPath?: string) {
   const buffer = await file.arrayBuffer();
   const zip = new PizZip(buffer);
   if (!zip.file("word/document.xml")) throw new Error("File Word tidak dapat dibaca.");
+  const detected_orientation = detectDocxOrientation(zip);
   const header = Object.keys(zip.files)
     .filter((name) => /^word\/header\d+\.xml$/.test(name))
     .sort()[0];
@@ -64,5 +66,11 @@ export async function importWordLetterhead(file: File, existingPath?: string) {
     });
     if (error) throw new Error("Template Word belum dapat diunggah.");
   }
-  return { template_html, footer_html, template_name: file.name, template_path: path };
+  return {
+    template_html,
+    footer_html,
+    template_name: file.name,
+    template_path: path,
+    detected_orientation,
+  };
 }

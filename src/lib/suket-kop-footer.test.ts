@@ -10,6 +10,7 @@ function buildBareDocx(options?: {
   headerXml?: string;
   withFooter?: boolean;
   footerXml?: string;
+  orientation?: "portrait" | "landscape";
 }): Uint8Array {
   const zip = new PizZip();
   const rels = [
@@ -64,9 +65,13 @@ function buildBareDocx(options?: {
     "word/styles.xml",
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>',
   );
+  const pgSz =
+    options?.orientation === "landscape"
+      ? '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>'
+      : '<w:pgSz w:w="11906" w:h="16838"/>';
   zip.file(
     "word/document.xml",
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>SURAT KETERANGAN AKTIF KULIAH</w:t></w:r></w:p><w:sectPr>${sectRefs}<w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>`,
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>SURAT KETERANGAN AKTIF KULIAH</w:t></w:r></w:p><w:sectPr>${sectRefs}${pgSz}</w:sectPr></w:body></w:document>`,
   );
   return zip.generate({ type: "uint8array" });
 }
@@ -83,9 +88,11 @@ describe("jaminan kop surat & footer surat Suket Aktif pada DOCX, PDF, pratinjau
   };
 
   it("keeps the configured address in the footer, not the header", () => {
-    const zip = new PizZip(ensureSuketKopAndFooterInDocx(buildBareDocx(), {
-      letterhead: { ...sampleLetterhead, footer_html: "" },
-    }));
+    const zip = new PizZip(
+      ensureSuketKopAndFooterInDocx(buildBareDocx(), {
+        letterhead: { ...sampleLetterhead, footer_html: "" },
+      }),
+    );
     expect(zip.file("word/header1.xml")?.asText()).not.toContain(sampleLetterhead.address);
     expect(zip.file("word/footer1.xml")?.asText()).toContain(sampleLetterhead.address);
   });
@@ -258,5 +265,72 @@ describe("jaminan kop surat & footer surat Suket Aktif pada DOCX, PDF, pratinjau
 
     const pdfBytes = await convertDocxBytesToPdf(withManualLogo);
     expect(new TextDecoder().decode(pdfBytes.slice(0, 8)).startsWith("%PDF-")).toBe(true);
+  });
+
+  it("memilih kop Word Portrait atau Landscape secara otomatis sesuai orientasi halaman DOCX saat kedua mode aktif bersamaan", () => {
+    const portraitKopDocx = buildBareDocx({
+      withHeader: true,
+      headerXml:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>KOP PORTRAIT KHUSUS</w:t></w:r></w:p></w:hdr>',
+      withFooter: true,
+      footerXml:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>FOOTER PORTRAIT KHUSUS</w:t></w:r></w:p></w:ftr>',
+    });
+    const landscapeKopDocx = buildBareDocx({
+      orientation: "landscape",
+      withHeader: true,
+      headerXml:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>KOP LANDSCAPE KHUSUS</w:t></w:r></w:p></w:hdr>',
+      withFooter: true,
+      footerXml:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>FOOTER LANDSCAPE KHUSUS</w:t></w:r></w:p></w:ftr>',
+    });
+
+    const dualLetterhead: Letterhead = {
+      ...sampleLetterhead,
+      portrait_enabled: true,
+      landscape_enabled: true,
+      template_html: "<p>KOP PORTRAIT KHUSUS</p>",
+      footer_html: "<p>FOOTER PORTRAIT KHUSUS</p>",
+      template_path: "portrait.docx",
+      landscape_template_html: "<p>KOP LANDSCAPE KHUSUS</p>",
+      landscape_footer_html: "<p>FOOTER LANDSCAPE KHUSUS</p>",
+      landscape_template_path: "landscape.docx",
+    };
+
+    const portraitTarget = buildBareDocx({ orientation: "portrait" });
+    const landscapeTarget = buildBareDocx({ orientation: "landscape" });
+
+    const outPortrait = new PizZip(
+      ensureSuketKopAndFooterInDocx(portraitTarget, {
+        letterhead: dualLetterhead,
+        templateDocxBytes: portraitKopDocx.buffer.slice(
+          portraitKopDocx.byteOffset,
+          portraitKopDocx.byteOffset + portraitKopDocx.byteLength,
+        ) as ArrayBuffer,
+        landscapeTemplateDocxBytes: landscapeKopDocx.buffer.slice(
+          landscapeKopDocx.byteOffset,
+          landscapeKopDocx.byteOffset + landscapeKopDocx.byteLength,
+        ) as ArrayBuffer,
+      }),
+    );
+    const outLandscape = new PizZip(
+      ensureSuketKopAndFooterInDocx(landscapeTarget, {
+        letterhead: dualLetterhead,
+        templateDocxBytes: portraitKopDocx.buffer.slice(
+          portraitKopDocx.byteOffset,
+          portraitKopDocx.byteOffset + portraitKopDocx.byteLength,
+        ) as ArrayBuffer,
+        landscapeTemplateDocxBytes: landscapeKopDocx.buffer.slice(
+          landscapeKopDocx.byteOffset,
+          landscapeKopDocx.byteOffset + landscapeKopDocx.byteLength,
+        ) as ArrayBuffer,
+      }),
+    );
+
+    expect(outPortrait.file("word/header1.xml")?.asText()).toContain("KOP PORTRAIT KHUSUS");
+    expect(outPortrait.file("word/footer1.xml")?.asText()).toContain("FOOTER PORTRAIT KHUSUS");
+    expect(outLandscape.file("word/header1.xml")?.asText()).toContain("KOP LANDSCAPE KHUSUS");
+    expect(outLandscape.file("word/footer1.xml")?.asText()).toContain("FOOTER LANDSCAPE KHUSUS");
   });
 });

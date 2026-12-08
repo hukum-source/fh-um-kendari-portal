@@ -1,6 +1,7 @@
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import { normalizeSplitDocxPlaceholders } from "./letter-template";
+import { detectDocxOrientation, type PageOrientation } from "./letterhead";
 
 export type PortalLetterheadTextFallback = {
   line1?: string;
@@ -13,10 +14,16 @@ export type PortalLetterheadTextFallback = {
 export type RenderStudentLetterOptions = {
   /** When true, keeps original uploaded template margins, spacing, and kop/footer intact. */
   preserveMargins?: boolean;
-  /** Optional Word (.docx) uploaded in Kop Surat & Ekspor to inject missing header/footer parts. */
+  /** Optional Word (.docx) uploaded in Kop Surat & Ekspor (Portrait) to inject missing header/footer parts. */
   letterheadDocxBuffer?: ArrayBuffer | Uint8Array | null;
-  /** Optional text kop fallback when neither template nor Kop Word file provides a header. */
+  /** Optional text kop fallback (Portrait) when neither template nor Kop Word file provides a header. */
   portalLetterhead?: PortalLetterheadTextFallback | null;
+  /** Optional Word (.docx) uploaded in Kop Surat & Ekspor (Landscape) used automatically when the DOCX template is landscape. */
+  landscapeLetterheadDocxBuffer?: ArrayBuffer | Uint8Array | null;
+  /** Optional text kop fallback (Landscape) when the DOCX template is landscape. */
+  landscapePortalLetterhead?: PortalLetterheadTextFallback | null;
+  /** Explicit orientation override; if omitted, automatically detected from the DOCX page size. */
+  orientation?: PageOrientation;
 };
 
 const xmlEsc = (value: string) =>
@@ -200,7 +207,17 @@ function buildTextFooterXml(kop: PortalLetterheadTextFallback): string {
 
 /** Injects portal kop/footer into a rendered DOCX zip ONLY for missing header/footer slots. */
 function injectMissingLetterheadIntoZip(zip: PizZip, options?: RenderStudentLetterOptions) {
-  if (!options?.letterheadDocxBuffer && !options?.portalLetterhead) return;
+  const docOrientation: PageOrientation = options?.orientation ?? detectDocxOrientation(zip);
+  const effectiveDocxBuffer =
+    docOrientation === "landscape" && options?.landscapeLetterheadDocxBuffer !== undefined
+      ? options.landscapeLetterheadDocxBuffer
+      : options?.letterheadDocxBuffer;
+  const effectivePortalLetterhead =
+    docOrientation === "landscape" && options?.landscapePortalLetterhead !== undefined
+      ? options.landscapePortalLetterhead
+      : options?.portalLetterhead;
+
+  if (!effectiveDocxBuffer && !effectivePortalLetterhead) return;
 
   let hasHeader = Object.keys(zip.files).some(
     (name) =>
@@ -216,9 +233,9 @@ function injectMissingLetterheadIntoZip(zip: PizZip, options?: RenderStudentLett
 
   const imageExtensions = new Set<string>();
 
-  if (options.letterheadDocxBuffer) {
+  if (effectiveDocxBuffer) {
     try {
-      const kopZip = new PizZip(options.letterheadDocxBuffer);
+      const kopZip = new PizZip(effectiveDocxBuffer);
       const kopHeaders = Object.keys(kopZip.files)
         .filter(
           (name) =>
@@ -280,8 +297,8 @@ function injectMissingLetterheadIntoZip(zip: PizZip, options?: RenderStudentLett
     }
   }
 
-  if (!hasHeader && options.portalLetterhead) {
-    const headerXml = buildTextHeaderXml(options.portalLetterhead);
+  if (!hasHeader && effectivePortalLetterhead) {
+    const headerXml = buildTextHeaderXml(effectivePortalLetterhead);
     if (headerXml) {
       const targetName = `header_kop_${crypto.randomUUID().slice(0, 6)}.xml`;
       zip.file(`word/${targetName}`, headerXml);
@@ -295,8 +312,8 @@ function injectMissingLetterheadIntoZip(zip: PizZip, options?: RenderStudentLett
     }
   }
 
-  if (!hasFooter && options.portalLetterhead) {
-    const footerXml = buildTextFooterXml(options.portalLetterhead);
+  if (!hasFooter && effectivePortalLetterhead) {
+    const footerXml = buildTextFooterXml(effectivePortalLetterhead);
     const targetName = `footer_kop_${crypto.randomUUID().slice(0, 6)}.xml`;
     zip.file(`word/${targetName}`, footerXml);
     attachPartToDocument(

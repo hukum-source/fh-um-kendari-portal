@@ -1,3 +1,8 @@
+import PizZip from "pizzip";
+
+export type PaperSize = "A4" | "F4";
+export type PageOrientation = "portrait" | "landscape";
+
 export type Letterhead = {
   logo_url: string;
   line1: string;
@@ -9,6 +14,18 @@ export type Letterhead = {
   footer_html?: string;
   template_name?: string;
   template_path?: string;
+  portrait_enabled?: boolean;
+  landscape_enabled?: boolean;
+  landscape_logo_url?: string;
+  landscape_line1?: string;
+  landscape_line2?: string;
+  landscape_line3?: string;
+  landscape_address?: string;
+  landscape_contact?: string;
+  landscape_template_html?: string;
+  landscape_footer_html?: string;
+  landscape_template_name?: string;
+  landscape_template_path?: string;
 };
 
 export const emptyLetterhead: Letterhead = {
@@ -18,6 +35,8 @@ export const emptyLetterhead: Letterhead = {
   line3: "",
   address: "",
   contact: "",
+  portrait_enabled: true,
+  landscape_enabled: true,
 };
 
 /** Page margins for every exported document: left 4cm, top 4cm, right 3cm, bottom 3cm. */
@@ -39,15 +58,182 @@ export function absolutizeMediaUrlsInHtml(html: string, origin = ""): string {
   );
 }
 
+/** Detects page orientation ("portrait" or "landscape") from OOXML `word/document.xml` content. */
+export function detectDocxOrientationFromXml(docXml: string): PageOrientation {
+  if (!docXml) return "portrait";
+  const matches = Array.from(docXml.matchAll(/<w:pgSz\b([^>]*)\/?>/gi));
+  const lastAttrs = matches[matches.length - 1]?.[1] ?? "";
+  if (!lastAttrs) return "portrait";
+  if (/\bw:orient\s*=\s*["']landscape["']/i.test(lastAttrs)) return "landscape";
+  const wMatch = /\bw:w\s*=\s*["'](\d+)["']/i.exec(lastAttrs);
+  const hMatch = /\bw:h\s*=\s*["'](\d+)["']/i.exec(lastAttrs);
+  const w = wMatch?.[1] ? Number(wMatch[1]) : 0;
+  const h = hMatch?.[1] ? Number(hMatch[1]) : 0;
+  if (w > 0 && h > 0 && w > h) return "landscape";
+  return "portrait";
+}
+
+/** Detects page orientation ("portrait" or "landscape") from a DOCX buffer or PizZip archive. */
+export function detectDocxOrientation(source: ArrayBuffer | Uint8Array | PizZip): PageOrientation {
+  try {
+    const zip =
+      typeof (source as PizZip).file === "function"
+        ? (source as PizZip)
+        : new PizZip(source as ArrayBuffer | Uint8Array);
+    const docXml = zip.file("word/document.xml")?.asText() ?? "";
+    return detectDocxOrientationFromXml(docXml);
+  } catch {
+    return "portrait";
+  }
+}
+
+export function hasPortraitLetterhead(k: Letterhead | null | undefined): boolean {
+  if (!k) return false;
+  return Boolean(
+    k.template_html?.trim() ||
+    k.footer_html?.trim() ||
+    k.template_path?.trim() ||
+    k.logo_url?.trim() ||
+    k.line1?.trim() ||
+    k.line2?.trim() ||
+    k.line3?.trim() ||
+    k.address?.trim() ||
+    k.contact?.trim(),
+  );
+}
+
+export function hasLandscapeLetterhead(k: Letterhead | null | undefined): boolean {
+  if (!k) return false;
+  return Boolean(
+    k.landscape_template_html?.trim() ||
+    k.landscape_footer_html?.trim() ||
+    k.landscape_template_path?.trim() ||
+    k.landscape_logo_url?.trim() ||
+    k.landscape_line1?.trim() ||
+    k.landscape_line2?.trim() ||
+    k.landscape_line3?.trim() ||
+    k.landscape_address?.trim() ||
+    k.landscape_contact?.trim(),
+  );
+}
+
+/**
+ * Resolves the effective kop & footer configuration for a given document orientation.
+ * When both Portrait and Landscape modes are enabled simultaneously, landscape documents
+ * automatically pick the Landscape kop/footer and portrait documents pick the Portrait kop/footer,
+ * with graceful fallback when one orientation has not been configured separately.
+ */
+export function resolveLetterheadForOrientation(
+  k: Letterhead | null | undefined,
+  orientation: PageOrientation = "portrait",
+): Letterhead {
+  if (!k) return emptyLetterhead;
+
+  const portraitEnabled = k.portrait_enabled !== false;
+  const landscapeEnabled = k.landscape_enabled !== false;
+
+  if (!portraitEnabled && !landscapeEnabled) {
+    return {
+      ...emptyLetterhead,
+      portrait_enabled: false,
+      landscape_enabled: false,
+    };
+  }
+
+  const portraitVariant: Letterhead = {
+    logo_url: k.logo_url ?? "",
+    line1: k.line1 ?? "",
+    line2: k.line2 ?? "",
+    line3: k.line3 ?? "",
+    address: k.address ?? "",
+    contact: k.contact ?? "",
+    ...(k.template_html !== undefined ? { template_html: k.template_html } : {}),
+    ...(k.footer_html !== undefined ? { footer_html: k.footer_html } : {}),
+    ...(k.template_name !== undefined ? { template_name: k.template_name } : {}),
+    ...(k.template_path !== undefined ? { template_path: k.template_path } : {}),
+    portrait_enabled: portraitEnabled,
+    landscape_enabled: landscapeEnabled,
+  };
+
+  const hasLandscapeWord = Boolean(
+    k.landscape_template_html?.trim() || k.landscape_template_path?.trim(),
+  );
+  const hasLandscapeManual = Boolean(
+    k.landscape_logo_url?.trim() ||
+    k.landscape_line1?.trim() ||
+    k.landscape_line2?.trim() ||
+    k.landscape_line3?.trim() ||
+    k.landscape_address?.trim() ||
+    k.landscape_contact?.trim(),
+  );
+  const hasLandscapeFooterOnly = Boolean(k.landscape_footer_html?.trim());
+  const landscapeConfigured = hasLandscapeWord || hasLandscapeManual || hasLandscapeFooterOnly;
+
+  const landscapeVariant: Letterhead = {
+    logo_url: k.landscape_logo_url?.trim() || k.logo_url || "",
+    line1: k.landscape_line1?.trim() || k.line1 || "",
+    line2: k.landscape_line2?.trim() || k.line2 || "",
+    line3: k.landscape_line3?.trim() || k.line3 || "",
+    address: k.landscape_address?.trim() || k.address || "",
+    contact: k.landscape_contact?.trim() || k.contact || "",
+    template_html: hasLandscapeWord
+      ? (k.landscape_template_html ?? "")
+      : hasLandscapeManual
+        ? ""
+        : (k.template_html ?? ""),
+    footer_html: hasLandscapeFooterOnly
+      ? (k.landscape_footer_html ?? "")
+      : hasLandscapeWord || hasLandscapeManual
+        ? ""
+        : (k.footer_html ?? ""),
+    ...(hasLandscapeWord && k.landscape_template_name !== undefined
+      ? { template_name: k.landscape_template_name }
+      : {}),
+    ...(hasLandscapeWord && k.landscape_template_path !== undefined
+      ? { template_path: k.landscape_template_path }
+      : {}),
+    portrait_enabled: portraitEnabled,
+    landscape_enabled: landscapeEnabled,
+  };
+
+  if (orientation === "landscape") {
+    if (landscapeEnabled && landscapeConfigured) return landscapeVariant;
+    if (portraitEnabled) return portraitVariant;
+    return landscapeConfigured
+      ? landscapeVariant
+      : {
+          ...emptyLetterhead,
+          portrait_enabled: portraitEnabled,
+          landscape_enabled: landscapeEnabled,
+        };
+  }
+
+  // orientation === "portrait"
+  if (portraitEnabled && hasPortraitLetterhead(k)) return portraitVariant;
+  if (landscapeEnabled && landscapeConfigured) return landscapeVariant;
+  return portraitEnabled
+    ? portraitVariant
+    : {
+        ...emptyLetterhead,
+        portrait_enabled: portraitEnabled,
+        landscape_enabled: landscapeEnabled,
+      };
+}
+
 export const letterheadCss =
   ".kop{color:#000;border-bottom:3px double #000;padding-bottom:6px;margin-bottom:14px}.kop *{color:#000}.kop .row{display:flex;align-items:center;gap:12px}.kop .logo{flex:0 0 76px}.kop .logo img{width:76px;height:76px;object-fit:contain;display:block}.kop .names{flex:1;text-align:center;line-height:1.3}.kop .addr{flex:0 0 32%;text-align:right;font-size:9pt;line-height:1.35}.kop .l1{font-size:13pt;font-weight:700;text-transform:uppercase}.kop .l2{font-size:15pt;font-weight:700;text-transform:uppercase}.kop .l3{font-size:11pt;font-weight:600}.kop .contact{text-align:center;font-size:9pt;margin-top:4px}.kop-word table{width:100%;border-collapse:collapse;table-layout:fixed}.kop-word td{vertical-align:middle;padding:4px;overflow-wrap:anywhere;border:none}.kop-word p{margin:3px 0;line-height:1.3}.kop-word img{max-width:100%;max-height:100px;object-fit:contain}.kop-word h1,.kop-word h2,.kop-word h3{font-size:15pt;margin:4px 0}.kop-word a{pointer-events:none}";
 
 export const documentFooterCss =
   ".document-footer{position:fixed;bottom:0;left:0;right:0;color:#000;font-size:9pt;line-height:1.3;background:#fff;padding-top:4px}.document-footer *{color:#000}.document-footer p{margin:3px 0}.document-footer table{width:100%;border-collapse:collapse;table-layout:fixed}.document-footer td{padding:3px;overflow-wrap:anywhere;border:none}.document-footer img{max-width:100%;max-height:60px;object-fit:contain}@media print{body{padding-bottom:2cm}.document-footer{bottom:0;max-height:2cm;overflow:hidden}}";
 
-export function letterFooterHtml(k: Letterhead | null, origin = "") {
-  if (!k?.footer_html) return "";
-  return `<footer class="document-footer">${absolutizeMediaUrlsInHtml(k.footer_html, origin)}</footer>`;
+export function letterFooterHtml(
+  k: Letterhead | null,
+  origin = "",
+  orientation: PageOrientation = "portrait",
+) {
+  const h = resolveLetterheadForOrientation(k, orientation);
+  if (!h.footer_html) return "";
+  return `<footer class="document-footer">${absolutizeMediaUrlsInHtml(h.footer_html, origin)}</footer>`;
 }
 
 /** Removes trailing empty Word paragraphs/blocks that otherwise cause blank trailing print/PDF pages. */
@@ -67,13 +253,15 @@ export function pageBrandingCss(
   k: Letterhead | null,
   _origin = "",
   selector = ".kop,.document-footer",
+  orientation: PageOrientation = "portrait",
 ): string {
+  const resolved = resolveLetterheadForOrientation(k, orientation);
   const selectors = selector
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
   const target = selectors.length ? selectors.join(",") : ".kop,.document-footer";
-  const hasFooter = Boolean(k?.footer_html?.trim());
+  const hasFooter = Boolean(resolved.footer_html?.trim());
   return [
     `${target}{-webkit-print-color-adjust:exact;print-color-adjust:exact;display:block;visibility:visible;opacity:1}`,
     hasFooter
@@ -86,9 +274,13 @@ export function pageBrandingCss(
 }
 
 /** Kop and footer are rendered together for all existing print/export consumers. */
-export function letterheadHtml(k: Letterhead | null, origin = "") {
-  const h = k ?? emptyLetterhead;
-  const footer = letterFooterHtml(h, origin);
+export function letterheadHtml(
+  k: Letterhead | null,
+  origin = "",
+  orientation: PageOrientation = "portrait",
+) {
+  const h = resolveLetterheadForOrientation(k, orientation);
+  const footer = letterFooterHtml(h, origin, orientation);
   if (h.template_html) {
     return `<div class="kop kop-word">${absolutizeMediaUrlsInHtml(h.template_html, origin)}</div>${footer}`;
   }
@@ -108,9 +300,6 @@ export function letterheadHtml(k: Letterhead | null, origin = "") {
   const contact = h.contact ? `<div class="contact">${esc(h.contact)}</div>` : "";
   return `<div class="kop"><div class="row">${logo}${names}${addr}</div>${contact}</div>${footer}`;
 }
-
-export type PaperSize = "A4" | "F4";
-export type PageOrientation = "portrait" | "landscape";
 
 export const DEFAULT_PORTAL_LOGO_URL = "/logo-fh-umkendari.webp";
 
@@ -169,17 +358,26 @@ function absolutizeAssetUrl(url: string, origin = ""): string {
   return url;
 }
 
-export function resolveLetterheadLogoUrl(k: Letterhead | null, origin = ""): string {
+export function resolveLetterheadLogoUrl(
+  k: Letterhead | null,
+  origin = "",
+  orientation: PageOrientation = "portrait",
+): string {
+  const h = resolveLetterheadForOrientation(k, orientation);
   const candidate =
-    k?.logo_url?.trim() ||
-    extractFirstImageSrcFromHtml(k?.template_html ?? "") ||
+    h.logo_url?.trim() ||
+    extractFirstImageSrcFromHtml(h.template_html ?? "") ||
     DEFAULT_PORTAL_LOGO_URL;
   return absolutizeAssetUrl(candidate, origin);
 }
 
-export function resolveReportBranding(k: Letterhead | null, origin = "") {
-  const h = k ?? emptyLetterhead;
-  const logoUrl = resolveLetterheadLogoUrl(h, origin);
+export function resolveReportBranding(
+  k: Letterhead | null,
+  origin = "",
+  orientation: PageOrientation = "portrait",
+) {
+  const h = resolveLetterheadForOrientation(k, orientation);
+  const logoUrl = resolveLetterheadLogoUrl(h, origin, orientation);
 
   const wordHeadLines = h.template_html?.trim() ? htmlToPlainLines(h.template_html) : [];
   const manualHeadLines = [h.line1, h.line2, h.line3].map((v) => v.trim()).filter(Boolean);
@@ -237,8 +435,8 @@ export function reportLetterheadParts(
   origin = "",
   orientation: PageOrientation = "landscape",
 ): { headHtml: string; footerHtml: string } {
-  const h = k ?? emptyLetterhead;
-  const { logoUrl, footerLines } = resolveReportBranding(h, origin);
+  const h = resolveLetterheadForOrientation(k, orientation);
+  const { logoUrl, footerLines } = resolveReportBranding(h, origin, orientation);
 
   let headHtml: string;
   if (h.template_html?.trim()) {
