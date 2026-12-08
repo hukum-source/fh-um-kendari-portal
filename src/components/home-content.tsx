@@ -264,7 +264,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
       {hasMedia && (
         <div
           data-hero-media="true"
-          className="relative h-[32svh] min-h-[12rem] max-h-[17rem] w-full overflow-hidden bg-campus-dark sm:h-[52svh] sm:min-h-[20rem] sm:max-h-[30rem] lg:h-[calc(100svh-6.25rem)] lg:min-h-[32rem] lg:max-h-none"
+          className="relative h-[32svh] min-h-[12rem] max-h-[17rem] w-full overflow-hidden bg-campus-dark sm:h-[52svh] sm:min-h-[20rem] sm:max-h-[30rem] lg:h-[calc(100svh-19rem)] lg:min-h-[22rem] lg:max-h-none"
         >
           {items.map((item, index) =>
             item.media_url ? (
@@ -295,7 +295,7 @@ function HeroSlider({ items }: { items: HomeItem[] }) {
         data-hero-caption="true"
         className={`relative z-20 ${
           hasMedia
-            ? "-mt-16 bg-gradient-to-t from-campus-dark from-50% via-campus-dark/80 via-80% to-transparent pt-10 sm:-mt-28 sm:pt-16 lg:absolute lg:inset-x-0 lg:bottom-0 lg:mt-0 lg:from-45% lg:via-75% lg:pt-24"
+            ? "-mt-16 bg-gradient-to-t from-campus-dark from-50% via-campus-dark/80 via-80% to-transparent pt-10 sm:-mt-20 sm:pt-12 lg:-mt-20 lg:pt-12"
             : "border-t border-campus-dark-foreground/15 bg-campus-dark"
         }`}
       >
