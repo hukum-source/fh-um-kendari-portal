@@ -104,7 +104,7 @@ function InventoryWorkspaceThumbnail({
 }: {
   itemName: string;
   publicToken: string;
-  photoId?: string;
+  photoId?: string | undefined;
   className: string;
   iconClassName?: string;
   showEmptyLabel?: boolean;

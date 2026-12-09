@@ -180,7 +180,7 @@ export async function allocateUniqueOutgoingNumber(
   // Prefer atomic PostgreSQL allocation when no per-letter format overrides are requested
   if (!overrides && typeof db.rpc === "function") {
     try {
-      const rpcRes = await db.rpc("allocate_next_letter_number", {
+      const rpcRes = await (db as unknown as { rpc: (n: string, a: object) => Promise<{ data: unknown; error: unknown }> }).rpc("allocate_next_letter_number", {
         _scheme_id: schemeId,
         _issued_at: now.toISOString(),
       });
