@@ -76,11 +76,8 @@ import { PaginationBar, usePagination } from "@/components/paged-list";
 import { useSavingServerFn } from "@/hooks/use-saving-server-fn";
 import { supabase } from "@/integrations/supabase/client";
 import { formatWitaDateTime, toWitaInputValue } from "@/lib/portal-dates";
-import { groupReport, printHtml, type ReportRow } from "@/lib/service-report";
-import { buildServiceReportPdf } from "@/lib/service-report-pdf";
-import { getServiceReportPrintChrome } from "@/lib/service-report-pdf.functions";
-import { workbook } from "@/lib/report-workbook";
-import type { Letterhead, PageOrientation, PaperSize } from "@/lib/letterhead";
+import type { ReportRow } from "@/lib/service-report";
+import type { Letterhead, PageOrientation } from "@/lib/letterhead";
 import {
   reviewTransitions,
   serviceConfig,
@@ -268,17 +265,6 @@ function useLetterheadState() {
   );
 
   return { ...state, refresh };
-}
-
-function downloadReportBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 function toReportRows(list: ServiceRequestRow[]): ReportRow[] {
@@ -1473,21 +1459,9 @@ export function AdminServices({
   const [showArchived, setShowArchived] = useState(false);
   const [receiptPreview, setReceiptPreview] = useState<ReceiptPreviewState | null>(null);
   const { kop, letterhead, refresh: refreshLetterhead } = useLetterheadState();
-  const fetchPrintChrome = useServerFn(getServiceReportPrintChrome);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  const [bulkPaperSize, setBulkPaperSize] = useState<PaperSize>("A4");
-  const [bulkOrientation, setBulkOrientation] = useState<PageOrientation>("landscape");
-  const effectiveBulkOrientation: PageOrientation =
-    service === "judul_skripsi" ? "landscape" : bulkOrientation;
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [bulkPrintPreview, setBulkPrintPreview] = useState<{ title: string; html: string } | null>(
-    null,
-  );
   useEffect(() => {
     setSelectedIds(new Set());
-    if (service === "judul_skripsi") {
-      setBulkOrientation("landscape");
-    }
   }, [service, showArchived]);
 
   const filtered = useMemo(() => {
@@ -1507,78 +1481,12 @@ export function AdminServices({
     () => filtered.filter((r) => selectedIds.has(r.id)),
     [filtered, selectedIds],
   );
+  const selectedReportRows = useMemo(() => toReportRows(selectedRows), [selectedRows]);
   const pager = usePagination(filtered, 10);
   const activeRequests = requests.filter((r) => r.service === service && !r.archived_at);
   const archivedRequests = requests.filter((r) => r.service === service && Boolean(r.archived_at));
   const visibleScopeRequests = showArchived ? archivedRequests : activeRequests;
   const counts = (s: ServiceStatus) => visibleScopeRequests.filter((r) => r.status === s).length;
-
-  async function runBulkExport(format: "xlsx" | "pdf" | "print") {
-    if (!selectedRows.length) return;
-    setBulkBusy(true);
-    setMessage(null);
-    try {
-      const groups = groupReport(toReportRows(selectedRows), "", {
-        [service]: serviceConfig[service].fields,
-      });
-      if (!groups.length) return;
-      const now = new Date().toISOString();
-      const baseName = `rekap-terpilih-${service.replaceAll("_", "-")}-${toWitaInputValue(now).slice(0, 10)}`;
-      const caption = `${selectedRows.length} pengajuan terpilih · Dicetak ${formatWitaDateTime(now)}`;
-
-      if (format === "xlsx") {
-        downloadReportBlob(
-          new Blob([workbook(groups)], {
-            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          }),
-          `${baseName}.xlsx`,
-        );
-        setMessage(`${selectedRows.length} pengajuan terpilih berhasil diekspor ke Excel.`);
-      } else {
-        const freshLetterhead = (await refreshLetterhead()) ?? letterhead;
-        if (format === "pdf") {
-          const pdfBytes = await buildServiceReportPdf({
-            groups,
-            caption,
-            letterhead: freshLetterhead,
-            origin: window.location.origin,
-            paperSize: bulkPaperSize,
-            orientation: effectiveBulkOrientation,
-          });
-          const pdfBuffer = new ArrayBuffer(pdfBytes.byteLength);
-          new Uint8Array(pdfBuffer).set(pdfBytes);
-          const orientLabel = effectiveBulkOrientation === "landscape" ? "Landscape" : "Portrait";
-          downloadReportBlob(
-            new Blob([pdfBuffer], { type: "application/pdf" }),
-            `${baseName}-${bulkPaperSize.toLowerCase()}-${effectiveBulkOrientation}.pdf`,
-          );
-          setMessage(
-            `${selectedRows.length} pengajuan terpilih berhasil diekspor ke PDF (${bulkPaperSize} ${orientLabel}).`,
-          );
-        } else {
-          const orientLabel = effectiveBulkOrientation === "landscape" ? "Landscape" : "Portrait";
-          const serverChrome = await fetchPrintChrome({
-            data: { orientation: effectiveBulkOrientation },
-          }).catch(() => null);
-          setBulkPrintPreview({
-            title: `Rekap Terpilih ${serviceConfig[service].label} (${bulkPaperSize} ${orientLabel})`,
-            html: printHtml(groups, caption, "", {
-              paperSize: bulkPaperSize,
-              orientation: effectiveBulkOrientation,
-              letterhead: freshLetterhead,
-              origin: window.location.origin,
-              ...(serverChrome?.headHtml ? { customHeadHtml: serverChrome.headHtml } : {}),
-              ...(serverChrome?.footerHtml ? { customFooterHtml: serverChrome.footerHtml } : {}),
-            }),
-          });
-        }
-      }
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Ekspor data terpilih belum dapat dibuat.");
-    } finally {
-      setBulkBusy(false);
-    }
-  }
 
   async function submitReview() {
     if (!review) return;
@@ -1719,7 +1627,16 @@ export function AdminServices({
           </p>
         )}
       </div>
-      <ServiceReportControls scope="admin" service={service} status={status} query={query} />
+      <ServiceReportControls
+        scope="admin"
+        service={service}
+        status={status}
+        query={query}
+        selectedRows={selectedReportRows}
+        totalFilteredCount={filtered.length}
+        onSelectAll={() => setSelectedIds(new Set(filtered.map((r) => r.id)))}
+        onClearSelection={() => setSelectedIds(new Set())}
+      />
       {[service].map((tableService) => {
         const supportsBulk = tableService === "judul_skripsi";
         const columns = resolveBuiltinTableColumns(
@@ -1749,91 +1666,6 @@ export function AdminServices({
         };
         return (
           <section key={tableService} className="space-y-3">
-            {supportsBulk && selectedRows.length > 0 && (
-              <div
-                aria-label="Aksi ekspor massal pengajuan terpilih"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3"
-              >
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <span className="font-semibold text-foreground">
-                    {selectedRows.length} pengajuan dipilih
-                  </span>
-                  {filtered.length > selectedRows.length && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setSelectedIds(new Set(filtered.map((r) => r.id)))}
-                    >
-                      Pilih semua ({filtered.length})
-                    </Button>
-                  )}
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setSelectedIds(new Set())}
-                  >
-                    Batal pilih
-                  </Button>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    aria-label="Ukuran kertas ekspor terpilih"
-                    className="rounded-md border bg-background px-3 py-1.5 text-sm"
-                    value={bulkPaperSize}
-                    onChange={(e) => setBulkPaperSize(e.target.value as PaperSize)}
-                  >
-                    <option value="A4">Kertas A4</option>
-                    <option value="F4">Kertas F4</option>
-                  </select>
-                  <select
-                    aria-label="Orientasi ekspor terpilih"
-                    className="rounded-md border bg-background px-3 py-1.5 text-sm"
-                    value={effectiveBulkOrientation}
-                    disabled={service === "judul_skripsi"}
-                    title={
-                      service === "judul_skripsi"
-                        ? "Pendaftaran Judul Tugas Akhir otomatis menggunakan mode Landscape"
-                        : undefined
-                    }
-                    onChange={(e) => setBulkOrientation(e.target.value as PageOrientation)}
-                  >
-                    <option value="landscape">Landscape</option>
-                    <option value="portrait">Portrait</option>
-                  </select>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={bulkBusy}
-                    onClick={() => void runBulkExport("xlsx")}
-                  >
-                    <Download aria-hidden="true" />
-                    Ekspor Excel
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={bulkBusy}
-                    onClick={() => void runBulkExport("pdf")}
-                  >
-                    <FileText aria-hidden="true" />
-                    Ekspor PDF
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={bulkBusy}
-                    onClick={() => void runBulkExport("print")}
-                  >
-                    <Printer aria-hidden="true" />
-                    Cetak
-                  </Button>
-                </div>
-              </div>
-            )}
             <div className="overflow-x-auto rounded-lg border bg-card">
               <Table aria-label={serviceConfig[tableService].label}>
                 <TableHeader className="portal-gradient">
@@ -2223,43 +2055,6 @@ export function AdminServices({
         </DialogContent>
       </Dialog>
       <ReceiptPreviewDialog preview={receiptPreview} onClose={() => setReceiptPreview(null)} />
-      <Dialog
-        open={bulkPrintPreview !== null}
-        onOpenChange={(open) => {
-          if (!open) setBulkPrintPreview(null);
-        }}
-      >
-        <DialogContent className="portal-dialog max-w-4xl">
-          {bulkPrintPreview && (
-            <>
-              <DialogHeader>
-                <DialogTitle>Pratinjau Cetak — {bulkPrintPreview.title}</DialogTitle>
-                <DialogDescription>
-                  Periksa tata letak kop, tabel, dan footer sebelum mencetak.
-                </DialogDescription>
-              </DialogHeader>
-              <iframe
-                title={`Pratinjau ${bulkPrintPreview.title}`}
-                srcDoc={bulkPrintPreview.html}
-                sandbox="allow-same-origin"
-                className="h-[60vh] w-full rounded-xl border bg-white"
-              />
-              <DialogFooter className="flex-wrap gap-2">
-                <Button type="button" variant="outline" onClick={() => setBulkPrintPreview(null)}>
-                  Tutup
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => void printStudentLetterPdf(bulkPrintPreview.html)}
-                >
-                  <Printer className="size-4" />
-                  Cetak
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
     </section>
   );
 }

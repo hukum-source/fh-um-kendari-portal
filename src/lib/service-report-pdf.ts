@@ -759,7 +759,7 @@ export async function buildServiceReportPdf(options: ServiceReportPdfOptions): P
           y: topY - measured.height,
           width: w,
           height: measured.height,
-          ...(isHeader ? { color: rgb(0.96, 0.93, 0.93) } : {}),
+          color: isHeader ? rgb(0.96, 0.93, 0.93) : undefined,
           borderColor: rgb(0.62, 0.62, 0.62),
           borderWidth: 0.5,
         });

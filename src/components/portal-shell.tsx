@@ -434,26 +434,30 @@ export function PortalShell({
         void refreshBroadcasts();
       }
     }, 60_000);
-    const channel = supabase
-      .channel("public-broadcasts-sync")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "announcements",
-        },
-        () => {
-          void refreshBroadcasts();
-        },
-      )
-      .subscribe();
+    const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"];
+    const hasSupabase = Boolean(supabaseUrl && !supabaseUrl.includes("placeholder.supabase.co"));
+    const channel = hasSupabase
+      ? supabase
+          .channel("public-broadcasts-sync")
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "announcements",
+            },
+            () => {
+              void refreshBroadcasts();
+            },
+          )
+          .subscribe()
+      : null;
     return () => {
       active = false;
       window.removeEventListener("focus", handleVisibilityOrFocus);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
       window.clearInterval(intervalId);
-      void supabase.removeChannel(channel);
+      if (channel) void supabase.removeChannel(channel);
     };
   }, []);
   const [searchOpen, setSearchOpen] = useState(false);

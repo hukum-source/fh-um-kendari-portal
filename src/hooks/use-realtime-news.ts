@@ -55,6 +55,40 @@ function isSupabaseConfigured(): boolean {
   return Boolean(url && !url.includes("placeholder.supabase.co"));
 }
 
+function emitSupabaseBroadcast(channelName: string, event: string, payload: unknown) {
+  if (!isSupabaseConfigured() || typeof supabase.channel !== "function") return;
+  try {
+    const rtChannel = supabase.channel(channelName);
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      window.setTimeout(() => {
+        void supabase.removeChannel(rtChannel);
+      }, 0);
+    };
+
+    rtChannel.subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        void rtChannel
+          .send({
+            type: "broadcast",
+            event,
+            payload,
+          })
+          .catch(() => undefined)
+          .finally(cleanup);
+      } else if (status === "CLOSED") {
+        cleaned = true;
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        cleanup();
+      }
+    });
+  } catch {
+    // Ignore realtime broadcast errors when offline.
+  }
+}
+
 /**
  * Emits a real-time news change signal across the current tab, other browser tabs,
  * and connected remote clients (via Supabase Realtime broadcast when configured).
@@ -79,28 +113,7 @@ export function notifyNewsUpdated(detail: NewsUpdateEvent = {}) {
     }
   }
 
-  if (isSupabaseConfigured() && typeof supabase.channel === "function") {
-    try {
-      const rtChannel = supabase.channel(`${SUPABASE_NEWS_CHANNEL}-emit-${Date.now()}`);
-      rtChannel.subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          void rtChannel
-            .send({
-              type: "broadcast",
-              event: "news_changed",
-              payload,
-            })
-            .finally(() => {
-              void supabase.removeChannel(rtChannel);
-            });
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          void supabase.removeChannel(rtChannel);
-        }
-      });
-    } catch {
-      // Ignore realtime broadcast errors when offline.
-    }
-  }
+  emitSupabaseBroadcast(`${SUPABASE_NEWS_CHANNEL}-emit-${Date.now()}`, "news_changed", payload);
 }
 
 /**
@@ -136,30 +149,11 @@ export function notifyPortalUpdated(detail: Omit<PortalUpdateEvent, "originTabId
     }
   }
 
-  if (isSupabaseConfigured() && typeof supabase.channel === "function") {
-    try {
-      const rtChannel = supabase.channel(
-        `${SUPABASE_PORTAL_CHANNEL}-emit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      );
-      rtChannel.subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          void rtChannel
-            .send({
-              type: "broadcast",
-              event: "portal_changed",
-              payload,
-            })
-            .finally(() => {
-              void supabase.removeChannel(rtChannel);
-            });
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          void supabase.removeChannel(rtChannel);
-        }
-      });
-    } catch {
-      // Ignore realtime broadcast errors when offline.
-    }
-  }
+  emitSupabaseBroadcast(
+    `${SUPABASE_PORTAL_CHANNEL}-emit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    "portal_changed",
+    payload,
+  );
 }
 
 /**

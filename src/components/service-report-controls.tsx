@@ -46,6 +46,10 @@ type Props =
       service: ServiceKey | "all";
       status: ServiceStatus | "all";
       query: string;
+      selectedRows?: ReportRow[];
+      totalFilteredCount?: number;
+      onSelectAll?: () => void;
+      onClearSelection?: () => void;
     };
 
 export function ServiceReportControls(props: Props) {
@@ -72,7 +76,12 @@ export function ServiceReportControls(props: Props) {
   const [message, setMessage] = useState("");
   const [reportPreview, setReportPreview] = useState<{ title: string; html: string } | null>(null);
   const fetchPage = useServerFn(serviceReportPage);
-  const service: ServiceKey = own;
+  const selectedRows = props.scope === "admin" ? (props.selectedRows ?? []) : [];
+  const selectedCount = selectedRows.length;
+  const isBulkMode = props.scope === "admin" && selectedCount > 0;
+  const totalFilteredCount =
+    props.scope === "admin" ? (props.totalFilteredCount ?? selectedCount) : 0;
+  const service: ServiceKey = isBulkMode && adminService !== "all" ? adminService : own;
   const effectiveOrientation: PageOrientation =
     service === "judul_skripsi" ? "landscape" : orientation;
   const status = props.scope === "mine" ? "all" : props.status;
@@ -80,42 +89,51 @@ export function ServiceReportControls(props: Props) {
 
   async function run(format: "xlsx" | "csv" | "pdf" | "print") {
     setBusy(true);
-    setMessage("Mengambil data laporan…");
+    setMessage(isBulkMode ? "Menyiapkan ekspor data terpilih…" : "Mengambil data laporan…");
     try {
-      const rows: ReportRow[] = [];
-      let total: number | undefined;
-      do {
-        const page = await fetchPage({
-          data: { scope: props.scope, service, status, offset: rows.length },
-        });
-        if (
-          (total !== undefined && page.count !== total) ||
-          (!page.rows.length && rows.length < page.count)
-        )
-          throw Error("Data berubah. Silakan buat ulang laporan.");
-        total = page.count;
-        rows.push(...page.rows);
-      } while (rows.length < total);
-      const groups = groupReport(rows, query, {
+      let rows: ReportRow[];
+      if (isBulkMode) {
+        rows = selectedRows;
+      } else {
+        rows = [];
+        let total: number | undefined;
+        do {
+          const page = await fetchPage({
+            data: { scope: props.scope, service, status, offset: rows.length },
+          });
+          if (
+            (total !== undefined && page.count !== total) ||
+            (!page.rows.length && rows.length < page.count)
+          )
+            throw Error("Data berubah. Silakan buat ulang laporan.");
+          total = page.count;
+          rows.push(...page.rows);
+        } while (rows.length < total);
+      }
+      const groups = groupReport(rows, isBulkMode ? "" : query, {
         [service]: configuredServices[service].fields,
       });
       if (!groups.length) throw Error("Tidak ada pengajuan yang sesuai dengan filter laporan.");
       const count = groups.reduce((sum, g) => sum + g.rows.length, 0);
       const now = new Date().toISOString();
-      const baseName =
-        "rekap-" +
-        service.replaceAll("_", "-") +
-        "-" +
-        status +
-        "-" +
-        toWitaInputValue(now).slice(0, 10);
-      const caption = [
-        status === "all" ? "Semua status" : statusLabels[status],
-        query && "Pencarian “" + query + "”",
-        "Dicetak " + formatWitaDateTime(now),
-      ]
-        .filter(Boolean)
-        .join(" · ");
+      const baseName = isBulkMode
+        ? `rekap-terpilih-${service.replaceAll("_", "-")}-${toWitaInputValue(now).slice(0, 10)}`
+        : "rekap-" +
+          service.replaceAll("_", "-") +
+          "-" +
+          status +
+          "-" +
+          toWitaInputValue(now).slice(0, 10);
+      const caption = isBulkMode
+        ? `${count} pengajuan terpilih · Dicetak ${formatWitaDateTime(now)}`
+        : [
+            status === "all" ? "Semua status" : statusLabels[status],
+            query && "Pencarian “" + query + "”",
+            "Dicetak " + formatWitaDateTime(now),
+          ]
+            .filter(Boolean)
+            .join(" · ");
+      const orientLabel = effectiveOrientation === "landscape" ? "Landscape" : "Portrait";
 
       if (format === "print") {
         const [letterhead, serverChrome] = await Promise.all([
@@ -125,7 +143,9 @@ export function ServiceReportControls(props: Props) {
           fetchPrintChrome({ data: { orientation: effectiveOrientation } }).catch(() => null),
         ]);
         setReportPreview({
-          title: `Rekap ${serviceConfig[service].label} (${paperSize} ${effectiveOrientation === "landscape" ? "Landscape" : "Portrait"})`,
+          title: isBulkMode
+            ? `Rekap Terpilih ${serviceConfig[service].label} (${paperSize} ${orientLabel})`
+            : `Rekap ${serviceConfig[service].label} (${paperSize} ${orientLabel})`,
           html: printHtml(groups, caption, "", {
             paperSize,
             orientation: effectiveOrientation,
@@ -162,7 +182,11 @@ export function ServiceReportControls(props: Props) {
             : new Blob([reportCsv(groups)], { type: "text/csv;charset=utf-8" });
         downloadBlob(blob, baseName + "." + format);
       }
-      setMessage("Laporan siap. " + count + " pengajuan " + serviceConfig[service].label + ".");
+      setMessage(
+        isBulkMode
+          ? `${count} pengajuan terpilih ${serviceConfig[service].label} siap.`
+          : "Laporan siap. " + count + " pengajuan " + serviceConfig[service].label + ".",
+      );
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Laporan belum dapat dibuat.");
     } finally {
@@ -171,23 +195,43 @@ export function ServiceReportControls(props: Props) {
   }
 
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div
+      aria-label={isBulkMode ? "Aksi ekspor massal pengajuan terpilih" : undefined}
+      className={`rounded-xl border p-4 transition-colors ${isBulkMode ? "border-primary/40 bg-primary/5" : "bg-card"}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="space-y-1">
           <h3 className="text-sm font-semibold">
-            Rekap {serviceConfig[service].label}
-            {props.scope === "mine" ? " (pengajuan saya)" : ""}
+            {isBulkMode
+              ? `${selectedCount} pengajuan dipilih — ${serviceConfig[service].label}`
+              : `Rekap ${serviceConfig[service].label}${props.scope === "mine" ? " (pengajuan saya)" : ""}`}
           </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {props.scope === "admin" ? "Mengikuti status dan pencarian di halaman. " : ""}
-            Ekspor PDF & cetak selalu menyertakan kop (logo pada header) dan footer halaman.
-          </p>
+          {isBulkMode && props.scope === "admin" ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {props.onSelectAll && totalFilteredCount > selectedCount && (
+                <Button type="button" size="sm" variant="ghost" onClick={props.onSelectAll}>
+                  Pilih semua ({totalFilteredCount})
+                </Button>
+              )}
+              {props.onClearSelection && (
+                <Button type="button" size="sm" variant="ghost" onClick={props.onClearSelection}>
+                  Batal pilih
+                </Button>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {props.scope === "admin" ? "Mengikuti status dan pencarian di halaman. " : ""}
+              Ekspor PDF & cetak selalu menyertakan kop (logo pada header) dan footer halaman.
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Layanan untuk laporan"
-            className="max-w-full rounded-md border bg-background px-3 py-2 text-sm"
-            value={own}
+            className="max-w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60"
+            value={service}
+            disabled={isBulkMode}
             onChange={(e) => {
               const nextService = e.target.value as ServiceKey;
               setOwn(nextService);

@@ -15,6 +15,7 @@ import {
   LoaderCircle,
   Pencil,
   Plus,
+  RefreshCw,
   Send,
   Trash2,
   Upload,
@@ -31,7 +32,9 @@ import {
   importAcademicEntries,
   reviewAcademicEntry,
   saveAcademicEntry,
+  syncGoogleScholar,
 } from "@/lib/lecturer.functions";
+import { formatWitaDateTime } from "@/lib/portal-dates";
 import {
   entryDetails,
   getLecturerCategory,
@@ -121,10 +124,17 @@ export function AcademicEntryManager({
   const [selectedSheet, setSelectedSheet] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [scholarUrlInput, setScholarUrlInput] = useState("");
+  const [savedScholarUrl, setSavedScholarUrl] = useState(profile.google_scholar_url ?? "");
+  const [localScholarSync, setLocalScholarSync] = useState<ScholarSyncInfo | null>(
+    scholarSync ?? null,
+  );
+  const [syncingScholar, setSyncingScholar] = useState(false);
   const importFileRef = useRef<HTMLInputElement>(null);
   const getFile = useServerFn(downloadPrivateFile);
   const save = useSavingServerFn(saveAcademicEntry);
   const importBatch = useSavingServerFn(importAcademicEntries);
+  const syncScholar = useSavingServerFn(syncGoogleScholar);
   const review = useSavingServerFn(reviewAcademicEntry);
   const remove = useSavingServerFn(deleteAcademicEntry);
   const definition = getLecturerCategory(category);
@@ -150,7 +160,50 @@ export function AcademicEntryManager({
     resetImportState();
   }, [profile.id, category]);
 
+  useEffect(() => {
+    setSavedScholarUrl(profile.google_scholar_url ?? "");
+    setScholarUrlInput("");
+  }, [profile.id, profile.google_scholar_url]);
 
+  useEffect(() => {
+    setLocalScholarSync(scholarSync ?? null);
+  }, [profile.id, scholarSync]);
+
+  async function handleSyncScholar() {
+    const trimmedSaved = savedScholarUrl.trim();
+    const trimmedInput = scholarUrlInput.trim();
+    if (!trimmedSaved && !trimmedInput) {
+      setMessage("Masukkan URL profil Google Scholar terlebih dahulu.");
+      return;
+    }
+    setSyncingScholar(true);
+    setMessage(null);
+    try {
+      const result = await syncScholar({
+        data: {
+          lecturer_id: profile.id,
+          ...(!trimmedSaved ? { google_scholar_url: trimmedInput } : {}),
+        },
+      });
+      const updatedMap = new Map(result.updated.map((item) => [item.id, item]));
+      const updatedExisting = entries.map((entry) => updatedMap.get(entry.id) ?? entry);
+      onEntriesChange([...result.inserted, ...updatedExisting]);
+      setSavedScholarUrl(result.google_scholar_url);
+      setScholarUrlInput("");
+      setLocalScholarSync(result.syncInfo);
+      onScholarSynced?.({
+        googleScholarUrl: result.google_scholar_url,
+        syncInfo: result.syncInfo,
+      });
+      setMessage("Data Google Scholar berhasil diperbarui.");
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Data Google Scholar belum dapat diperbarui.",
+      );
+    } finally {
+      setSyncingScholar(false);
+    }
+  }
 
   async function handleDownloadTemplate(format: "xlsx" | "csv") {
     const slug = safeFileName(definition.label.toLowerCase()).replace(/^-+|-+$/g, "");
@@ -613,6 +666,62 @@ export function AcademicEntryManager({
         className={`mt-6 grid gap-8 ${draft ? "2xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]" : ""}`}
       >
         <div>
+          {category === "journals" && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {!savedScholarUrl.trim() && (
+                  <Input
+                    type="url"
+                    aria-label="URL Google Scholar"
+                    placeholder="Tempel URL Google Scholar (sekali saja)"
+                    value={scholarUrlInput}
+                    disabled={syncingScholar}
+                    onChange={(event) => setScholarUrlInput(event.target.value)}
+                    className="h-8 w-64 text-xs sm:w-72"
+                  />
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={syncingScholar}
+                  onClick={() => void handleSyncScholar()}
+                >
+                  {syncingScholar ? (
+                    <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw aria-hidden="true" className="size-3.5" />
+                  )}
+                  Sinkronkan Data Terbaru
+                </Button>
+              </div>
+              {(localScholarSync?.last_synced_at ||
+                localScholarSync?.citations !== null ||
+                localScholarSync?.h_index !== null ||
+                localScholarSync?.i10_index !== null) && (
+                <p className="text-xs text-muted-foreground">
+                  {[
+                    localScholarSync?.last_synced_at
+                      ? `Sinkron terakhir: ${formatWitaDateTime(localScholarSync.last_synced_at)}`
+                      : null,
+                    localScholarSync?.citations !== null &&
+                    localScholarSync?.citations !== undefined
+                      ? `Sitasi: ${localScholarSync.citations}`
+                      : null,
+                    localScholarSync?.h_index !== null && localScholarSync?.h_index !== undefined
+                      ? `h-index: ${localScholarSync.h_index}`
+                      : null,
+                    localScholarSync?.i10_index !== null &&
+                    localScholarSync?.i10_index !== undefined
+                      ? `i10-index: ${localScholarSync.i10_index}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              )}
+            </div>
+          )}
           {visibleEntries.length === 0 ? (
             <p className="border-l-2 border-primary/30 bg-muted/50 px-4 py-5 text-sm text-muted-foreground">
               Belum ada entri pada tab {definition.label}.

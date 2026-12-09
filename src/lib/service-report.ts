@@ -49,7 +49,7 @@ export function groupReport(
   fieldsOverride?: Partial<Record<ServiceKey, readonly ServiceField[]>>,
 ): ReportGroup[] {
   const q = query.trim().toLowerCase();
-  return serviceKeys.flatMap((key): ReportGroup[] => {
+  return serviceKeys.flatMap((key) => {
     const config = serviceConfig[key];
     const activeFields = fieldsOverride?.[key] ?? config.fields;
     const matches = data.filter(

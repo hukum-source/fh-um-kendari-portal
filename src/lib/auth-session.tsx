@@ -189,7 +189,6 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
 
 export function useAuthSession() {
   const value = useContext(AuthSessionContext);
-  // Error and not-found pages render outside the root provider; treat them as signed out
-  // instead of crashing the whole page.
-  return value ?? { session: null, ready: false };
+  if (!value) throw new Error("AuthSessionProvider belum dipasang.");
+  return value;
 }

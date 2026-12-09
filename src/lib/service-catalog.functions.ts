@@ -181,7 +181,7 @@ export const listPublishedCustomServices = createServerFn({ method: "GET" }).han
       .eq("is_published", true)
       .order("created_at", { ascending: false })
       .limit(100);
-    if (error) throw new Error("Daftar layanan belum dapat dimuat.");
+    if (error) return { services: [] };
     return {
       services: (data ?? []).map((row) => ({
         ...row,
@@ -203,7 +203,7 @@ export const getPublishedServiceBySlug = createServerFn({ method: "GET" })
       .eq("slug", data.slug)
       .eq("is_published", true)
       .maybeSingle();
-    if (error) throw new Error("Layanan belum dapat dimuat.");
+    if (error) return { service: null };
     return {
       service: service ? { ...service, fields: z.array(customField).parse(service.fields) } : null,
     };

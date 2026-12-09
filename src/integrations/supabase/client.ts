@@ -57,16 +57,17 @@ function createSupabaseFetch(supabaseUrl: string, supabaseKey: string): typeof f
 function createSupabaseClient() {
   // Use import.meta.env for client-side (Vite build-time replacement)
   // Fall back to process.env for SSR (server-side rendering)
+  const serverEnv = typeof process !== "undefined" ? process.env : undefined;
   const SUPABASE_URL =
     import.meta.env["VITE_SUPABASE_URL"] ||
-    process.env["SUPABASE_URL"] ||
+    serverEnv?.["SUPABASE_URL"] ||
     "https://placeholder.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY =
     import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
-    process.env["SUPABASE_PUBLISHABLE_KEY"] ||
+    serverEnv?.["SUPABASE_PUBLISHABLE_KEY"] ||
     "sb_publishable_placeholder";
 
-  if (!import.meta.env["VITE_SUPABASE_URL"] && !process.env["SUPABASE_URL"]) {
+  if (!import.meta.env["VITE_SUPABASE_URL"] && !serverEnv?.["SUPABASE_URL"]) {
     console.warn(
       "[Supabase] Missing Supabase environment variables — using placeholder configuration.",
     );

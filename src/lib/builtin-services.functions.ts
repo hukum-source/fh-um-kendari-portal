@@ -32,7 +32,7 @@ export const getBuiltinServices = createServerFn({ method: "GET" }).handler(asyn
     )
     .eq("is_public", true)
     .limit(3);
-  if (error) throw new Error("Pengaturan formulir belum dapat dimuat.");
+  if (error) return { services: serviceKeys.map(defaultBuiltinSettings) };
   return {
     services: serviceKeys.map((key) =>
       resolveBuiltinSettings(key, data?.find((row) => row.key === `service_form_${key}`)?.value),

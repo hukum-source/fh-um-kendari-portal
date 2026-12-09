@@ -38,13 +38,13 @@ export const getPublicTendik = createServerFn({ method: "GET" })
   .inputValidator((input) => z.object({ slug: z.string().min(1).max(120) }).parse(input))
   .handler(async ({ data }) => {
     const client = createPublicPortalClient();
-    if (!client) throw Error("Profil tendik belum dapat dimuat.");
+    if (!client) return null;
     const result = await client
       .from("tendik_profiles")
       .select(fields)
       .eq("slug", data.slug)
       .eq("is_published", true)
       .maybeSingle();
-    if (result.error) throw Error("Profil tendik belum dapat dimuat.");
+    if (result.error) return null;
     return result.data ? publicProfile(result.data) : null;
   });

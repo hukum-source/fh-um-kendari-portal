@@ -4,9 +4,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import * as mammoth from "mammoth";
 import PizZip from "pizzip";
 import type { Database, Json } from "@/integrations/supabase/types";
-// Suket overhaul tables/columns are not in generated types until its migration is applied.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type LooseDb = SupabaseClient<any, "public", any>;
 import { requireAuth } from "./auth-mfa-middleware";
 import {
   activeLetterSettingsSchema,
@@ -74,7 +71,7 @@ const settingsKey = "active_student_letter";
 const bucket = "student-letter-results";
 const templateBucket = "letter-templates";
 
-async function permissions(db: LooseDb, userId: string) {
+async function permissions(db: SupabaseClient<Database>, userId: string) {
   const [admin, superAdmin, student] = await Promise.all([
     db.rpc("has_role", { _user_id: userId, _role: "admin" }),
     db.rpc("has_role", { _user_id: userId, _role: "super_admin" }),
@@ -95,7 +92,7 @@ async function permissions(db: LooseDb, userId: string) {
   };
 }
 
-async function readSettings(db: LooseDb) {
+async function readSettings(db: SupabaseClient<Database>) {
   const r = await db.from("portal_settings").select("value").eq("key", settingsKey).maybeSingle();
   if (r.error) throw new Error("Pengaturan surat belum dapat dimuat.");
   if (!r.data) return emptyActiveLetterSettings;
@@ -109,7 +106,7 @@ function generateVerificationCode(): string {
 }
 
 async function safeLogAudit(
-  db: LooseDb,
+  db: SupabaseClient<Database>,
   actorId: string,
   action: string,
   entityId: string,
@@ -147,7 +144,7 @@ export type SuketTemplateVersionSummary = {
 };
 
 async function readSuketTemplateVersions(
-  db: LooseDb,
+  db: SupabaseClient<Database>,
 ): Promise<SuketTemplateVersionSummary[]> {
   try {
     const res = await db
@@ -183,7 +180,7 @@ function uint8ToBase64(bytes: Uint8Array): string {
 }
 
 async function applyPortalKopAndFooterToDocx(
-  db: LooseDb,
+  db: SupabaseClient<Database>,
   bytes: Uint8Array,
   options?: {
     verificationCode?: string;
@@ -290,13 +287,13 @@ function formatPrintDocxHtml(options: {
 export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const role = await permissions((context.supabase as unknown as LooseDb), context.userId);
-    const supabaseAdmin = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as LooseDb;
+    const role = await permissions(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const settings = await readSettings(supabaseAdmin);
 
     const fetchLetters = async () => {
       try {
-        const extended = await (context.supabase as unknown as LooseDb)
+        const extended = await context.supabase
           .from("student_letters")
           .select(
             "id,user_id,letter_number,template_id,template_name,template_version,template_version_id,issuance_mode,answers,status,admin_note,file_path,pdf_path,verification_code,issued_at,created_at",
@@ -307,7 +304,7 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
       } catch {
         /* Fallback to base columns on pre-0058 schema or partial mock DB */
       }
-      return (context.supabase as unknown as LooseDb)
+      return context.supabase
         .from("student_letters")
         .select("id,letter_number,template_name,answers,status,admin_note,file_path,created_at")
         .order("created_at", { ascending: false })
@@ -323,7 +320,7 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
       fetchLetters(),
-      (context.supabase as unknown as LooseDb)
+      context.supabase
         .from("profiles")
         .select("display_name,nim,study_program_id")
         .eq("user_id", context.userId)
@@ -342,7 +339,7 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
     let programName = "";
     let programDegree = "";
     if (profile.data?.study_program_id) {
-      const progExtended = await (context.supabase as unknown as LooseDb)
+      const progExtended = await context.supabase
         .from("study_programs")
         .select("name,degree")
         .eq("id", profile.data.study_program_id)
@@ -351,7 +348,7 @@ export const getStudentLetterWorkspace = createServerFn({ method: "GET" })
         programName = progExtended.data.name ?? "";
         programDegree = (progExtended.data as { degree?: string }).degree ?? "";
       } else {
-        const progFallback = await (context.supabase as unknown as LooseDb)
+        const progFallback = await context.supabase
           .from("study_programs")
           .select("name")
           .eq("id", profile.data.study_program_id)
@@ -399,14 +396,14 @@ export const saveStudentLetterSettings = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => activeLetterSettingsSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const role = await permissions((context.supabase as unknown as LooseDb), context.userId);
+    const role = await permissions(context.supabase, context.userId);
     if (!role.superAdmin) {
       throw new Error(
         "Hanya Super Admin yang dapat mengubah pengaturan template dan mekanisme penerbitan Suket Aktif.",
       );
     }
 
-    const supabaseAdmin = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as LooseDb;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (data.template_id) {
       const row = await supabaseAdmin
         .from("letter_templates")
@@ -452,7 +449,7 @@ export const saveStudentLetterSettings = createServerFn({ method: "POST" })
   });
 
 async function activateVersionInternal(
-  supabaseAdmin: LooseDb,
+  supabaseAdmin: SupabaseClient<Database>,
   userId: string,
   versionId: string,
 ) {
@@ -557,7 +554,7 @@ export const uploadSuketTemplate = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const role = await permissions((context.supabase as unknown as LooseDb), context.userId);
+    const role = await permissions(context.supabase, context.userId);
     if (!role.superAdmin) {
       throw new Error("Hanya Super Admin yang dapat mengunggah template Suket Aktif.");
     }
@@ -575,7 +572,7 @@ export const uploadSuketTemplate = createServerFn({ method: "POST" })
       throw new Error("Ukuran berkas template maksimal 10 MB.");
     }
 
-    const supabaseAdmin = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as LooseDb;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const settings = await readSettings(supabaseAdmin);
 
     const rawBuf = rawBytes.buffer as ArrayBuffer;
@@ -710,11 +707,11 @@ export const previewSuketTemplate = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const role = await permissions((context.supabase as unknown as LooseDb), context.userId);
+    const role = await permissions(context.supabase, context.userId);
     if (!role.superAdmin) {
       throw new Error("Hanya Super Admin yang dapat melihat pratinjau template Suket Aktif.");
     }
-    const supabaseAdmin = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as LooseDb;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const settings = await readSettings(supabaseAdmin);
 
     let filePath = "";
@@ -831,11 +828,11 @@ export const activateSuketTemplateVersion = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ versionId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const role = await permissions((context.supabase as unknown as LooseDb), context.userId);
+    const role = await permissions(context.supabase, context.userId);
     if (!role.superAdmin) {
       throw new Error("Hanya Super Admin yang dapat mengaktifkan template Suket Aktif.");
     }
-    const supabaseAdmin = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as LooseDb;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     return activateVersionInternal(supabaseAdmin, context.userId, data.versionId);
   });
 
@@ -845,11 +842,11 @@ export const toggleSuketTemplateActive = createServerFn({ method: "POST" })
     z.object({ active: z.boolean(), versionId: z.string().uuid().optional() }).parse(input),
   )
   .handler(async ({ data, context }) => {
-    const role = await permissions((context.supabase as unknown as LooseDb), context.userId);
+    const role = await permissions(context.supabase, context.userId);
     if (!role.superAdmin) {
       throw new Error("Hanya Super Admin yang dapat mengubah status aktif template.");
     }
-    const supabaseAdmin = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as LooseDb;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     if (data.active && data.versionId) {
       return activateVersionInternal(supabaseAdmin, context.userId, data.versionId);
@@ -878,11 +875,11 @@ export const deleteSuketTemplateVersion = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => z.object({ versionId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    const role = await permissions((context.supabase as unknown as LooseDb), context.userId);
+    const role = await permissions(context.supabase, context.userId);
     if (!role.superAdmin) {
       throw new Error("Hanya Super Admin yang dapat menghapus arsip template.");
     }
-    const supabaseAdmin = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as LooseDb;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const ver = await supabaseAdmin
       .from("letter_template_versions")
       .select("id,is_active,file_path,version")
@@ -922,10 +919,10 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input) => activeLetterInputSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const role = await permissions((context.supabase as unknown as LooseDb), context.userId);
+    const role = await permissions(context.supabase, context.userId);
     if (!role.student) throw new Error("Layanan ini hanya untuk mahasiswa.");
 
-    const existing = await (context.supabase as unknown as LooseDb)
+    const existing = await context.supabase
       .from("student_letters")
       .select("id,status")
       .eq("id", data.request_id)
@@ -939,7 +936,7 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       };
     }
 
-    const supabaseAdmin = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as LooseDb;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [settings, metaMap, kopBundle] = await Promise.all([
       readSettings(supabaseAdmin),
       readTemplateMetaMap(supabaseAdmin),
@@ -954,7 +951,7 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
             .eq("id", settings.template_id)
             .maybeSingle()
         : Promise.resolve({ data: null, error: null }),
-      (context.supabase as unknown as LooseDb)
+      context.supabase
         .from("profiles")
         .select("display_name,nim,study_program_id")
         .eq("user_id", context.userId)
@@ -969,7 +966,7 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
 
     let programName = "";
     let programDegree = "";
-    const progExtended = await (context.supabase as unknown as LooseDb)
+    const progExtended = await context.supabase
       .from("study_programs")
       .select("name,degree")
       .eq("id", profile.data.study_program_id)
@@ -978,7 +975,7 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       programName = progExtended.data.name ?? "";
       programDegree = (progExtended.data as { degree?: string }).degree ?? "";
     } else {
-      const progFallback = await (context.supabase as unknown as LooseDb)
+      const progFallback = await context.supabase
         .from("study_programs")
         .select("name")
         .eq("id", profile.data.study_program_id)
@@ -1090,7 +1087,7 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       const studentTag = profile.data.nim?.trim()
         ? `${profile.data.display_name} (NIM ${profile.data.nim.trim()})`
         : profile.data.display_name;
-      await notifyStaffRoles((context.supabase as unknown as LooseDb), ["admin", "super_admin"], {
+      await notifyStaffRoles(context.supabase, ["admin", "super_admin"], {
         excludeUserId: context.userId,
         title: "Pengajuan Surat Aktif Kuliah baru",
         body: `${studentTag} mengajukan Surat Keterangan Aktif Kuliah (${number}). Menunggu peninjauan petugas.`,
@@ -1197,7 +1194,7 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
     ]);
 
     if (docxUpload.error) {
-      const retry = await (context.supabase as unknown as LooseDb)
+      const retry = await context.supabase
         .from("student_letters")
         .select("id")
         .eq("id", data.request_id)
@@ -1276,14 +1273,14 @@ export const issueStudentLetter = createServerFn({ method: "POST" })
       ? `${profile.data.display_name} (NIM ${profile.data.nim.trim()})`
       : profile.data.display_name;
     await Promise.all([
-      notifyRecipients((context.supabase as unknown as LooseDb), {
+      notifyRecipients(context.supabase, {
         recipientIds: [context.userId],
         title: `${letterType} diterbitkan`,
         body: `Surat nomor ${number} berhasil diterbitkan otomatis dan siap diunduh.`,
         href: "/dashboard?menu=services",
         notificationType: "student_letter",
       }),
-      notifyStaffRoles((context.supabase as unknown as LooseDb), ["admin", "super_admin"], {
+      notifyStaffRoles(context.supabase, ["admin", "super_admin"], {
         excludeUserId: context.userId,
         title: `${letterType} terbit otomatis`,
         body: `${studentTag} menerbitkan ${letterType} (${number}).`,
@@ -1317,9 +1314,9 @@ export const reviseStudentLetter = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const role = await permissions((context.supabase as unknown as LooseDb), context.userId);
+    const role = await permissions(context.supabase, context.userId);
     if (!role.student) throw new Error("Layanan revisi hanya untuk mahasiswa.");
-    const row = await (context.supabase as unknown as LooseDb)
+    const row = await context.supabase
       .from("student_letters")
       .select("id,user_id,status,answers,letter_number,template_id")
       .eq("id", data.id)
@@ -1330,7 +1327,7 @@ export const reviseStudentLetter = createServerFn({ method: "POST" })
       throw new Error("Hanya pengajuan berstatus Perlu Revisi yang dapat diperbaiki.");
     }
 
-    const supabaseAdmin = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as LooseDb;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const settings = await readSettings(supabaseAdmin);
 
     let tplFields: TemplateField[] = manualActiveFields;
@@ -1383,7 +1380,7 @@ export const reviseStudentLetter = createServerFn({ method: "POST" })
       throw new Error("Perbaikan pengajuan belum dapat disimpan.");
     }
 
-    await notifyStaffRoles((context.supabase as unknown as LooseDb), ["admin", "super_admin"], {
+    await notifyStaffRoles(context.supabase, ["admin", "super_admin"], {
       excludeUserId: context.userId,
       title: "Revisi Surat Aktif Kuliah dikirim ulang",
       body: `Mahasiswa memperbarui pengajuan (${row.data.letter_number}) dan menunggu verifikasi petugas.`,
@@ -1410,8 +1407,8 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    await permissions((context.supabase as unknown as LooseDb), context.userId);
-    const supabaseAdmin = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as LooseDb;
+    await permissions(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     let rowData: {
       file_path: string;
@@ -1423,7 +1420,7 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
       created_at: string;
     } | null = null;
 
-    const extQuery = await (context.supabase as unknown as LooseDb)
+    const extQuery = await context.supabase
       .from("student_letters")
       .select("file_path,pdf_path,verification_code,status,letter_number,answers,created_at")
       .eq("id", data.id)
@@ -1432,7 +1429,7 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
     if (!extQuery.error && extQuery.data) {
       rowData = extQuery.data;
     } else {
-      const baseQuery = await (context.supabase as unknown as LooseDb)
+      const baseQuery = await context.supabase
         .from("student_letters")
         .select("file_path,status,letter_number,answers,created_at")
         .eq("id", data.id)
@@ -1461,7 +1458,7 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
           "Berkas Word (.docx) tidak tersedia karena surat ini diterbitkan tanpa template Word.",
         );
       }
-      const file = await (context.supabase as unknown as LooseDb).storage.from(bucket).download(filePath);
+      const file = await context.supabase.storage.from(bucket).download(filePath);
       if (file.error || !file.data) throw new Error("Hasil surat Word belum dapat diunduh.");
       const rawBytes = new Uint8Array(await file.data.arrayBuffer());
       const bytes = await applyPortalKopAndFooterToDocx(supabaseAdmin, rawBytes, {
@@ -1479,7 +1476,7 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
       const storedPdf = pdfPath || (isFilePathPdf ? filePath : "");
       const kopBundle = await readServerLetterheadBundle(supabaseAdmin);
       if (isFilePathDocx) {
-        const dl = await (context.supabase as unknown as LooseDb).storage.from(bucket).download(filePath);
+        const dl = await context.supabase.storage.from(bucket).download(filePath);
         if (!dl.error && dl.data) {
           const rawBuf = await dl.data.arrayBuffer();
           const detectedOrientation = detectDocxOrientation(rawBuf);
@@ -1509,7 +1506,7 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
       }
 
       if (storedPdf && !explicitOrientation && data.paperSize === "A4") {
-        const dl = await (context.supabase as unknown as LooseDb).storage.from(bucket).download(storedPdf);
+        const dl = await context.supabase.storage.from(bucket).download(storedPdf);
         if (!dl.error && dl.data) {
           const bytes = new Uint8Array(await dl.data.arrayBuffer());
           return {
@@ -1546,7 +1543,7 @@ export const getStudentLetterDownload = createServerFn({ method: "POST" })
     if (!preferredPath) {
       throw new Error("Hasil surat belum tersedia atau Anda tidak memiliki akses.");
     }
-    const file = await (context.supabase as unknown as LooseDb).storage.from(bucket).download(preferredPath);
+    const file = await context.supabase.storage.from(bucket).download(preferredPath);
     if (file.error || !file.data) throw new Error("Hasil surat belum dapat diunduh.");
     const bytes = new Uint8Array(await file.data.arrayBuffer());
     const outIsPdf = preferredPath.toLowerCase().endsWith(".pdf");
@@ -1572,8 +1569,8 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    await permissions((context.supabase as unknown as LooseDb), context.userId);
-    const supabaseAdmin = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as LooseDb;
+    await permissions(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     let rowData: {
       file_path: string;
@@ -1585,7 +1582,7 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
       created_at: string;
     } | null = null;
 
-    const extQuery = await (context.supabase as unknown as LooseDb)
+    const extQuery = await context.supabase
       .from("student_letters")
       .select("file_path,pdf_path,verification_code,status,letter_number,answers,created_at")
       .eq("id", data.id)
@@ -1594,7 +1591,7 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
     if (!extQuery.error && extQuery.data) {
       rowData = extQuery.data;
     } else {
-      const baseQuery = await (context.supabase as unknown as LooseDb)
+      const baseQuery = await context.supabase
         .from("student_letters")
         .select("file_path,status,letter_number,answers,created_at")
         .eq("id", data.id)
@@ -1616,7 +1613,7 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
         : undefined;
 
     if (filePath.toLowerCase().endsWith(".docx")) {
-      const dl = await (context.supabase as unknown as LooseDb).storage.from(bucket).download(filePath);
+      const dl = await context.supabase.storage.from(bucket).download(filePath);
       if (!dl.error && dl.data) {
         const rawBuffer = await dl.data.arrayBuffer();
         const detectedOrientation = detectDocxOrientation(rawBuffer);
@@ -1657,7 +1654,7 @@ export const getStudentLetterPrintPreview = createServerFn({ method: "POST" })
     }
 
     if (filePath.toLowerCase().endsWith(".pdf")) {
-      const dl = await (context.supabase as unknown as LooseDb).storage.from(bucket).download(filePath);
+      const dl = await context.supabase.storage.from(bucket).download(filePath);
       if (!dl.error && dl.data) {
         const bytes = new Uint8Array(await dl.data.arrayBuffer());
         return {
@@ -1714,10 +1711,10 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
-    const role = await permissions((context.supabase as unknown as LooseDb), context.userId);
+    const role = await permissions(context.supabase, context.userId);
     if (!role.staff) throw new Error("Akses ditolak.");
 
-    const row = await (context.supabase as unknown as LooseDb)
+    const row = await context.supabase
       .from("student_letters")
       .select("user_id,status,letter_number,answers,template_id,created_at")
       .eq("id", data.id)
@@ -1737,7 +1734,7 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
       );
     }
 
-    const supabaseAdmin = (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as LooseDb;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [settings, kopBundle] = await Promise.all([
       readSettings(supabaseAdmin),
       readServerLetterheadBundle(supabaseAdmin),
@@ -2028,7 +2025,7 @@ export const reviewStudentLetter = createServerFn({ method: "POST" })
             : "Surat Aktif Kuliah ditolak";
 
     await Promise.all([
-      notifyRecipients((context.supabase as unknown as LooseDb), {
+      notifyRecipients(context.supabase, {
         recipientIds: [row.data.user_id],
         title: reviewTitle,
         body: `Pengajuan surat (${nextNumber}) berstatus ${statusText}.${data.note ? ` Catatan: ${data.note}` : ""}`,
